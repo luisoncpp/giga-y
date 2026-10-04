@@ -4,7 +4,7 @@ Eight implemented feature areas, each with architecture and flow documentation. 
 
 | Feature | Functionality | Sources | Documentation |
 | --- | --- | --- | --- |
-| Campaign and menus | Title/story, five stages, selection/unlocks, HUD, pause, weapon rewards, death/retry, ending, local progress | js/game.js; save helpers in js/core.js | [Architecture](../architecture/campaign.md), [flows](../flows/campaign.md) |
+| Campaign and menus | Title/story, five map-backed stages, target twelve-stage registry, selection/unlocks, metadata-based clear/reward routing, pause, death/retry, ending, normalized v2 local progress | js/game.js; save helpers in js/core.js; campaign metadata in js/levels.js | [Architecture](../architecture/campaign.md), [flows](../flows/campaign.md) |
 | Controls and configuration | Keyboard/gamepad actions, three slots, remap/clear/reset, menu fallbacks, device labels, mute/fullscreen actions | js/core.js; CONFIG in js/game.js | [Architecture](../architecture/controls.md), [flows](../flows/controls.md) |
 | Player movement and combat | Run/dash/jump/wall movement, charge buster, three earned weapons, ammo, damage/invulnerability/death | js/player.js; combat orchestration in js/game.js | [Architecture](../architecture/player-combat.md), [flows](../flows/player-combat.md) |
 | World and stages | Maps/loading, five themes, tile collision, hazards/ice, checkpoints, camera/boss doors | js/levels.js; phases in js/game.js | [Architecture](../architecture/world.md), [flows](../flows/world.md) |
@@ -16,7 +16,7 @@ Eight implemented feature areas, each with architecture and flow documentation. 
 ## Scope and limits
 
 - Single-player local browser runtime; no server, multiplayer, accounts, or network content loading.
-- Saves store progression/bindings, not exact session snapshots.
+- Saves store normalized campaign progress/bindings, not exact session snapshots. The target stage registry includes metadata-only missions; only stages with map chunks are playable. The original final map has a temporary compatibility unlock until fortress maps and selection are integrated.
 - Canvas menus use keyboard/gamepad. Mouse input only contributes to the title interaction flag; no touch control UI exists.
 - No build, configured automated tests, or CI is present. See [WORKFLOW.md](../WORKFLOW.md) for verification.
 

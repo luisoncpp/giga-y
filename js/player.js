@@ -8,7 +8,7 @@ const WPN = [
   { name: 'CRYO SHIELD', boss: 'tortoise', cost: 3 },
   { name: 'SPARK SEEKER', boss: 'serpent', cost: 1 },
 ];
-const hasWeapon = i => i === 0 || !!G.progress[WPN[i].boss];
+const hasWeapon = i => i === 0 || !!WPN[i] && !!G.progress[WPN[i].clearField || WPN[i].boss];
 G.energy = [28, 28, 28, 28];
 
 class Player {

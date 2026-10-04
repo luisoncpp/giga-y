@@ -35,22 +35,86 @@ const G = {
   level: null, player: null, boss: null,
   ents: [], pshots: [], eshots: [], fx: [],
   lives: 3, shake: 0,
-  progress: { intro: false, mantis: false, tortoise: false, serpent: false },
+  progress: null, saveWarning: 0,
 };
 
+const SAVE_KEY = 'novavanguard_save';
+const PROGRESS_FIELDS = [
+  'intro', 'mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle',
+  'fortress1', 'fortress2', 'final',
+];
+const COLLECTIBLE_IDS = [
+  'heart-fire', 'heart-ice', 'heart-elec', 'heart-wind', 'heart-earth', 'heart-water', 'heart-nature', 'heart-gravity',
+  'armor-boots', 'armor-arms', 'armor-body', 'armor-helmet',
+  'tank-health-1', 'tank-health-2', 'tank-ammo',
+];
+const HEALTH_TANK_IDS = ['tank-health-1', 'tank-health-2'];
+const AMMO_TANK_ID = 'tank-ammo';
+function defaultProgress() {
+  const p = { version: 2 };
+  for (const k of PROGRESS_FIELDS) p[k] = false;
+  p.legacyFinal = false;
+  p.collectibles = [];
+  p.tanks = { health1: 0, health2: 0, ammo: 0 };
+  return p;
+}
+function hasProgressObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function normalizeProgress(raw) {
+  if (!hasProgressObject(raw)) return null;
+  const version = raw.version;
+  if (version !== undefined && version !== 1 && version !== 2) return null;
+  const p = defaultProgress();
+  if (version === undefined || version === 1) {
+    for (const k of ['intro', 'mantis', 'tortoise', 'serpent']) p[k] = raw[k] === true;
+    p.legacyFinal = raw.final === true;
+    return p;
+  }
+  for (const k of PROGRESS_FIELDS) p[k] = raw[k] === true;
+  p.legacyFinal = raw.legacyFinal === true;
+  const owned = new Set(Array.isArray(raw.collectibles)
+    ? raw.collectibles.filter(id => typeof id === 'string' && COLLECTIBLE_IDS.includes(id)) : []);
+  p.collectibles = [...owned].sort();
+  const healthCap = 28 + 2 * p.collectibles.filter(id => id.startsWith('heart-')).length;
+  const tanks = hasProgressObject(raw.tanks) ? raw.tanks : {};
+  const normalizeTank = (key, capacity, ownedId) => {
+    if (!p.collectibles.includes(ownedId)) return 0;
+    const n = tanks[key];
+    if (typeof n !== 'number' || !Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(capacity, Math.floor(n)));
+  };
+  p.tanks = {
+    health1: normalizeTank('health1', healthCap, HEALTH_TANK_IDS[0]),
+    health2: normalizeTank('health2', healthCap, HEALTH_TANK_IDS[1]),
+    ammo: normalizeTank('ammo', 28, AMMO_TANK_ID),
+  };
+  const allMasters = ['mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle'].every(k => p[k]);
+  if (!p.intro || !allMasters) p.fortress1 = p.fortress2 = p.final = false;
+  if (!p.fortress1) p.fortress2 = p.final = false;
+  if (!p.fortress2) p.final = false;
+  return p;
+}
 function saveGame() {
-  try { localStorage.setItem('novavanguard_save', JSON.stringify(G.progress)); } catch (e) {}
+  const p = normalizeProgress(G.progress);
+  if (!p) { G.saveWarning = 180; return false; }
+  G.progress = p;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(p)); G.saveWarning = 0; return true; }
+  catch (e) { G.saveWarning = 180; return false; }
 }
 function loadGame() {
   try {
-    const s = JSON.parse(localStorage.getItem('novavanguard_save'));
-    if (s && typeof s === 'object') { Object.assign(G.progress, s); return true; }
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const p = normalizeProgress(raw);
+    if (!p) return false;
+    G.progress = p;
+    if (raw.version === undefined || raw.version === 1) saveGame();
+    return true;
   } catch (e) {}
   return false;
 }
 function hasSave() {
-  try { return !!localStorage.getItem('novavanguard_save'); } catch (e) { return false; }
+  try { return normalizeProgress(JSON.parse(localStorage.getItem(SAVE_KEY))) !== null; } catch (e) { return false; }
 }
+G.progress = defaultProgress();
 
 // ---------- Input: rebindable keyboard + gamepad ----------
 // Each action has SLOTS bindings per device. Keyboard bindings are KeyboardEvent.code values;

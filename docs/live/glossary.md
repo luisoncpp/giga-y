@@ -12,7 +12,7 @@
 | Tile / `TS` | 16-pixel cell; maps have 14 rows. |
 | World coordinates | Level positions; drawing subtracts `G.camx`/`G.camy`. |
 | Chunk | 14-row text-map segment concatenated horizontally by `loadLevel`. |
-| Stage ID | `intro`, `fire`, `ice`, `elec`, `final` in `LEVEL_DATA`. |
+| Stage ID | Target registry: `intro`, eight master IDs, and `fortress1`/`fortress2`/`final`; only definitions with map chunks are launchable. |
 | Theme | `city`, `fire`, `ice`, `elec`, `fortress` styling. |
 | Boss key | `goliath`, `mantis`, `tortoise`, `serpent`, `zenith` in `BOSS_TYPES`. |
 | Progress | Persisted clear flags; elemental boss flags unlock weapons. |

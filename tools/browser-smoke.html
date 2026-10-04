@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nova Vanguard browser validation</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{margin:4px;padding:8px}iframe{display:block;width:768px;height:672px;border:1px solid #777}pre{white-space:pre-wrap}label{display:inline-block}</style>
+<h1>Nova Vanguard browser validation</h1>
+<p>Runs the real classic scripts with isolated in-memory saves and manual simulation ticks. The normal game and browser saves are unaffected.</p>
+<button id="smoke" disabled>Run playable smoke checks</button>
+<label>Stage <select id="stage"></select></label>
+<button id="traverse" disabled>Show traversal</button>
+<button id="boss" disabled>Show boss</button>
+<button id="select" disabled>Show campaign menu</button>
+<button id="pause" disabled>Show full inventory pause</button>
+<pre id="result">Loading real game scripts...</pre>
+<iframe title="Game validation canvas" id="game"></iframe>
+<script>
+const frame=document.querySelector('#game'), result=document.querySelector('#result');
+const run=code=>frame.contentWindow.eval(code);
+const render=()=>run('STATES[G.state][1](); present();');
+const selected=()=>document.querySelector('#stage').value;
+function report(action){try{action();render();result.textContent=run('JSON.stringify({state:G.state,phase:G.phase,stage:G.stageId,hp:G.player?.hp,errors:window.validationErrors},null,2)');}catch(e){result.textContent='FAIL: '+e.stack;}}
+function scenario(id){run(`G.lives=2;startStage(${JSON.stringify(id)}); for(let i=0;i<180;i++)tick();`);}
+function fullInventory(){run(`G.progress.intro=true; for(const w of WPN)if(w.boss)G.progress[w.boss]=true;
+if(typeof COLLECTIBLE_IDS!=='undefined')G.progress.collectibles=COLLECTIBLE_IDS.slice();
+else if(typeof UPGRADE_REGISTRY!=='undefined')G.progress.collectibles=Object.keys(UPGRADE_REGISTRY);
+G.energy=WPN.map(()=>28);`);}
+document.querySelector('#traverse').onclick=()=>report(()=>scenario(selected()));
+document.querySelector('#select').onclick=()=>report(()=>{fullInventory();run('goSelect();');});
+document.querySelector('#pause').onclick=()=>report(()=>{fullInventory();scenario(selected());run(`G.state='pause'; G.pauseSel=0; G.pauseTab=0;`);});
+document.querySelector('#boss').onclick=()=>report(()=>{
+scenario(selected());run(`const L=G.level;G.camx=L.bossRoomX;G.player.x=L.bossRoomX+40;G.player.y=150;G.player.onGround=true;
+G.ents=[];G.pshots=[];G.eshots=[];G.boss=new BOSS_TYPES[L.def.boss](L.bossRoomX+180);G.boss.hp=G.boss.maxhp;G.boss.start();
+G.ents.push(G.boss);if(G.boss.segs)G.ents.push(...G.boss.segs);G.phase='boss';G.player.state='normal';`);
+});
+document.querySelector('#smoke').onclick=()=>{
+const checks=[];try{
+run(`window.smokeAssert=(ok,msg)=>{if(!ok)throw Error(msg)};`);
+run(`goTitle();STATES[G.state][1]();`);checks.push('title draws');
+for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')){
+scenario(id);
+run(`smokeAssert(G.player.state==='normal','${id}: warp/ready');smokeAssert(G.player.hp>0,'${id}: safe start');
+const startX=G.player.x;inCur={right:true};inPrev={};
+for(let i=0;i<20;i++){G.t++;updatePlay()}
+smokeAssert(G.player.x>startX,'${id}: movement');
+inCur={jump:true};inPrev={};G.t++;updatePlay();
+smokeAssert(G.player.vy<0,'${id}: jump');
+inCur={};inPrev={};G.player.fire(0);smokeAssert(G.pshots.length>0,'${id}: fire');
+const pausedX=G.player.x;G.state='pause';G.pauseSel=0;for(let i=0;i<5;i++)tick();
+smokeAssert(G.player.x===pausedX,'${id}: pause freezes');STATES.pause[1]();
+G.state='play';G.player.die();for(let i=0;i<180;i++)tick();
+smokeAssert(G.player.hp>0&&G.player.state!=='dead','${id}: death retry');
+G.lives=-1;G.state='gameover';STATES.gameover[1]();
+startStage(${JSON.stringify(id)});smokeAssert(G.checkpoint===null,'${id}: full-stage restart');
+G.camx=G.level.bossRoomX;G.player.x=G.camx+40;G.player.y=150;G.player.state='normal';G.player.onGround=true;
+G.ents=[];G.pshots=[];G.eshots=[];G.boss=new BOSS_TYPES[G.level.def.boss](G.camx+180);G.boss.hp=G.boss.maxhp;G.boss.start();
+G.ents.push(G.boss);if(G.boss.segs)G.ents.push(...G.boss.segs);G.phase='boss';
+for(let i=0;i<900;i++){if(G.player.state==='dead')spawnPlayer(false);G.player.inv=80;G.t++;updatePlay();drawPlay();}
+smokeAssert(window.validationErrors.length===0,'${id}: runtime errors');`);
+checks.push(id+': ready, move, jump, fire, pause, death retry, full restart, boss simulation/draw');
+}
+run('goTitle();');render();result.textContent='PASS\n'+checks.join('\n');
+}catch(e){result.textContent='FAIL\n'+checks.join('\n')+'\n'+e.stack;}
+};
+(async()=>{
+const html=await(await fetch('../index.html')).text();
+const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));
+window.requestAnimationFrame=()=>0;const validationStore=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>validationStore.get(k)||null,setItem:(k,v)=>validationStore.set(k,String(v)),removeItem:k=>validationStore.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace('<head>','<head>'+bootstrap);
+frame.onload=()=>{try{for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')){const option=document.createElement('option');option.value=id;option.textContent=id;document.querySelector('#stage').append(option);}document.querySelectorAll('button').forEach(b=>b.disabled=false);render();result.textContent='Ready. Isolated game booted.';}catch(e){result.textContent='Boot failure: '+e.stack;}};
+})();
+</script>

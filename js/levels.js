@@ -374,6 +374,7 @@ const DOOR_APPROACH = (a, b) => [
 const LEVEL_DATA = {
   intro: {
     name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
+    campaign: { category: 'intro', clearField: 'intro', rewardWeapon: null, nextStage: null },
     chunks: [
       flat(20, '..@..............w..'),
       ['', '', '', '', '', '..............f', '', '', '', '................====',
@@ -391,6 +392,7 @@ const LEVEL_DATA = {
   },
   fire: {
     name: 'MAGMA FOUNDRY', theme: 'fire', music: 'fire', boss: 'mantis',
+    campaign: { category: 'master', clearField: 'mantis', rewardWeapon: 1, nextStage: null },
     chunks: [
       flat(20, '..@...........w.....'),
       ['', '', '', '', '', '.............f', '', '', '..........##', '..........##..==..##',
@@ -407,6 +409,7 @@ const LEVEL_DATA = {
   },
   ice: {
     name: 'GLACIER BASE', theme: 'ice', music: 'ice', boss: 'tortoise',
+    campaign: { category: 'master', clearField: 'tortoise', rewardWeapon: 2, nextStage: null },
     chunks: [
       flat(20, '..@..........w......'),
       ['', '', '', '', '', '', '', '..........f', '', '.............iiii',
@@ -423,6 +426,7 @@ const LEVEL_DATA = {
   },
   elec: {
     name: 'STORM REACTOR', theme: 'elec', music: 'elec', boss: 'serpent',
+    campaign: { category: 'master', clearField: 'serpent', rewardWeapon: 3, nextStage: null },
     chunks: [
       flat(20, '..@...........w.....'),
       ['', '', '', '', '', '', '', '', '', '............f',
@@ -440,6 +444,7 @@ const LEVEL_DATA = {
   },
   final: {
     name: 'ZENITH CITADEL', theme: 'fortress', music: 'final', boss: 'zenith',
+    campaign: { category: 'fortress', clearField: 'final', rewardWeapon: null, nextStage: null, compatibilityFinal: true },
     chunks: [
       flat(20, '..@..........w......'),
       ['', '', '', '', '', '', '', '', '', '..........f',
@@ -458,9 +463,21 @@ const LEVEL_DATA = {
   },
 };
 
+// Campaign identity is available before maps arrive; only entries with chunks can launch.
+Object.assign(LEVEL_DATA, {
+  wind: { name: 'SKY TURBINE', theme: 'wind', music: 'wind', boss: 'raptor', campaign: { category: 'master', clearField: 'raptor', rewardWeapon: 4, nextStage: null } },
+  earth: { name: 'SEISMIC QUARRY', theme: 'earth', music: 'earth', boss: 'rhino', campaign: { category: 'master', clearField: 'rhino', rewardWeapon: 5, nextStage: null } },
+  water: { name: 'TIDAL AQUEDUCT', theme: 'water', music: 'water', boss: 'manta', campaign: { category: 'master', clearField: 'manta', rewardWeapon: 6, nextStage: null } },
+  nature: { name: 'OVERGROWN BIOFORGE', theme: 'nature', music: 'nature', boss: 'hornet', campaign: { category: 'master', clearField: 'hornet', rewardWeapon: 7, nextStage: null } },
+  gravity: { name: 'ORBITAL ARRAY', theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
+  fortress1: { name: 'CITADEL RAMPARTS', theme: 'fortress', music: 'fortress1', boss: 'warden', campaign: { category: 'fortress', clearField: 'fortress1', rewardWeapon: null, nextStage: 'fortress2' } },
+  fortress2: { name: 'CORE WORKS', theme: 'fortress', music: 'fortress2', boss: 'architect', campaign: { category: 'fortress', clearField: 'fortress2', rewardWeapon: null, nextStage: 'final' } },
+});
+
 // ---------- Loading & prerender ----------
 function loadLevel(id) {
   const def = LEVEL_DATA[id];
+  if (!def || !Array.isArray(def.chunks)) throw new Error('Stage map is not available: ' + id);
   const rows = Array.from({ length: 14 }, () => '');
   for (const ch of def.chunks) {
     const w = Math.max(...ch.map(r => r.length));

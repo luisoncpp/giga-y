@@ -1,10 +1,31 @@
 'use strict';
 // ---------- Game states, HUD, stage flow, main loop ----------
+const stageHasMap = id => !!(LEVEL_DATA[id] && Array.isArray(LEVEL_DATA[id].chunks));
+const availableMasterStages = () => Object.keys(LEVEL_DATA).filter(id =>
+  LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master' && stageHasMap(id));
+const masterClearFields = () => Object.keys(LEVEL_DATA).filter(id =>
+  LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master').map(id => LEVEL_DATA[id].campaign.clearField);
+const allMastersCleared = () => masterClearFields().every(field => G.progress[field]);
+const availableMastersCleared = () => availableMasterStages().every(id => G.progress[LEVEL_DATA[id].campaign.clearField]);
+const fortressContentAvailable = () => stageHasMap('fortress1');
+const allBeaten = () => fortressContentAvailable() ? allMastersCleared() : availableMastersCleared();
+const isStageUnlocked = id => {
+  const def = LEVEL_DATA[id], meta = def && def.campaign;
+  if (!meta) return false;
+  if (meta.category === 'intro') return true;
+  if (meta.category === 'master') return !!G.progress.intro;
+  if (id === 'fortress1') return allMastersCleared();
+  if (id === 'fortress2') return !!G.progress.fortress1;
+  if (id === 'final') return !!G.progress.fortress2 || (!!meta.compatibilityFinal && !fortressContentAvailable() && availableMastersCleared());
+  return false;
+};
 const STAGES = [
-  { key: 'mantis', stage: 'fire', name: 'CINDER MANTIS' },
-  { key: 'tortoise', stage: 'ice', name: 'GLACIER TORTOISE' },
-  { key: 'serpent', stage: 'elec', name: 'VOLT SERPENT' },
-  { key: 'zenith', stage: 'final', name: 'ZENITH CITADEL' },
+  ...availableMasterStages().map(id => {
+    const def = LEVEL_DATA[id];
+    return { key: def.campaign.clearField, stage: id, boss: def.boss, name: def.name };
+  }),
+  ...(LEVEL_DATA.final.campaign.compatibilityFinal && !fortressContentAvailable()
+    ? [{ key: 'legacyFinal', stage: 'final', boss: LEVEL_DATA.final.boss, name: LEVEL_DATA.final.name }] : []),
 ];
 const STORY = [
   'YEAR 2247.', '', 'THE ORBITAL AI ZENITH HAS SEIZED', "CONTROL OF THE CITY'S ROBOTS.", '',
@@ -14,7 +35,6 @@ const ENDING = [
   "ZENITH'S CORE FALLS SILENT.", '', "ACROSS THE CITY, THE ROBOTS", 'WAKE UP FREE AT LAST.', '', 'NOVA WATCHES THE SUNRISE', 'FROM THE HIGHWAY RUINS...', '',
   '...AND WONDERS WHAT COMES NEXT.', '', '', '', 'NOVA VANGUARD', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
 ];
-const allBeaten = () => G.progress.mantis && G.progress.tortoise && G.progress.serpent;
 const bossSprite = k => ({ goliath: () => goliathSprites().idle, mantis: () => mantisSprites().idle, tortoise: () => tortoiseSprites().idle, serpent: () => serpentSprites().open, zenith: () => zenithSprites().idle })[k]();
 
 // ---------- helpers ----------
@@ -107,12 +127,27 @@ function camMaxX() {
 }
 function finishStage() {
   const id = G.stageId;
+  const meta = LEVEL_DATA[id].campaign;
   Charge.stop();
-  if (id === 'intro') { G.progress.intro = true; saveGame(); goSelect(); return; }
-  if (id === 'final') { G.progress.final = true; saveGame(); G.state = 'ending'; G.st = 0; Music.play('ending'); return; }
-  const boss = LEVEL_DATA[id].boss;
-  G.progress[boss] = true; saveGame();
-  G.state = 'weaponget'; G.st = 0; G.wg = WPN.findIndex(w => w.boss === boss); Music.play('weapon');
+  G.progress[meta.clearField] = true;
+  if (meta.compatibilityFinal && !fortressContentAvailable()) {
+    G.progress.final = false;
+    G.progress.legacyFinal = true;
+  }
+  saveGame();
+  if (meta.category === 'intro') { goSelect(); return; }
+  if (meta.nextStage) {
+    if (stageHasMap(meta.nextStage)) goStageIntro(meta.nextStage);
+    else goSelect();
+    return;
+  }
+  if (meta.rewardWeapon !== null) {
+    G.state = 'weaponget'; G.st = 0; G.wg = meta.rewardWeapon; Music.play('weapon'); return;
+  }
+  if (meta.category === 'fortress' || meta.compatibilityFinal) {
+    G.state = 'ending'; G.st = 0; Music.play('ending'); return;
+  }
+  goSelect();
 }
 
 // ---------- weather / ambience ----------
@@ -315,8 +350,13 @@ function updateTitle() {
     if (o === 'CONFIG') { goConfig('title'); return; }
     SFX('select');
     G.lives = 2;
-    if (o === 'CONTINUE') { loadGame(); if (G.progress.intro) goSelect(); else goStageIntro('intro'); }
-    else { G.progress = { intro: false, mantis: false, tortoise: false, serpent: false }; G.state = 'story'; G.st = 0; }
+    if (o === 'CONTINUE') {
+      if (loadGame()) { if (G.progress.intro) goSelect(); else goStageIntro('intro'); }
+    } else {
+      G.progress = defaultProgress();
+      saveGame();
+      G.state = 'story'; G.st = 0;
+    }
   }
 }
 const titleOpts = () => hasSave() ? ['NEW GAME', 'CONTINUE', 'CONFIG'] : ['NEW GAME', 'CONFIG'];
@@ -368,18 +408,18 @@ function updateSelect() {
   if (btnp('ui_up') && c === 3) c = 1;
   if (c !== G.selCur) { G.selCur = c; SFX('move'); }
   if (G.st > 15 && (btnp('ui_ok') || btnp('shoot'))) {
-    if (c === 3 && !allBeaten()) { SFX('ting'); return; }
+    if (!isStageUnlocked(STAGES[c].stage)) { SFX('ting'); return; }
     goStageIntro(STAGES[c].stage);
   }
 }
 function drawPortrait(i, x, y) {
-  const s = STAGES[i], beaten = G.progress[s.key], locked = i === 3 && !allBeaten(), sel = G.selCur === i;
+  const s = STAGES[i], beaten = G.progress[s.key], locked = !isStageUnlocked(s.stage), sel = G.selCur === i;
   const fx = x - 26, fy = y;
   ctx.fillStyle = sel && (G.t >> 3) & 1 ? '#ffe070' : '#000'; ctx.fillRect(fx - 3, fy - 3, 58, 58);
   panel(fx, fy, 52, 52);
   ctx.fillStyle = ['#401010', '#102040', '#202810', '#200830'][i]; ctx.fillRect(fx + 2, fy + 2, 48, 48);
   ctx.save(); ctx.beginPath(); ctx.rect(fx + 2, fy + 2, 48, 48); ctx.clip();
-  const spr = bossSprite(s.key);
+  const spr = bossSprite(s.boss);
   if (locked) { drawSpr(spr, x, fy + 50, true, '#000000'); text('?', x, fy + 22, '#ffffff', 'center'); }
   else drawSpr(spr, x, fy + (s.key === 'serpent' ? 30 : 50), true, beaten ? '#505068' : null);
   ctx.restore();
@@ -394,7 +434,7 @@ function drawSelect() {
   text('STAGE SELECT', 128, 10, '#ffe070', 'center');
   for (let i = 0; i < 3; i++) drawPortrait(i, SEL_POS[i][0], SEL_POS[i][1]);
   drawPortrait(3, SEL_POS[3][0], SEL_POS[3][1]);
-  if (!allBeaten()) text('DEFEAT ALL 3 TO UNLOCK', 128, 192, '#6a6090', 'center');
+  if (!allBeaten()) text('CLEAR ALL AVAILABLE MASTERS TO UNLOCK', 128, 192, '#6a6090', 'center');
   drawSpr(SPR.lifeIcon, 16, 213); text('X' + G.lives, 26, 210, '#ffffff');
 }
 
@@ -588,6 +628,7 @@ function tick() {
   inputUpdate();
   if (btnp('mute')) AudioSys.toggleMute();
   G.t++;
+  if (G.saveWarning > 0) G.saveWarning--;
   STATES[G.state][0]();
 }
 let acc = 0, last = performance.now();
@@ -599,12 +640,12 @@ function frame(now) {
   if (n === 5) acc = 0;
   ctx.imageSmoothingEnabled = false;
   STATES[G.state][1]();
+  if (G.saveWarning > 0) text('SAVE UNAVAILABLE', 128, 4, '#ffb060', 'center');
   present();
   requestAnimationFrame(frame);
 }
 buildSprites();
 buildLogo();
 loadGame();
-G.progress = Object.assign({ intro: false, mantis: false, tortoise: false, serpent: false }, G.progress);
 goTitle();
 requestAnimationFrame(frame);

@@ -4,24 +4,25 @@ This page follows screen transitions in [`js/game.js`](../../js/game.js). Campai
 
 ## Boot, title, and new game
 
-1. Boot loads `novavanguard_save` with `loadGame()`, fills absent default flags, and calls `goTitle()`. The title offers CONTINUE when `hasSave()` sees a nonempty save key. The title first waits for an input event to initialize audio.
-2. NEW GAME sets lives to 2, replaces in-memory progress with the initial `intro`/three-boss flags set false, then opens the story. It does not immediately write or delete the save key.
+1. Boot normalizes `novavanguard_save` with `loadGame()` and calls `goTitle()`. The title offers CONTINUE only when parsing and normalization succeed. The title first waits for an input event to initialize audio.
+2. NEW GAME sets lives to 2, replaces progress with a clean version-two record, writes it immediately, then opens the story. A failed write preserves in-memory progress and shows `SAVE UNAVAILABLE` for 180 ticks; later successful writes clear the warning.
 3. Story lines reveal on a tick timer. `ui_ok` or the 12-second timeout starts the `intro` stage through `goStageIntro('intro')`.
-4. CONTINUE sets lives to 2 and calls `loadGame()` again. It enters stage select when `progress.intro` is true; otherwise it runs the intro stage. Continue restores flags only, not the previously played stage or a live run.
+4. CONTINUE sets lives to 2 and calls `loadGame()` again. It enters stage select when `progress.intro` is true; otherwise it runs the intro stage. Continue restores progression, collectible IDs, and tank contents only, not the previously played stage or a live run.
 
-The intro clear sets `progress.intro`, saves the progress object, and enters stage select. Stage select offers `fire`, `ice`, and `elec` at all times. Clearing `mantis`, `tortoise`, and `serpent` (the corresponding boss-key flags) makes the `final` stage selectable as Zenith Citadel. Stage IDs are `intro/fire/ice/elec/final`; boss keys are `goliath/mantis/tortoise/serpent/zenith`.
+The intro clear sets `progress.intro`, saves the progress object, and enters stage select. `LEVEL_DATA` contains the full target registry, while only definitions with map chunks are launchable. Currently stage select offers `fire`, `ice`, and `elec`; clearing all three unlocks the original `final` map through temporary compatibility logic. Its completion records `legacyFinal`, leaving the expanded `final` clear flag for the fortress sequence. The full target registry has eight masters and sequential `fortress1` → `fortress2` → `final` missions.
 
 ## Starting and clearing a stage
 
 Selecting a mission sets `G.nextStage` and opens its reveal. After 30 ticks the player may confirm to skip the reveal; otherwise it ends after 190 ticks. `startStage(id)` loads that stage, clears the checkpoint, resets every energy pool to 28, and starts play with a newly constructed player. Starting a cleared stage is allowed and is a fresh run.
 
-During play, `G.phase` moves from ready through traversal and the boss door/intro to boss combat and victory. After boss defeat, the victory presentation reaches `finishStage()` at 330 ticks. That function writes progress and saves:
+During play, `G.phase` moves from ready through traversal and the boss door/intro to boss combat and victory. After boss defeat, the victory presentation reaches `finishStage()` at 330 ticks. That function reads `LEVEL_DATA[id].campaign`, writes the declared clear field, and saves:
 
 - `intro` sets the intro clear and returns to select.
-- `fire`, `ice`, or `elec` resolves `LEVEL_DATA[id].boss` to the cleared boss key, saves that flag, then shows its weapon reward. Confirm after the 90-tick minimum returns to select.
-- `final` sets the `final` flag and saves, then starts the ending. Confirm after 300 ticks returns to title.
+- A master clear saves its declared field and shows the declared reward slot.
+- Fortress1/2 advance to their declared next stage when its map exists. Expanded `final` completion starts the ending.
+- In compatibility mode, the original finale saves `legacyFinal` and starts the ending without claiming expanded fortress completion.
 
-Progress is therefore saved at successful stage completion, not when selecting a stage, entering a checkpoint, dying, or starting NEW GAME. `novavanguard_save` stores the progress object only. `hasSave()` checks key presence rather than validating JSON; read/write/parse failures are silently caught. The separate input-binding key is `novavanguard_input`.
+Progress is saved at successful stage completion and New Game, plus future permanent/tank changes. It is not written when selecting a stage, entering a checkpoint, dying, or returning to title. `novavanguard_save` stores the normalized version-two progress record. Legacy saves migrate the original four flags; malformed roots and future versions do not expose Continue. The separate input-binding key is `novavanguard_input`.
 
 ## Pause and configuration route
 
@@ -40,6 +41,6 @@ When lives fall below zero, game over offers CONTINUE or STAGE SELECT (the latte
 - Saved progress is not a run snapshot. Browser reload returns to title; Continue routes only according to the intro clear flag.
 - Session retries rebuild the player at full health with the default weapon, while preserving current energy and stage spawn bookkeeping. A full stage retry reloads the level and resets both.
 - The current stage is replayable even when its boss clear flag is already true. Clearing it again rewrites the same progress flag and shows the same reward flow.
-- A present but malformed save key may show CONTINUE; failed loading then leaves the current in-memory flags in place and route selection uses those flags.
+- Malformed roots, unsupported future versions, and unavailable storage hide CONTINUE. A legacy record migrates in memory even if its migration write fails.
 
 For stage traversal/checkpoint behavior see [world flow](world.md); for boss defeat timing and damage orchestration see [boss flow](bosses.md).
