@@ -10,7 +10,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | Player upgrades and tanks | Complete shared implementation and assets; placements follow individual stage plans |
 | Weapons and weaknesses | Complete shared implementation, assets and semantic checks; new bosses follow stage plans |
 | World mechanics | Complete shared mechanics and assets; authored placements follow stage plans |
-| Interface and presentation | Pending |
+| Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
 | 01 Highway Ruins | Pending |
 | 02 Magma Foundry | Pending |
 | 03 Glacier Base | Pending |
@@ -68,3 +68,11 @@ Committed as `9bb7e3b`.
 Implemented validated map metadata, weapon-specific solid gates and nonsolid controls, session-persistent opens/disables, traversal-only clocks with initial grace, deterministic fans/belts/timed hazards and linear moving platforms. All ten gate styles, nine control symbols, complete warning regions, direction cues and gate/valve sounds are generated and cached. Ordinary retries recreate platforms and reset the clock while preserving gate/control state; a fresh stage resets it.
 
 Checks: seven world semantic groups covering cycle boundaries, both-axis rider carry, offscreen platforms, force/support contracts, damage, swept contacts, atomic openings, circular Gravity contact and metadata failures; campaign/upgrades/weapons checks and five-map boot. Real-Canvas fixture checks passed gate caches/transparency, real collision reopening, nonsolid controls, read-only repeated drawing, disabled-platform freeze/retry and pause. Reviewed active and warning artwork in the browser. Listening and full authored route completion remain integration acceptance work.
+
+Committed as `8b040bb`.
+
+### Interface and presentation
+
+Implemented the wrapped eight-master grid and fortress submenu, map/constructor launch guards, extensible boss display registry, nine-weapon and full-equipment pause layout, scalable boss HUD, five lazy procedural themes and fortress ice art. Added seven expansion tracks, revised final and traversal phrases, complete song notation and pre-initialization mute support. Missing stage content remains guarded while the five existing maps and compatibility finale stay playable. New master portraits are temporary display assets until their individual stage plans.
+
+Checks: all six Node suites, JavaScript syntax, local documentation links and five-map browser smoke passed. Real Canvas review covered the grid, lock feedback, nine weapons, 44-HP equipment, 32-HP boss HUD and terrain/background atlas. The actual synth graph rendered two loops of all eight new/final tracks with finite, nonzero stereo samples. Browser errors: none. Signal validation does not establish subjective music quality; listening and complete player routes remain integration acceptance work.

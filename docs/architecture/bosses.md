@@ -1,6 +1,6 @@
 # Boss encounters
 
-Boss behavior is implemented by the classic-script classes in [`js/bosses.js`](../../js/bosses.js) and [`js/bosses2.js`](../../js/bosses2.js). `BOSS_TYPES` maps the level boss keys to constructors. Each boss is also an enemy entity in `G.ents`; Zenith and the first four encounters share `Boss`'s lifecycle and projectile damage rules, with encounter-specific overrides.
+Boss behavior is implemented by the classic-script classes in [`js/bosses.js`](../../js/bosses.js) and [`js/bosses2.js`](../../js/bosses2.js). [`boss-registry.js`](../../js/boss-registry.js) owns `BOSS_TYPES` and `BOSS_DISPLAY`; `registerBoss()` merges constructor and display metadata by boss key. Stage art can replace the five new master fallback portraits through the same registration. Each boss is also an enemy entity in `G.ents`; Zenith and the first four encounters share `Boss`'s lifecycle and projectile damage rules, with encounter-specific overrides.
 
 Related behavior: [player combat](player-combat.md) owns player weapons and shot collision; [enemies](enemies.md) owns `EShot`, effects, and entity updates; [world](world.md) owns level loading, doors, and tile collision; [campaign](campaign.md) owns stage rewards and completion; [graphics](graphics.md) covers generated boss sprites; [audio](audio.md) covers music and effects; [controls](controls.md) covers the input that operates combat.
 

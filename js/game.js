@@ -19,24 +19,20 @@ const isStageUnlocked = id => {
   if (id === 'final') return !!G.progress.fortress2 || (!!meta.compatibilityFinal && !fortressContentAvailable() && availableMastersCleared());
   return false;
 };
-const STAGES = [
-  ...availableMasterStages().map(id => {
-    const def = LEVEL_DATA[id];
-    return { key: def.campaign.clearField, stage: id, boss: def.boss, name: def.name };
-  }),
-  ...(LEVEL_DATA.final.campaign.compatibilityFinal && !fortressContentAvailable()
-    ? [{ key: 'legacyFinal', stage: 'final', boss: LEVEL_DATA.final.boss, name: LEVEL_DATA.final.name }] : []),
-];
+const STAGES = ['fire', 'ice', 'elec', 'wind', null, 'earth', 'water', 'nature', 'gravity'].map(id => id
+  ? { stage: id, key: LEVEL_DATA[id].campaign.clearField, boss: LEVEL_DATA[id].boss }
+  : { fortress: true });
+const FORTRESS_STAGES = ['fortress1', 'fortress2', 'final'];
+const canLaunchStage = id => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
+const fortressCenterUnlocked = () => allMastersCleared() || (!fortressContentAvailable() && isStageUnlocked('final'));
 const STORY = [
   'YEAR 2247.', '', 'THE ORBITAL AI ZENITH HAS SEIZED', "CONTROL OF THE CITY'S ROBOTS.", '',
-  'THREE OF ITS GENERALS GUARD THE', 'ROAD TO THE CITADEL.', '', 'ONE ANDROID STILL STANDS FREE.', '', "NOVA... IT'S UP TO YOU.",
+  'EIGHT OF ITS GENERALS GUARD THE', 'ROAD TO THE CITADEL.', '', 'ONE ANDROID STILL STANDS FREE.', '', "NOVA... IT'S UP TO YOU.",
 ];
 const ENDING = [
   "ZENITH'S CORE FALLS SILENT.", '', "ACROSS THE CITY, THE ROBOTS", 'WAKE UP FREE AT LAST.', '', 'NOVA WATCHES THE SUNRISE', 'FROM THE HIGHWAY RUINS...', '',
   '...AND WONDERS WHAT COMES NEXT.', '', '', '', 'NOVA VANGUARD', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
 ];
-const bossSprite = k => ({ goliath: () => goliathSprites().idle, mantis: () => mantisSprites().idle, tortoise: () => tortoiseSprites().idle, serpent: () => serpentSprites().open, zenith: () => zenithSprites().idle })[k]();
-
 // ---------- helpers ----------
 function textTo(g, str, x, y, col) {
   const a = fontAtlas(col);
@@ -98,7 +94,7 @@ function buildLogo() {
 
 // ---------- flow ----------
 function goTitle() { G.state = 'title'; G.st = 0; G.titleSel = 0; if (AudioSys.ac) Music.play('title'); }
-function goSelect() { G.state = 'select'; G.st = 0; G.rewardDemo = null; Music.play('select'); if (G.selCur === undefined) G.selCur = 0; }
+function goSelect() { G.state = 'select'; G.st = 0; G.rewardDemo = null; G.selectMenu = 'grid'; Music.play('select'); G.selCur = Number.isInteger(G.selCur) ? clamp(G.selCur, 0, 8) : 0; }
 function goStageIntro(id) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; Music.stop(); SFX('start'); }
 function startStage(id) {
   G.stageId = id; G.level = loadLevel(id); G.checkpoint = null;
@@ -303,7 +299,8 @@ function drawHUD() {
   const B = G.boss;
   if (B && (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')) {
     drawBar(W - 18, 20, B.hp, B.maxhp, '#ffb0c0', '#e03050', null);
-    ctx.fillStyle = '#e03050'; ctx.fillRect(W - 17, 84, 6, 6); ctx.fillStyle = '#000'; ctx.fillRect(W - 16, 86, 1, 1); ctx.fillRect(W - 13, 86, 1, 1);
+    const iconY = 20 + B.maxhp * 2 + 8;
+    ctx.fillStyle = '#e03050'; ctx.fillRect(W - 17, iconY, 6, 6); ctx.fillStyle = '#000'; ctx.fillRect(W - 16, iconY + 2, 1, 1); ctx.fillRect(W - 13, iconY + 2, 1, 1);
   }
 }
 function drawPlay() {
@@ -390,7 +387,7 @@ function drawPause() {
   });
   if (G.pauseTab === 1) {
     text('HEARTS ' + heartCount() + '/8  HP ' + G.player.hp + '/' + G.player.maxhp, 128, 184, '#9890c0', 'center');
-    const row = rows[G.pauseSel] || {}, help = row.help && hasCollectible(row.id) ? row.help : G.pauseMessage || '';
+    const row = rows[G.pauseSel] || {}, help = G.pauseMessage || (row.help && hasCollectible(row.id) ? row.help : '');
     text(help, 128, 200, G.pauseMessage ? '#ffe070' : '#9890c0', 'center');
   } else if (G.pauseTab === 0) {
     const row = rows[G.pauseSel]; text(row ? (row.weapon ? 'ENERGY ' + G.energy[row.weapon] : 'NOVA BUSTER FREE') : '', 128, 200, '#9890c0', 'center');
@@ -416,7 +413,7 @@ function updateTitle() {
     if (o === 'CONTINUE') {
       if (loadGame()) { if (G.progress.intro) goSelect(); else goStageIntro('intro'); }
     } else {
-      G.progress = defaultProgress();
+      G.progress = defaultProgress(); G.selCur = 0; G.fortressSel = 0;
       saveGame();
       G.state = 'story'; G.st = 0;
     }
@@ -461,44 +458,84 @@ function drawStory() {
 }
 
 // ---------- STAGE SELECT ----------
-const SEL_POS = [[44, 28], [128, 28], [212, 28], [128, 110]];
+const SEL_POS = [[44, 24], [128, 24], [212, 24], [44, 80], [128, 80], [212, 80], [44, 136], [128, 136], [212, 136]];
+function selectFeedback(message) { G.selectMessage = message; G.selectMessageT = 60; SFX('ting'); }
 function updateSelect() {
   G.st++;
-  let c = G.selCur;
-  if (btnp('ui_left') && c < 3) c = (c + 2) % 3;
-  if (btnp('ui_right') && c < 3) c = (c + 1) % 3;
-  if (btnp('ui_down') && c < 3 && allBeaten()) c = 3;
-  if (btnp('ui_up') && c === 3) c = 1;
-  if (c !== G.selCur) { G.selCur = c; SFX('move'); }
-  if (G.st > 15 && (btnp('ui_ok') || btnp('shoot'))) {
-    if (!isStageUnlocked(STAGES[c].stage)) { SFX('ting'); return; }
-    goStageIntro(STAGES[c].stage);
+  if (G.selectMessageT > 0 && --G.selectMessageT === 0) G.selectMessage = '';
+  if (G.selectMenu === 'fortress') { updateFortressSelect(); return; }
+  let row = Math.floor(G.selCur / 3), col = G.selCur % 3;
+  if (btnp('ui_left')) col = (col + 2) % 3;
+  if (btnp('ui_right')) col = (col + 1) % 3;
+  if (btnp('ui_up')) row = (row + 2) % 3;
+  if (btnp('ui_down')) row = (row + 1) % 3;
+  const c = row * 3 + col;
+  if (c !== G.selCur) { G.selCur = c; G.selectMessage = ''; G.selectMessageT = 0; SFX('move'); }
+  if (!(G.st > 15 && (btnp('ui_ok') || btnp('shoot')))) return;
+  if (STAGES[c].fortress) {
+    if (!fortressCenterUnlocked()) { selectFeedback('CLEAR ALL 8 MASTERS'); return; }
+    G.selectMenu = 'fortress'; G.fortressSel = clamp(G.fortressSel || 0, 0, 2); G.selectMessage = ''; SFX('select'); return;
   }
+  const id = STAGES[c].stage;
+  if (!isStageUnlocked(id)) { selectFeedback('CLEAR INTRO FIRST'); return; }
+  if (!canLaunchStage(id)) { selectFeedback('MISSION UNAVAILABLE'); return; }
+  goStageIntro(id);
+}
+function updateFortressSelect() {
+  if (btnp('ui_back')) { G.selectMenu = 'grid'; G.selCur = 4; G.selectMessage = ''; SFX('move'); return; }
+  const old = G.fortressSel;
+  if (btnp('ui_up')) G.fortressSel = (old + 2) % 3;
+  if (btnp('ui_down')) G.fortressSel = (old + 1) % 3;
+  if (old !== G.fortressSel) { G.selectMessage = ''; G.selectMessageT = 0; SFX('move'); }
+  if (!(btnp('ui_ok') || btnp('shoot'))) return;
+  const id = FORTRESS_STAGES[G.fortressSel];
+  if (!isStageUnlocked(id)) {
+    selectFeedback(G.fortressSel === 0 ? 'CLEAR ALL 8 MASTERS' : G.fortressSel === 1 ? 'CLEAR RAMPARTS FIRST' : 'CLEAR CORE WORKS FIRST'); return;
+  }
+  if (!canLaunchStage(id)) { selectFeedback('MISSION UNAVAILABLE'); return; }
+  goStageIntro(id);
+}
+function drawFortressEmblem(x, y, unlocked) {
+  ctx.fillStyle = unlocked ? '#8d7ab0' : '#4c4863'; ctx.fillRect(x - 18, y + 19, 36, 25);
+  ctx.fillRect(x - 22, y + 7, 12, 37); ctx.fillRect(x + 10, y + 7, 12, 37);
+  ctx.fillRect(x - 5, y + 2, 10, 42); ctx.fillStyle = '#17142a'; ctx.fillRect(x - 4, y + 30, 8, 14);
+  for (const X of [-17, 15]) { ctx.fillStyle = '#d4c5e2'; ctx.fillRect(x + X, y + 13, 2, 3); }
+  if (!unlocked) text(masterClearFields().filter(f => G.progress[f]).length + '/8', x, y + 25, '#fff0c0', 'center');
 }
 function drawPortrait(i, x, y) {
-  const s = STAGES[i], beaten = G.progress[s.key], locked = !isStageUnlocked(s.stage), sel = G.selCur === i;
-  const fx = x - 26, fy = y;
-  ctx.fillStyle = sel && (G.t >> 3) & 1 ? '#ffe070' : '#000'; ctx.fillRect(fx - 3, fy - 3, 58, 58);
-  panel(fx, fy, 52, 52);
-  ctx.fillStyle = ['#401010', '#102040', '#202810', '#200830'][i]; ctx.fillRect(fx + 2, fy + 2, 48, 48);
-  ctx.save(); ctx.beginPath(); ctx.rect(fx + 2, fy + 2, 48, 48); ctx.clip();
-  const spr = bossSprite(s.boss);
-  if (locked) { drawSpr(spr, x, fy + 50, true, '#000000'); text('?', x, fy + 22, '#ffffff', 'center'); }
-  else drawSpr(spr, x, fy + (s.key === 'serpent' ? 30 : 50), true, beaten ? '#505068' : null);
-  ctx.restore();
-  if (beaten && !locked) text('CLEAR', x, fy + 22, '#ffe070', 'center');
-  const words = s.name.split(' ');
-  words.forEach((w, k) => text(w, x, fy + 58 + k * 9, sel ? '#ffffff' : '#9890c0', 'center'));
+  const entry = STAGES[i], selected = G.selCur === i, fx = x - 26, fy = y - 2;
+  // Exactly 52px; bottom row ends at186, leaving footer188 clear.
+  ctx.fillStyle = selected ? '#ffe070' : '#77708f'; ctx.fillRect(fx, fy, 52, 52);
+  ctx.fillStyle = '#131426'; ctx.fillRect(fx + 1, fy + 1, 50, 50);
+  if (entry.fortress) { drawFortressEmblem(x, y, fortressCenterUnlocked()); return; }
+  const display = BOSS_DISPLAY[entry.boss], beaten = !!G.progress[entry.key];
+  ctx.fillStyle = THEMES[display.theme].sky[1]; ctx.fillRect(x - 24, y, 48, 48);
+  ctx.save(); ctx.beginPath(); ctx.rect(x - 24, y, 48, 48); ctx.clip();
+  drawSpr(bossSprite(entry.boss), x, y + display.portraitY, true, beaten ? '#5a5a70' : null);
+  ctx.restore(); if (beaten) text('CLEAR', x, y + 20, '#ffe070', 'center');
+}
+function drawFortressSelect() {
+  text('FORTRESS MISSIONS', 128, 22, '#ffe070', 'center');
+  FORTRESS_STAGES.forEach((id, i) => {
+    const y = 64 + i * 40, unlocked = isStageUnlocked(id), cleared = id === 'final' && !fortressContentAvailable() ? G.progress.legacyFinal : G.progress[LEVEL_DATA[id].campaign.clearField];
+    const name = ['RAMPARTS', 'CORE WORKS', 'ZENITH CITADEL'][i];
+    text((G.fortressSel === i ? '> ' : '') + name, 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
+    text(cleared ? 'CLEAR' : !unlocked ? 'LOCKED' : canLaunchStage(id) ? 'READY' : 'UNAVAILABLE', 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
+  });
+  text(G.selectMessage || 'BACK: STAGE SELECT', 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
 function drawSelect() {
-  ctx.fillStyle = '#0a0818'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#141034';
-  for (let y = -16; y < H; y += 16) for (let x = -16; x < W; x += 16) if (((x + y) >> 4) & 1) ctx.fillRect(x + (G.t >> 1) % 32 - 16, y + (G.t >> 2) % 16, 16, 16);
+  starfield(.25, '#4e4665');
+  if (G.selectMenu === 'fortress') { drawFortressSelect(); return; }
   text('STAGE SELECT', 128, 10, '#ffe070', 'center');
-  for (let i = 0; i < 3; i++) drawPortrait(i, SEL_POS[i][0], SEL_POS[i][1]);
-  drawPortrait(3, SEL_POS[3][0], SEL_POS[3][1]);
-  if (!allBeaten()) text('CLEAR ALL AVAILABLE MASTERS TO UNLOCK', 128, 192, '#6a6090', 'center');
-  drawSpr(SPR.lifeIcon, 16, 213); text('X' + G.lives, 26, 210, '#ffffff');
+  for (let i = 0; i < 9; i++) drawPortrait(i, ...SEL_POS[i]);
+  const entry = STAGES[G.selCur];
+  const name = entry.fortress ? 'FORTRESS' : BOSS_DISPLAY[entry.boss].name;
+  const status = entry.fortress ? fortressCenterUnlocked() ? 'ENTER FORTRESS' : 'CLEAR ALL 8 MASTERS'
+    : LEVEL_DATA[entry.stage].name + (G.progress[entry.key] ? ' / CLEAR' : '');
+  text(name, 128, 188, '#ffffff', 'center');
+  text(G.selectMessage || status, 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
+  text('LIVES ' + G.lives + '   CLEARS ' + masterClearFields().filter(f => G.progress[f]).length + '/8', 128, 216, '#b1a4cd', 'center');
 }
 
 // ---------- STAGE INTRO (boss reveal) ----------
@@ -514,11 +551,11 @@ function drawStageIntro() {
   ctx.fillStyle = '#3a2c78';
   for (let i = 0; i < 12; i++) { const x = ((i * 53 - G.st * 6) % (W + 60) + W + 60) % (W + 60) - 30; ctx.fillRect(x, bandY + 6 + (i * 29) % 80, 24, 1); }
   ctx.fillStyle = '#5a4ca0'; ctx.fillRect(0, bandY, W, 1); ctx.fillRect(0, bandY + 91, W, 1);
-  const bk = def.boss === 'goliath' ? null : def.boss;
+  const display = BOSS_DISPLAY[def.boss], bk = display.reveal ? def.boss : null;
   if (bk) {
     const tx = 80, x = G.st < 40 ? lerp(W + 40, tx, G.st / 40) : tx;
-    drawScaled(bossSprite(bk), x, bandY + 86 - (bk === 'serpent' ? 24 : 0), 2, true);
-    const nm = BOSS_TYPES[bk] ? { mantis: 'CINDER MANTIS', tortoise: 'GLACIER TORTOISE', serpent: 'VOLT SERPENT', zenith: 'OVERLORD ZENITH' }[bk] : '';
+    drawScaled(bossSprite(bk), x, bandY + display.introY, 2, true);
+    const nm = display.name;
     const shown = nm.slice(0, Math.max(0, Math.floor((G.st - 45) / 3)));
     const parts = shown.split(' ');
     parts.forEach((p, i) => text(p, 150, bandY + 30 + i * 12, '#ffffff'));

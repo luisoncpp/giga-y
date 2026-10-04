@@ -15,7 +15,7 @@ This page records when [`game.js`](../../js/game.js) requests tracks and how tho
 | Enter title after initialization / return to title | `title` |
 | Enter stage selection | `select` |
 | Choose stage / enter story stage intro | `Music.stop()`; `start` SFX on the intro request |
-| Spawn player into loaded stage | The stage definition's `music`: intro→`intro`, fire→`fire`, ice→`ice`, elec→`elec`, final→`final` |
+| Spawn player into loaded stage | The stage definition's `music`: intro→`intro`; master and fortress song keys follow their stage IDs, including the seven expansion arrangements in `music.js` |
 | Boss door reaches boss phase | `boss`, or `finalboss` in the final stage |
 | Boss defeat starts clear/victory sequence at `G.vt === 60` | `clear` one-shot |
 | Finish intro stage | `select` through `goSelect()` |
@@ -28,7 +28,7 @@ This page records when [`game.js`](../../js/game.js) requests tracks and how tho
 
 ## Pause, configuration, mute, and gameplay effects
 
-Pause is entered from active play/boss with a pause SFX and `Charge.stop()`. Resume or weapon-select return resumes the same state flow without calling `Music.play`, so the song scheduler and position continue to advance while paused. Exiting pause to stage select changes to the selection track. Config is reachable from title and pause; entering and leaving it does not issue an audio transition. The mute binding is processed in `tick()` before screen update and changes master gain only; it does not stop timers, cancel voices, or persist across reloads.
+Pause is entered from active play/boss with a pause SFX and `Charge.stop()`. Resume or weapon-select return resumes the same state flow without calling `Music.play`, so the song scheduler and position continue to advance while paused. Exiting pause to stage select changes to the selection track. Config is reachable from title and pause; entering and leaving it does not issue an audio transition. The mute binding is processed in `tick()` before screen update and changes master gain only, including a flag honored when the graph is first created; it does not stop timers, cancel voices, or persist across reloads.
 
 `SFX` requests come from simulation/update and collision handling: player movement, charge/release, weapons, damage/death; enemy/boss hits, attacks and defeats; pickups/checkpoints; doors and UI navigation. Actor/world/weather/HUD rendering does not request audio. `updateWeaponGet()` requests the demonstration sound once at each demo trigger; `drawWeaponGet()` only renders the current preview. Music scheduler callbacks are independent of both game ticks and canvas draws, so pause and render-rate changes do not pause the score. Web Audio scheduling remains subject to browser autoplay/suspension policy and device support.
 

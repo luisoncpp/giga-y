@@ -19,3 +19,6 @@ These observations describe implementation constraints, not a speculative backlo
 Feature pages place specific constraints beside the owning behavior: [feature inventory](../live/features.md).
 
 
+
+- Portrait top and frame origin differ by two pixels. Fit the entire selection frame before reserving footer lines; otherwise a bottom-row highlight can overlap labels even when its portrait fits.
+- Mute can be toggled before the first audio graph exists. Graph creation must honor that stored in-memory flag as well as later toggles.

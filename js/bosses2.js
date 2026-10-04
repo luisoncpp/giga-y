@@ -376,5 +376,3 @@ function drawLaser(s) {
   ctx.fillStyle = f ? '#ff3080' : '#ff60a0'; ctx.fillRect(x, y + shrink, s.w, s.h - shrink * 2);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y + 3 + shrink, s.w, Math.max(0, 4 - shrink * 2));
 }
-
-const BOSS_TYPES = { goliath: Goliath, mantis: Mantis, tortoise: Tortoise, serpent: Serpent, zenith: Zenith };

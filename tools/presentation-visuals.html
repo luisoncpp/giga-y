@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>Nova Vanguard presentation inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{padding:7px;margin:3px}iframe{display:block;width:512px;height:448px;border:1px solid #777}canvas{display:block;width:768px;image-rendering:pixelated}pre{white-space:pre-wrap}</style>
+<h1>Nova Vanguard presentation inspection</h1>
+<p>Real Canvas and Web Audio with isolated memory saves. Offline rendering checks signal data; it does not establish perceived music quality.</p>
+<button id="grid" disabled>Grid: all eight cleared</button><button id="locked" disabled>Grid: fortress locked</button><button id="fortress" disabled>Fortress: compatibility</button><button id="weapons" disabled>Pause: nine weapons</button><button id="equipment" disabled>Pause: 44 HP equipment</button><button id="boss" disabled>HUD: 32 HP boss</button>
+<button class="input" data-action="ui_left" disabled>Left</button><button class="input" data-action="ui_right" disabled>Right</button><button class="input" data-action="ui_up" disabled>Up</button><button class="input" data-action="ui_down" disabled>Down</button><button class="input" data-action="ui_ok" disabled>Confirm</button><button class="input" data-action="ui_back" disabled>Back</button>
+<button id="themes" disabled>Build theme atlas</button><button id="offline" disabled>Render eight two-loop signals</button>
+<label>Song <select id="song"></select></label><button id="listen" disabled>Play song</button><button id="stop" disabled>Stop music</button><button id="mute" disabled>Mute / unmute</button>
+<pre id="result">Loading...</pre><iframe id="game" title="Isolated presentation canvas"></iframe>
+<canvas id="atlas" width="384" height="672"></canvas><canvas id="waveforms" width="384" height="384"></canvas>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),run=code=>frame.contentWindow.eval(code);
+const render=()=>run('STATES[G.state][1]();present();'),g=document.querySelector('#atlas').getContext('2d'),wave=document.querySelector('#waveforms').getContext('2d');
+function full(){run('G.progress=defaultProgress();G.progress.intro=true;for(const id of masterClearFields())G.progress[id]=true;G.progress.collectibles=COLLECTIBLE_IDS.slice();G.progress.tanks={health1:14,health2:0,ammo:28};G.energy=Array(9).fill(28);');}
+function pause(tab){full();run(`startStage('fire');G.phase='play';G.player.state='normal';G.player.hp=34;G.state='pause';G.pauseTab=${tab};G.pauseSel=0;G.pauseSelByTab=[0,0,0];`);render();}
+document.querySelector('#grid').onclick=()=>{full();run('goSelect();');render();};
+document.querySelector('#locked').onclick=()=>{run('G.progress=defaultProgress();G.progress.intro=true;goSelect();G.selCur=4;G.st=20;');render();};
+document.querySelector('#fortress').onclick=()=>{full();run("goSelect();G.selectMenu='fortress';G.fortressSel=2;");render();};
+document.querySelector('#weapons').onclick=()=>pause(0);document.querySelector('#equipment').onclick=()=>pause(1);
+document.querySelector('#boss').onclick=()=>{full();run("startStage('fire');G.phase='boss';G.player.state='normal';G.boss=new Mantis(180);G.boss.state='fight';G.boss.y=176-G.boss.h;G.boss.hp=32;G.boss.maxhp=32;G.ents=[];");render();};
+document.querySelectorAll('.input').forEach(b=>b.onclick=()=>{run(`inCur={${JSON.stringify(b.dataset.action)}:true};inPrev={};STATES[G.state][0]();inCur={};inPrev={};if(G.state==='config')updateConfig();`);render();result.textContent=run('JSON.stringify({state:G.state,menu:G.selectMenu,cursor:G.selCur,tab:G.pauseTab,message:G.pauseMessage||G.selectMessage,errors:validationErrors},null,2)');});
+document.querySelector('#themes').onclick=async()=>{g.imageSmoothingEnabled=false;g.font='8px monospace';const themes=['wind','earth','water','nature','gravity','fortress'];for(let i=0;i<themes.length;i++){
+  const key=themes[i],th=run(`buildTheme('${key}')`),y=i*112;g.drawImage(th.skyC,0,y,256,112);g.drawImage(th.farC,0,0,256,224,0,y,256,112);g.drawImage(th.midC,0,0,256,224,0,y,256,112);
+  g.fillStyle='#111b2b';g.fillRect(256,y,128,112);g.fillStyle='#eee';g.fillText(key,262,y+12);
+  const sample=run(`paint(112,64,p=>{const t=THEMES.${key}.terrain;for(let y=0;y<64;y++)for(let x=0;x<112;x++){let col=x<32?t.wall(x,y):x<64?t.alt(x,y,x%16,y%16):x<96?(t.ice?t.ice(x,y,x%16,y%16):t.wall(x,y)):t.top(x,y,y%16)||t.wall(x,y);p.px(x,y,col);}},null)`);
+  g.drawImage(sample,264,y+25);g.fillText('wall alt ice top',260,y+103);await new Promise(resolve=>setTimeout(resolve,0));
+}result.textContent='Theme atlas ready: distinct sky/far/mid and terrain; fortress includes real ice art.';};
+document.querySelector('#listen').onclick=()=>run(`AudioSys.init();Music.play('${document.querySelector('#song').value}');`);
+document.querySelector('#stop').onclick=()=>run('Music.stop();');document.querySelector('#mute').onclick=()=>run('AudioSys.toggleMute();');
+document.querySelector('#offline').onclick=async()=>{
+  run('Music.stop();');
+  const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);wave.fillStyle='#182131';wave.fillRect(0,0,384,384);wave.font='9px monospace';const reports=[];
+  try{for(const [row,key] of ['wind','earth','water','nature','gravity','fortress1','fortress2','final'].entries()){
+    result.textContent='Rendering two loops: '+key;
+    const data=await run(`(async()=>{const savedAudio={...AudioSys},savedMusic={...Music},native=window.AudioContext;
+      const song=compileSong(SONGS.${key}),loopTime=song.len*song.step,sampleRate=22050,ac=new OfflineAudioContext(2,Math.ceil((loopTime*2+.75)*sampleRate),sampleRate);
+      try{Music.pending=null;AudioSys.ac=null;AudioSys.muted=false;AudioSys.waves={};window.AudioContext=function(){return ac;};AudioSys.init();
+        Music.bus=ac.createGain();Music.bus.connect(AudioSys.musicBus);Music.bassLp=ac.createBiquadFilter();Music.bassLp.type='lowpass';Music.bassLp.frequency.value=900;Music.bassLp.connect(Music.bus);
+        for(let loop=0;loop<2;loop++)for(let i=0;i<song.len;i++){const t=.05+(loop*song.len+i)*song.step,st=song.step;
+          for(const [part,type,vol,dest,factor] of [['lead','p0.25',.15,Music.bus,.95],['bass','p0.5',.2,Music.bassLp,.9],['arp','p0.125',.035,Music.bus,.8]]){const n=song[part][i];if(n)Music.note(type,n.m,t,n.d*st*factor,vol,dest,part==='lead');}
+          if(song.drums[i])Music.drum(song.drums[i],t);
+        }
+        const buffer=await ac.startRendering(),samples=buffer.getChannelData(0);let peak=0,sum=0;for(let channel=0;channel<buffer.numberOfChannels;channel++)for(const value of buffer.getChannelData(channel)){if(!Number.isFinite(value))throw Error('nonfinite signal');}for(const value of samples){peak=Math.max(peak,Math.abs(value));sum+=value*value;}
+        if(!peak)throw Error('silent signal');const join=Math.floor((.05+loopTime)*sampleRate),joinDelta=Math.abs(samples[join]-samples[join-1]);
+        const bins=Array.from({length:384},(_,b)=>{let p=0;for(let i=Math.floor(b*samples.length/384);i<Math.floor((b+1)*samples.length/384);i++)p=Math.max(p,Math.abs(samples[i]));return p;});
+        return {peak,rms:Math.sqrt(sum/samples.length),joinDelta,duration:buffer.duration,bins};
+      }finally{window.AudioContext=native;Object.assign(AudioSys,savedAudio);Object.assign(Music,savedMusic);}
+    })()`);
+    const y=row*48;wave.fillStyle='#eee';wave.fillText(key+' peak '+data.peak.toFixed(3)+' join '+data.joinDelta.toFixed(4),4,y+10);wave.fillStyle='#7ce7d8';for(let x=0;x<384;x++){const h=Math.max(1,data.bins[x]*28);wave.fillRect(x,y+33-h/2,1,h);}
+    reports.push(key+': '+data.duration.toFixed(2)+'s finite/nonzero two-loop render; RMS '+data.rms.toFixed(3)+', join delta '+data.joinDelta.toFixed(4));await new Promise(resolve=>setTimeout(resolve,0));
+  }result.textContent='PASS real offline signals\n'+reports.join('\n')+'\nListening remains unverified.';
+  }catch(e){result.textContent='FAIL '+e.stack;}finally{buttons.forEach(b=>b.disabled=false);}
+};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&presentation=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
+frame.onload=()=>{try{for(const key of run('Object.keys(SONGS)')){const o=document.createElement('option');o.value=key;o.textContent=key;document.querySelector('#song').append(o);}document.querySelector('#song').value='wind';document.querySelectorAll('button').forEach(b=>b.disabled=false);full();run('goSelect();');render();result.textContent='Ready: isolated real game.';}catch(e){result.textContent='FAIL '+e.stack;}};})();
+</script>

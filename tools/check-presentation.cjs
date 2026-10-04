@@ -1,0 +1,42 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { createGame } = require('./game-harness.cjs');
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},press=key=>{inCur={[key]:true};inPrev={};updateSelect();inCur={};};
+  const fortressChunks=LEVEL_DATA.fortress1.chunks;delete LEVEL_DATA.fortress1.chunks;
+  try{
+  G.progress.intro=true;goSelect();G.st=20;press('ui_left');a(G.selCur===2,'grid horizontal wrap');press('ui_up');a(G.selCur===8,'grid vertical wrap');
+  G.selCur=4;press('ui_ok');a(G.selectMenu==='grid'&&G.selectMessage==='CLEAR ALL 8 MASTERS'&&G.selectMessageT===60,'locked center');
+  for(const id of availableMasterStages())G.progress[LEVEL_DATA[id].campaign.clearField]=true;
+  press('ui_ok');a(G.selectMenu==='fortress','compat fortress access');G.fortressSel=0;press('ui_up');a(G.fortressSel===2,'fortress wraps');press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='final','compat finale remains playable');
+  goSelect();G.selectMenu='fortress';press('ui_back');a(G.selCur===4&&G.selectMenu==='grid','submenu back');
+  }finally{if(fortressChunks)LEVEL_DATA.fortress1.chunks=fortressChunks;}
+})()`);
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},windChunks=LEVEL_DATA.wind.chunks,fortressChunks=LEVEL_DATA.fortress1.chunks,raptor=BOSS_TYPES.raptor;
+  delete LEVEL_DATA.wind.chunks;
+  try{
+  a(!canLaunchStage('wind'),'unavailable content guard');registerBoss('raptor',{ctor:Goliath});a(BOSS_TYPES.raptor===Goliath&&!canLaunchStage('wind'),'constructor alone cannot launch');
+  LEVEL_DATA.wind.chunks=LEVEL_DATA.intro.chunks;a(canLaunchStage('wind'),'registered mapped boss launch');delete LEVEL_DATA.wind.chunks;
+  for(const field of masterClearFields())G.progress[field]=false;G.progress.fortress2=false;
+  LEVEL_DATA.fortress1.chunks=LEVEL_DATA.intro.chunks;a(!fortressCenterUnlocked(),'full fortress requires all8');delete LEVEL_DATA.fortress1.chunks;
+  }finally{if(windChunks)LEVEL_DATA.wind.chunks=windChunks;if(fortressChunks)LEVEL_DATA.fortress1.chunks=fortressChunks;if(raptor)BOSS_TYPES.raptor=raptor;else delete BOSS_TYPES.raptor;}
+})()`);
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
+  startStage('fire');G.player.state='normal';G.phase='play';G.progress.collectibles=COLLECTIBLE_IDS.slice();G.player.maxhp=getMaxHP();G.player.hp=30;
+  for(const w of WPN)if(w.boss)G.progress[w.boss]=true;G.state='pause';G.pauseTab=0;G.pauseSel=8;a(pauseRows().length===9,'nine weapons');
+  G.healQueue=3;const age=G.level.playAge;for(let i=0;i<5;i++)tick();a(G.level.playAge===age&&G.healQueue===3,'pause freezes world/heal');
+  G.pauseTab=1;a(pauseRows().length===7&&G.player.maxhp===44,'equipment and maxHP');G.pauseTab=2;G.pauseSel=0;inCur={ui_ok:true};inPrev={};updatePause();a(G.state==='config','pause config entry');
+  inCur={};inPrev={};updateConfig();inCur={ui_back:true};updateConfig();a(G.state==='pause'&&G.pauseTab===2&&G.level.playAge===age,'config return freezes');
+})()`);
+console.log('PASS presentation: wrapped menus, locks, compatibility finale, registry/launch guards, nine weapons, equipment, pause/config freeze');
+const game=createGame();
+for (const key of game.run('Object.keys(SONGS)')) {
+  assert.equal(game.run(`SONGS.${key}.bass.length`), 16);
+  assert.equal(game.run(`SONGS.${key}.drums.length===0||SONGS.${key}.drums.length===16`), true);
+  assert.equal(game.run(`SONGS.${key}.lead.split('|').every(bar=>bar.trim().split(/\\s+/).reduce((n,t)=>n+(t.includes(':')?+t.split(':')[1]:2),0)===16)`), true, key);
+  assert.equal(game.run(`(()=>{const s=compileSong(SONGS.${key});return ['lead','bass','arp'].every(k=>s[k].filter(Boolean).every(n=>Number.isFinite(n.m)&&n.d>0));})()`), true, key);
+}
+console.log('PASS presentation: all20 song notation, full bars and finite compiled notes');
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};for(const key of Object.keys(EXPANSION_THEMES)){a(!THEMES[key].built,'lazy theme');const t=buildTheme(key);a(t===buildTheme(key)&&t.skyC.width===256&&t.farC.width===512&&t.midC.width===512,'theme cache/layers');}a(THEMES.fortress.terrain.ice(1,1,1,1)!==THEMES.fortress.terrain.wall(1,1),'fortress ice art');
+  window.AudioContext=function(){const param=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});const node=()=>{const n={gain:param(),frequency:param(),threshold:param(),ratio:param(),delayTime:param(),Q:param(),connect(){return n},disconnect(){},setPeriodicWave(){},start(){},stop(){}};return n;};return {state:'running',currentTime:0,sampleRate:10,destination:node(),createGain:node,createDynamicsCompressor:node,createDelay:node,createBiquadFilter:node,createPeriodicWave:()=>({}),createBuffer:(c,n)=>({getChannelData:()=>new Float32Array(n)})};};Music.pending=null;AudioSys.ac=null;AudioSys.muted=true;AudioSys.init();a(AudioSys.master.gain.value===0,'pre-init mute');AudioSys.toggleMute();a(AudioSys.master.gain.value===.55,'unmute initialized graph');
+})()`);
+console.log('PASS presentation: lazy themes, fortress ice, pre-init mute and unmute');

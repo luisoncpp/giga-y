@@ -1,18 +1,18 @@
 # Audio
 
-[`js/audio.js`](../../js/audio.js) owns all generated Web Audio: the shared graph, one-shot synth effects, the player's sustained charge voice, and the music compiler/sequencer. `game.js`, `player.js`, `enemies.js`, `bosses.js`, and `bosses2.js` call its global `AudioSys`, `Music`, `Charge`, and `SFX` interfaces; these globals depend on `audio.js` loading before actor/game scripts in [`index.html`](../../index.html).
+[`js/audio.js`](../../js/audio.js) owns all generated Web Audio: the shared graph, one-shot synth effects, the player's sustained charge voice, and the music compiler/sequencer. [`js/music.js`](../../js/music.js) extends the shared song definitions with traversal arrangements before game boot. `game.js`, `player.js`, `enemies.js`, `bosses.js`, and `bosses2.js` call its global `AudioSys`, `Music`, `Charge`, and `SFX` interfaces; these globals depend on `audio.js` loading before actor/game scripts in [`index.html`](../../index.html).
 
 ## Initialization and output graph
 
 `AudioSys.init()` creates an `AudioContext` only after title input (`anyKeyHit` from keyboard, mouse, or gamepad) and after the title has been visible for more than ten simulation ticks. `updateTitle()` sets `G.audioReady = true` after the call even if neither `AudioContext` nor `webkitAudioContext` exists. In that unsupported case `AudioSys.ac` remains null: `SFX` and `Charge.start` are silent, while `Music.play` retains only the most recent requested track in `Music.pending`; there is no later retry path because the title gate is marked ready. A newly created context is not explicitly resumed by this branch. If init is called again with an existing suspended context, it requests resume without awaiting the promise and returns without rebuilding nodes; ordinary title startup does not make that second call. These paths rely on browser policy/device behavior and are not established by static source review.
 
-The graph is `musicBus` and `sfxBus` into `master` (initial gain .55), then a dynamics compressor (threshold -14 dB, ratio 4) to the destination. Music has gain .42 and SFX gain .5. The music bus also feeds a delay set to .19 s; its low-pass filtered return (2600 Hz) feeds back at .33 and a wet gain of .28 into master. SFX bypasses the echo. `toggleMute()` flips an in-memory flag and sets master gain to 0 or .55; mute has no storage key and is lost on reload. The flag is not consulted by synth helpers: voices continue to be scheduled through the muted master.
+The graph is `musicBus` and `sfxBus` into `master` (initial gain .55, or zero when muted before initialization), then a dynamics compressor (threshold -14 dB, ratio 4) to the destination. Music has gain .42 and SFX gain .5. The music bus also feeds a delay set to .19 s; its low-pass filtered return (2600 Hz) feeds back at .33 and a wet gain of .28 into master. SFX bypasses the echo. `toggleMute()` flips an in-memory flag and sets master gain to 0 or .55; mute has no storage key and is lost on reload. The flag is not consulted by synth helpers: voices continue to be scheduled through the muted master.
 
 Initialization also builds pulse `PeriodicWave`s at duty ratios .125, .25, and .5 and a one-second mono buffer of random noise at the context sample rate. Tone/noise helpers create oscillator or looping buffer-source voices with filter, exponential pitch/filter sweeps and gain decay, routing to the requested bus or SFX bus. `SFX(name)` silently ignores unknown names and all names while `ac` is unavailable.
 
 ## Effects and charge voice
 
-`SFX_DEFS` exposes these names (the definitions are in [`audio.js`](../../js/audio.js)): `shoot`, `shot1`, `shot2` (Buster charge tiers); `jump`, `land`, `dash`, `walljump`, `hurt`, `die`; `explode`, `bigexplode`, `pickup`, `hp`, `oneup`, `door`; `select`, `move`, `pause`, `ting`, `enemyhit`, `bosshit`, `eshot`, `missile`; elemental/action sounds `fire`, `ice`, `spark`, `thunder`, `laser`, `stomp`, `slash`, `warpin`, `warpout`, `bosshp`, `weapon`, and `start`. Definitions layer short pulse/saw/square/triangle/sine tones, filtered noise, or timed note bursts. The weapon registry carries `gale`, `quake`, `tidal`, `hive`, and `gravity` sound keys; their synth definitions are pending the sequential weapon-visual/audio pass. Until then, `SFX()` silently ignores those keys. Exact parameterization remains source-owned.
+`SFX_DEFS` exposes these names (the definitions are in [`audio.js`](../../js/audio.js)): `shoot`, `shot1`, `shot2` (Buster charge tiers); `jump`, `land`, `dash`, `walljump`, `hurt`, `die`; `explode`, `bigexplode`, `pickup`, `hp`, `oneup`, `door`; `select`, `move`, `pause`, `ting`, `enemyhit`, `bosshit`, `eshot`, `missile`; elemental/action sounds `fire`, `ice`, `spark`, `thunder`, `laser`, `stomp`, `slash`, `warpin`, `warpout`, `bosshp`, `weapon`, and `start`. Definitions layer short pulse/saw/square/triangle/sine tones, filtered noise, or timed note bursts. Additional implemented cues are `gale`, `quake`, `tidal`, `hive`, `gravity`, `upgrade`, `tank`, `gate`, and `valve`. Exact parameterization remains source-owned.
 
 `Charge.start()` is idempotent while its nodes exist. It starts a pulse oscillator whose pitch rises 180→900 Hz over 1.1 s, with gain ramping to .06 over .3 s; after 1 s, an 18 Hz LFO's gain rises to 120 and modulates pitch. It is started by `Player` when charge reaches 16 ticks. `Player.stopCharge()` resets charge state and stops it; stopping ramps gain down over .03 s and stops oscillator/LFO after .05 s. Gameplay also stops it on pause, stage spawn, stage finish, and stage-select exit. There is no `charge` SFX definition (two boss call sites contain a redundant conditional that resolves to `spark`/`warpout`).
 
@@ -34,6 +34,13 @@ Permanent Heart/armor collection emits one rising `upgrade` cue after its atomic
 | `fire` | 160 | Dm A# C A Dm A# C A / 8 | no | yes |
 | `ice` | 140 | F#m D A E F#m D A E / 8 | yes | yes |
 | `elec` | 156 | Cm G# A# G Cm G# A# G / 8 | yes | yes |
+| `wind` | 152 | G Em C D G Em C D / 8 | yes | yes |
+| `earth` | 144 | Dm A A# C Dm A A# A / 8 | no | yes |
+| `water` | 142 | Am F C G Am F Dm E / 8 | yes | yes |
+| `nature` | 150 | Em C G D Em C Am B / 8 | no | yes |
+| `gravity` | 146 | F#m D A C# F#m D Bm C# / 8 | yes | yes |
+| `fortress1` | 150 | Bm G A F# Bm G Em F# / 8 | yes | yes |
+| `fortress2` | 156 | Bm Em G F# Bm Em A F# / 8 | no | yes |
 | `final` | 148 | Bm G A F# Bm G A F# / 8 | yes | yes |
 | `boss` | 172 | Am F G E / 4 | yes | yes |
 | `finalboss` | 178 | Em C Am B / 4 | yes | yes |
@@ -41,6 +48,8 @@ Permanent Heart/armor collection emits one rising `upgrade` cue after its atomic
 | `weapon` | 140 | A D E A / 4 | yes | yes |
 | `clear` | 150 | C G C / 3 | no | no |
 | `gameover` | 100 | Am F E / 3 | no | no |
+
+`music.js` supplies eight-bar wind/earth/water/nature/gravity and fortress1/2 tracks, a command-gallery lead for final, and contrasting second phrases for intro/fire/ice/elec. All current lead bars fill 16 steps, bass patterns have 16 characters, and nonempty drum patterns have 16 characters; gameover remains intentionally drumless. Compiler spellings use A# for Bb and F for E#. [The presentation inspector](../../tools/presentation-visuals.html) can render two loops of each new/final arrangement through the actual synth graph, reporting finite/nonzero stereo samples, waveforms and boundary sample delta. It yields between tracks and uses isolated memory saves. These signal checks do not establish perceived loop quality; listening remains a separate check.
 
 `compileSong()` produces step arrays; `Music.play()` caches the result on the song definition (`_c`). It derives chord intervals (major by default, minor, fifth, or diminished), then generates lead, bass, optional arpeggio, and drum step arrays. Lead uses a .25 pulse with vibrato on notes longer than .25 s; bass uses a .5 pulse through a 900 Hz low-pass filter; arpeggio uses a quieter .125 pulse. Drum synthesis layers sine kick sweeps and filtered noise for hats, snares, and crashes. The sequencer schedules 120 ms ahead from a 25 ms interval and starts its first tick immediately, with initial onset at current time + .06 s.
 

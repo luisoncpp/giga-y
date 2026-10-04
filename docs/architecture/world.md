@@ -1,6 +1,6 @@
 # World and stages
 
-`js/levels.js` owns stage definitions, theme construction, tile loading, static terrain prerendering, collision queries, and the boss shutter. `js/world.js` installs map-owned gates, gimmicks, and deterministic platforms. `js/game.js` owns stage lifecycle, camera progression, checkpoint activation, and boss-door sequencing. `js/player.js` consumes the shared tile and platform collision helpers. Maps are authored directly in JavaScript; there is no separate stage specification.
+`js/levels.js` owns stage definitions, theme construction, tile loading, static terrain prerendering, collision queries, and the boss shutter. `js/world.js` installs map-owned gates, gimmicks, and deterministic platforms. `js/game.js` owns stage lifecycle, camera progression, checkpoint activation, and boss-door sequencing. `js/player.js` consumes the shared tile and platform collision helpers. Runtime maps are authored directly in `levels.js`; no external runtime map format is loaded. Campaign plan documents specify future stage content.
 
 ## Campaign stage data
 
@@ -16,7 +16,7 @@ Each `LEVEL_DATA` entry ends its chunks array with the shared `BOSS_ROOM` chunk 
 
 ## Map alphabet and loading
 
-`loadLevel(id)` turns the padded text rows into a row-major `Uint8Array` (`L.t`, width `L.w`, height `L.h`), plus spawn records, checkpoints, start position, door metadata, and a prerender canvas. Before prerendering, `world.js` validates optional gate/control/gimmick/permanent metadata and installs closed gate cells as `T_GATE`; gates participate in collision and autotiling but are skipped by the static terrain paint pass.
+`loadLevel(id)` turns the padded text rows into a row-major `Uint8Array` (`L.t`, width `L.w`, height `L.h`), plus spawn records, checkpoints, start position, door metadata, and a prerender canvas. Before prerendering, `world.js` validates optional gate/control/gimmick/permanent metadata and installs closed gate cells as `T_GATE`; gates participate in collision and are painted separately. Static terrain painting and its neighboring-solid predicate exclude gate cells, so opening a gate preserves exposed terrain edges.
 
 | Character | Runtime meaning |
 | --- | --- |

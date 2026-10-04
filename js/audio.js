@@ -7,7 +7,7 @@ const AudioSys = {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const ac = this.ac = new AC();
-    this.master = ac.createGain(); this.master.gain.value = 0.55;
+    this.master = ac.createGain(); this.master.gain.value = this.muted ? 0 : 0.55;
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4;
     this.master.connect(comp).connect(ac.destination);
