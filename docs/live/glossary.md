@@ -1,0 +1,31 @@
+# Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Nova Vanguard | Product; `megamano-gpt` is the repository directory. |
+| Nova / Player | Player android; `Player` in `js/player.js`. |
+| `G` | Shared mutable state declared in `js/core.js`. |
+| State | Screen mode in `G.state`, dispatched through `STATES`. |
+| Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
+| Tick | Fixed simulation step at 60 Hz; timers/velocities generally use ticks/pixels per tick. |
+| Logical screen | 256 × 224 pixel buffer, integer-scaled to the display. |
+| Tile / `TS` | 16-pixel cell; maps have 14 rows. |
+| World coordinates | Level positions; drawing subtracts `G.camx`/`G.camy`. |
+| Chunk | 14-row text-map segment concatenated horizontally by `loadLevel`. |
+| Stage ID | `intro`, `fire`, `ice`, `elec`, `final` in `LEVEL_DATA`. |
+| Theme | `city`, `fire`, `ice`, `elec`, `fortress` styling. |
+| Boss key | `goliath`, `mantis`, `tortoise`, `serpent`, `zenith` in `BOSS_TYPES`. |
+| Progress | Persisted clear flags; elemental boss flags unlock weapons. |
+| Weapon / `WPN` | Nova Buster (0), Blaze Arc (1), Cryo Shield (2), Spark Seeker (3). |
+| Energy | Session ammo pools, separate from health/progress. |
+| Entity | Actor in `G.ents`: enemies, platforms, items, bosses, serpent segments. |
+| Player/enemy shot | Projectile in `G.pshots`/`G.eshots`. |
+| Checkpoint | Session respawn position acquired in traversal/boss-door entry. |
+| Spawn marker | Text-map character resolved to an entity or metadata. |
+| `dead` | Actor cleanup flag; distinct from player `state === 'dead'`. |
+| Sprite | Canvas, mirrored copy, anchor, cached flash silhouettes. |
+| Binding token | Keyboard event code or pad button/axis/hat identifier. |
+| `btn` / `btnp` / `btnr` | Held / newly pressed / newly released action. |
+| `ui_*` | Menu actions from bindings and available fixed fallbacks. |
+| SFX / Charge / Music | One-shot synth effects, sustained charge voice, sequenced music. |
+

@@ -62,8 +62,9 @@ function drawBar(x, y, val, max, c1, c2, icon) {
     ctx.fillStyle = i < val ? c1 : '#141420'; ctx.fillRect(x + 1, yy, 6, 1);
     ctx.fillStyle = i < val ? c2 : '#141420'; ctx.fillRect(x + 2, yy + 1, 4, 1);
   }
-  ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y + h + 1, 12, 12);
-  ctx.fillStyle = '#4a4a6a'; ctx.fillRect(x - 1, y + h + 2, 10, 10);
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 3, y + h + 1, 14, 13);
+  ctx.fillStyle = '#4a4a6a'; ctx.fillRect(x - 2, y + h + 2, 12, 11);
+  ctx.fillStyle = '#6a6a8a'; ctx.fillRect(x - 2, y + h + 2, 12, 1);
   if (icon) drawSpr(icon, x + 4, y + h + 7);
 }
 
@@ -142,7 +143,7 @@ function updatePlay() {
   G.pt++;
   if (G.flash > 0) G.flash--;
   if (G.shake > 0) G.shake--;
-  if (btnp('start') && (G.phase === 'play' || G.phase === 'boss') && P.state !== 'dead') { G.state = 'pause'; G.pauseSel = 0; SFX('pause'); Charge.stop(); return; }
+  if (btnp('pause') && (G.phase === 'play' || G.phase === 'boss') && P.state !== 'dead') { G.state = 'pause'; G.pauseSel = 0; SFX('pause'); Charge.stop(); return; }
   if (G.phase === 'ready') {
     if (G.pt > 80) { G.phase = 'play'; }
     return;
@@ -243,7 +244,7 @@ function drawWorld() {
 function drawHUD() {
   const P = G.player;
   drawBar(8, 20, P.hp, P.maxhp, '#fff4b0', '#e8a020', SPR.lifeIcon);
-  text('' + Math.max(0, G.lives), 16, 90, '#ffffff');
+  text('' + Math.max(0, G.lives), 12, 94, '#ffffff');
   if (P.weapon > 0) drawBar(21, 20, G.energy[P.weapon], 28, HERO_PALS[P.weapon][1], HERO_PALS[P.weapon][0], SPR.wicon[P.weapon]);
   const B = G.boss;
   if (B && (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')) {
@@ -265,15 +266,19 @@ function drawPlay() {
 function pauseItems() {
   const it = [];
   for (let i = 0; i < 4; i++) if (hasWeapon(i)) it.push({ w: i });
+  it.push({ cfg: true });
   if (G.progress.intro && G.stageId !== 'intro') it.push({ exit: true });
   return it;
 }
 function updatePause() {
   const it = pauseItems();
-  if (btnp('down')) { G.pauseSel = (G.pauseSel + 1) % it.length; SFX('move'); }
-  if (btnp('up')) { G.pauseSel = (G.pauseSel - 1 + it.length) % it.length; SFX('move'); }
-  if (btnp('start') || btnp('jump') || btnp('shoot')) {
+  G.pauseSel = Math.min(G.pauseSel, it.length - 1);
+  if (btnp('ui_down')) { G.pauseSel = (G.pauseSel + 1) % it.length; SFX('move'); }
+  if (btnp('ui_up')) { G.pauseSel = (G.pauseSel - 1 + it.length) % it.length; SFX('move'); }
+  if (btnp('ui_back')) { G.state = 'play'; SFX('pause'); return; }
+  if (btnp('ui_ok') || btnp('shoot')) {
     const s = it[G.pauseSel];
+    if (s.cfg) { goConfig('pause'); return; }
     if (s.exit) { Charge.stop(); goSelect(); return; }
     G.player.setWeapon(s.w); G.state = 'play'; SFX('select');
   }
@@ -286,7 +291,7 @@ function drawPause() {
   it.forEach((s, i) => {
     const y = 54 + i * 20, sel = i === G.pauseSel;
     if (sel && (G.t >> 3) & 1) text('>', 52, y, '#ffffff');
-    if (s.exit) { text('EXIT STAGE', 76, y, sel ? '#ffffff' : '#9890c0'); return; }
+    if (s.cfg || s.exit) { text(s.cfg ? 'CONFIG' : 'EXIT STAGE', 76, y, sel ? '#ffffff' : '#9890c0'); return; }
     drawSpr(SPR.wicon[s.w], 66, y + 3);
     text(WPN[s.w].name, 76, y, sel ? '#ffffff' : '#9890c0');
     if (s.w > 0) for (let k = 0; k < 28; k++) { ctx.fillStyle = k < G.energy[s.w] ? HERO_PALS[s.w][1] : '#2a2a40'; ctx.fillRect(76 + k * 4, y + 9, 3, 3); }
@@ -301,14 +306,27 @@ function updateTitle() {
     if (anyKeyHit && G.st > 10) { AudioSys.init(); G.audioReady = true; Music.play('title'); SFX('start'); G.st = 0; }
     return;
   }
-  const opts = hasSave() ? 2 : 1;
-  if (btnp('up') || btnp('down')) { G.titleSel = (G.titleSel + 1) % opts; SFX('move'); }
-  if (G.st > 20 && (btnp('start') || btnp('jump'))) {
+  const opts = titleOpts();
+  G.titleSel = Math.min(G.titleSel, opts.length - 1);
+  if (btnp('ui_down')) { G.titleSel = (G.titleSel + 1) % opts.length; SFX('move'); }
+  if (btnp('ui_up')) { G.titleSel = (G.titleSel - 1 + opts.length) % opts.length; SFX('move'); }
+  if (G.st > 20 && btnp('ui_ok')) {
+    const o = opts[G.titleSel];
+    if (o === 'CONFIG') { goConfig('title'); return; }
     SFX('select');
     G.lives = 2;
-    if (G.titleSel === 1) { loadGame(); if (G.progress.intro) goSelect(); else goStageIntro('intro'); }
+    if (o === 'CONTINUE') { loadGame(); if (G.progress.intro) goSelect(); else goStageIntro('intro'); }
     else { G.progress = { intro: false, mantis: false, tortoise: false, serpent: false }; G.state = 'story'; G.st = 0; }
   }
+}
+const titleOpts = () => hasSave() ? ['NEW GAME', 'CONTINUE', 'CONFIG'] : ['NEW GAME', 'CONFIG'];
+// two-line controls summary built from the current bindings of the device in use
+function controlsHelp() {
+  const pad = usingPad(), L = a => bindLabel(a, pad);
+  const kb = Input.binds[pad ? 'pad' : 'keys'];
+  const arrows = pad ? kb.left[0] === 'b14' && kb.right[0] === 'b15' : kb.left[0] === 'ArrowLeft' && kb.right[0] === 'ArrowRight';
+  const move = arrows ? (pad ? 'D-PAD' : 'ARROWS') : L('left') + '/' + L('right');
+  return [move + ' MOVE  ' + L('jump') + ' JUMP  ' + L('shoot') + ' SHOOT', L('dash') + ' DASH  ' + L('prev') + '/' + L('next') + ' WEAPON  ' + L('start') + ' PAUSE'];
 }
 function drawTitle() {
   starfield(0.5);
@@ -318,18 +336,19 @@ function drawTitle() {
   const bob = Math.round(Math.sin(G.t * 0.05) * 2);
   ctx.drawImage(LOGO1, 128 - (LOGO1.width >> 1), 26 + bob);
   ctx.drawImage(LOGO2, 128 - (LOGO2.width >> 1), 70 + bob);
-  drawScaled(SPR.hero[0][(G.t % 200) < 8 ? 'blink' : 'idle'], 128, 170, 2);
+  drawScaled(SPR.hero[0][(G.t % 200) < 8 ? 'blink' : 'idle'], 128, 167, 2);
   if (!G.audioReady) { if ((G.st >> 4) & 1) text('PRESS ANY KEY', 128, 180, '#ffffff', 'center'); }
   else {
-    const opts = hasSave() ? ['NEW GAME', 'CONTINUE'] : ['PRESS START'];
-    opts.forEach((o, i) => text((i === G.titleSel && opts.length > 1 ? '> ' : '') + o, 128, 176 + i * 11, i === G.titleSel ? '#ffffff' : '#8078a8', 'center'));
+    const opts = titleOpts();
+    opts.forEach((o, i) => text((i === G.titleSel ? '> ' : '') + o, 128, 174 + i * 10, i === G.titleSel ? '#ffffff' : '#8078a8', 'center'));
   }
-  text('ARROWS MOVE  Z JUMP  X SHOOT  C DASH', 128, 204, '#6a6090', 'center', null);
-  text('Q/E WEAPON  ENTER PAUSE  M MUTE  F FULL', 128, 213, '#6a6090', 'center', null);
+  const [l1, l2] = controlsHelp();
+  text(l1, 128, 206, '#6a6090', 'center', null);
+  text(l2, 128, 215, '#6a6090', 'center', null);
 }
 function updateStory() {
   G.st++;
-  if (btnp('start') || btnp('jump') || G.st > 60 * 12) goStageIntro('intro');
+  if (btnp('ui_ok') || G.st > 60 * 12) goStageIntro('intro');
 }
 function drawStory() {
   starfield(0.3);
@@ -343,12 +362,12 @@ const SEL_POS = [[44, 28], [128, 28], [212, 28], [128, 110]];
 function updateSelect() {
   G.st++;
   let c = G.selCur;
-  if (btnp('left') && c < 3) c = (c + 2) % 3;
-  if (btnp('right') && c < 3) c = (c + 1) % 3;
-  if (btnp('down') && c < 3 && allBeaten()) c = 3;
-  if (btnp('up') && c === 3) c = 1;
+  if (btnp('ui_left') && c < 3) c = (c + 2) % 3;
+  if (btnp('ui_right') && c < 3) c = (c + 1) % 3;
+  if (btnp('ui_down') && c < 3 && allBeaten()) c = 3;
+  if (btnp('ui_up') && c === 3) c = 1;
   if (c !== G.selCur) { G.selCur = c; SFX('move'); }
-  if (G.st > 15 && (btnp('start') || btnp('jump') || btnp('shoot'))) {
+  if (G.st > 15 && (btnp('ui_ok') || btnp('shoot'))) {
     if (c === 3 && !allBeaten()) { SFX('ting'); return; }
     goStageIntro(STAGES[c].stage);
   }
@@ -376,13 +395,13 @@ function drawSelect() {
   for (let i = 0; i < 3; i++) drawPortrait(i, SEL_POS[i][0], SEL_POS[i][1]);
   drawPortrait(3, SEL_POS[3][0], SEL_POS[3][1]);
   if (!allBeaten()) text('DEFEAT ALL 3 TO UNLOCK', 128, 192, '#6a6090', 'center');
-  drawSpr(SPR.lifeIcon, 16, 218); text('X' + G.lives, 26, 210, '#ffffff');
+  drawSpr(SPR.lifeIcon, 16, 213); text('X' + G.lives, 26, 210, '#ffffff');
 }
 
 // ---------- STAGE INTRO (boss reveal) ----------
 function updateStageIntro() {
   G.st++;
-  if (G.st > 190 || (G.st > 30 && btnp('start'))) startStage(G.nextStage);
+  if (G.st > 190 || (G.st > 30 && btnp('ui_ok'))) startStage(G.nextStage);
 }
 function drawStageIntro() {
   const id = G.nextStage, def = LEVEL_DATA[id];
@@ -408,7 +427,7 @@ function drawStageIntro() {
 }
 
 // ---------- WEAPON GET ----------
-function updateWeaponGet() { G.st++; if (G.st > 90 && (btnp('start') || btnp('jump'))) goSelect(); }
+function updateWeaponGet() { G.st++; if (G.st > 90 && btnp('ui_ok')) goSelect(); }
 function drawWeaponGet() {
   starfield(1.5, '#5a50a0');
   const w = G.wg, S = SPR.hero[(G.st >> 3) % 6 < 3 && G.st < 90 ? 0 : w];
@@ -426,7 +445,7 @@ function drawWeaponGet() {
     drawScaled(SPR.wicon[w], 176, 122, 2);
   }
   if (G.st > 90) {
-    text('Q/E OR L/R TO SWITCH', 128, 178, '#9890c0', 'center');
+    text(bindLabel('prev') + '/' + bindLabel('next') + ' TO SWITCH', 128, 178, '#9890c0', 'center');
     if ((G.st >> 4) & 1) text('PRESS START', 128, 196, '#ffffff', 'center');
   }
 }
@@ -435,8 +454,8 @@ function drawWeaponGet() {
 function updateGameOver() {
   G.st++;
   if (G.st < 40) return;
-  if (btnp('up') || btnp('down')) { G.goSel ^= 1; SFX('move'); }
-  if (btnp('start') || btnp('jump')) {
+  if (btnp('ui_up') || btnp('ui_down')) { G.goSel ^= 1; SFX('move'); }
+  if (btnp('ui_ok')) {
     SFX('select'); G.lives = 2;
     if (G.goSel === 0) goStageIntro(G.stageId);
     else if (G.progress.intro) goSelect(); else goTitle();
@@ -450,7 +469,7 @@ function drawGameOver() {
 }
 
 // ---------- ENDING ----------
-function updateEnding() { G.st++; if (G.st > 300 && btnp('start')) goTitle(); }
+function updateEnding() { G.st++; if (G.st > 300 && btnp('ui_ok')) goTitle(); }
 function drawEnding() {
   const th = buildTheme('city');
   ctx.drawImage(th.skyC, 0, 0);
@@ -469,11 +488,101 @@ function drawEnding() {
   if (y0 + ENDING.length * 12 + 40 < 50) text('THE END', 128, 44, '#ffe070', 'center');
 }
 
+// ---------- CONFIG (keyboard / gamepad remapping) ----------
+function goConfig(ret) {
+  G.cfg = { ret, tab: usingPad() ? 1 : 0, row: 1, col: 0, wait: true, L: null, msg: '', msgT: 0 };
+  G.state = 'config'; SFX('select');
+}
+const cfgDev = () => G.cfg.tab ? 'pad' : 'keys';
+function cfgRows() {
+  const acts = ACTIONS.filter(a => !(G.cfg.tab && a.keysOnly));
+  return [{ tabs: true }, ...acts.map(a => ({ a })), { reset: true }, { back: true }];
+}
+function updateConfig() {
+  const c = G.cfg;
+  if (c.msgT > 0) c.msgT--;
+  if (c.L) {
+    if (Input.listen) return; // still waiting for a key / button
+    const d = c.L.done, from = c.L.from && ACTIONS.find(a => a.id === c.L.from); c.L = null; c.wait = true;
+    c.msg = d === 'bound' ? (from ? 'BOUND - REMOVED FROM ' + from.name : 'BOUND') : d === 'clear' ? 'CLEARED' : 'CANCELLED'; c.msgT = from ? 110 : 50;
+    SFX(d === 'cancel' ? 'ting' : 'select');
+    return;
+  }
+  // ignore input until everything is released (avoids re-triggering with the key that was just bound)
+  if (c.wait) { if (!anyHeld()) c.wait = false; return; }
+  const rows = cfgRows();
+  c.row = Math.min(c.row, rows.length - 1);
+  const r = rows[c.row];
+  const switchTab = () => { c.tab ^= 1; c.row = Math.min(c.row, cfgRows().length - 1); SFX('move'); };
+  if (btnp('ui_down')) { c.row = (c.row + 1) % rows.length; SFX('move'); return; }
+  if (btnp('ui_up')) { c.row = (c.row - 1 + rows.length) % rows.length; SFX('move'); return; }
+  if (btnp('prev') || btnp('next')) { switchTab(); return; }
+  if (r.tabs && (btnp('ui_left') || btnp('ui_right') || btnp('ui_ok'))) { switchTab(); return; }
+  if (r.a) {
+    if (btnp('ui_left')) { c.col = (c.col + SLOTS - 1) % SLOTS; SFX('move'); }
+    if (btnp('ui_right')) { c.col = (c.col + 1) % SLOTS; SFX('move'); }
+    if (btnp('ui_ok')) { c.L = Input.listen = { dev: cfgDev(), action: r.a.id, slot: c.col, t: 0, base: {} }; SFX('pause'); return; }
+    if (btnp('ui_clear')) { Input.set(cfgDev(), r.a.id, c.col, null); c.msg = 'CLEARED'; c.msgT = 50; SFX('ting'); c.wait = true; return; }
+  }
+  if (r.reset && btnp('ui_ok')) { Input.reset(cfgDev()); c.msg = (c.tab ? 'GAMEPAD' : 'KEYBOARD') + ' DEFAULTS RESTORED'; c.msgT = 90; SFX('select'); c.wait = true; return; }
+  if ((r.back && btnp('ui_ok')) || btnp('ui_back')) { G.state = c.ret; if (c.ret === 'title') G.st = 21; SFX('pause'); }
+}
+function drawConfig() {
+  const c = G.cfg, rows = cfgRows(), dev = cfgDev(), blink = (G.t >> 3) & 1;
+  starfield(0.3);
+  panel(4, 4, 248, 216);
+  text('CONFIG', 128, 9, '#ffe070', 'center');
+  ['KEYBOARD', 'GAMEPAD'].forEach((t, i) => {
+    const x = i ? 176 : 80, on = c.tab === i;
+    if (on) {
+      ctx.fillStyle = '#3a2c78'; ctx.fillRect(x - 32, 19, 64, 11);
+      ctx.fillStyle = c.row === 0 && blink ? '#ffe070' : '#8a7cd0'; ctx.fillRect(x - 32, 29, 64, 1);
+    }
+    text(t, x, 21, on ? '#ffffff' : '#6a6090', 'center');
+  });
+  if (c.row === 0 && blink) { text('<', 38, 21, '#ffe070'); text('>', 213, 21, '#ffe070'); }
+  if (c.tab) {
+    const p = Input.pad, id = p ? p.id.replace(/\(.*?\)/g, '').replace(/[^\w .+-]/g, '').trim() : '';
+    text(p ? id.slice(0, 38) : 'NO GAMEPAD - PRESS ANY BUTTON', 128, 33, p ? '#8078a8' : '#ff8080', 'center', null);
+  }
+  const y0 = 44, rh = 11;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i], y = y0 + (i - 1) * rh, sel = c.row === i;
+    if (sel) { ctx.fillStyle = '#2a2058'; ctx.fillRect(8, y - 2, 240, 11); }
+    if (!r.a) { text(r.reset ? 'RESET DEFAULTS' : 'BACK', 16, y, sel ? '#ffffff' : '#b0a8d8'); continue; }
+    if (!c.L && btn(r.a.id)) { ctx.fillStyle = '#50ff98'; ctx.fillRect(10, y + 2, 3, 3); }
+    text(r.a.name, 16, y, sel ? '#ffffff' : '#b0a8d8');
+    for (let s = 0; s < SLOTS; s++) {
+      const x = 72 + s * 60, t = Input.binds[dev][r.a.id][s], cur = sel && c.col === s, lis = cur && c.L;
+      if (cur) {
+        ctx.fillStyle = lis ? (blink ? '#ffe070' : '#a08020') : '#8a7cd0';
+        ctx.fillRect(x - 3, y - 2, 58, 1); ctx.fillRect(x - 3, y + 8, 58, 1); ctx.fillRect(x - 3, y - 2, 1, 11); ctx.fillRect(x + 54, y - 2, 1, 11);
+      }
+      if (lis) { if (blink) text('...', x, y, '#ffe070'); continue; }
+      text(dev === 'pad' ? padName(t) : keyName(t), x, y, !t ? '#4a4070' : cur ? '#ffe070' : '#d8d0ff');
+    }
+  }
+  const fy = 199;
+  if (c.L) {
+    text((c.tab ? 'PRESS A BUTTON FOR ' : 'PRESS A KEY FOR ') + rows[c.row].a.name, 128, fy, '#ffe070', 'center');
+    text('ESC CANCEL   DEL CLEAR' + (c.tab ? '   ' + Math.ceil((361 - c.L.t) / 60) : ''), 128, fy + 10, '#9890c0', 'center');
+  } else if (c.msgT > 0) text(c.msg, 128, fy + 5, '#50ff98', 'center');
+  else if (c.tab) {
+    const n = a => padName(Input.first('pad', a));
+    text(n('jump') + ' BIND   ' + n('shoot') + ' CLEAR   ' + n('dash') + ' BACK', 128, fy, '#9890c0', 'center');
+    text(n('prev') + '/' + n('next') + ' SWITCH TAB', 128, fy + 10, '#6a6090', 'center');
+  } else {
+    text('ENTER BIND   DEL CLEAR   ESC BACK', 128, fy, '#9890c0', 'center');
+    text('ARROWS SELECT   ' + keyName(Input.first('keys', 'prev')) + '/' + keyName(Input.first('keys', 'next')) + ' SWITCH TAB', 128, fy + 10, '#6a6090', 'center');
+  }
+}
+
 // ---------- main loop ----------
 const STATES = {
   title: [updateTitle, drawTitle], story: [updateStory, drawStory], select: [updateSelect, drawSelect],
   stageintro: [updateStageIntro, drawStageIntro], play: [updatePlay, drawPlay], pause: [updatePause, drawPause],
   weaponget: [updateWeaponGet, drawWeaponGet], gameover: [updateGameOver, drawGameOver], ending: [updateEnding, drawEnding],
+  config: [updateConfig, drawConfig],
 };
 function tick() {
   inputUpdate();
@@ -481,12 +590,6 @@ function tick() {
   G.t++;
   STATES[G.state][0]();
 }
-window.addEventListener('keydown', e => {
-  if (e.code === 'KeyF') {
-    if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
-    else document.exitFullscreen && document.exitFullscreen();
-  }
-});
 let acc = 0, last = performance.now();
 function frame(now) {
   acc += Math.min(100, now - last); last = now;

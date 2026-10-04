@@ -27,11 +27,15 @@ class EShot {
   }
   update() {
     this.t++;
+    const prevX = this.x, prevY = this.y;
     if (this.upd) this.upd(this);
     else {
       this.vy += this.grav;
       this.x += this.vx; this.y += this.vy;
       if (this.solid && solidAt(cx(this), cy(this))) { this.dead = true; spawnFx('hit', cx(this), cy(this)); }
+    }
+    if (!this.dead && shotTouchesDoor(prevX, prevY, this.x, this.y, this.w, this.h)) {
+      this.dead = true; spawnFx('hit', cx(this), cy(this));
     }
     if (--this.life <= 0) this.dead = true;
     if (this.x < G.camx - 64 || this.x > G.camx + W + 64 || this.y > G.camy + H + 48 || this.y < G.camy - 120) this.dead = true;
@@ -52,6 +56,21 @@ class EShot {
       case 'ice': drawW(SPR.iceOrb, x, y); break;
     }
   }
+}
+function shotTouchesDoor(x0, y0, x1, y1, w, h) {
+  const d = G.level.door;
+  if (!d) return false;
+  const left = d.col * 16 - w / 2, right = (d.col + 1) * 16 + w / 2;
+  const top = d.top * 16 - h / 2, bottom = (d.bot + 1) * 16 + h / 2;
+  const cx0 = x0 + w / 2, cy0 = y0 + h / 2, dx = x1 - x0, dy = y1 - y0;
+  const interval = (start, delta, min, max) => {
+    if (delta === 0) return start < min || start > max ? null : [0, 1];
+    const a = (min - start) / delta, b = (max - start) / delta;
+    return [Math.min(a, b), Math.max(a, b)];
+  };
+  const ix = interval(cx0, dx, left, right), iy = interval(cy0, dy, top, bottom);
+  if (!ix || !iy) return false;
+  return Math.max(0, ix[0], iy[0]) <= Math.min(1, ix[1], iy[1]);
 }
 function aimAt(fromX, fromY, spd) {
   const P = G.player, dx = cx(P) - fromX, dy = cy(P) - fromY, d = Math.hypot(dx, dy) || 1;
@@ -156,7 +175,7 @@ class Turret extends Enemy {
       SFX('eshot');
     }
   }
-  draw() { drawW(this.S.turret[this.frame], cx(this), this.y + this.h + 2, this.face < 0, this.fl()); }
+  draw() { drawW(this.S.turret[this.frame], cx(this), this.y + this.h + 1, this.face < 0, this.fl()); }
 }
 
 class Hopper extends Enemy {
@@ -203,8 +222,6 @@ class Platform {
   constructor(x, y, vertical) {
     this.platform = true; this.w = 32; this.h = 8; this.x = x - 16; this.y = y - 16;
     this.x0 = this.x; this.y0 = this.y; this.vertical = vertical; this.t = 0; this.dx = 0; this.dy = 0; this.dead = false;
-    this.pal = pal3((ENEMY_PALS[G.level.theme] || ENEMY_PALS.city).m);
-    this.acc = (ENEMY_PALS[G.level.theme] || ENEMY_PALS.city).a;
   }
   update() {
     this.t++;
@@ -213,17 +230,7 @@ class Platform {
     const ny = this.vertical ? this.y0 - ph * 96 : this.y0;
     this.dx = nx - this.x; this.dy = ny - this.y; this.x = nx; this.y = ny;
   }
-  draw() {
-    const x = Math.round(this.x - G.camx), y = Math.round(this.y - G.camy);
-    ctx.fillStyle = '#0c0a14'; ctx.fillRect(x - 1, y - 1, 34, 10);
-    ctx.fillStyle = GREY[0]; ctx.fillRect(x, y, 32, 8);
-    ctx.fillStyle = GREY[1]; ctx.fillRect(x, y, 32, 1);
-    ctx.fillStyle = GREY[2]; ctx.fillRect(x, y + 7, 32, 1);
-    ctx.fillStyle = this.pal[0]; ctx.fillRect(x + 2, y + 2, 28, 3);
-    ctx.fillStyle = (G.t >> 3) & 1 ? this.acc : '#303040';
-    ctx.fillRect(x + 4, y + 3, 2, 1); ctx.fillRect(x + 26, y + 3, 2, 1);
-    ctx.fillStyle = '#ffb030'; ctx.fillRect(x + 12 + ((G.t >> 1) & 1), y + 8, 8, 2);
-  }
+  draw() { drawW(enemySprites(G.level.theme).platform[(G.t >> 3) & 1], this.x + 16, this.y); }
 }
 
 // ---------- Items ----------
@@ -242,7 +249,7 @@ class Item {
   }
   draw() {
     if (this.drop && this.t > 330 && (G.t & 2)) return;
-    const s = { hpS: SPR.hpS, hpB: SPR.hpB, wpS: SPR.wpS, wpB: SPR.wpB, L: SPR.lifeIcon }[this.kind];
+    const s = { hpS: SPR.hpS, hpB: SPR.hpB, wpS: SPR.wpS, wpB: SPR.wpB, L: SPR.oneUp }[this.kind];
     drawW(s, cx(this), this.y + this.h + 1);
   }
   collect(P) {

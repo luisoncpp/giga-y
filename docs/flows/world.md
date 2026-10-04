@@ -1,0 +1,29 @@
+# Stage loading, traversal, checkpoints, and boss doors
+
+`js/game.js` drives this flow using level and collision primitives from [`levels.js`](../../js/levels.js). Campaign selection and game-over routing are described in [campaign flow](campaign.md); spawn dispatch is in [entity flow](enemies.md), and the fight is in [boss flow](bosses.md).
+
+## Entering and traversing a stage
+
+1. `startStage(id)` calls `loadLevel`, clears the session checkpoint, refills all four weapon-energy pools to 28, and calls `spawnPlayer(true)`.
+2. `spawnPlayer` restores the door to closed collision, clears actors, player/enemy shots, effects, and boss state, resets spawn visibility, then places Nova at the saved checkpoint or map start. It sets horizontal camera position around that spawn, fixes `G.camy` at 0, sets phase `ready`, and starts stage music.
+3. `ready` lasts until `G.pt > 80`; then the gameplay phase becomes `play`. Spawn markers are activated while inside the camera view (with an 8 px margin); far entities despawn outside a wider margin and can reappear when their spawn point returns to view.
+4. In `play`, the camera follows player center, clamped before the boss shutter. Checkpoint records activate in map order when player center reaches their x coordinate; activation updates the session respawn position.
+
+The map format, character alphabet, collision semantics, platform support, and camera limits are described in [world architecture](../architecture/world.md).
+
+## Boss-door transition
+
+1. A closed door begins entry only during `play`, when Nova is normal, grounded, horizontally touching the door column, and vertically overlapping its run. Player shots are cleared, charge is stopped, horizontal speed is zeroed, Nova becomes frozen, phase changes to `door`, and the door checkpoint is set just before the shutter.
+2. `doorUpdate` reduces shutter height by 1.5 px per tick. At zero it marks the door open and clears the corresponding `T_DOOR` entries in the collision array. Nova then enters `auto` and walks right without player control. Nova ignores contact, projectile, and tile-hazard damage throughout the whole `door` phase. Enemy projectiles are removed on contact with the shutter bounds in every shutter state, including open.
+3. Camera pans toward the boss-room doorway. After Nova’s x passes the door by 22 px, Nova freezes, the shutter closes, and its collision tiles are restored. Once closed and the camera reaches the room position, non-boss entities are removed; the boss and any segments are constructed at the `B` marker x (or the fallback position), and phase becomes `bossintro`.
+4. Boss intro refills boss HP by one every other tick until full, then starts the boss and returns Nova to normal control. Boss defeat advances to victory and eventually the campaign clear flow.
+
+## Death and retry
+
+At death timer 170, the stage loop removes one life. With lives remaining, `spawnPlayer(false)` performs the transient reset described above and warps Nova in at the current session checkpoint. A death after passing the boss door therefore returns Nova to the pre-door checkpoint and closes the shutter again. At `G.lives < 0`, the game-over menu appears instead; continuing resets lives to 2 and routes back through stage intro, which creates a fresh level and clears checkpoint progress. See [campaign flow](campaign.md) for menu choices and [player flow](player-combat.md) for death state details.
+
+## Flow boundaries
+
+- Checkpoint activation is based only on crossing the marker’s x coordinate; it is not a proximity radius or explicit interaction.
+- A retry reuses the loaded map, so per-map checkpoint activation and persistent spawn/item flags are not generally reconstructed. A new stage entry reloads map data.
+- The shutter’s visual height and collision array are coordinated by the stage flow, while static terrain and its rendering are owned by `levels.js`.

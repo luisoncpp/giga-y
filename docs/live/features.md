@@ -1,0 +1,22 @@
+# Current functionality
+
+Eight implemented feature areas, each with architecture and flow documentation. Sources overlap where features interact.
+
+| Feature | Functionality | Sources | Documentation |
+| --- | --- | --- | --- |
+| Campaign and menus | Title/story, five stages, selection/unlocks, HUD, pause, weapon rewards, death/retry, ending, local progress | js/game.js; save helpers in js/core.js | [Architecture](../architecture/campaign.md), [flows](../flows/campaign.md) |
+| Controls and configuration | Keyboard/gamepad actions, three slots, remap/clear/reset, menu fallbacks, device labels, mute/fullscreen actions | js/core.js; CONFIG in js/game.js | [Architecture](../architecture/controls.md), [flows](../flows/controls.md) |
+| Player movement and combat | Run/dash/jump/wall movement, charge buster, three earned weapons, ammo, damage/invulnerability/death | js/player.js; combat orchestration in js/game.js | [Architecture](../architecture/player-combat.md), [flows](../flows/player-combat.md) |
+| World and stages | Maps/loading, five themes, tile collision, hazards/ice, checkpoints, camera/boss doors | js/levels.js; phases in js/game.js | [Architecture](../architecture/world.md), [flows](../flows/world.md) |
+| Enemies and entities | Six regular enemy types, enemy shots, platforms, pickups/drops, effects, camera-based spawning | js/enemies.js | [Architecture](../architecture/enemies.md), [flows](../flows/enemies.md) |
+| Boss encounters | Goliath, Mantis, Tortoise, Serpent, two-phase Zenith, weaknesses/attack patterns | js/bosses.js; js/bosses2.js | [Architecture](../architecture/bosses.md), [flows](../flows/bosses.md) |
+| Graphics and display | Integer scaling, pixel-map parts, generated sprites, terrain/backgrounds/weather, font/HUD/effects | js/core.js; js/art.js; js/sprites.js; visuals in levels/bosses/game | [Architecture](../architecture/graphics.md), [flows](../flows/graphics.md) |
+| Audio | Synth effects, charge voice, chiptune tracks, transitions/echo, mute | js/audio.js; gameplay callers | [Architecture](../architecture/audio.md), [flows](../flows/audio.md) |
+
+## Scope and limits
+
+- Single-player local browser runtime; no server, multiplayer, accounts, or network content loading.
+- Saves store progression/bindings, not exact session snapshots.
+- Canvas menus use keyboard/gamepad. Mouse input only contributes to the title interaction flag; no touch control UI exists.
+- No build, configured automated tests, or CI is present. See [WORKFLOW.md](../WORKFLOW.md) for verification.
+

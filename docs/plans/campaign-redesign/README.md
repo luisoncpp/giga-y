@@ -1,0 +1,128 @@
+# Nova Vanguard campaign redesign
+
+**Status: proposed implementation specification.** This package plans a twelve-stage campaign; gameplay is not implemented by these documents. Current behavior remains documented in [architecture](../../architecture/README.md) and [flows](../../flows/README.md).
+
+## Reading order
+
+Read the gameplay contracts before an individual stage. Each stage owns its route, placement, secrets, encounter, and acceptance scenarios; shared rules belong to the six gameplay specifications.
+
+| Specification | Responsibility |
+| --- | --- |
+| [Campaign and saving](gameplay/campaign-and-saving.md) | Progression, replay, recovery, migration |
+| [Player upgrades and tanks](gameplay/player-upgrades-and-tanks.md) | Fifteen collectibles, abilities, resource allocation |
+| [Weapons and weaknesses](gameplay/weapons-and-weaknesses.md) | Nine weapons, projectiles, two weakness loops |
+| [World mechanics](gameplay/world-mechanics.md) | Coordinates, gates, platforms, deterministic hazards |
+| [Interface and presentation](gameplay/interface-and-presentation.md) | Menus, HUD, generated graphics and audio |
+| [Implementation and validation](gameplay/implementation-and-validation.md) | Ownership, dependencies, traceability, acceptance |
+
+## Stage specifications
+
+| # | Stage ID | Stage / encounter |
+| --- | --- | --- |
+| 01 | `intro` | [Highway Ruins / Goliath](stages/01-highway-ruins.md) |
+| 02 | `fire` | [Magma Foundry / Cinder Mantis](stages/02-magma-foundry.md) |
+| 03 | `ice` | [Glacier Base / Glacier Tortoise](stages/03-glacier-base.md) |
+| 04 | `elec` | [Storm Reactor / Volt Serpent](stages/04-storm-reactor.md) |
+| 05 | `wind` | [Sky Turbine / Gale Raptor](stages/05-sky-turbine.md) |
+| 06 | `earth` | [Seismic Quarry / Seismic Rhino](stages/06-seismic-quarry.md) |
+| 07 | `water` | [Tidal Aqueduct / Tidal Manta](stages/07-tidal-aqueduct.md) |
+| 08 | `nature` | [Overgrown Bioforge / Verdant Hornet](stages/08-overgrown-bioforge.md) |
+| 09 | `gravity` | [Orbital Array / Graviton Beetle](stages/09-orbital-array.md) |
+| 10 | `fortress1` | [Citadel Ramparts / Aegis Warden](stages/10-citadel-ramparts.md) |
+| 11 | `fortress2` | [Core Works / Null Architect](stages/11-core-works.md) |
+| 12 | `final` | [Zenith Citadel / Overlord Zenith](stages/12-zenith-citadel.md) |
+
+## Campaign route
+
+```text
+Highway Ruins
+      |
+      v
+Eight masters, any order; replay and optional secret revisits
+      |
+      | all eight cleared
+      v
+Citadel Ramparts -> Core Works -> Zenith Citadel -> Ending
+```
+
+## Approved campaign decisions
+
+- Twelve playable stages: keep the intro, expand three masters to eight, replace the single finale with three fortress missions. Five new masters and two fortress bosses retain the original five encounter identities.
+- Intro/master maps320x14 tiles, twenty screens each; fortress384x14, twenty-four screens each. Required start-to-door traversal exceeds twice current extent; secrets and arenas do not supply that length credit.
+- Eight optional+2HP hearts give28->44HP. Exactly four armor parts, two refillable health tanks and one refillable ammo tank are hidden across master stages.
+- Mix base-access discovery and weapon/Boots revisits. Every main route uses base movement and Buster; the fortress expects roughly36HP plus some optional equipment, with no equipment unlock requirement.
+- Each master has two equal weaknesses arranged in two different eight-master loops. Together the loops preserve all three original matchups and share no neighboring pair.
+- Tanks start empty, store overflow pickups, transfer partially through pause, and retain contents across stages/death/saves. No automatic checkpoint/stage refill.
+- Ordinary death keeps the checkpoint; Game Over Continue restarts the entire stage. Existing saves keep earned original progress; the five new masters start uncleared. Old Zenith completion does not unlock the expanded fortress.
+- Two fortress bosses precede the retained two-phase Zenith. No master rematch gauntlet, swimming, vertical scrolling, inverted controls, external art or new dependencies.
+
+## Placement registry
+
+Coordinates below are global tile columns and **supporting floor rows**. A pickup bottom anchor is `(col*16+8,floorRow*16)`; a text marker would be one row above support. Stage pages own entrance/gate/return geometry.
+
+| Permanent ID | Stage | Column / support | Access |
+| --- | --- | --- | --- |
+| `heart-fire` | fire |166/6 | Cryo coolant gate |
+| `heart-ice` | ice |185/6 | Blaze frozen valve |
+| `heart-elec` | elec |171/6 | Boots upper gap; safe floor13 below |
+| `heart-wind` | wind |152/8 | Cryo fan grille |
+| `heart-earth` | earth |168/8 | Tidal sediment |
+| `heart-water` | water |184/8 | Quake drain |
+| `heart-nature` | nature |152/8 | Blaze thorn seal |
+| `heart-gravity` | gravity |136/8 | Spark socket |
+| `armor-boots` | wind |88/7 | Base movement/Buster vent |
+| `armor-arms` | fire |236/8 | Gravity latch |
+| `armor-body` | earth |232/7 | Blaze slag |
+| `armor-helmet` | nature |232/7 | Gale leaf screen |
+| `tank-health-1` | ice |150/11 | Base supply tunnel |
+| `tank-health-2` | water |72/9 | Base maintenance inlet |
+| `tank-ammo` | gravity |248/9 | Hive mesh |
+
+## Terminology and authority
+
+| Term | Design meaning |
+| --- | --- |
+| Screen | One16-column authored chunk; one-based numbers in manifests |
+| Global/local column | Zero-based map coordinate /0..15 within screen; global=`16*(screen-1)+local` |
+| F11 / floor11 | Solid support top at tile row11, y176; not a spawn-marker row |
+| Marker anchor | Column center and bottom edge of marker row; distinguish from a tile rectangle's top-left |
+| Tick | One60Hz simulation update; warning/active/recovery clocks never advance during draw |
+| Permanent | One of15saved pickup IDs; ownership suppresses all future actors |
+| Cast | One paid weapon action, including its transformed/returning states; supplies active-cap identity |
+| Gate | Weapon-specific dynamic solid passage barrier; distinct from the single boss shutter |
+| Delay | Extra initial safe ticks after60-tick load/retry grace; not an immediately active modulo offset |
+| Clear | Saved completion flag; master clears derive weapon ownership, equipment does not unlock stages |
+
+Shared gameplay pages own reusable formulas, IDs, timing and recovery. Stage pages own placement and boss-specific attacks. If a stage needs a shared-rule change, revise both its contract and all consumers instead of making an undocumented exception. Current runtime facts are supported by [live feature inventory](../../live/features.md) and owning sources; a proposed implementation choice must never be described as already playable.
+
+## Dependency order and ownership
+
+```text
+campaign/save + inventory
+        |             \
+        v              v
+weapon registry -> gates/world clock -> stage maps and bosses
+        \                 |                 /
+         +-------- UI/generated art/audio --+
+                          |
+                   integrated validation
+```
+
+For future implementation, central progress helpers precede player reconstruction; projectile identity precedes dual weakness/gate interactions; world primitives precede stage content; boss classes precede registry assembly/boot. Keep map source in levels.js and classic script dependency order. Detailed interfaces, ownership and the requirement matrix are in [implementation and validation](gameplay/implementation-and-validation.md).
+
+This package was written with distinct stage scopes:01–04 existing stages/intro,05–09 new masters,10–12 fortress. The coordinator owns these shared contracts/index and reviews cross-stage references. Runtime files and current architecture/flows remain outside the documentation delivery.
+
+## Review and validation limits
+
+The completed documentation review produced these results:
+
+| Check | Result |
+| --- | --- |
+| Package completeness | 19 Markdown documents: index, twelve stages and six gameplay specifications |
+| Individual manifests | Nine 20-screen routes and three 24-screen routes; 252 entries in sequence |
+| Permanent allocation | Fifteen unique IDs, each assigned to exactly one stage: eight hearts, four armor parts, two health tanks, one ammo tank |
+| Weakness graph | Two eight-edge cycles, sixteen distinct directed edges, no shared neighboring pair; original three matchups retained |
+| Local navigation | 224 local file links and six heading-fragment links resolve |
+| Preservation | SHA-256 comparisons of thirty runtime/current architecture/flow/feature files show no changes during this documentation task |
+
+Cross-document review reconciled support/marker coordinates, gate enclosures and reverse access, lower-tunnel clearance, shared clocks, boss tells, projectile paths, recovery and migration. Stage-specific acceptance sections describe **future implementation tests**, not browser checks performed while writing Markdown. Static route/trajectory reasoning cannot prove controller feel, collision playability, rendered readability, audio or persistence on a browser/device. No gameplay release or save migration is executed by this package.

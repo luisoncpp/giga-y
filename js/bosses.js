@@ -76,25 +76,38 @@ class Boss {
 // ===== GOLIATH MK-II : heavy walker mech =====
 function goliathSprites() {
   if (SPR.boss.goliath) return SPR.boss.goliath;
-  const Y = pal3('#d8a020'), Gd = [GREY[2], GREY[0], '#2a2c38'], D = '#2a2a38';
-  const art = (o) => mkSpr(paint(54, 50, p => {
-    const c = o.crouch ? 4 : 0, lf = o.walk || 0;
-    p.bev(13, 30 + c - (lf > 0 ? 2 : 0), 8, 12 - c, Gd); p.bev(9 - (lf > 0 ? 2 : 0), 41 - (lf > 0 ? 2 : 0), 14, 7, Gd);
-    p.bev(26, 30 + c - (lf < 0 ? 2 : 0), 9, 12 - c, GREY); p.bev(24 + (lf < 0 ? 2 : 0), 41 - (lf < 0 ? 2 : 0), 16, 7, GREY);
-    p.r(12, 28 + c, 26, 4, D);
-    p.bev(5, 2 + c, 16, 10, GREY);
-    for (let i = 0; i < 3; i++) { p.r(8 + i * 4, 4 + c, 3, 3, '#ff4040'); p.px(8 + i * 4, 4 + c, '#ffb0b0'); }
-    p.bev(7, 10 + c, 32, 20, Y);
-    for (let i = 0; i < 32; i += 4) p.r(7 + i, 25 + c, 2, 3, '#1a1a1a');
-    p.hl(7, 24 + c, 32, Y[2]);
-    p.r(10, 14 + c, 10, 1, Y[2]); p.r(10, 17 + c, 10, 1, Y[2]); p.r(10, 20 + c, 10, 1, Y[2]);
-    p.bev(25, 12 + c, 12, 9, pal3('#3a90c8')); p.r(27, 13 + c, 4, 2, '#c0f0ff'); p.r(31, 16 + c, 4, 2, '#ff3030');
-    p.bev(31, 15 + c, 9, 9, Y);
-    p.bev(36, 19 + c, 14, 8, GREY); p.r(48, 20 + c, 2, 6, D); p.hl(38, 22 + c, 10, GREY[2]);
-    if (o.shoot) p.r(50, 19 + c, 3, 8, '#ffe060');
-  }), 26, 49);
-  return SPR.boss.goliath = { idle: art({}), walk0: art({ walk: 1 }), walk1: art({ walk: -1 }), shoot: art({ shoot: 1 }), crouch: art({ crouch: 1 }) };
+  const Y = rampOf('#d8a020', 0.34, 1.65), GR = rampOf('#8c9bb4', 0.34, 1.6), GD = rampOf('#46526d', 0.4, 1.5);
+  const art = (o) => mkSpr(selout(paint(54, 50, p => {
+    const c = o.crouch ? 4 : 0, lb = o.walk > 0 ? 3 : 0, lf = o.walk < 0 ? 3 : 0;
+    const plate = (pts, R) => armorPlate(p, pts.map(([x, y]) => [x, y + c]), R);
+    // Offset far leg and backpack establish a right-facing silhouette.
+    blob(p, SH.cap(20, 29 + c, 17 - lb, 38 - lb, 3), GD, { flat: true, dith: 0 });
+    armorPlate(p, [[13-lb,36-lb],[21-lb,36-lb],[24-lb,46-lb],[9-lb,46-lb],[9-lb,43-lb]], GD);
+    plate([[5,3],[18,3],[23,7],[21,14],[4,14],[3,8]], GD);
+    plate([[7,4],[18,4],[21,7],[19,10],[6,10]], GR);
+    for (const y of [6, 10]) { p.r(7,y+c,9,2,OL); p.hl(8,y+c,7,'#ff6648'); }
+    // Sloped hull, side vents and a projecting cockpit brow.
+    plate([[10,12],[23,9],[34,13],[39,20],[34,31],[12,31],[7,23]], Y);
+    plate([[11,13],[24,11],[30,14],[25,18],[10,21]], rampOf('#f3c746',0.45,1.5));
+    plate([[11,24],[31,24],[35,28],[30,32],[13,30]], GD);
+    for (const x of [12,16,20]) { p.vl(x,25+c,3,OL); p.px(x+1,25+c,GR[3]); }
+    plate([[28,13],[38,14],[43,18],[39,22],[29,21],[26,17]], GD);
+    plate([[31,15],[39,16],[41,18],[34,18]], rampOf('#30c9e0',0.4,1.6));
+    p.hl(35,19+c,6,'#ff5240'); p.px(39,19+c,'#fff4c0');
+    // Visible knee, flared shin and forward-pointing boot.
+    blob(p, SH.cap(29,29+c,32+lf,36-lf,3.5), GD, { flat:true,dith:0 });
+    armorPlate(p, [[28+lf,34-lf],[36+lf,35-lf],[37+lf,43-lf],[43+lf,44-lf],[43+lf,47-lf],[24+lf,47-lf],[25+lf,41-lf]], GR);
+    p.r(29+lf,36-lf,4,2,Y[3]); p.hl(26+lf,46-lf,15,GD[0]);
+    plate([[38,19],[49,18],[52,21],[52,26],[39,26]], GR);
+    for (const x of [44,48]) p.vl(x,20+c,5,GD[1]);
+    p.r(50,20+c,2,5,OL);
+    plate([[31,18],[37,17],[41,21],[39,27],[33,28],[29,23]], Y);
+    p.hl(32,20+c,5,Y[4]);
+    if (o.shoot) { p.r(52,20+c,2,5,'#ffe060'); p.r(52,21+c,2,2,'#ffffff'); }
+  }, null)), 26, 49);
+  return SPR.boss.goliath = { idle: art({}), walk0: art({walk:1}), walk1: art({walk:-1}), shoot: art({shoot:1}), crouch: art({crouch:1}) };
 }
+
 class Goliath extends Boss {
   constructor(x) { super(x, 34, 40, 'GOLIATH MK-II'); this.S = goliathSprites(); }
   fight() {
@@ -171,32 +184,42 @@ function groundWave(s) {
 // ===== CINDER MANTIS : fire stage =====
 function mantisSprites() {
   if (SPR.boss.mantis) return SPR.boss.mantis;
-  const M = pal3('#c03020'), O = pal3('#e87a20'), B = '#ffd040', BL = '#fff4a0', E = '#80ff40', D = '#2a1010';
-  const art = (pose) => mkSpr(paint(46, 46, p => {
+  const M = rampOf('#d33828',0.34,1.7), Md = rampOf('#6e202c',0.4,1.5), O = rampOf('#f59332',0.4,1.6);
+  const B = rampOf('#ffd563',0.35,1.65), J = rampOf('#34415b',0.4,1.5);
+  const art = (pose) => mkSpr(selout(paint(46,46,p => {
     const air = pose === 'hop';
-    p.dith(3, 11, 15, 9, '#ffb060'); p.hl(3, 11, 15, '#ffd0a0');
-    if (air) { p.r(12, 30, 3, 6, M[2]); p.r(7, 34, 7, 3, M[2]); }
-    else { p.r(13, 30, 3, 8, M[2]); p.r(11, 37, 3, 7, M[2]); p.r(9, 43, 7, 2, D); }
-    p.bev(5, 24, 17, 9, M); p.vl(9, 25, 7, M[2]); p.vl(13, 25, 7, M[2]); p.vl(17, 25, 7, M[2]);
-    p.bev(16, 14, 12, 15, M); p.r(18, 16, 8, 3, O[0]); p.r(19, 21, 6, 1, M[2]);
-    if (air) { p.r(24, 29, 3, 6, M[0]); p.r(26, 33, 7, 3, M[0]); }
-    else { p.r(24, 29, 3, 9, M[0]); p.r(26, 37, 3, 7, M[0]); p.r(25, 43, 8, 2, D); }
-    p.bev(22, 4, 13, 11, O); p.r(29, 6, 6, 5, pose === 'hurt' ? '#ffffff' : E); p.px(33, 7, '#e0ffc0');
-    p.r(33, 12, 4, 3, O[2]);
-    for (let i = 0; i < 6; i++) { p.px(24 - i, 3 - (i >> 1), O[1]); p.px(28 - (i >> 1), 3 - (i >> 1), O[1]); }
-    if (pose === 'slash') {
-      p.r(26, 17, 8, 3, M[0]);
-      p.r(33, 15, 11, 4, B); p.hl(34, 15, 10, BL); p.px(44, 16, B);
-    } else if (pose === 'throw') {
-      p.r(26, 8, 3, 10, M[0]); p.r(25, 0, 4, 9, B); p.vl(26, 0, 8, BL);
-    } else {
-      p.r(26, 16, 5, 3, M[0]); p.r(30, 11, 3, 7, M[0]);
-      p.r(31, 9, 4, 2, B); p.r(34, 10, 4, 2, B); p.r(37, 11, 3, 4, B); p.r(38, 15, 3, 7, B); p.r(37, 22, 2, 2, B);
-      p.vl(38, 12, 9, BL);
-    }
-  }), 22, 45);
-  return SPR.boss.mantis = { idle: art('idle'), hop: art('hop'), slash: art('slash'), throw: art('throw'), hurt: art('hurt') };
+    const limb = (pts,R) => { for(let i=1;i<pts.length;i++) blob(p,SH.cap(...pts[i-1],...pts[i],1.5),R,{flat:true,dith:0}); };
+    const blade = (far) => {
+      const dx = far ? -5 : 0, R = far ? Md : M;
+      const pts = pose === 'slash' ? [[23,19],[30,21],[36,18]] : pose === 'throw' ? [[23,19],[29,12],[32,7]] : [[23,19],[30,16],[32,26]];
+      limb(pts.map(([x,y])=>[x+dx,y]),R);
+      const edge = pose === 'slash' ? [[33,18],[43,12],[45,13],[42,19],[36,22]] : pose === 'throw' ? [[32,7],[39,2],[40,4],[36,12],[32,14]] : [[32,23],[39,19],[40,21],[35,33],[31,34]];
+      armorPlate(p,edge.map(([x,y])=>[x+dx,y]),far ? O : B);
+    };
+    limb(air ? [[19,30],[15,34],[10,36]] : [[19,30],[12,37],[10,43]],Md);
+    limb(air ? [[22,30],[27,33],[30,36]] : [[22,30],[25,37],[24,43]],Md);
+    if(pose !== 'throw') blade(true);
+    armorPlate(p,[[2,25],[9,19],[19,21],[23,27],[18,33],[6,32],[1,28]],Md);
+    armorPlate(p,[[3,22],[10,16],[22,17],[20,23],[8,26]],O);
+    p.hl(8,20,10,B[3]); p.hl(7,23,9,Md[1]);
+    armorPlate(p,[[18,15],[25,13],[29,18],[26,29],[22,33],[17,28]],M);
+    armorPlate(p,[[22,17],[26,17],[26,22],[22,25],[20,21]],O);
+    limb(air ? [[20,31],[16,35],[12,39]] : [[20,31],[16,37],[15,43]],J);
+    limb(air ? [[23,31],[29,35],[34,37]] : [[23,31],[30,36],[31,43]],J);
+    armorPlate(p,air ? [[10,35],[15,35],[16,39],[10,40],[8,39]] : [[13,39],[17,39],[18,44],[11,44]],M);
+    armorPlate(p,air ? [[29,34],[33,34],[37,38],[30,39]] : [[29,39],[33,38],[36,44],[29,44]],M);
+    // One visible eye under an angular brow, with a forward mandible.
+    armorPlate(p,[[23,7],[23,1],[25,2],[27,7]],O);
+    armorPlate(p,[[29,6],[31,1],[33,0],[32,7]],B);
+    armorPlate(p,[[23,7],[28,4],[33,7],[36,11],[32,15],[25,13],[22,10]],O);
+    armorPlate(p,[[26,7],[33,8],[34,10],[28,11]],J);
+    p.hl(29,9,4,pose === 'hurt' ? '#ffffff' : '#91ff64'); p.px(32,9,'#ffffff');
+    armorPlate(p,[[31,12],[38,13],[35,16],[30,15]],M); p.hl(34,14,3,J[0]);
+    blade(false);
+  },null)),22,46);
+  return SPR.boss.mantis = { idle:art('idle'),hop:art('hop'),slash:art('slash'),throw:art('throw'),hurt:art('hurt') };
 }
+
 class Mantis extends Boss {
   constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); this.weak = 2; this.S = mantisSprites(); this.hops = 0; }
   onWeak() { this.stun = 32; this.setAI('idle'); }
@@ -267,36 +290,48 @@ function fireArc(s) {
 // ===== GLACIER TORTOISE : ice stage =====
 function tortoiseSprites() {
   if (SPR.boss.tortoise) return SPR.boss.tortoise;
-  const S = pal3('#a8d4f0'), C = '#e8f8ff', Cd = '#4a90d0', B = pal3('#3a5a8a'), E = '#ff4040', D = '#18203a';
-  const art = (pose) => mkSpr(paint(54, 44, p => {
-    if (pose === 'shell0' || pose === 'shell1') {
-      const f = pose === 'shell1';
-      for (let y = 0; y < 22; y++) {
-        const hw = Math.round(18 * Math.sqrt(Math.max(0, 1 - ((y - 10.5) / 11.2) ** 2)));
-        p.hl(26 - hw, 20 + y, hw * 2, y < 4 ? S[1] : y > 17 ? S[2] : S[0]);
-      }
-      for (let i = 0; i < 4; i++) { const x = 10 + ((i * 9 + (f ? 4 : 0)) % 32); p.r(x, 22, 3, 18, Cd); p.px(x, 22, C); }
+  const S = rampOf('#98d5ef',0.36,1.55), B = rampOf('#426dba',0.34,1.65), Bd = rampOf('#25375d',0.4,1.5), C = rampOf('#d0f5ff',0.4,1.4);
+  const art = (pose) => mkSpr(selout(paint(54,44,p => {
+    const shellPose = pose === 'shell0' || pose === 'shell1';
+    const shell = shellPose ? [[7,26],[15,21],[34,21],[44,27],[44,36],[38,41],[12,41],[6,36]] : [[3,29],[7,19],[15,12],[30,10],[39,17],[44,30]];
+    if(!shellPose) {
+      const lift = pose === 'stomp' ? 2 : 0, lw = pose === 'walk' ? 2 : 0;
+      armorPlate(p,[[13+lw,31],[20+lw,31],[21+lw,41],[12+lw,41]],Bd);
+      armorPlate(p,[[33-lw,31],[39-lw,31],[41-lw,40],[32-lw,40]],Bd);
+      armorPlate(p,[[0,29],[8,27],[9,32],[3,32]],B);
+      armorPlate(p,[[37,25-lift],[44,19-lift],[49,18-lift],[53,22-lift],[52,28-lift],[42,29-lift]],B);
+      armorPlate(p,[[43,19-lift],[48,17-lift],[52,19-lift],[53,22-lift],[45,22-lift]],S);
+      p.hl(47,21-lift,5,OL); p.hl(48,21-lift,3,'#ff6058'); p.px(50,21-lift,'#fff0c0');
+      p.hl(46,26-lift,7,OL);
+      if(pose === 'shoot') { p.r(47,25-lift,6,4,OL); p.hl(48,27-lift,4,'#68f4ff'); }
+    }
+    armorPlate(p,shell,S);
+    // Large interlocking plates replace the soft, mottled shell shading.
+    if(shellPose) {
+      const f = pose === 'shell1' ? 3 : 0;
+      armorPlate(p,[[12+f,25],[23+f,23],[28+f,29],[22+f,36],[11+f,33]],B);
+      armorPlate(p,[[30+f,25],[39,28],[40,34],[31+f,38],[25+f,32]],S);
+      armorPlate(p,[[11,37],[39,37],[38,41],[12,41]],Bd);
       return;
     }
-    const lift = pose === 'stomp' ? 2 : 0, lw = pose === 'walk' ? 2 : 0;
-    p.bev(9 - lw, 31, 9, 9, B); p.r(7 - lw, 39, 12, 3, D);
-    p.bev(31 + lw, 31, 9, 9, B); p.r(30 + lw, 39, 13, 3, D);
-    for (let y = 0; y < 24; y++) {
-      const hw = Math.round(21 * Math.sqrt(Math.max(0, 1 - ((23 - y) / 24) ** 2)));
-      p.hl(24 - hw, 9 + y, hw * 2, y < 3 ? S[1] : S[0]);
+    armorPlate(p,[[8,20],[16,14],[22,17],[20,26],[10,28]],S);
+    armorPlate(p,[[23,15],[30,12],[36,18],[34,27],[23,26]],S);
+    armorPlate(p,[[3,29],[42,29],[46,32],[43,35],[4,35],[2,33]],Bd);
+    p.hl(5,30,35,S[3]);
+    for(const [x,h,y] of [[13,8,15],[25,10,11],[35,7,17]]) {
+      armorPlate(p,[[x-3,y],[x,y-h],[x+1,y-h+1],[x+4,y]],C);
+      p.vl(x,y-h+2,h-2,'#ffffff');
     }
-    p.r(3, 31, 42, 3, S[2]);
-    p.hl(7, 22, 34, Cd); p.vl(15, 13, 9, Cd); p.vl(33, 13, 9, Cd); p.vl(24, 22, 9, Cd); p.hl(12, 12, 24, Cd);
-    for (const [x, hgt] of [[12, 7], [24, 10], [36, 7]]) {
-      for (let r = 0; r < hgt; r++) { const w = Math.max(1, Math.round((hgt - r) / 1.6)); p.hl(x - (w >> 1), 12 - r + (x === 24 ? -2 : 0), w, r > hgt - 3 ? '#ffffff' : C); }
+    const lw = pose === 'walk' ? 2 : 0;
+    for(const x of [7-lw,31+lw]) {
+      armorPlate(p,[[x,33],[x+7,32],[x+10,37],[x+10,42],[x-2,42],[x-1,37]],B);
+      p.hl(x+1,35,5,S[3]); p.hl(x,40,9,Bd[1]);
+      for(const dx of [3,6,9]) p.hl(x+dx,41,2,C[4]);
     }
-    p.bev(40, 18 - lift, 12, 11, B); p.r(41, 16 - lift, 9, 2, C);
-    p.r(47, 20 - lift, 3, 3, E); p.px(48, 20 - lift, '#ffc0c0');
-    if (pose === 'shoot') { p.r(44, 27 - lift, 8, 4, D); p.px(46, 27 - lift, C); p.px(49, 27 - lift, C); }
-    else p.r(43, 26 - lift, 9, 2, B[2]);
-  }), 26, 43);
-  return SPR.boss.tortoise = { idle: art('idle'), walk: art('walk'), shoot: art('shoot'), stomp: art('stomp'), shell0: art('shell0'), shell1: art('shell1') };
+  },null)),26,43);
+  return SPR.boss.tortoise = { idle:art('idle'),walk:art('walk'),shoot:art('shoot'),stomp:art('stomp'),shell0:art('shell0'),shell1:art('shell1') };
 }
+
 class Tortoise extends Boss {
   constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); this.weak = 3; this.S = tortoiseSprites(); this.bounces = 0; this.shell = false; this.landed = false; }
   guard() { return this.shell; }

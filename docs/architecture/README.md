@@ -1,0 +1,42 @@
+# Architecture
+
+Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Audio, browser input, and localStorage. Scripts share global lexical bindings; `G` is central mutable state. There is no import/export graph or backend.
+
+## Script composition
+
+[index.html](../../index.html) loads scripts in this order:
+
+| Script | Responsibility |
+| --- | --- |
+| `core.js` | Display, state/save helpers, input, drawing/math/font primitives |
+| `audio.js` | Audio graph, effects, charge voice, songs/sequencing |
+| `art.js` | Hero/enemy pixel maps and pose layouts |
+| `sprites.js` | Sprite generation, palettes, shaded-shape helpers |
+| `levels.js` | Themes, maps, loading/prerender, collision, doors |
+| `player.js` | Player movement/state/weapons/projectiles |
+| `enemies.js` | Enemies, enemy shots, platforms/items/effects/spawns |
+| `bosses.js` | Boss base, Goliath, Mantis, Tortoise and art |
+| `bosses2.js` | Serpent/segments, Zenith, effects, boss registry |
+| `game.js` | Screen/phase transitions, actor orchestration, UI/HUD, boot/frame loop |
+
+Sources are in [js](../../js/). Art precedes sprite construction, the boss base precedes subclasses, and boot runs last; load order is a runtime contract.
+
+## Simulation and data ownership
+
+`frame` accumulates elapsed time, clamps each sample to 100 ms, runs at most five 60 Hz `tick`s, draws the current screen, and presents the buffer. After five ticks, remaining accumulated time is discarded. `tick` polls input, applies mute, increments `G.t`, and dispatches the active screen update. Rendering runs once per animation frame.
+
+`G` holds screen state, level/player/boss, entity/projectile/effect arrays, camera, lives, progress, and fields initialized by features. Levels own tiles, spawn records, checkpoints, doors, theme assets, and cached terrain. Player owns health/movement/charge state; `G.energy` owns ammo. Storage persists only progress and bindings.
+
+## Feature documents
+
+- [Campaign and menus](campaign.md)
+- [Controls and configuration](controls.md)
+- [Player movement and combat](player-combat.md)
+- [World and stages](world.md)
+- [Enemies and entities](enemies.md)
+- [Boss encounters](bosses.md)
+- [Graphics and display](graphics.md)
+- [Audio](audio.md)
+
+See [flows](../flows/README.md), [lessons](../lessons-learned/README.md), and [feature inventory](../live/features.md).
+

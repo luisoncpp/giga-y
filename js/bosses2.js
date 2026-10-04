@@ -4,24 +4,37 @@
 // ===== VOLT SERPENT : segmented flying serpent; only the head is vulnerable =====
 function serpentSprites() {
   if (SPR.boss.serpent) return SPR.boss.serpent;
-  const B = pal3('#2a4a8a'), Y = '#ffe040', YD = '#a08010', E = '#40ffff', D = '#0a1020';
-  const head = (open) => mkSpr(paint(34, 30, p => {
-    p.r(8, 0, 2, 6, Y); p.r(9, 0, 4, 2, Y); p.r(12, 2, 2, 5, Y); p.r(16, 1, 2, 6, Y); p.r(17, 1, 4, 2, Y);
-    p.bev(3, 6, 22, 15, B); p.r(4, 7, 20, 2, B[1]);
-    p.bev(22, 9, 9, 9, B);
-    p.r(17, 9, 5, 4, D); p.r(18, 10, 3, 2, E); p.px(20, 10, '#ffffff');
-    p.hl(5, 15, 16, Y); p.hl(5, 16, 16, YD);
-    if (open) { p.r(20, 19, 12, 6, B[2]); p.r(21, 18, 10, 2, D); for (let i = 0; i < 4; i++) p.px(22 + i * 3, 18, '#ffffff'); p.r(24, 20, 6, 2, E); }
-    else p.r(20, 19, 11, 3, B[2]);
-  }), 15, 15);
-  const seg = mkSpr(paint(18, 18, p => {
-    p.circ(9, 9, 6, B[0]); p.circ(8, 7, 3, B[1]); p.r(3, 8, 12, 2, Y); p.px(9, 4, '#ffffff');
-  }), 9, 9);
-  const tail = mkSpr(paint(18, 14, p => {
-    p.circ(10, 7, 4, B[0]); p.r(0, 6, 8, 2, Y); p.r(1, 4, 3, 6, YD);
-  }), 10, 7);
-  return SPR.boss.serpent = { head: head(false), open: head(true), seg, tail };
+  const B = rampOf('#3864b9',0.34,1.65), Bd = rampOf('#243553',0.4,1.5), Y = rampOf('#ffe04c',0.38,1.6), E = '#66fff0';
+  const head = (open) => mkSpr(selout(paint(36,30,p => {
+    armorPlate(p,[[5,10],[4,2],[8,5],[9,0],[13,8]],Y);
+    armorPlate(p,[[14,8],[16,0],[18,3],[18,7],[22,10]],Y);
+    armorPlate(p,open ? [[14,20],[24,22],[33,24],[31,28],[17,26]] : [[14,18],[31,18],[33,22],[26,24],[14,22]],Bd);
+    if(open) {
+      p.r(19,18,14,5,OL); p.hl(22,21,9,E);
+      for(const x of [21,26,31]) { p.vl(x,18,2,'#f0fcff'); p.px(x,24,'#f0fcff'); }
+    }
+    armorPlate(p,[[3,12],[9,7],[18,6],[24,9],[31,9],[34,13],[32,19],[19,20],[9,22],[3,18]],B);
+    armorPlate(p,[[6,10],[12,8],[19,8],[23,11],[14,13],[5,14]],rampOf('#6898e3',0.4,1.6));
+    armorPlate(p,[[19,10],[28,10],[29,14],[21,15],[17,13]],Bd);
+    p.hl(22,12,6,E); p.px(27,12,'#ffffff');
+    armorPlate(p,[[8,16],[18,17],[31,16],[31,19],[18,20],[8,19]],Y);
+    p.hl(30,13,3,OL); p.hl(7,17,3,Bd[0]);
+  },null)),15,15);
+  const seg = mkSpr(selout(paint(18,18,p => {
+    armorPlate(p,[[6,5],[9,0],[12,5]],Y);
+    armorPlate(p,[[3,6],[7,3],[12,4],[16,8],[15,13],[11,16],[5,15],[2,10]],Bd);
+    armorPlate(p,[[4,6],[8,4],[13,6],[14,10],[11,14],[5,12]],B);
+    armorPlate(p,[[3,9],[7,10],[14,9],[14,12],[7,13],[3,11]],Y);
+    p.hl(7,6,4,B[4]);
+  },null)),9,9);
+  const tail = mkSpr(selout(paint(20,14,p => {
+    armorPlate(p,[[1,7],[6,2],[6,5],[11,4],[8,10],[4,11],[4,8]],Y);
+    armorPlate(p,[[9,5],[14,2],[18,5],[18,9],[13,12],[8,9]],B);
+    p.hl(12,5,4,B[4]); p.hl(10,8,6,Y[2]);
+  },null)),12,7);
+  return SPR.boss.serpent = { head:head(false),open:head(true),seg,tail };
 }
+
 class SerpentSeg {
   constructor(b, i) { this.enemy = true; this.noHome = true; this.w = 12; this.h = 12; this.b = b; this.i = i; this.dmg = 3; this.x = b.x; this.y = b.y; this.dead = false; }
   hurt() { return this.b.state === 'fight' ? 'deflect' : false; }
@@ -145,29 +158,51 @@ function drawBolt(s) {
 // ===== OVERLORD ZENITH : final boss =====
 function zenithSprites() {
   if (SPR.boss.zenith) return SPR.boss.zenith;
-  const A = pal3('#5a2a8a'), Gd = pal3('#e0b030'), C = pal3('#9a1838'), V = '#ff2060', D = '#1a0a2a';
-  const art = (pose) => mkSpr(paint(46, 56, p => {
-    const flow = pose === 'float' || pose === 'dash' ? 5 : 0;
-    for (let y = 14; y < 50; y++) {
-      const sp = Math.floor((y - 14) / 3), wv = y > 28 ? Math.round(Math.sin(y * 0.5) * (flow ? 1 : 0)) - Math.floor(flow * (y - 28) / 22) : 0;
-      const x0 = 10 - sp + wv;
-      p.hl(x0, y, 14 + sp, C[0]); p.px(x0, y, C[2]); if (y % 7 === 0) p.hl(x0 + 2, y, 6 + sp, C[2]);
+  const A = rampOf('#7348be',0.32,1.7), Ad = rampOf('#352649',0.38,1.5), Gd = rampOf('#edc15b',0.35,1.6), C = rampOf('#b53051',0.34,1.5);
+  const art = (pose) => mkSpr(selout(paint(46,56,p => {
+    const flow = pose === 'float' || pose === 'dash';
+    armorPlate(p,[[13,16],[22,18],[18,32],[17,48],[flow?5:8,52],[flow?0:4,44],[7,30]],C);
+    armorPlate(p,[[11,22],[13,35],[flow?2:6,47],[9,48],[16,32]],rampOf('#661d3c',0.4,1.5));
+    // Far limbs sit behind the narrow side-on torso.
+    blob(p,SH.cap(21,20,23,31,2.5),Ad,{flat:true,dith:0});
+    armorPlate(p,[[20,29],[25,29],[26,34],[20,34]],Gd);
+    if(pose === 'float') {
+      armorPlate(p,[[21,32],[26,33],[23,43],[24,49],[17,49],[17,45]],Ad);
+      armorPlate(p,[[18,43],[23,43],[27,49],[26,52],[17,51]],Gd);
+    } else {
+      armorPlate(p,[[19,32],[24,32],[23,44],[26,49],[18,50],[16,44]],Ad);
+      armorPlate(p,[[18,45],[24,45],[29,49],[28,52],[15,52],[15,49]],Gd);
+      armorPlate(p,[[14,32],[20,32],[19,41],[22,47],[17,49],[12,43]],A);
+      armorPlate(p,[[13,43],[19,44],[21,49],[26,50],[26,53],[12,53],[10,49]],Gd);
+      p.hl(13,46,5,Gd[4]); p.hl(12,52,13,Ad[0]);
     }
-    p.bev(9, 22, 4, 10, [A[2], A[0], D]);
-    if (pose === 'float') { p.bev(16, 34, 10, 12, A); p.bev(15, 44, 12, 4, Gd); }
-    else { p.bev(14, 34, 6, 13, A); p.bev(22, 34, 6, 13, A); p.bev(13, 45, 8, 4, Gd); p.bev(21, 45, 9, 4, Gd); }
-    p.bev(12, 18, 18, 16, A); p.bev(17, 20, 8, 7, Gd); p.r(20, 22, 2, 3, '#40ffa0');
-    p.r(12, 31, 18, 3, Gd[2]); p.r(19, 31, 4, 3, Gd[0]);
-    p.bev(7, 15, 9, 8, Gd); p.bev(26, 15, 9, 8, Gd); p.px(8, 14, Gd[1]); p.px(33, 14, Gd[1]);
-    p.bev(15, 5, 13, 12, A); p.r(14, 0, 3, 7, Gd[0]); p.r(26, 0, 3, 7, Gd[0]); p.px(14, 0, Gd[1]); p.px(28, 0, Gd[1]);
-    p.r(17, 4, 9, 2, Gd[0]); p.r(20, 8, 8, 6, D);
-    p.r(21, 9, 7, 2, pose === 'hurt' ? '#ffffff' : V); p.px(26, 9, '#ffc0d0');
-    if (pose === 'cast') { p.bev(28, 20, 12, 5, A); p.r(39, 19, 3, 7, Gd[0]); p.px(41, 21, '#ffffff'); }
-    else if (pose === 'dash') { p.bev(28, 25, 11, 5, A); p.r(38, 25, 3, 5, Gd[0]); }
-    else { p.bev(29, 22, 5, 11, A); p.r(29, 33, 5, 3, Gd[0]); }
-  }), 21, 53);
-  return SPR.boss.zenith = { idle: art('idle'), cast: art('cast'), dash: art('dash'), float: art('float'), hurt: art('hurt') };
+    armorPlate(p,[[15,17],[22,16],[28,20],[27,27],[22,33],[14,31],[12,24]],A);
+    armorPlate(p,[[22,18],[27,21],[26,26],[22,29],[20,25]],Gd);
+    p.r(24,22,2,3,'#65ffb5'); p.px(25,22,'#ffffff');
+    armorPlate(p,[[14,30],[23,30],[26,32],[24,35],[14,34]],Gd);
+    p.r(22,31,2,2,'#65ffb5');
+    armorPlate(p,[[19,17],[22,12],[26,14],[28,19],[22,21]],Ad);
+    // Profile helmet: one temple plate, forward brow, eye and chin.
+    armorPlate(p,[[17,8],[14,1],[16,0],[21,6]],Gd);
+    armorPlate(p,[[23,7],[24,1],[26,0],[27,8]],Gd);
+    armorPlate(p,[[14,8],[19,4],[24,5],[28,9],[29,12],[25,17],[18,16],[14,12]],A);
+    armorPlate(p,[[15,8],[19,6],[22,8],[21,13],[17,14],[14,11]],Gd);
+    p.hl(17,9,3,Gd[4]); p.r(23,9,6,3,Ad[0]);
+    p.hl(25,10,4,pose === 'hurt' ? '#ffffff' : '#ff557d'); p.px(28,10,'#ffe0dc');
+    armorPlate(p,[[23,12],[29,12],[30,14],[27,17],[23,16]],Gd);
+    p.hl(27,14,3,Ad[0]);
+    // Near shoulder overlaps the torso instead of forming a frontal pair.
+    const arm = pose === 'cast' ? [[17,20],[26,23],[38,22]] : pose === 'dash' ? [[17,20],[23,27],[34,29]] : [[17,20],[16,28],[19,34]];
+    for(let i=1;i<arm.length;i++) blob(p,SH.cap(...arm[i-1],...arm[i],2.6),A,{flat:true,dith:0});
+    armorPlate(p,[[12,17],[14,10],[18,14],[22,18],[21,23],[15,24],[11,21]],Gd);
+    p.hl(14,18,5,Gd[4]);
+    const [gx,gy] = arm[2];
+    armorPlate(p,[[gx-3,gy-3],[gx+2,gy-3],[gx+4,gy],[gx+2,gy+4],[gx-3,gy+3]],Gd);
+    if(pose === 'cast') blob(p,SH.ell(43.5,22,2.2,2.2),['#a01040','#ff2060','#ff80b0','#ffe0f0','#ffffff'],{ol:null});
+  },null)),21,53);
+  return SPR.boss.zenith = { idle:art('idle'),cast:art('cast'),dash:art('dash'),float:art('float'),hurt:art('hurt') };
 }
+
 class Zenith extends Boss {
   constructor(x) { super(x, 20, 42, 'OVERLORD ZENITH'); this.S = zenithSprites(); this.phase = 1; this.vis = true; this.orbs = []; }
   dmgMod(s, d) { return s.weapon > 0 ? 2 : d; }

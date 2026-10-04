@@ -1,0 +1,12 @@
+# Nova Vanguard
+
+A single-player browser action platformer starring Nova, an android fighting the orbital AI Zenith. The campaign includes a highway intro, three selectable elemental stages, weapon rewards, and a final citadel with a two-phase boss.
+
+Open `index.html` in a modern browser, or run `python -m http.server 8765` and visit `http://localhost:8765/`. No installation or build is required. Graphics and sound come from JavaScript definitions.
+
+Default keyboard controls: arrows/WASD to move, Z/J/Space to jump, X/K to shoot (hold for buster charge), C/L/left Shift to dash, Q/E to change weapon, Enter/P to pause, M to mute, F for fullscreen. Keyboard and gamepad bindings can be edited in CONFIG.
+
+Campaign clear flags and input bindings save locally in the browser. Position, lives, health, and weapon energy are session state.
+
+See [documentation](docs/README.md), [current functionality](docs/live/features.md), and [contributor instructions](AGENTS.md).
+

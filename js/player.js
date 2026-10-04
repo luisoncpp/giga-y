@@ -20,7 +20,7 @@ class Player {
     this.state = 'warp'; this.beamY = G.camy - 40; this.stT = 0;
     this.onGround = false; this.dashT = 0; this.dashDir = 1; this.dashJump = false;
     this.kick = 0; this.wallDir = 0; this.sliding = false;
-    this.charge = 0; this.charging = false; this.shootT = 0;
+    this.charge = 0; this.charging = false; this.chargePending = false; this.shootT = 0;
     this.inv = 0; this.hurtT = 0; this.landT = 0; this.runA = 0;
     this.weapon = 0; this.ride = null; this.deadT = 0; this.fxT = 0;
   }
@@ -140,7 +140,7 @@ class Player {
     if (ctl || this.state === 'hurt') this.weapons(ctl);
 
     // hazards
-    if (this.state !== 'auto') {
+    if (this.state !== 'auto' && G.phase !== 'door') {
       if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, v => v === T_SPIKE || v === T_SPIKED || v === T_LAVA)) this.die();
       else if (this.y > G.camy + H + 16) this.die();
     }
@@ -152,6 +152,10 @@ class Player {
       for (let i = 0; i < 4; i++) { w = (w + d + 4) % 4; if (hasWeapon(w)) break; }
       if (w !== this.weapon) { this.setWeapon(w); SFX('weapon'); }
     }
+    if (ctl && this.chargePending) {
+      this.fire(this.charge >= CH2 ? 2 : 1);
+      this.stopCharge();
+    }
     if (ctl && btnp('shoot')) {
       this.fire(0);
       if (this.weapon === 0) { this.charging = true; this.charge = 0; }
@@ -161,19 +165,23 @@ class Player {
         this.charge++;
         if (this.charge === 16) Charge.start();
       } else {
-        if (ctl && this.charge >= CH1) this.fire(this.charge >= CH2 ? 2 : 1);
-        this.stopCharge();
+        if (this.charge >= CH1) {
+          if (ctl) { this.fire(this.charge >= CH2 ? 2 : 1); this.stopCharge(); }
+          else { this.charging = false; this.chargePending = true; Charge.stop(); }
+        } else this.stopCharge();
       }
     }
   }
-  stopCharge() { this.charging = false; this.charge = 0; Charge.stop(); }
+  stopCharge() { this.charging = false; this.chargePending = false; this.charge = 0; Charge.stop(); }
   setWeapon(w) {
     this.weapon = w; this.stopCharge();
     for (const s of G.pshots) if (s.kind === 'ice' && s.orbit) s.dead = true;
   }
   gunPos() {
     const f = this.sliding ? -this.wallDir : this.face;
-    return { x: cx(this) + f * 15, y: this.y + (this.dashT > 0 ? 17 : 14), f };
+    // muzzle height follows the pose's body offset (see HERO_LAYOUT)
+    const dy = this.dashT > 0 ? 3 : this.onGround || this.sliding ? 0 : this.vy < 0 ? -3 : -2;
+    return { x: cx(this) + f * 16, y: this.y + 10 + dy, f };
   }
   fire(level) {
     const g = this.gunPos();
@@ -201,7 +209,7 @@ class Player {
     this.shootT = 16;
   }
   damage(n, srcX) {
-    if (this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
+    if (G.phase === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
     this.hp -= n;
     SFX('hurt'); G.shake = 4;
     if (this.hp <= 0) { this.hp = 0; this.die(); return; }
@@ -209,7 +217,6 @@ class Player {
     this.face = srcX > cx(this) ? 1 : -1;
     this.dashT = 0; this.dashJump = false; this.kick = 0;
     if (this.vy < 0) this.vy = 0;
-    this.stopCharge();
     spawnFx('hit', cx(this), this.y + 10);
   }
   die() {
@@ -230,8 +237,8 @@ class Player {
     const S = SPR.hero[this.pal];
     const bx = cx(this), by = this.y + this.h;
     if (this.state === 'warp' || (this.state === 'warpout' && this.stT > 16)) { drawW(S.beam, bx, this.beamY); return; }
-    if (this.state === 'warpland') { drawW(this.stT < 7 ? S.tp0 : S.idle, bx, by, this.face < 0); return; }
-    if (this.state === 'warpout') { drawW(this.stT < 8 ? S.idle : S.tp0, bx, by, this.face < 0); return; }
+    if (this.state === 'warpland') { drawW(this.stT < 5 ? S.tp0 : this.stT < 10 ? S.tp1 : S.idle, bx, by, this.face < 0); return; }
+    if (this.state === 'warpout') { drawW(this.stT < 6 ? S.idle : this.stT < 11 ? S.tp1 : S.tp0, bx, by, this.face < 0); return; }
     if (this.state === 'dead') return;
     if (this.inv > 0 && this.state !== 'hurt' && (G.t & 2)) return;
     let pose, flip = this.face < 0;
@@ -255,7 +262,7 @@ class Player {
       ctx.fillStyle = lv2 ? ((G.t & 4) ? '#80f0ff' : '#ffffff') : '#ffe060';
       for (let i = 0; i < 6; i++) {
         const a = G.t * 0.21 + i * 1.047, r = 20 - ((G.t * 1.3 + i * 7) % 20);
-        const px = bx + Math.cos(a) * r - G.camx, py = this.y + 13 + Math.sin(a) * r * 0.9 - G.camy;
+        const px = bx + Math.cos(a) * r - G.camx, py = this.y + 11 + Math.sin(a) * r * 0.9 - G.camy;
         ctx.fillRect(Math.round(px) - 1, Math.round(py), 3, 1); ctx.fillRect(Math.round(px), Math.round(py) - 1, 1, 3);
       }
     }

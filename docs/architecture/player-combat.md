@@ -1,0 +1,45 @@
+# Player movement and combat
+
+`Player` and `PShot` in [js/player.js](../../js/player.js) own Nova's movement, weapon selection, firing, damage response, and player projectiles. [js/game.js](../../js/game.js) owns the order in which the player, actors, projectiles, and contact collisions update. Tile and one-way platform collision are shared with [js/levels.js](../../js/levels.js) and [js/enemies.js](../../js/enemies.js).
+
+## Movement and collision
+
+Player simulation runs at 60 ticks per second. The 14×26 player box uses pixels and pixels per tick. Ground movement sets horizontal speed to 1.5; air movement uses the same speed unless a dash-jump is active, in which case it uses 3.5. Jump sets vertical speed to −5.2, gravity adds 0.25 per tick, and falling is capped at 5.5. Releasing jump while rising cuts vertical speed to −1.2, except during the short wall-kick lockout.
+
+Pressing dash while grounded starts a 32-tick dash at 3.5 pixels per tick, facing the current direction. Releasing dash or steering in the opposite direction cancels it; wall contact also cancels it, and leaving the ground clears the dash timer. Jumping during a dash sets a dash-jump flag, which raises horizontal speed to 3.5 while a direction is held in the air. The flag is cleared on landing or while wall-sliding.
+
+Wall contact is sampled at two points along the player's side while airborne. Holding toward that wall while falling enables a slide capped at 1.1 pixels per tick; it faces Nova away from the wall and emits dust periodically. Jumping while touching a wall kicks away with vertical speed −5.0, seven ticks of kick state, and horizontal speed of 1.2 times the walk or dash speed depending on whether dash is held. Ice floors use acceleration (`approach` by 0.06 per tick) toward the current walk/dash target instead of snapping to it.
+
+`moveX` and `moveY` resolve against solid, alternate-solid, ice, and door tiles, one axis at a time. Spikes, inverted spikes, and lava are not solid surfaces: a narrower inset player box touching any of those tiles causes instant death when invulnerability is zero. Falling below the camera by more than 16 pixels also kills the player. Moving platforms are one-way supports when descending onto their top; the player records the platform and is carried by its horizontal delta on the next player update if still horizontally over it. Its vertical delta is not applied directly, but the player is snapped to the platform's updated top. See [js/levels.js](../../js/levels.js) for `moveX`, `moveY`, `boxTouches`, and `groundType`, and [js/enemies.js](../../js/enemies.js) for `Platform`.
+
+## Player states and damage
+
+The player states used by `Player.update` are `warp`, `warpland`, `normal`, `hurt`, `auto`, `frozen`, `warpout`, and `dead`. Arrival descends a beam by 8 pixels per tick, then holds `warpland` for 15 ticks before normal control. `auto` moves right without accepting input and is used to walk through a boss door. During the entire `door` phase, Nova ignores damage and skips tile hazards; `auto` also remains hazard-exempt outside that phase. `frozen` has no directional input or weapons, but still advances gravity and collision. `warpout` is animation-only and does not move the player; stage flow controls when the run ends. Dead state advances its own timer and skips regular movement.
+
+Accepted damage subtracts health, plays a hit response, sets 80 ticks of invulnerability and 22 ticks of knockback/hurt state, clears dash/dash-jump/wall-kick, and faces toward the source while knockback moves Nova away. While invulnerable, in the `door` phase, or in `dead`, any warp state, or `auto`, `damage` ignores further hits. Reaching zero health enters `dead`; death stops music, clears charge, and creates death orbs. Regular enemy contact is checked with an inset hitbox in `updatePlay`; enemy shots use the same hitbox. Player tile hazards are separate and bypass health damage, causing death directly when not invulnerable, except during the door phase. The hurt state still calls the weapon handler. Charge survives damage; if shoot is released during hurt at or above a charge threshold, the charged shot is held until normal control returns, then fired automatically. Existing projectiles continue updating independently.
+
+Health pickups enqueue healing rather than healing immediately. `updatePlay` restores one HP every three global ticks until the queue empties or health is full. Small and large health pickups enqueue 2 and 8 HP respectively.
+
+## Weapons and resources
+
+`WPN` in `js/player.js` defines the four weapon slots. The Nova Buster is always available. Blaze Arc unlocks from Mantis, Cryo Shield from Tortoise, and Spark Seeker from Serpent when the corresponding boss progress flag is set. Previous/next weapon input skips locked slots. Changing weapons stops charging and marks any orbiting ice orbs dead. Special-weapon ammo is held in `G.energy`, capped at 28 per weapon, and stage start resets all four pools to 28. The HUD displays the selected special weapon's pool. Weapon pickups restore 3 or 10 units to the selected special weapon; with the Buster selected they target the first unlocked special weapon below full.
+
+Pressing shoot fires a Buster pellet immediately. Keeping shoot held starts charging; the charge sound begins at 16 ticks. Releasing at 32 ticks or later fires a level-one shot; at 88 ticks or later it fires level two. A Buster pellet has damage 1 and at most three pellets can exist at once; charge shots have metadata damage 2/4 and no equivalent count cap. Bosses use their own Buster scale (pellet 1, charge 1 = 2, other charged Buster = 3), while regular enemies use projectile metadata. Charge release only fires while the player is in normal control. Charge effects are presentation only and do not change damage between thresholds beyond choosing the shot type.
+
+| Weapon | Cost and cap | Current behavior |
+| --- | --- | --- |
+| Nova Buster | Free; up to 3 pellets | Pellet travels straight at 6 px/tick. Charge 1 travels at 6.5, charge 2 at 7 and pierces; both travel horizontally. |
+| Blaze Arc | 2 energy per fireball; up to 2 fireballs | Fireball travels forward at 3 px/tick while arcing upward initially, then falling under gravity. On downward tile impact it is replaced by two ground flames traveling in opposite directions; flames travel at 2.6 px/tick, follow the ground, pierce, and expire after 50 ticks or a side-wall hit. |
+| Cryo Shield | 3 energy to create; no cap check on orbiting orbs | Creates four 2-damage orbs orbiting Nova for up to 600 ticks. Orbs destroy overlapping ordinary enemy shots (`big` shots survive) while orbiting. Pressing shoot again launches existing orbs forward with a small spread and spends no additional energy. |
+| Spark Seeker | 1 energy; up to 3 sparks | Spark travels at 3.6 px/tick and, after six ticks, steers toward the closest eligible enemy within 220 pixels. It cannot home on dead, intangible, or `noHome` entities and expires after 150 ticks. |
+
+Special-weapon caps are checked before ammo is spent, and insufficient ammo produces a click with no shot. The Cryo launch-existing-orbs branch occurs before the ammo check and cost subtraction. Projectile collision with enemies is resolved once each tick in `updatePlayerShots`; each projectile tracks targets already hit. Ordinary enemies take each projectile's `dmg` value. Flames retain piercing behavior against surviving targets as well as killed targets; other piercing shots remain only when the struck target dies; bosses apply their own damage/guard rules. Bosses deflect player shots through guards, active invulnerability, or non-fight states. Boss weaknesses are Mantis → Cryo, Tortoise → Spark (its shell can guard), and Serpent → Blaze. Zenith applies a flat 2 damage to special weapons and has no assigned special weakness. See [js/bosses.js](../../js/bosses.js) and [js/bosses2.js](../../js/bosses2.js).
+
+Fireballs and flames collide with tiles through their vertical/horizontal movement helpers; the other player projectiles do not test terrain. Player shots are removed after a hit unless piercing rules retain them, or when they leave a generous camera margin. Boss deflection reverses a projectile and gives it a 40-tick deflected flight during which it cannot hit enemies. Orbiting Cryo orbs also expire when Nova dies. Stage door entry and boss victory explicitly mark remaining player shots dead. The next `updatePlayerShots` filters dead shots from `G.pshots`.
+
+## Contracts and limits
+
+Player code reads shared controls through `btn`, `btnp`, `G.progress`, `G.energy`, and the global collision, audio, sprite, and effect helpers. It updates `G.pshots` directly. The game loop updates platforms, other entities, Nova, player shots, enemy shots, and effects in that order, then resolves player contact and enemy-shot hits; a shot can therefore damage an enemy before same-tick player contact is checked. Classic-script load order is part of this interface; the source is not module-isolated. Tick durations assume the fixed 60 Hz simulation and are not wall-clock guarantees.
+
+
+

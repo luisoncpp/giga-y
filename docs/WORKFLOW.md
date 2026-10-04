@@ -1,0 +1,44 @@
+# Workflow
+
+## Understand the task
+
+1. Read startup documents in [AGENTS.md](../AGENTS.md), then relevant pages in [the feature inventory](live/features.md).
+2. Inspect the working tree and preserve existing changes. Runtime source is authoritative for implemented behavior.
+3. Resolve routine decisions within the authorized scope. Ask only about material missing requirements; ordinary reversible work already requested needs no separate approval.
+
+## Run locally
+
+There is no install/build step. Open `index.html` in a modern browser, or serve the repository for a consistent local origin:
+
+```powershell
+python -m http.server 8765
+```
+
+Open `http://localhost:8765/`. This matches the existing `game` launch configuration in [`.claude/launch.json`](../.claude/launch.json). Canvas 2D, Web Audio, controller discovery, fullscreen, and storage depend on browser capabilities and permissions. Saves belong to the browser origin; changing host/port can expose a different save. Sound initializes on title interaction.
+
+## Gameplay changes
+
+1. Trace the owning subsystem and cross-feature flow before editing.
+2. Implement while preserving script order and shared-state contracts.
+3. Reproduce bugs first and use appropriate behavioral regression checks. Add automated tests when meaningful harness work is warranted; no suite currently exists.
+4. Syntax-check changed JavaScript with `node --check js/<file>.js`. This checks parsing, not browser behavior.
+5. Smoke-test affected behavior and inspect the browser console. For cross-cutting changes, cover new game, intro, selection, movement/combat, boss entry, pause/resume, death/retry, and title return. Exercise persistence/controller paths when affected.
+6. Update architecture/flows and useful lessons. Report checks actually performed and verification limits.
+
+There is no configured lint, package test, or CI command. Use the available checks above and record their verification limits.
+
+## Stage, art, and music content
+
+- Edit maps/themes in `js/levels.js`, character maps in `js/art.js`, sprite construction in `js/sprites.js` and boss files, or synth/song definitions in `js/audio.js`.
+- Verify map markers, spawn dispatch, collision/hazards, boss-room access, and checkpoint recovery for stage changes.
+- Visually inspect poses, anchors, palettes, terrain edges, and backgrounds for art changes; listen to loops/transitions for audio changes.
+- Add sanity checks that prevent broken references or inaccessible progression; avoid per-value duplication tests.
+- Update docs for changed mechanics/contracts and use the stage/art/audio feature pages to locate the owning definitions.
+
+## Documentation-only changes
+
+Inspect implementation, update navigation and the smallest relevant document, check local links, and review factual claims against sources. Do not modify gameplay to conform to documentation. Static review does not prove browser/device behavior.
+
+For delegated documentation, establish skeleton/feature boundaries first, assign distinct files, then integrate and review shared contracts and links.
+
+

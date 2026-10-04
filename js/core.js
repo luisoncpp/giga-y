@@ -52,53 +52,224 @@ function hasSave() {
   try { return !!localStorage.getItem('novavanguard_save'); } catch (e) { return false; }
 }
 
-// ---------- Input (keyboard + gamepad) ----------
-const KEYMAP = {
-  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  KeyZ: 'jump', KeyJ: 'jump', Space: 'jump',
-  KeyX: 'shoot', KeyK: 'shoot',
-  KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
-  KeyQ: 'prev', KeyE: 'next',
-  Enter: 'start', Escape: 'start', KeyP: 'start',
-  KeyM: 'mute',
+// ---------- Input: rebindable keyboard + gamepad ----------
+// Each action has SLOTS bindings per device. Keyboard bindings are KeyboardEvent.code values;
+// gamepad bindings are tokens: 'b<i>' button, 'a<i>+'/'a<i>-' axis direction, 'h<i>u|r|d|l' hat-switch axis.
+const ACTIONS = [
+  { id: 'up', name: 'UP' }, { id: 'down', name: 'DOWN' }, { id: 'left', name: 'LEFT' }, { id: 'right', name: 'RIGHT' },
+  { id: 'jump', name: 'JUMP' }, { id: 'shoot', name: 'SHOOT' }, { id: 'dash', name: 'DASH' },
+  { id: 'prev', name: 'WEAPON -' }, { id: 'next', name: 'WEAPON +' }, { id: 'start', name: 'PAUSE' },
+  { id: 'mute', name: 'MUTE' }, { id: 'full', name: 'FULLSCRN', keysOnly: true },
+];
+const SLOTS = 3;
+const DEFAULT_BINDS = {
+  keys: {
+    up: ['ArrowUp', 'KeyW', null], down: ['ArrowDown', 'KeyS', null], left: ['ArrowLeft', 'KeyA', null], right: ['ArrowRight', 'KeyD', null],
+    jump: ['KeyZ', 'KeyJ', 'Space'], shoot: ['KeyX', 'KeyK', null], dash: ['KeyC', 'KeyL', 'ShiftLeft'],
+    prev: ['KeyQ', null, null], next: ['KeyE', null, null], start: ['Enter', 'KeyP', null], mute: ['KeyM', null, null], full: ['KeyF', null, null],
+  },
+  pad: {
+    up: ['b12', 'a1-', null], down: ['b13', 'a1+', null], left: ['b14', 'a0-', null], right: ['b15', 'a0+', null],
+    jump: ['b0', null, null], shoot: ['b2', null, null], dash: ['b1', 'b3', null],
+    prev: ['b4', 'b6', null], next: ['b5', 'b7', null], start: ['b9', 'b8', null], mute: [null, null, null],
+  },
 };
-const keyState = {}, keyHit = {};
+const Input = {
+  binds: null, rev: {}, keyDown: {}, keyHit: {}, listen: null, pad: null, padSeen: false,
+  load() {
+    const b = JSON.parse(JSON.stringify(DEFAULT_BINDS));
+    try {
+      const s = JSON.parse(localStorage.getItem('novavanguard_input'));
+      for (const dev of ['keys', 'pad']) if (s && s[dev]) for (const a in b[dev]) {
+        const v = s[dev][a];
+        if (Array.isArray(v)) b[dev][a] = Array.from({ length: SLOTS }, (_, i) => typeof v[i] === 'string' ? v[i] : null);
+      }
+    } catch (e) {}
+    this.binds = b; this.reindex();
+  },
+  save() { try { localStorage.setItem('novavanguard_input', JSON.stringify(this.binds)); } catch (e) {} },
+  reindex() {
+    this.rev = {};
+    for (const dev of ['keys', 'pad']) for (const a in this.binds[dev]) for (const t of this.binds[dev][a]) if (t) this.rev[dev + ':' + t] = a;
+  },
+  // assign token to (action, slot), removing it from wherever else it was bound; returns the action it was taken from
+  set(dev, action, slot, token) {
+    const B = this.binds[dev];
+    let from = null;
+    if (token) for (const a in B) B[a].forEach((t, i) => { if (t === token && !(a === action && i === slot)) { B[a][i] = null; if (a !== action) from = a; } });
+    B[action][slot] = token;
+    this.reindex(); this.save();
+    return from;
+  },
+  reset(dev) { this.binds[dev] = JSON.parse(JSON.stringify(DEFAULT_BINDS[dev])); this.reindex(); this.save(); },
+  first(dev, action) { return this.binds[dev][action].find(t => t) || null; },
+};
+Input.load();
+
 let inCur = {}, inPrev = {};
 let anyKeyHit = false;
+const FIXED_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1, NumpadEnter: 1, Space: 1, Escape: 1, Backspace: 1, Delete: 1, Tab: 1 };
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+  else document.exitFullscreen && document.exitFullscreen();
+}
 window.addEventListener('keydown', e => {
-  const a = KEYMAP[e.code];
-  if (a) { keyState[a] = true; keyHit[a] = true; e.preventDefault(); }
   anyKeyHit = true;
+  const L = Input.listen;
+  if (L) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'Escape') { Input.listen = null; L.done = 'cancel'; return; }
+    if (e.code === 'Delete' || e.code === 'Backspace') { Input.set(L.dev, L.action, L.slot, null); Input.listen = null; L.done = 'clear'; return; }
+    if (L.dev === 'keys') { L.from = Input.set('keys', L.action, L.slot, e.code); Input.listen = null; L.done = 'bound'; Input.keyDown[e.code] = true; }
+    return;
+  }
+  const bound = Input.rev['keys:' + e.code];
+  if (bound || FIXED_KEYS[e.code]) e.preventDefault();
+  if (!e.repeat) Input.keyHit[e.code] = true;
+  Input.keyDown[e.code] = true;
+  if (bound === 'full' && !e.repeat) toggleFullscreen();
 });
 window.addEventListener('keyup', e => {
-  const a = KEYMAP[e.code];
-  if (a) { keyState[a] = false; e.preventDefault(); }
+  if (Input.rev['keys:' + e.code] || FIXED_KEYS[e.code]) e.preventDefault();
+  Input.keyDown[e.code] = false;
 });
-window.addEventListener('blur', () => { for (const k in keyState) keyState[k] = false; });
+window.addEventListener('blur', () => { Input.keyDown = {}; });
 window.addEventListener('mousedown', () => { anyKeyHit = true; });
+window.addEventListener('gamepadconnected', () => { Input.padSeen = true; });
 
-const PADMAP = { 0: 'jump', 2: 'shoot', 1: 'dash', 3: 'dash', 4: 'prev', 5: 'next', 6: 'prev', 7: 'next',
-  9: 'start', 8: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+// hat-switch axes report one of 8 values in [-1, 1] (step 2/7), and > 1 when centred
+const HAT_DIRS = ['u', 'ur', 'r', 'dr', 'd', 'dl', 'l', 'ul'];
+function hatDir(v) {
+  const i = Math.round((v + 1) * 3.5);
+  return i >= 0 && i < 8 && Math.abs(v - (i / 3.5 - 1)) < 0.08 ? HAT_DIRS[i] : null;
+}
+function padTokens(p, out) {
+  let any = false;
+  p.buttons.forEach((b, i) => {
+    if (b.pressed || b.value > 0.5) { out.add('b' + i); if (p.mapping === 'standard') out.add('s' + i); any = true; }
+  });
+  p.axes.forEach((v, i) => {
+    if (v < -0.5) out.add('a' + i + '-');
+    if (v > 0.5 && v <= 1.01) out.add('a' + i + '+');
+    const h = hatDir(v);
+    if (h) for (const c of h) out.add('h' + i + c);
+    if (Math.abs(v) > 0.5 && Math.abs(v) <= 1.01) any = true;
+  });
+  return any;
+}
+// capture the next fresh button / axis movement while the config screen is listening for a pad binding
+function padListen(pads) {
+  const L = Input.listen;
+  if (++L.t > 60 * 6) { Input.listen = null; L.done = 'cancel'; return; }
+  for (const p of pads) {
+    if (!p || !p.connected) continue;
+    const B = L.base[p.index] || (L.base[p.index] = { btn: p.buttons.map(b => b.pressed || b.value > 0.5), ax: p.axes.slice() });
+    let tok = null;
+    p.buttons.forEach((b, i) => {
+      const pr = b.pressed || b.value > 0.5;
+      if (!pr) B.btn[i] = false; else if (!B.btn[i] && !tok) tok = 'b' + i;
+    });
+    if (!tok) p.axes.forEach((v, i) => {
+      if (tok) return;
+      const b0 = B.ax[i];
+      if (Math.abs(b0) > 1.05) { const h = hatDir(v); if (h && h.length === 1) tok = 'h' + i + h; }
+      else if (Math.abs(v - b0) > 0.6 && Math.abs(v) > 0.6 && Math.abs(v) <= 1.01) tok = 'a' + i + (v > 0 ? '+' : '-');
+    });
+    if (tok) { L.from = Input.set('pad', L.action, L.slot, tok); Input.listen = null; L.done = 'bound'; return; }
+  }
+}
 
 function inputUpdate() {
-  inPrev = inCur;
-  inCur = Object.assign({}, keyState, keyHit);
-  for (const k in keyHit) delete keyHit[k];
+  inPrev = inCur; inCur = {};
+  const kd = c => !!(Input.keyDown[c] || Input.keyHit[c]);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  const tok = new Set();
   for (const p of pads) {
-    if (!p) continue;
-    p.buttons.forEach((b, i) => { if (b.pressed && PADMAP[i]) { inCur[PADMAP[i]] = true; anyKeyHit = true; } });
-    const ax = p.axes[0] || 0, ay = p.axes[1] || 0;
-    if (ax < -0.5) inCur.left = true;
-    if (ax > 0.5) inCur.right = true;
-    if (ay < -0.5) inCur.up = true;
-    if (ay > 0.5) inCur.down = true;
+    if (!p || !p.connected) continue;
+    Input.padSeen = true;
+    if (padTokens(p, tok) || !Input.pad) Input.pad = p;
   }
+  if (Input.pad && !Input.pad.connected) Input.pad = null;
+  for (const t of tok) if (t[0] === 'b') { anyKeyHit = true; break; }
+  if (Input.listen) {
+    if (Input.listen.dev === 'pad') padListen(pads);
+    for (const k in Input.keyHit) delete Input.keyHit[k];
+    return;
+  }
+  const padOn = {};
+  for (const a of ACTIONS) {
+    for (const k of Input.binds.keys[a.id]) if (k && kd(k)) inCur[a.id] = true;
+    const pb = Input.binds.pad[a.id];
+    if (pb) for (const t of pb) if (t && tok.has(t)) inCur[a.id] = padOn[a.id] = true;
+  }
+  // menu navigation: bound actions plus fixed defaults (arrows/Enter/Esc, standard-pad d-pad/A/B/Start, left stick)
+  // a fixed default only applies while that key/button is not bound to some action
+  const fk = c => kd(c) && !Input.rev['keys:' + c];
+  const fp = (t, b = t) => tok.has(t) && !Input.rev['pad:' + b];
+  inCur.ui_up = !!(inCur.up || fk('ArrowUp') || fp('s12', 'b12') || fp('a1-'));
+  inCur.ui_down = !!(inCur.down || fk('ArrowDown') || fp('s13', 'b13') || fp('a1+'));
+  inCur.ui_left = !!(inCur.left || fk('ArrowLeft') || fp('s14', 'b14') || fp('a0-'));
+  inCur.ui_right = !!(inCur.right || fk('ArrowRight') || fp('s15', 'b15') || fp('a0+'));
+  inCur.ui_ok = !!(inCur.jump || inCur.start || fk('Enter') || fk('NumpadEnter') || fk('Space') || fp('s0', 'b0') || fp('s9', 'b9'));
+  inCur.ui_back = !!(inCur.dash || fk('Escape') || fp('s1', 'b1'));
+  inCur.ui_clear = !!(padOn.shoot || fk('Delete') || fk('Backspace'));
+  inCur.pause = !!(inCur.start || fk('Escape'));
+  for (const k in Input.keyHit) delete Input.keyHit[k];
 }
 const btn = a => !!inCur[a];
 const btnp = a => !!inCur[a] && !inPrev[a];
 const btnr = a => !inCur[a] && !!inPrev[a];
+const anyHeld = () => Object.keys(inCur).some(k => inCur[k]);
+
+// ---------- binding names (5x7 font charset, <= 9 chars) ----------
+const KEY_NAMES = {
+  ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'NUM ENTER',
+  ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
+  MetaLeft: 'L-META', MetaRight: 'R-META', Tab: 'TAB', CapsLock: 'CAPS', Escape: 'ESC', Backspace: 'BACKSPACE', Delete: 'DELETE',
+  Insert: 'INSERT', Home: 'HOME', End: 'END', PageUp: 'PAGE UP', PageDown: 'PAGE DOWN', ContextMenu: 'MENU',
+  Comma: ',', Period: '.', Slash: '/', Minus: '-', Equal: '=', Quote: "'", Semicolon: 'SEMICOLON', Backquote: 'BACKQUOTE',
+  BracketLeft: 'L-BRACKET', BracketRight: 'R-BRACKET', Backslash: 'BACKSLASH', IntlBackslash: '<>',
+  NumpadAdd: 'NUM +', NumpadSubtract: 'NUM -', NumpadMultiply: 'NUM *', NumpadDivide: 'NUM /', NumpadDecimal: 'NUM .',
+};
+function keyName(c) {
+  if (!c) return '---';
+  if (KEY_NAMES[c]) return KEY_NAMES[c];
+  if (c.startsWith('Key')) return c.slice(3);
+  if (c.startsWith('Digit')) return c.slice(5);
+  if (c.startsWith('Numpad')) return 'NUM ' + c.slice(6).toUpperCase();
+  return c.toUpperCase().slice(0, 9);
+}
+function padStyle(p) {
+  if (!p || p.mapping !== 'standard') return p ? 'generic' : 'xbox';
+  const id = p.id.toLowerCase();
+  if (/xbox|xinput|045e/.test(id)) return 'xbox';
+  if (/054c|playstation|dualshock|dualsense|wireless controller/.test(id)) return 'ps';
+  if (/057e|nintendo|pro controller|joy-con/.test(id)) return 'nin';
+  return 'xbox';
+}
+const PAD_NAMES = {
+  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L-STICK', 'R-STICK', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'GUIDE'],
+  ps: ['CROSS', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'PS'],
+  nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'L-STICK', 'R-STICK', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'HOME'],
+};
+function padName(t) {
+  if (!t) return '---';
+  const st = padStyle(Input.pad), std = st !== 'generic';
+  let m;
+  if ((m = /^b(\d+)$/.exec(t))) return std && PAD_NAMES[st][+m[1]] || 'BUTTON ' + m[1];
+  if ((m = /^a(\d+)([+-])$/.exec(t))) {
+    if (std && +m[1] < 4) return (+m[1] < 2 ? 'LS ' : 'RS ') + (+m[1] % 2 ? (m[2] === '-' ? 'UP' : 'DOWN') : (m[2] === '-' ? 'LEFT' : 'RIGHT'));
+    return 'AXIS ' + m[1] + m[2];
+  }
+  if ((m = /^h(\d+)([urdl])$/.exec(t))) return 'HAT ' + { u: 'UP', r: 'RIGHT', d: 'DOWN', l: 'LEFT' }[m[2]];
+  return t.toUpperCase().slice(0, 9);
+}
+// short label for an action's first binding on the device the player is using
+const usingPad = () => !!Input.pad;
+function bindLabel(action, pad = usingPad()) {
+  return pad ? padName(Input.first('pad', action)) : keyName(Input.first('keys', action));
+}
 
 // ---------- Math utils ----------
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -120,7 +291,7 @@ function makeCanvas(w, h) {
   return c;
 }
 
-// Painter: rects, pixel runs, bevels, circles. Optional auto-outline pass.
+// Painter: rects, pixel runs, circles, dithers, pixel maps. Optional auto-outline pass.
 function paint(w, h, fn, ol = '#0c0a14') {
   const c = makeCanvas(w, h), g = c.getContext('2d');
   const p = {
@@ -129,12 +300,6 @@ function paint(w, h, fn, ol = '#0c0a14') {
     px(x, y, col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); },
     hl(x, y, n, col) { g.fillStyle = col; g.fillRect(x, y, n, 1); },
     vl(x, y, n, col) { g.fillStyle = col; g.fillRect(x, y, 1, n); },
-    // bevel: [base, light, dark]
-    bev(x, y, w, h, pal) {
-      g.fillStyle = pal[0]; g.fillRect(x, y, w, h);
-      g.fillStyle = pal[1]; g.fillRect(x, y, w, 1); g.fillRect(x, y, 1, h);
-      g.fillStyle = pal[2]; g.fillRect(x, y + h - 1, w, 1); g.fillRect(x + w - 1, y, 1, h);
-    },
     circ(cx, cy, r, col) {
       g.fillStyle = col;
       for (let y = -r; y <= r; y++) {
@@ -142,17 +307,22 @@ function paint(w, h, fn, ol = '#0c0a14') {
         g.fillRect(cx - hw, cy + y, hw * 2 + 1, 1);
       }
     },
-    ring(cx, cy, r, col) {
-      g.fillStyle = col;
-      for (let a = 0; a < 64; a++) {
-        const t = a / 64 * Math.PI * 2;
-        g.fillRect(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), 1, 1);
-      }
-    },
     // dithered checker fill
     dith(x, y, w, h, col, ph = 0) {
       g.fillStyle = col;
       for (let j = 0; j < h; j++) for (let i = (j + ph) & 1; i < w; i += 2) g.fillRect(x + i, y + j, 1, 1);
+    },
+    // pixel map: rows of palette keys ('.' transparent); flip mirrors horizontally
+    map(rows, x, y, pal, flip) {
+      const w = rows[0].length;
+      for (let j = 0; j < rows.length; j++) {
+        const row = rows[j];
+        for (let i = 0; i < row.length; i++) {
+          const col = pal[row[i]];
+          if (!col) continue;
+          g.fillStyle = col; g.fillRect(x + (flip ? w - 1 - i : i), y + j, 1, 1);
+        }
+      }
     },
   };
   fn(p);

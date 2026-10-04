@@ -1,5 +1,5 @@
 'use strict';
-// ---------- Procedural sprite generation (hero, enemies, shots, items, FX) ----------
+// ---------- Sprite generation: pixel-map parts (hero, enemies) + shaded shapes (bosses, shots, items, FX) ----------
 function shade(hex, f) {
   const n = parseInt(hex.slice(1), 16);
   let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -7,7 +7,32 @@ function shade(hex, f) {
   else { r += (255 - r) * (f - 1); g += (255 - g) * (f - 1); b += (255 - b) * (f - 1); }
   return '#' + [r, g, b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
 }
-const pal3 = c => [c, shade(c, 1.45), shade(c, 0.55)];
+// 5-step ramp from a base colour: keys 1 (darkest) .. 5 (highlight)
+const ramp5 = (c, lo = 0.36, hi = 1.75) => ({ 1: shade(c, lo), 2: shade(c, (lo + 1) / 2 + 0.06), 3: c, 4: shade(c, (hi + 1) / 2), 5: shade(c, hi) });
+// Selective outline: outline pixels that sit inside the silhouette take a dark tint of their neighbours
+function selout(c, ol = '#0e0c1a', k = 0.42) {
+  const g = c.getContext('2d'), w = c.width, h = c.height;
+  const id = g.getImageData(0, 0, w, h), d = id.data;
+  const or = parseInt(ol.slice(1, 3), 16), og = parseInt(ol.slice(3, 5), 16), ob = parseInt(ol.slice(5, 7), 16);
+  const isOl = i => d[i * 4 + 3] && d[i * 4] === or && d[i * 4 + 1] === og && d[i * 4 + 2] === ob;
+  const out = new Uint8ClampedArray(d);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!isOl(i)) continue;
+    let edge = false, r = 0, gg = 0, b = 0, n = 0;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= w || Y >= h) { edge = true; continue; }
+      const j = Y * w + X;
+      if (!d[j * 4 + 3]) { edge = true; continue; }
+      if (!isOl(j)) { r += d[j * 4]; gg += d[j * 4 + 1]; b += d[j * 4 + 2]; n++; }
+    }
+    if (edge || !n) continue;
+    out[i * 4] = r / n * k; out[i * 4 + 1] = gg / n * k; out[i * 4 + 2] = b / n * k;
+  }
+  id.data.set(out); g.putImageData(id, 0, 0);
+  return c;
+}
 
 const HERO_PALS = [
   ['#1fa88e', '#6ff0cc', '#0b5e52'], // Nova buster
@@ -15,91 +40,29 @@ const HERO_PALS = [
   ['#3c8ce8', '#9cd4ff', '#1a4498'], // Cryo Shield
   ['#d4b418', '#fff278', '#806808'], // Spark Seeker
 ];
-const WHITE = ['#dfe6f2', '#ffffff', '#8c96b0'];
-const WHITE_D = ['#a8b0c8', '#d0d8ec', '#5c647c'];
-const JOINT = '#3a3a58';
 const VISOR = '#ff8a1c';
-const GREY = ['#8890a0', '#c8d0e0', '#484c5c'];
 
-// leg table: [thighX, thighY, bootX, bootY] for back (b) and front (f) legs
-const HERO_POSES = {
-  idle: { dy: 0, b: [12, 21, 10, 26], f: [17, 21, 16, 26] },
-  blink: { dy: 0, b: [12, 21, 10, 26], f: [17, 21, 16, 26], blink: 1 },
-  run0: { dy: 0, b: [11, 21, 6, 24], f: [18, 21, 19, 26] },
-  run1: { dy: -1, b: [13, 20, 11, 23], f: [16, 20, 15, 26] },
-  run2: { dy: 0, b: [17, 21, 18, 26], f: [12, 21, 7, 24] },
-  run3: { dy: -1, b: [16, 20, 15, 26], f: [13, 20, 11, 23] },
-  jump: { dy: -3, b: [12, 19, 9, 22], f: [17, 18, 18, 21] },
-  fall: { dy: -2, b: [12, 19, 10, 25], f: [17, 19, 18, 22] },
-  dash: { dy: 3, hx: 2, b: [10, 23, 3, 25], f: [19, 23, 21, 26] },
-  wall: { dy: 0, b: [12, 21, 9, 24], f: [17, 21, 16, 26], wall: 1 },
-  land: { dy: 2, b: [12, 22, 9, 26], f: [17, 22, 17, 26] },
-  hurt: { dy: 0, hx: -1, b: [12, 21, 10, 26], f: [17, 21, 17, 26], hurt: 1 },
-};
-
-function drawHero(p, M, pose, shoot) {
-  const Md = [M[2], M[0], shade(M[2], 0.6)];
-  const dy = pose.dy, hx = pose.hx || 0;
-  const leg = (L, pal, wide) => {
-    const [tx, ty, bx, by] = L;
-    p.r(tx, ty + (dy > 0 ? 0 : 0), 4, 5, JOINT);
-    p.px(tx + 1, ty + 1, '#5a5a80');
-    const bw = wide ? 8 : 7;
-    p.bev(bx, by, bw, 6, pal);
-    p.r(bx + bw - 3, by + 1, 2, 2, pal[1]);
-    p.hl(bx, by + 5, bw, shade(pal[2], 0.7));
-    p.hl(bx + 1, by + 3, bw - 2, WHITE[2]);
+const OL = '#0e0c1a';
+function heroPal(M, back, mood) {
+  const R = ramp5(M[0], 0.34, 1.9);
+  const P = {
+    o: OL, 1: R[1], 2: M[2], 3: M[0], 4: M[1], 5: R[5],
+    a: '#5a6282', b: '#98a2c0', c: '#d6deee', d: '#ffffff',
+    k: '#0a0e1e', K: '#26324e', v: VISOR, V: '#ffd27a', g: '#ff7a18', G: '#ffe08a',
+    j: '#262840', J: '#44476a',
+    s: '#ffd5ab', t: '#be805c', w: '#50e8f0',
   };
-  // back leg + back arm
-  leg(pose.b, Md, false);
-  const ty = 13 + dy;
-  if (pose.wall) {
-    p.bev(8, ty, 5, 5, Md);
-    p.bev(4, ty + 2, 6, 4, WHITE_D);
-    p.r(3, ty + 1, 2, 6, JOINT);
-  } else if (pose.hurt) {
-    p.bev(8 + hx, ty - 5, 4, 7, WHITE_D);
-  } else {
-    p.bev(8 + hx, ty, 5, 5, Md);
-    p.bev(9 + hx, ty + 5, 4, 5, WHITE_D);
-    p.r(9 + hx, ty + 10, 4, 2, JOINT);
-  }
-  // torso
-  const tx = 11 + (hx > 0 ? 1 : hx);
-  p.bev(tx, ty, 11, 7, M);
-  p.bev(tx + 2, ty + 1, 6, 4, WHITE);
-  p.r(tx + 4, ty + 2, 2, 2, VISOR);
-  p.px(tx + 4, ty + 2, '#ffe0a0');
-  p.r(tx, ty + 7, 11, 2, '#4a4a6a');
-  p.r(tx + 4, ty + 7, 3, 2, '#9090b8');
-  // front leg
-  leg(pose.f, M, true);
-  // head
-  const X = 11 + hx, Y = 1 + dy;
-  p.r(X + 1, Y, 9, 1, M[1]);
-  p.bev(X, Y + 1, 11, 10, M);
-  p.r(X + 2, Y - 1, 5, 2, WHITE[0]); p.hl(X + 2, Y - 1, 5, WHITE[1]);
-  p.r(X + 1, Y + 4, 4, 4, WHITE[0]); p.r(X + 2, Y + 5, 2, 2, pose.hurt ? '#fff' : VISOR);
-  p.r(X + 6, Y + 4, 5, 5, '#1c2438');
-  p.r(X + 6, Y + 5, 5, 2, pose.blink ? '#7a3c10' : pose.hurt ? '#ffffff' : VISOR);
-  if (!pose.blink) p.px(X + 9, Y + 5, '#ffe8a0');
-  p.r(X + 6, Y + 8, 5, 2, WHITE[0]); p.hl(X + 6, Y + 9, 5, WHITE[2]);
-  // front arm
-  const ax = 19 + (hx > 0 ? hx : 0);
-  if (pose.hurt) {
-    p.bev(ax + 1, ty - 5, 5, 7, WHITE);
-    p.bev(ax, ty, 6, 5, M);
-  } else if (shoot) {
-    p.bev(ax, ty, 6, 6, M);
-    p.bev(ax + 3, ty + 2, 8, 6, WHITE);
-    p.r(ax + 6, ty + 2, 1, 6, M[0]);
-    p.r(ax + 11, ty + 3, 2, 4, JOINT);
-    p.px(ax + 12, ty + 4, '#8080a0');
-  } else {
-    p.r(ax + 1, ty - 1, 4, 1, M[1]);
-    p.bev(ax, ty, 6, 6, M);
-    p.bev(ax + 1, ty + 6, 5, 5, WHITE);
-    p.r(ax + 2, ty + 11, 3, 1, JOINT);
+  if (back) Object.assign(P, { 5: M[1], 4: M[0], 3: M[2], 2: R[1], 1: shade(M[2], 0.45), d: '#c4ccde', c: '#98a2c0', b: '#6c7494', a: '#454c68', J: '#34365a', j: '#1c1e32' });
+  if (mood === 'blink') Object.assign(P, { v: '#6a3010', V: '#8a4418', w: '#604238' });
+  if (mood === 'hurt') Object.assign(P, { v: '#ffffff', V: '#ffffff', k: '#3a4468', w: '#ffffff' });
+  return P;
+}
+function composeHero(p, M, layout, shoot, mood) {
+  const pals = { f: heroPal(M, false, mood), b: heroPal(M, true, mood) };
+  for (const [part, x, y, fl = ''] of layout) {
+    let name = part;
+    if (shoot && fl.includes('f')) name = 'buster';
+    p.map(HERO_ART[name], x, y, fl.includes('b') ? pals.b : pals.f, fl.includes('x'));
   }
 }
 
@@ -108,131 +71,158 @@ function buildSprites() {
   // ---- hero ----
   SPR.hero = HERO_PALS.map(M => {
     const set = {};
-    for (const k in HERO_POSES) {
-      set[k] = mkSpr(paint(34, 34, p => { p.g.translate(1, 1); drawHero(p, M, HERO_POSES[k], false); }), 17, 33);
+    for (const k in HERO_LAYOUT) {
+      const mood = k === 'blink' ? 'blink' : k === 'hurt' ? 'hurt' : null;
+      set[k] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], false, mood), null)), 18, 35);
       if (k !== 'hurt' && k !== 'blink')
-        set[k + 'S'] = mkSpr(paint(34, 34, p => { p.g.translate(1, 1); drawHero(p, M, HERO_POSES[k], true); }), 17, 33);
+        set[k + 'S'] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], true, mood), null)), 18, 35);
     }
-    set.beam = mkSpr(paint(12, 34, p => {
-      p.r(3, 0, 6, 32, M[0]); p.r(4, 0, 4, 32, M[1]); p.r(5, 0, 2, 32, '#ffffff');
-    }), 6, 33);
-    set.tp0 = mkSpr(paint(20, 16, p => {
-      p.r(4, 8, 12, 6, M[0]); p.r(6, 4, 8, 4, M[1]); p.r(8, 0, 4, 4, '#fff'); p.r(2, 12, 16, 2, M[2]);
-    }), 10, 15);
+    // teleport beam: layered column with a pointed tip
+    const R = ramp5(M[0], 0.34, 1.9);
+    set.beam = mkSpr(paint(10, 36, p => {
+      const cols = [OL, M[2], M[0], M[1], '#ffffff', '#ffffff', M[1], M[0], M[2], OL];
+      for (let y = 0; y < 36; y++) {
+        const pinch = Math.max(0, y - 30);
+        for (let x = pinch; x < 10 - pinch; x++) p.px(x, y, x === pinch || x === 9 - pinch ? OL : cols[x]);
+      }
+      for (let y = 2; y < 30; y += 7) { p.px(4, y, R[5]); p.px(5, y + 3, R[5]); }
+    }, null), 5, 35);
+    // materialising: squashed copy of the idle frame
+    const squash = (k) => { const c = makeCanvas(36, 36), g = c.getContext('2d'); const h = Math.round(36 * k); g.drawImage(set.idle.c, 0, 0, 36, 36, 0, 36 - h, 36, h); return mkSpr(c, 18, 35); };
+    set.tp0 = squash(0.42);
+    set.tp1 = squash(0.72);
     return set;
   });
-  SPR.lifeIcon = mkSpr(paint(14, 14, p => {
-    const M = HERO_PALS[0];
-    p.bev(2, 3, 10, 9, M); p.r(3, 2, 8, 1, M[1]); p.r(4, 1, 4, 2, WHITE[0]);
-    p.r(7, 6, 5, 3, '#1c2438'); p.r(7, 6, 5, 2, VISOR); p.r(3, 6, 3, 3, WHITE[0]);
-  }), 7, 14);
+  const head = selout(paint(11, 9, p => p.map(HERO_ART.headS, 0, 0, heroPal(HERO_PALS[0])), null));
+  SPR.lifeIcon = mkSpr(head, 5, 4);
+  SPR.oneUp = mkSpr(head, 5, 9);
 
   // ---- player shots ----
-  SPR.pellet = mkSpr(paint(10, 8, p => {
-    p.r(2, 1, 6, 1, '#ffd040'); p.r(1, 2, 8, 4, '#ffd040'); p.r(2, 6, 6, 1, '#ffd040');
-    p.r(3, 2, 5, 3, '#fffbe0');
-  }, '#8a3a00'), 5, 4);
+  const GOLD = ['#6a2400', '#ff9a10', '#ffd848', '#fff6c0', '#ffffff'];
+  const CYAN = ['#062a50', '#1a80d0', '#40c8ff', '#b8f4ff', '#ffffff'];
+  const FIRE = ['#5a0c00', '#e03810', '#ff7a20', '#ffc040', '#fff6c8'];
+  const ICE = ['#1a4a90', '#4a98e0', '#90d0ff', '#d8f4ff', '#ffffff'];
+  const PINK = ['#500020', '#ff3a80', '#ff90b8', '#ffd8e8', '#ffffff'];
+  SPR.pellet = mkSpr(paint(10, 8, p => glow(p, 5, 4, 4.4, 3.2, GOLD, 0.5), null), 5, 4);
   SPR.charge1 = [0, 1].map(f => mkSpr(paint(20, 14, p => {
-    p.r(6, 2, 10, 10, '#ffb020'); p.r(4, 4, 14, 6, '#ffb020');
-    p.r(8, 4, 7, 6, '#ffe070'); p.r(10, 5, 4, 4, '#fffbe0');
-    p.r(1 + f, 5, 3, 1, '#ffd040'); p.r(2 - f, 8, 3, 1, '#ffd040');
-  }, '#7a3000'), 12, 7));
-  SPR.charge2 = [0, 1].map(f => mkSpr(paint(32, 22, p => {
+    for (let i = 0; i < 3; i++) { const y = 3 + i * 4 - f + (i === 1 ? f * 2 : 0); p.hl(2 + ((i + f) & 1) * 2, y, 6, GOLD[1]); p.hl(4 + ((i + f) & 1) * 2, y, 3, GOLD[2]); }
+    glow(p, 12, 7, 6.5, 5.5, GOLD, 0.6);
+  }, null), 12, 7));
+  SPR.charge2 = [0, 1].map(f => mkSpr(paint(34, 24, p => {
     for (let i = 0; i < 5; i++) {
-      const y = 3 + i * 3 + ((i + f) & 1);
-      p.r(2 + ((i * 3 + f * 2) % 5), y, 14, 3, i % 2 ? '#1880d0' : '#28a8f0');
+      const y = 4 + i * 4 + ((i + f) & 1), len = 10 + ((i * 7 + f * 5) % 7);
+      p.r(15 - len, y, len, 3, CYAN[0]); p.hl(16 - len, y + 1, len - 1, i % 2 ? CYAN[1] : CYAN[2]);
     }
-    p.circ(21, 11, 8, '#40d8ff'); p.circ(22, 11, 5, '#b8f4ff'); p.circ(23, 11, 2, '#ffffff');
-  }, '#063050'), 22, 11));
-  SPR.fireball = [0, 1].map(f => mkSpr(paint(14, 14, p => {
-    p.circ(7, 7, 5, '#ff5010'); p.circ(8, 6, 3, '#ffb030'); p.circ(8, 6, 1, '#fff6c0');
-    p.r(1, 5 + f * 2, 3, 2, '#ff8020');
-  }, '#601000'), 7, 7));
-  SPR.flame = [0, 1].map(f => mkSpr(paint(14, 20, p => {
-    p.r(3, 10, 8, 9, '#ff5010'); p.r(4 + f, 5, 6, 6, '#ff5010'); p.r(6 - f, 1, 3, 5, '#ff7020');
-    p.r(5, 11, 4, 7, '#ffb030'); p.r(6, 13, 2, 4, '#fff0b0');
-  }, '#601000'), 7, 19));
+    glow(p, 23, 12, 10, 9, CYAN, 0.8);
+  }, null), 24, 12));
+  SPR.fireball = [0, 1].map(f => mkSpr(paint(16, 14, p => {
+    const tail = SH.poly([[1, 7 + (f ? -2 : 2)], [8, 3], [8, 11]]);
+    tint(p, tail, () => FIRE[1]); tint(p, SH.and(tail, (x, y) => x > 4), () => FIRE[2]);
+    glow(p, 9, 7, 5.5, 5.5, FIRE, 0.5);
+  }, null), 9, 7));
+  SPR.flame = [0, 1].map(f => mkSpr(paint(14, 20, p => flame(p, 7, 19, 5.5, f ? 18 : 15, FIRE, f), null), 7, 19));
   SPR.iceOrb = mkSpr(paint(14, 14, p => {
-    p.circ(7, 7, 5, '#78c8ff'); p.circ(6, 6, 3, '#c8ecff'); p.r(5, 4, 2, 2, '#ffffff');
-    p.px(9, 9, '#3a88e0');
-  }, '#123a80'), 7, 7);
-  SPR.spark = [0, 1].map(f => mkSpr(paint(16, 16, p => {
-    const Y = '#ffe840';
-    if (f) { p.r(7, 0, 2, 16, Y); p.r(0, 7, 16, 2, Y); }
-    else { for (let i = 0; i < 14; i++) { p.px(1 + i, 1 + i, Y); p.px(14 - i, 1 + i, Y); } }
-    p.circ(8, 8, 4, '#fff27a'); p.circ(8, 8, 2, '#ffffff');
-  }, '#705000'), 8, 8));
+    const cr = SH.poly([[7, 0.5], [12.5, 4], [12.5, 10], [7, 13.5], [1.5, 10], [1.5, 4]]);
+    blob(p, cr, ICE, { ol: '#123a80', flat: true });
+    tint(p, cr, (x, y) => x < 7 && y < 7 ? ICE[3] : x >= 7 && y >= 7 ? ICE[1] : null);
+    p.vl(7, 2, 10, '#ffffff'); p.px(4, 4, '#ffffff');
+  }, null), 7, 7);
+  SPR.spark = [0, 1].map(f => mkSpr(paint(18, 18, p => {
+    const Y = ['#705000', '#ffe040', '#fff8a0', '#ffffff'];
+    const rays = f ? [[9, 0], [9, 17], [0, 9], [17, 9]] : [[2, 2], [15, 2], [2, 15], [15, 15]];
+    for (const [x, y] of rays) zap(p, 9, 9, x, y, Y);
+    glow(p, 9, 9, 4.5, 4.5, Y);
+  }, null), 9, 9));
 
   // ---- enemy shots ----
-  SPR.ebullet = mkSpr(paint(8, 8, p => { p.circ(4, 4, 2, '#ff5aa0'); p.px(4, 3, '#fff'); }, '#500020'), 4, 4);
-  SPR.eball = [0, 1].map(f => mkSpr(paint(14, 14, p => {
-    p.circ(7, 7, 5, f ? '#ff3070' : '#ff70a0'); p.circ(7, 7, 3, '#ffc0d8'); p.circ(7, 7, 1, '#fff');
-  }, '#500020'), 7, 7));
-  SPR.missile = [0, 1].map(f => mkSpr(paint(16, 10, p => {
-    p.bev(3, 3, 9, 4, GREY); p.r(12, 3, 2, 4, '#ff4040'); p.px(14, 4, '#ff4040'); p.px(14, 5, '#ff4040');
-    p.r(3, 1, 2, 8, '#606878'); p.r(0, 4, 3, 2, f ? '#ffe060' : '#ff9020');
-  }), 8, 5));
-  SPR.shock = [0, 1].map(f => mkSpr(paint(16, 16, p => {
-    p.r(2, 8 - f, 12, 7 + f, '#ff9020'); p.r(4, 4 - f, 8, 5, '#ffc040'); p.r(6, 1, 4 + f, 4, '#fff0a0');
-    p.r(4, 11, 8, 3, '#fff0a0');
-  }, '#5a2000'), 8, 15));
-  SPR.icicle = mkSpr(paint(12, 20, p => {
-    for (let i = 0; i < 17; i++) {
-      const w = Math.max(1, 8 - Math.floor(i / 2.2));
-      p.hl(6 - (w >> 1), i + 1, w, i < 3 ? '#e8f8ff' : '#90d0ff');
-      p.px(6 - (w >> 1), i + 1, '#ffffff');
-    }
-  }, '#1a4a90'), 6, 1);
-  SPR.iceSpike = mkSpr(paint(14, 10, p => {
-    for (let i = 0; i < 12; i++) { const h = Math.max(1, 6 - Math.floor(i / 2)); p.vl(i + 1, 5 - (h >> 1), h, i < 3 ? '#e8f8ff' : '#90d0ff'); }
-  }, '#1a4a90'), 7, 5);
+  SPR.ebullet = mkSpr(paint(8, 8, p => glow(p, 4, 4, 3, 3, PINK), null), 4, 4);
+  SPR.eball = [0, 1].map(f => mkSpr(paint(14, 14, p => glow(p, 7, 7, 5.2 + f * 0.6, 5.2 + f * 0.6, PINK), null), 7, 7));
+  SPR.missile = [0, 1].map(f => mkSpr(selout(paint(18, 10, p => {
+    const GR = rampOf('#8890a0', 0.36, 1.55), RD = rampOf('#e03030', 0.4, 1.7);
+    glow(p, 3, 5, f ? 3 : 2.2, f ? 2.2 : 1.6, ['#ff5010', '#ffa020', '#ffe070', '#ffffff'], 0, null);
+    blob(p, SH.poly([[4, 1], [8, 3], [8, 7], [4, 9]]), GR, { flat: true });
+    blob(p, SH.rect(5, 3, 9, 4, 2), GR);
+    blob(p, SH.poly([[13, 3], [17, 5], [13, 7]]), RD, { flat: true });
+  }, null)), 9, 5));
+  SPR.shock = [0, 1].map(f => mkSpr(paint(18, 18, p => {
+    flame(p, 9, 17, 7, f ? 16 : 13, ['#5a2000', '#ff8a20', '#ffc040', '#fff0a0', '#ffffff'], f);
+  }, null), 9, 17));
+  SPR.icicle = mkSpr(paint(12, 21, p => {
+    const sh = SH.poly([[1, 0], [11, 0], [6.5, 20]]);
+    blob(p, sh, ICE, { ol: '#1a4a90', flat: true });
+    tint(p, sh, (x, y) => x < 6 ? ICE[3] : x > 6 ? ICE[1] : '#ffffff');
+    p.hl(2, 0, 8, '#ffffff');
+  }, null), 6, 1);
+  SPR.iceSpike = mkSpr(paint(15, 11, p => {
+    const sh = SH.poly([[0, 0.5], [14.5, 5.5], [0, 10.5]]);
+    blob(p, sh, ICE, { ol: '#1a4a90', flat: true });
+    tint(p, sh, (x, y) => y < 5 ? ICE[3] : y > 5 ? ICE[1] : '#ffffff');
+  }, null), 7, 5);
 
   // ---- items ----
-  const capsule = (s, col) => mkSpr(paint(s + 2, s + 2, p => {
-    const P = pal3(col);
-    p.bev(1, 1, s, s, P); p.r(1, 1 + (s >> 1) - 1, s, 2, '#ffffff');
-    p.px(2, 2, '#ffffff');
-  }), (s + 2) >> 1, s + 2);
-  SPR.hpS = capsule(7, '#e83838');
-  SPR.hpB = capsule(12, '#e83838');
-  SPR.wpS = capsule(7, '#2890f0');
-  SPR.wpB = capsule(12, '#2890f0');
-  SPR.checkpoint = [0, 1].map(on => mkSpr(paint(10, 30, p => {
-    p.bev(3, 8, 4, 20, GREY); p.bev(1, 26, 8, 3, GREY);
-    p.circ(5, 5, 3, on ? '#40ff80' : '#ff4040'); p.px(4, 4, '#ffffff');
-  }), 5, 30));
+  const capsule = (w, h, col) => mkSpr(selout(paint(w + 2, h + 2, p => {
+    const R = rampOf(col, 0.4, 1.6), Wt = ['#6a7090', '#a8b0c8', '#dfe6f2', '#f4f8ff', '#ffffff'];
+    const pill = SH.rect(1, 1, w, h, h / 2), half = 1 + Math.floor(w / 2);
+    blob(p, pill, R, { gloss: '#ffffff' });
+    blob(p, SH.and(pill, (x) => x >= half), Wt, { ol: null });
+    p.vl(half, 2, h - 2, R[0]);
+  }, null)), (w + 2) >> 1, h + 2);
+  SPR.hpS = capsule(9, 6, '#e83838');
+  SPR.hpB = capsule(14, 10, '#e83838');
+  SPR.wpS = capsule(9, 6, '#2890f0');
+  SPR.wpB = capsule(14, 10, '#2890f0');
+  SPR.checkpoint = [0, 1].map(on => mkSpr(selout(paint(12, 31, p => {
+    const GR = rampOf('#8890a0', 0.36, 1.55);
+    blob(p, SH.rect(4, 9, 4, 18), GR);
+    blob(p, SH.rect(1, 26, 10, 4, 1), GR, { gloss: GR[4] });
+    blob(p, SH.rect(1, 2, 10, 8, 3), rampOf('#4a5064', 0.4, 1.5));
+    glow(p, 6, 6, 3, 2.6, on ? ['#083a18', '#20c050', '#60ff90', '#d0ffe0'] : ['#3a0808', '#c02020', '#ff5050', '#ffc8c8'], 0, null);
+  }, null)), 6, 31));
 
   // ---- FX ----
-  SPR.boom = [0, 1, 2, 3, 4].map(i => mkSpr(paint(28, 28, p => {
-    const c = 14;
-    if (i === 0) { p.circ(c, c, 4, '#ffffff'); }
-    if (i === 1) { p.circ(c, c, 8, '#ffe070'); p.circ(c, c, 5, '#ffffff'); }
-    if (i === 2) { p.circ(c, c, 11, '#ff8a20'); p.circ(c, c, 8, '#ffe070'); p.circ(c, c, 4, '#ffffff'); }
-    if (i === 3) { p.circ(c, c, 12, '#b83810'); p.circ(c, c, 9, '#ff8a20'); p.dith(c - 9, c - 9, 18, 18, '#ffe070'); }
-    if (i === 4) { p.circ(c - 5, c - 4, 5, '#5a2a20'); p.circ(c + 5, c + 3, 5, '#5a2a20'); p.circ(c + 2, c - 6, 4, '#402020'); }
-    if (i >= 3) { const g = p.g; g.globalCompositeOperation = 'destination-out'; p.circ(c, c, i === 3 ? 5 : 3, '#000'); g.globalCompositeOperation = 'source-over'; }
-  }, null), 14, 14));
-  SPR.hit = [0, 1, 2].map(i => mkSpr(paint(14, 14, p => {
-    const r = 2 + i * 2, C = i === 2 ? '#ffb040' : '#ffffff';
-    p.r(7 - r, 6, r * 2, 2, C); p.r(6, 7 - r, 2, r * 2, C);
-    if (i > 0) { p.px(7 - r + 1, 7 - r + 1, '#ffe070'); p.px(6 + r - 1, 6 + r - 1, '#ffe070'); p.px(6 + r - 1, 7 - r + 1, '#ffe070'); p.px(7 - r + 1, 6 + r - 1, '#ffe070'); }
-    p.r(6, 6, 2, 2, '#ffffff');
+  const bumpy = (cx, cy, r, amp, seed) => (x, y) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) <= r + Math.sin(a * 5 + seed) * amp + Math.sin(a * 3 - seed * 2) * amp * 0.6; };
+  const cut = (p, sh) => { p.g.globalCompositeOperation = 'destination-out'; tint(p, sh, () => '#000'); p.g.globalCompositeOperation = 'source-over'; };
+  SPR.boom = [0, 1, 2, 3, 4].map(i => mkSpr(paint(30, 30, p => {
+    const c = 15;
+    if (i === 0) { tint(p, SH.ell(c, c, 5, 5), () => '#ffe070'); tint(p, SH.ell(c, c, 3.5, 3.5), () => '#ffffff'); }
+    if (i === 1) { tint(p, bumpy(c, c, 9, 1, 1), () => '#ff9a20'); tint(p, bumpy(c, c, 7, 1, 2), () => '#ffe070'); tint(p, SH.ell(c, c, 4.5, 4.5), () => '#ffffff'); }
+    if (i === 2) { tint(p, bumpy(c, c, 12, 1.4, 3), () => '#d84818'); tint(p, bumpy(c - 1, c - 1, 9.5, 1.3, 4), () => '#ff9a20'); tint(p, bumpy(c - 1, c - 1, 6.5, 1, 5), () => '#ffe070'); tint(p, SH.ell(c - 1, c - 1, 3, 3), () => '#fff8e0'); }
+    if (i === 3) {
+      tint(p, bumpy(c, c, 13, 1.6, 6), () => '#8a2a14'); tint(p, bumpy(c - 1, c - 1, 11, 1.5, 7), () => '#e05a18');
+      tint(p, bumpy(c - 1, c - 1, 8, 1.4, 8), (x, y) => ((x + y) & 1) ? '#ffb030' : '#e05a18');
+      cut(p, SH.ell(c, c, 4.5, 4.5));
+    }
+    if (i === 4) {
+      for (const [x, y, r, k] of [[c - 6, c - 4, 5, 1], [c + 5, c + 3, 5.5, 2], [c + 2, c - 7, 4.5, 3], [c - 4, c + 6, 4, 4]]) {
+        tint(p, bumpy(x, y, r, 0.8, k), () => '#4a2a2a'); tint(p, bumpy(x - 1, y - 1, r - 1.8, 0.6, k + 1), () => '#6a4038');
+      }
+    }
+  }, null), 15, 15));
+  SPR.hit = [0, 1, 2].map(i => mkSpr(paint(15, 15, p => {
+    const r = 2.5 + i * 2.2, C = i === 2 ? '#ffb040' : '#ffffff';
+    const star = (rr, rot) => SH.poly(Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4 + rot, d = k & 1 ? rr * 0.35 : rr; return [7.5 + Math.cos(a) * d, 7.5 + Math.sin(a) * d]; }));
+    tint(p, star(r + 1, i * 0.4), () => i === 2 ? '#ff7020' : '#ffe070');
+    tint(p, star(r, i * 0.4), () => C);
+    if (i < 2) tint(p, SH.ell(7.5, 7.5, 1.6, 1.6), () => '#ffffff');
   }, null), 7, 7));
   SPR.dust = [0, 1, 2].map(i => mkSpr(paint(12, 12, p => {
-    const c = ['#e0e0e8', '#a8a8b8', '#707080'][i];
-    p.circ(6, 6, 2 + i, c);
-    if (i === 2) { p.g.globalCompositeOperation = 'destination-out'; p.circ(6, 6, 2, '#000'); }
+    const c = ['#e8e8f0', '#b0b0c0', '#787888'][i], d = ['#a8a8b8', '#787888', '#50505e'][i];
+    tint(p, SH.ell(6, 6.5, 2 + i * 1.3, 2 + i * 1.2), () => d);
+    tint(p, SH.ell(5.4, 5.8, 1.4 + i * 1.1, 1.4 + i), () => c);
+    if (i === 2) cut(p, SH.ell(6, 6.5, 2.2, 2.2));
   }, null), 6, 6));
-  SPR.orb = HERO_PALS.map(M => mkSpr(paint(14, 14, p => {
-    p.circ(7, 7, 5, M[0]); p.circ(7, 7, 3, M[1]); p.circ(7, 7, 1, '#ffffff');
-  }, null), 7, 7));
+  SPR.orb = HERO_PALS.map(M => mkSpr(paint(14, 14, p => glow(p, 7, 7, 5.5, 5.5, [M[2], M[0], M[1], '#ffffff'], 0, null), null), 7, 7));
 
   // ---- weapon icons ----
   SPR.wicon = [
-    paint(12, 12, p => { p.circ(6, 6, 4, HERO_PALS[0][0]); p.circ(5, 5, 2, HERO_PALS[0][1]); }),
-    paint(12, 12, p => { p.r(3, 5, 6, 6, '#ff5010'); p.r(4, 2, 4, 4, '#ff7020'); p.r(5, 0, 2, 3, '#ff9030'); p.r(5, 6, 2, 4, '#ffe060'); }),
-    paint(12, 12, p => { p.r(5, 0, 2, 12, '#9cd4ff'); p.r(0, 5, 12, 2, '#9cd4ff'); p.r(4, 4, 4, 4, '#ffffff'); p.px(2, 2, '#9cd4ff'); p.px(9, 9, '#9cd4ff'); p.px(9, 2, '#9cd4ff'); p.px(2, 9, '#9cd4ff'); }),
-    paint(12, 12, p => { p.r(6, 0, 4, 2, '#ffe840'); p.r(4, 2, 4, 3, '#ffe840'); p.r(2, 5, 8, 2, '#ffe840'); p.r(4, 7, 3, 3, '#ffe840'); p.r(2, 10, 3, 2, '#ffe840'); }),
+    paint(12, 12, p => glow(p, 6, 6, 5, 5, [OL, HERO_PALS[0][2], HERO_PALS[0][0], HERO_PALS[0][1], '#ffffff']), null),
+    paint(12, 12, p => flame(p, 6, 11.5, 4.5, 11.5, FIRE, 0), null),
+    paint(12, 12, p => {
+      const cr = SH.poly([[6, 0], [10.5, 3], [10.5, 9], [6, 12], [1.5, 9], [1.5, 3]]);
+      blob(p, cr, ICE, { ol: '#123a80', flat: true });
+      tint(p, cr, (x, y) => x < 6 && y < 6 ? ICE[3] : x >= 6 && y >= 6 ? ICE[1] : null); p.vl(6, 2, 8, '#ffffff');
+    }, null),
+    paint(12, 12, p => { const b = SH.poly([[7, 0], [2, 7], [5.5, 7], [4, 12], [10, 4.5], [6.5, 4.5], [8.5, 0]]); blob(p, b, ['#806010', '#c09018', '#ffe040', '#fff290', '#ffffff'], { ol: '#3a2800', flat: true }); }, null),
   ].map(c => mkSpr(c, 6, 6));
   SPR.enemyCache = {};
 }
@@ -245,54 +235,168 @@ const ENEMY_PALS = {
   elec: { m: '#50606c', a: '#ffe040' },
   fortress: { m: '#7040a0', a: '#40ff90' },
 };
+function enemyPal(E, back) {
+  const R = ramp5(E.m, 0.34, 1.6), A = E.a;
+  const P = { o: OL, ...R, a: '#4a5068', b: '#8a92aa', c: '#c6ccda', d: '#f2f5fa', k: '#0c0c16', K: '#20243a', r: A, R: shade(A, 1.55), w: '#ffffff' };
+  if (back) Object.assign(P, { 5: R[4], 4: R[3], 3: R[2], 2: R[1], 1: shade(R[1], 0.6), d: '#c6ccda', c: '#8a92aa', b: '#5c6480', a: '#353a50' });
+  return P;
+}
+const transpose = m => m[0].split('').map((_, i) => m.map(r => r[i]).join(''));
+const mirror = m => m.map(r => r.split('').reverse().join(''));
+const SPIKE = { n: ['.o.', 'odo', 'oco'], s: ['oao', 'obo', '.o.'], ne: ['.oo', 'odo', 'oo.'], se: ['oo.', 'obo', '.oo'] };
+SPIKE.w = transpose(SPIKE.n); SPIKE.e = mirror(SPIKE.w); SPIKE.nw = mirror(SPIKE.ne); SPIKE.sw = mirror(SPIKE.se);
 function enemySprites(theme) {
   if (SPR.enemyCache[theme]) return SPR.enemyCache[theme];
   const E = ENEMY_PALS[theme] || ENEMY_PALS.city;
-  const M = pal3(E.m), A = E.a, D = '#101018';
+  const P = enemyPal(E), Pb = enemyPal(E, true), A = ENEMY_ART;
   const S = {};
-  S.walker = [0, 1, 2].map(f => mkSpr(paint(24, 24, p => {
-    const l1 = f === 1 ? -1 : 0, l2 = f === 2 ? -1 : 0;
-    p.bev(5, 15 + l1, 4, 5, GREY); p.r(4, 19 + l1, 6, 3, GREY[2]); p.hl(4, 19 + l1, 6, GREY[0]);
-    p.bev(12, 15 + l2, 4, 5, GREY); p.r(11, 19 + l2, 6, 3, GREY[2]); p.hl(11, 19 + l2, 6, GREY[0]);
-    p.bev(3, 4, 15, 12, M); p.r(4, 3, 13, 1, M[1]);
-    p.r(9, 6, 8, 4, D); p.r(13, 7, 2, 2, A); p.px(13, 7, '#ffffff');
-    p.vl(6, 0, 3, GREY[1]); p.px(6, 0, A);
-    p.r(5, 12, 10, 2, M[2]);
-    p.bev(16, 10, f === 0 ? 6 : 5, 3, GREY); p.vl(f === 0 ? 21 : 20, 10, 3, '#303040');
-  }), 11, 23));
-  S.drone = [0, 1].map(f => mkSpr(paint(22, 16, p => {
-    const wy = f ? 3 : 8;
-    p.r(1, 6, 6, 3, GREY[0]); p.r(0, wy, 3, 3, GREY[1]);
-    p.r(15, 6, 6, 3, GREY[0]); p.r(19, wy, 3, 3, GREY[1]);
-    p.circ(11, 7, 5, M[0]); p.r(8, 3, 4, 2, M[1]); p.r(8, 10, 7, 2, M[2]);
-    p.r(10, 6, 5, 3, D); p.r(12, 7, 2, 1, A);
-    p.r(10, 13, 3, 2, f ? '#ffe060' : '#ff8020');
-  }), 11, 8));
-  S.turret = [0, 1, 2].map(f => mkSpr(paint(18, 16, p => {
-    if (f === 0) p.bev(11, 6, 7, 3, GREY);
-    if (f === 1) { p.r(11, 4, 3, 3, GREY[0]); p.r(13, 2, 3, 3, GREY[0]); p.r(15, 0, 2, 2, '#303040'); }
-    if (f === 2) p.bev(7, 0, 4, 6, GREY);
-    p.circ(9, 10, 6, M[0]); p.r(5, 5, 5, 2, M[1]);
-    p.r(8, 8, 4, 3, D); p.px(10, 9, A);
-    p.bev(1, 11, 16, 5, GREY);
-  }), 9, 16));
-  S.hopper = [0, 1].map(f => mkSpr(paint(20, 22, p => {
-    const by = f ? 2 : 7;
-    const coil = (x) => { for (let y = by + 8; y < 19; y++) p.hl(x + ((y >> 1) & 1), y, 3, (y & 1) ? GREY[1] : GREY[2]); };
-    coil(4); coil(12);
-    p.r(3, 19, 6, 2, GREY[2]); p.r(11, 19, 6, 2, GREY[2]);
-    p.bev(3, by, 14, 9, M); p.r(4, by + 7, 12, 2, M[2]);
-    p.r(5, by - 2, 4, 4, '#ffffff'); p.r(11, by - 2, 4, 4, '#ffffff');
-    p.r(7, by - 1, 2, 2, D); p.r(13, by - 1, 2, 2, D);
-    p.r(7, by + 4, 7, 1, A);
-  }), 10, 21));
-  S.roller = [0, 1].map(f => mkSpr(paint(18, 18, p => {
-    const SP = GREY[1];
-    if (f) { p.r(2, 2, 3, 3, SP); p.r(13, 2, 3, 3, SP); p.r(2, 13, 3, 3, SP); p.r(13, 13, 3, 3, SP); }
-    else { p.r(8, 0, 2, 3, SP); p.r(8, 15, 2, 3, SP); p.r(0, 8, 3, 2, SP); p.r(15, 8, 3, 2, SP); }
-    p.circ(9, 9, 6, M[0]); p.circ(8, 8, 4, M[1]); p.circ(9, 9, 3, M[0]);
-    p.r(7, 7, 4, 4, GREY[2]); p.r(8, 8, 2, 2, A);
-  }), 9, 17));
+  const spr = (w, h, ax, ay, fn) => mkSpr(selout(paint(w, h, fn, null)), ax, ay);
+  S.walker = [0, 1, 2].map(f => spr(24, 24, 11, 23, p => {
+    p.map(A.wLeg, 8 + (f === 1 ? 2 : 0), 17 - (f === 1 ? 2 : 0), Pb);
+    p.map(A.antenna, 6, 1, P);
+    p.map(A.wBody, 3, 5, P);
+    p.map(A.wLeg, 11, 17 - (f === 2 ? 2 : 0), P);
+    p.map(A.wGun, f === 0 ? 15 : 14, 10, P);
+  }));
+  S.drone = [0, 1].map(f => spr(22, 17, 11, 8, p => {
+    // Far rotor sits behind the hull; the near rotor is visible on its flank.
+    for (const x of [2, 10]) {
+      p.r(x + 1, 4, 4, 3, OL); p.hl(x + 1, 5, 4, P.b); p.r(x + 2, 1, 2, 4, OL); p.vl(x + 2, 2, 2, P.c);
+      if (f) { p.r(x - 1, 0, 8, 2, OL); p.hl(x, 0, 6, P.d); p.hl(x, 1, 6, P.b); }
+      else { p.r(x + 1, 0, 4, 2, OL); p.hl(x + 2, 0, 2, P.d); p.px(x - 1, 1, P.b); p.px(x + 6, 1, P.b); }
+    }
+    p.map(A.dBody, 4, 2, P);
+    const fl = f ? 3 : 2;
+    p.r(9, 13, 4, fl, OL); p.r(10, 13, 2, fl, '#ffd060'); p.px(10, 13 + fl - 1, '#ff8020'); p.px(11, 13 + fl - 1, '#ff8020');
+  }));
+  S.turret = [0, 1, 2].map(f => spr(22, 16, 11, 16, p => {
+    if (f === 0) p.map(A.tBarH, 15, 6, P);
+    if (f === 1) p.map(A.tBarD, 14, 0, P);
+    if (f === 2) p.map(A.tBarV, 10, 0, P);
+    p.map(A.tDome, 5, 4, P);
+    p.map(A.tBase, 2, 11, P);
+  }));
+  S.hopper = [0, 1].map(f => spr(20, 22, 10, 21, p => {
+    const bt = f ? 4 : 10;
+    for (const x of [5, 12]) {
+      for (let y = bt + 7; y < 20; y++) {
+        const o = (y >> 1) & 1;
+        p.px(x - 1 + o, y, OL); p.px(x + 3 + o, y, OL);
+        p.hl(x + o, y, 3, (y & 1) ? P.c : P.a);
+      }
+    }
+    p.map(A.hFoot, 5, 19, Pb); p.map(A.hFoot, 11, 19, P);
+    p.map(A.hBody, 3, bt, P);
+    p.map(A.hEye, 11, bt - 4, P);
+  }));
+  S.roller = [0, 1].map(f => spr(19, 19, 9, 17, p => {
+    const sp = f ? [['ne', 14, 2], ['nw', 2, 2], ['se', 14, 14], ['sw', 2, 14]] : [['n', 8, 0], ['s', 8, 16], ['w', 0, 8], ['e', 16, 8]];
+    for (const [k, x, y] of sp) p.map(SPIKE[k], x, y, P);
+    p.map(A.rBall, 3, 3, P);
+  }));
+  // hover platform: rounded slab with a theme-coloured light strip and pulsing thrusters
+  S.platform = [0, 1].map(f => mkSpr(selout(paint(36, 14, p => {
+    const GR = rampOf('#8890a0', 0.36, 1.55);
+    for (const tx of [7, 25]) { p.r(tx, 8, 4, 2, OL); p.hl(tx + 1, 8, 2, GR[1]); p.r(tx, 10, 4, f ? 4 : 3, '#ff8a20'); p.r(tx + 1, 10, 2, f ? 3 : 2, '#ffe070'); }
+    blob(p, SH.rect(2, 1, 32, 8, 3), GR, { gloss: GR[4] });
+    p.r(5, 4, 26, 2, P[2]); p.hl(5, 4, 26, P[4]);
+    p.r(4, 4, 2, 2, f ? E.a : '#303040'); p.r(30, 4, 2, 2, f ? '#303040' : E.a);
+  }, null)), 18, 1));
   S.flyer = S.drone;
   return SPR.enemyCache[theme] = S;
+}
+
+// ---------- Shaded-shape rasteriser (used for the large boss sprites) ----------
+// Shapes are predicates in canvas coords; blob() fills one with a 5-step ramp lit from the top-left,
+// with rim light/shadow, ordered dithering between tones and a 1px outline.
+const SH = {
+  ell: (cx, cy, rx, ry, a = 0) => { const c = Math.cos(a), s = Math.sin(a); return (x, y) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = dx * c + dy * s, v = -dx * s + dy * c; return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1; }; },
+  rect: (x0, y0, w, h, r = 0) => (x, y) => {
+    if (x < x0 || y < y0 || x >= x0 + w || y >= y0 + h) return false;
+    const qx = Math.max(x0 + r - x - 0.5, x + 0.5 - (x0 + w - r), 0), qy = Math.max(y0 + r - y - 0.5, y + 0.5 - (y0 + h - r), 0);
+    return qx * qx + qy * qy <= r * r + 0.2;
+  },
+  cap: (x1, y1, x2, y2, r, r2 = r) => (x, y) => {
+    const px = x + 0.5 - x1, py = y + 0.5 - y1, dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1;
+    const t = clamp((px * dx + py * dy) / L, 0, 1), ex = px - t * dx, ey = py - t * dy, rr = r + (r2 - r) * t;
+    return ex * ex + ey * ey <= rr * rr;
+  },
+  poly: (pts) => (x, y) => {
+    const X = x + 0.5, Y = y + 0.5; let ins = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > Y) !== (yj > Y) && X < (xj - xi) * (Y - yi) / (yj - yi) + xi) ins = !ins;
+    }
+    return ins;
+  },
+  or: (...f) => (x, y) => f.some(g => g(x, y)),
+  and: (...f) => (x, y) => f.every(g => g(x, y)),
+  not: f => (x, y) => !f(x, y),
+};
+const BAYER = [[0, 2], [3, 1]];
+// R: [darkest, dark, base, light, highlight]; o: { ol: outline colour|null, flat: no gradient, gloss: specular spot }
+function blob(p, shape, R, o = {}) {
+  const W = p.g.canvas.width, Hh = p.g.canvas.height, g = p.g;
+  let x0 = W, y0 = Hh, x1 = -1, y1 = -1;
+  const m = new Uint8Array(W * Hh);
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (shape(x, y)) { m[y * W + x] = 1; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  if (x1 < 0) return;
+  const at = (x, y) => x >= 0 && y >= 0 && x < W && y < Hh && m[y * W + x] === 1;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ol = o.ol === undefined ? OL : o.ol;
+  for (let y = Math.max(0, y0 - 1); y <= Math.min(Hh - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(W - 1, x1 + 1); x++) {
+    if (!at(x, y)) {
+      if (ol && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1))) { g.fillStyle = ol; g.fillRect(x, y, 1, 1); }
+      continue;
+    }
+    let dl = 0; while (dl < 3 && at(x - dl - 1, y - dl - 1)) dl++;
+    let dd = 0; while (dd < 3 && at(x + dd + 1, y + dd + 1)) dd++;
+    const gr = o.flat ? 0 : 0.75 - 1.5 * (((x - x0) / bw) * 0.45 + ((y - y0) / bh) * 0.55);
+    let v = 2 + gr + (dl === 0 ? 1.3 : dl === 1 ? 0.45 : 0) - (dd === 0 ? 1.25 : dd === 1 ? 0.4 : 0);
+    v += (BAYER[y & 1][x & 1] - 1.5) * (o.dith === undefined ? 0.2 : o.dith);
+    g.fillStyle = R[clamp(Math.round(v), 0, 4)];
+    g.fillRect(x, y, 1, 1);
+  }
+  if (o.gloss) {
+    const gx = Math.round(x0 + bw * 0.28), gy = Math.round(y0 + bh * 0.22);
+    if (at(gx, gy)) { g.fillStyle = o.gloss; g.fillRect(gx, gy, 2, 1); g.fillRect(gx, gy + 1, 1, 1); }
+  }
+}
+const rampOf = (c, lo = 0.34, hi = 1.7) => { const r = ramp5(c, lo, hi); return [r[1], r[2], r[3], r[4], r[5]]; };
+// Angular armor with clean color clusters, shared by the character redesigns.
+function armorPlate(p, points, colors) {
+  blob(p, SH.poly(points), colors, { flat: true, dith: 0 });
+}
+// paint over pixels inside a shape: fn(x, y) -> colour | null
+function tint(p, shape, fn) {
+  const W = p.g.canvas.width, Hh = p.g.canvas.height;
+  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (shape(x, y)) { const c = fn(x, y); if (c) p.px(x, y, c); }
+}
+// concentric glow ellipses (outer -> inner); inner layers drift forward by `lead` px; ol === null skips the dark rim
+function glow(p, cx, cy, rx, ry, cols, lead = 0, ol = undefined) {
+  const n = cols.length, first = ol === null ? 1 : 0;
+  for (let i = first; i < n; i++) {
+    const k = i / Math.max(1, n - 1), f = SH.ell(cx + lead * i, cy - (i ? 0.3 : 0), Math.max(0.7, rx * (1 - k * 0.78)), Math.max(0.7, ry * (1 - k * 0.78)));
+    tint(p, f, () => cols[i]);
+  }
+}
+// layered flame tongue standing on `base`
+function flame(p, cx, base, w, h, cols, f = 0) {
+  const n = cols.length;
+  for (let i = 0; i < n; i++) {
+    const k = 1 - i / n, ww = w * k + 0.6, hh = h * (0.35 + 0.65 * k), lean = (f ? 1 : -1) * (1 - k) * 1.5;
+    const sh = SH.or(SH.ell(cx, base - ww, ww, ww), SH.poly([[cx - ww, base - ww], [cx + lean + (f ? 0.8 : -0.8) * k, base - hh], [cx + ww, base - ww]]));
+    tint(p, sh, () => cols[i]);
+  }
+}
+// jagged lightning ray from (x0,y0) to (x1,y1)
+function zap(p, x0, y0, x1, y1, Y) {
+  const n = 5;
+  let px = x0, py = y0;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, j = i < n ? (i & 1 ? 1 : -1) : 0;
+    const nx = x0 + (x1 - x0) * t + j * (y1 - y0) / (n * 3), ny = y0 + (y1 - y0) * t - j * (x1 - x0) / (n * 3);
+    tint(p, SH.cap(px, py, nx, ny, 1.4), () => Y[0]);
+    tint(p, SH.cap(px, py, nx, ny, 0.7), () => Y[2]);
+    px = nx; py = ny;
+  }
 }
