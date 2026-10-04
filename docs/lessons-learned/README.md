@@ -9,7 +9,7 @@ These observations describe implementation constraints, not a speculative backlo
 - **Death retry and stage restart differ.** Retry restores full derived health and the Buster but retains weapon energy, collectible ownership, tank contents, checkpoint activation, and collected map-item flags. A full stage start reloads the map and refills weapon energy, not tanks. See [campaign](../architecture/campaign.md).
 - **Storage content is normalized before Continue.** Malformed roots and future versions do not offer Continue; legacy progress migrates in memory even when storage rejects the migration write. Bindings still use their separate key.
 - **Capabilities require runtime verification.** Audio starts on title interaction; controllers/fullscreen/storage depend on browser/device behavior. Static review cannot establish those paths.
-- **A draw path has an audio side effect.** `drawWeaponGet()` plays demonstration sounds based on `G.st`; repeated renders of the same tick can repeat the sound. Preserve awareness of this exception when changing render timing. See [audio](../architecture/audio.md).
+- **Keep reward sound cues in updates.** `updateWeaponGet()` owns preview cadence and sound events; repeated `drawWeaponGet()` calls only render and cannot replay audio. See [audio](../architecture/audio.md).
 - **No verification framework is configured.** Use proportional syntax/browser/link checks; unconfigured lint/test commands would be misleading.
 
 Feature pages place specific constraints beside the owning behavior: [feature inventory](../live/features.md).

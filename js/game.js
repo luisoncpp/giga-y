@@ -87,6 +87,7 @@ function drawBar(x, y, val, max, c1, c2, icon) {
   ctx.fillStyle = '#6a6a8a'; ctx.fillRect(x - 2, y + h + 2, 12, 1);
   if (icon) drawSpr(icon, x + 4, y + h + 7);
 }
+function weaponIcon(i) { return SPR.wicon[i] || SPR.wicon[0]; }
 
 // ---------- title logo ----------
 let LOGO1, LOGO2;
@@ -97,12 +98,12 @@ function buildLogo() {
 
 // ---------- flow ----------
 function goTitle() { G.state = 'title'; G.st = 0; G.titleSel = 0; if (AudioSys.ac) Music.play('title'); }
-function goSelect() { G.state = 'select'; G.st = 0; Music.play('select'); if (G.selCur === undefined) G.selCur = 0; }
+function goSelect() { G.state = 'select'; G.st = 0; G.rewardDemo = null; Music.play('select'); if (G.selCur === undefined) G.selCur = 0; }
 function goStageIntro(id) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; Music.stop(); SFX('start'); }
 function startStage(id) {
   G.stageId = id; G.level = loadLevel(id); G.checkpoint = null;
   G.upgradeBanner = null;
-  G.energy = [28, 28, 28, 28];
+  G.energy = Array(WPN.length).fill(28);
   G.state = 'play';
   spawnPlayer(true);
 }
@@ -145,7 +146,7 @@ function finishStage() {
     return;
   }
   if (meta.rewardWeapon !== null) {
-    G.state = 'weaponget'; G.st = 0; G.wg = meta.rewardWeapon; Music.play('weapon'); return;
+    G.state = 'weaponget'; G.st = 0; G.rewardDemo = null; G.wg = meta.rewardWeapon; Music.play('weapon'); return;
   }
   if (meta.category === 'fortress' || meta.compatibilityFinal) {
     G.state = 'ending'; G.st = 0; Music.play('ending'); return;
@@ -290,7 +291,10 @@ function drawHUD() {
   const P = G.player;
   drawBar(8, 20, P.hp, P.maxhp, '#fff4b0', '#e8a020', SPR.lifeIcon);
   text('' + Math.max(0, G.lives), 12, 134, '#ffffff');
-  if (P.weapon > 0) drawBar(21, 20, G.energy[P.weapon], 28, HERO_PALS[P.weapon][1], HERO_PALS[P.weapon][0], SPR.wicon[P.weapon]);
+  if (P.weapon > 0) {
+    const pal = WPN[P.weapon].palette;
+    drawBar(21, 20, G.energy[P.weapon], 28, HERO_PALS[pal][1], HERO_PALS[pal][0], weaponIcon(P.weapon));
+  }
   const B = G.boss;
   if (B && (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')) {
     drawBar(W - 18, 20, B.hp, B.maxhp, '#ffb0c0', '#e03050', null);
@@ -364,7 +368,7 @@ function drawPause() {
     const selected = i === G.pauseSel;
     if (selected && (G.t >> 3) & 1) text('>', 19, y, '#ffffff');
     if (row.weapon !== undefined) {
-      const w = row.weapon; drawSpr(SPR.wicon[w], 31, y + 3); text(WPN[w].name, 42, y, selected ? '#ffffff' : '#9890c0');
+      const w = row.weapon; drawSpr(weaponIcon(w), 31, y + 3); text(WPN[w].name, 42, y, selected ? '#ffffff' : '#9890c0');
       if (!w) text('FREE', 126, y, '#80f0d0');
       else for (let k = 0; k < 28; k++) { ctx.fillStyle = k < G.energy[w] ? HERO_PALS[w][1] : '#2a2a40'; ctx.fillRect(126 + k * 2, y + 8, 1, 4); }
     } else if (row.id) {
@@ -521,22 +525,40 @@ function drawStageIntro() {
 }
 
 // ---------- WEAPON GET ----------
-function updateWeaponGet() { G.st++; if (G.st > 90 && btnp('ui_ok')) goSelect(); }
+function updateWeaponGet() {
+  G.st++;
+  const def = WPN[G.wg];
+  if (def && G.st > 90 && (G.st - 91) % 40 === 0) {
+    G.rewardDemo = new PShot(def.demo, 116, 108, 1, { id: -1, weapon: def.index, hitSet: new Set() });
+    G.rewardDemo.demoAge = 0;
+    G.rewardDemo.until = G.st + 38;
+    SFX(def.sound);
+  }
+  if (G.rewardDemo) { updateWeaponDemo(G.rewardDemo); if (G.st > G.rewardDemo.until || G.rewardDemo.x > W + G.rewardDemo.w) G.rewardDemo = null; }
+  if (G.st > 90 && btnp('ui_ok')) goSelect();
+}
+function updateWeaponDemo(shot) {
+  // Local visual simulation only: never calls PShot.update, world interaction or damage.
+  shot.demoAge++; shot.t++;
+  if (shot.kind === 'gale') { shot.vx = shot.demoAge < 14 ? 4 : -4; shot.x += shot.vx; return; }
+  if (shot.kind === 'quakePod' && shot.demoAge === 9) {
+    shot.kind = 'quakeWave'; shot.w = 16; shot.h = 12; shot.y = 114; shot.t = 0;
+  }
+  if (shot.kind === 'gravityOrb' && shot.demoAge === 11) {
+    shot.kind = 'gravityField'; shot.w = 80; shot.h = 80; shot.x = 176 - 40; shot.y = 114 - 40; shot.t = 0;
+  }
+  if (shot.kind !== 'gravityField') shot.x += shot.kind === 'quakeWave' ? 2 : 4;
+  if (shot.kind === 'quakePod') shot.y += shot.demoAge * 0.12;
+}
 function drawWeaponGet() {
   starfield(1.5, '#5a50a0');
-  const w = G.wg, S = SPR.hero[(G.st >> 3) % 6 < 3 && G.st < 90 ? 0 : w];
+  const w = G.wg, def = WPN[w], S = SPR.hero[G.st < 90 ? 0 : def.palette];
   text('WEAPON ACQUIRED', 128, 30, '#ffe070', 'center');
   drawScaled(S[G.st > 90 && (G.st % 40) < 16 ? 'idleS' : 'idle'], 80, 150, 3);
-  if (G.st > 90 && G.st % 40 === 1) {
-    SFX(['shoot', 'fire', 'ice', 'spark'][w]);
-  }
-  if (G.st > 90 && G.st % 40 < 20) {
-    const sx = 80 + 36 + (G.st % 40) * 5, spr = [SPR.pellet, SPR.fireball[0], SPR.iceOrb, SPR.spark[(G.st >> 2) & 1]][w];
-    drawScaled(spr, sx, 108, 2);
-  }
+  if (G.rewardDemo) drawProjectile(G.rewardDemo, cx(G.rewardDemo), cy(G.rewardDemo));
   if (G.st > 40) {
-    text(WPN[w].name, 176, 90, '#ffffff', 'center');
-    drawScaled(SPR.wicon[w], 176, 122, 2);
+    text(WPN[w].name, 176, 58, '#ffffff', 'center');
+    drawScaled(weaponIcon(w), 232, 58, 2);
   }
   if (G.st > 90) {
     text(bindLabel('prev') + '/' + bindLabel('next') + ' TO SWITCH', 128, 178, '#9890c0', 'center');

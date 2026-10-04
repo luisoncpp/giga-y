@@ -43,7 +43,7 @@ class SerpentSeg {
 }
 class Serpent extends Boss {
   constructor(x) {
-    super(x, 22, 18, 'VOLT SERPENT'); this.weak = 1; this.S = serpentSprites();
+    super(x, 22, 18, 'VOLT SERPENT'); setBossWeaknesses(this, 'serpent'); this.S = serpentSprites();
     const R = ROOM();
     this.x = R.r + 30; this.y = 20; this.ph = 0; this.hist = [];
     for (let i = 0; i < 90; i++) this.hist.push([cx(this) + i * 2, cy(this) - i]);
@@ -52,7 +52,6 @@ class Serpent extends Boss {
     this.bolts = [];
   }
   physics() {}
-  onWeak() { this.stun = 24; }
   onDie() { for (const s of this.segs) { s.dead = true; spawnFx('boom', cx(s), cy(s)); } }
   enter() {
     const R = ROOM();

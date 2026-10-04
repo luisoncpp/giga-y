@@ -1,6 +1,6 @@
 # Weapons, projectiles and two weakness loops
 
-**Status: proposed implementation specification.** Existing [player.js](../../../../js/player.js) owns WPN, firing, PShot and collision; [bosses.js](../../../../js/bosses.js) owns shared boss damage. Retain classic scripts and existing weapon slots; replace fixed four-element assumptions with registry iteration. Art and sound requirements also appear in [presentation](interface-and-presentation.md).
+**Status: shared implementation and assets complete; new boss encounters follow stage plans.** Existing [player.js](../../../../js/player.js) owns WPN, firing, PShot and collision; [bosses.js](../../../../js/bosses.js) owns shared boss damage. Retain classic scripts and existing weapon slots; replace fixed four-element assumptions with registry iteration. Art and sound requirements also appear in [presentation](interface-and-presentation.md).
 
 ## Registry contract
 

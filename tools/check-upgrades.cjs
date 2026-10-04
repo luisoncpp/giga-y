@@ -36,7 +36,7 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
 
 {
   const game = createGame();
-  game.run("G.stageId='fire'; startStage('fire'); G.phase='play'; G.progress.mantis=true; G.progress.collectibles.push('tank-ammo'); G.progress.tanks.ammo=4; G.player.weapon=0; G.energy=[28,26,0,0]");
+  game.run("G.stageId='fire'; startStage('fire'); G.phase='play'; G.progress.mantis=true; G.progress.collectibles.push('tank-ammo'); G.progress.tanks.ammo=4; G.player.weapon=0; G.energy=Array(WPN.length).fill(0); G.energy[0]=28; G.energy[1]=26");
   const result = json(game, 'allocateAmmoPickup(3)');
   assert.deepEqual(result, { weapon: 2, ammoTank: 1, discarded: 0 });
   assert.deepEqual(json(game, '[G.energy[1],G.progress.tanks.ammo]'), [28, 5]);

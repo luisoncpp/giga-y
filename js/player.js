@@ -3,13 +3,33 @@
 const WALK = 1.5, DASH = 3.5, JUMPV = -5.2, GRAV = 0.25, MAXFALL = 5.5, WALLSLIDE = 1.1, KICKV = -5.0;
 const CH1 = 32, CH2 = 88;
 const WPN = [
-  { name: 'NOVA BUSTER', boss: null, cost: 0 },
-  { name: 'BLAZE ARC', boss: 'mantis', cost: 2 },
-  { name: 'CRYO SHIELD', boss: 'tortoise', cost: 3 },
-  { name: 'SPARK SEEKER', boss: 'serpent', cost: 1 },
+  { index: 0, name: 'NOVA BUSTER', boss: null, cost: 0, cap: 3, fire: 'buster', icon: 0, palette: 0, sound: 'shoot', demo: 'pellet' },
+  { index: 1, name: 'BLAZE ARC', boss: 'mantis', cost: 2, cap: 2, fire: 'fireball', icon: 1, palette: 1, sound: 'fire', demo: 'fireball' },
+  { index: 2, name: 'CRYO SHIELD', boss: 'tortoise', cost: 3, cap: 1, fire: 'cryo', icon: 2, palette: 2, sound: 'ice', demo: 'ice' },
+  { index: 3, name: 'SPARK SEEKER', boss: 'serpent', cost: 1, cap: 3, fire: 'spark', icon: 3, palette: 3, sound: 'spark', demo: 'spark' },
+  { index: 4, name: 'GALE CUTTER', boss: 'raptor', cost: 2, cap: 2, fire: 'gale', icon: 4, palette: 4, sound: 'gale', demo: 'gale' },
+  { index: 5, name: 'QUAKE DRIVER', boss: 'rhino', cost: 3, cap: 1, fire: 'quake', icon: 5, palette: 5, sound: 'quake', demo: 'quakePod' },
+  { index: 6, name: 'TIDAL BURST', boss: 'manta', cost: 2, cap: 2, fire: 'tidal', icon: 6, palette: 6, sound: 'tidal', demo: 'tidal' },
+  { index: 7, name: 'HIVE NEEDLE', boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
+  { index: 8, name: 'GRAVITY ANCHOR', boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
 ];
 const hasWeapon = i => i === 0 || !!WPN[i] && !!G.progress[WPN[i].clearField || WPN[i].boss];
-G.energy = [28, 28, 28, 28];
+G.energy = Array(WPN.length).fill(28);
+let nextShotCastId = 1;
+function createShotCast(weapon, hitSet) { return { id: nextShotCastId++, weapon, hitSet: hitSet || new Set() }; }
+function newWeaponShot(kind, x, y, dir, cast) { return new PShot(kind, x, y, dir, cast); }
+function activeWeaponCasts(weapon) {
+  const shots = G.pshots.filter(s => !s.dead && s.weapon === weapon);
+  if (weapon === 0) return shots.filter(s => s.kind === 'pellet').length;
+  if (weapon === 1) return shots.filter(s => s.kind === 'fireball').length;
+  if (weapon === 2) return shots.some(s => s.kind === 'ice' && s.orbit) ? 1 : 0;
+  return new Set(shots.map(s => s.cast.id)).size;
+}
+function tryWeaponWorldInteraction(shot, from, to) {
+  const handler = G.level && G.level.weaponImpact;
+  if (typeof handler !== 'function') return 'none';
+  return handler(shot, from, to) || 'none';
+}
 
 class Player {
   constructor(x, y) {
@@ -168,7 +188,7 @@ class Player {
     if (ctl && (btnp('prev') || btnp('next'))) {
       const d = btnp('next') ? 1 : -1;
       let w = this.weapon;
-      for (let i = 0; i < 4; i++) { w = (w + d + 4) % 4; if (hasWeapon(w)) break; }
+      for (let i = 0; i < WPN.length; i++) { w = (w + d + WPN.length) % WPN.length; if (hasWeapon(w)) break; }
       if (w !== this.weapon) { this.setWeapon(w); SFX('weapon'); }
     }
     if (ctl && this.chargePending) {
@@ -205,28 +225,36 @@ class Player {
   fire(level) {
     const g = this.gunPos();
     const w = this.weapon;
-    if (w === 0) {
-      if (level === 0 && G.pshots.filter(s => s.kind === 'pellet').length >= 3) return;
-      const shot = new PShot(['pellet', 'charge1', 'charge2'][level], g.x, g.y, g.f);
+    const def = WPN[w];
+    if (!def || !hasWeapon(w)) return;
+    if (def.fire === 'buster') {
+      if (level === 0 && activeWeaponCasts(0) >= def.cap) { SFX('ting'); return; }
+      const shot = newWeaponShot(['pellet', 'charge1', 'charge2'][level], g.x, g.y, g.f, createShotCast(0));
       shot.chargeLevel = level; shot.arms = hasCollectible('armor-arms');
       if (level === 2 && shot.arms) shot.dmg = 6;
       G.pshots.push(shot);
       SFX(['shoot', 'shot1', 'shot2'][level]);
       if (level > 0) spawnFx('hit', g.x, g.y);
     } else {
-      const cost = WPN[w].cost;
-      if (w === 2) {
+      if (def.fire === 'cryo') {
         const orbs = G.pshots.filter(s => s.kind === 'ice' && s.orbit);
         if (orbs.length) {
           orbs.forEach((s, i) => { s.orbit = false; s.vx = g.f * 5; s.vy = (i - 1.5) * 0.6; });
-          SFX('ice'); this.shootT = 16; return;
+          SFX(def.sound); this.shootT = 16; return;
         }
-      } else if (G.pshots.filter(s => s.kind === (w === 1 ? 'fireball' : 'spark')).length >= (w === 3 ? 3 : 2)) return;
-      if (G.energy[w] < cost) { SFX('ting'); return; }
-      G.energy[w] -= cost;
-      if (w === 1) { G.pshots.push(new PShot('fireball', g.x, g.y, g.f)); SFX('fire'); }
-      if (w === 2) { for (let i = 0; i < 4; i++) { const s = new PShot('ice', g.x, g.y, g.f); s.ang = i * Math.PI / 2; G.pshots.push(s); } SFX('ice'); }
-      if (w === 3) { G.pshots.push(new PShot('spark', g.x, g.y, g.f)); SFX('spark'); }
+      } else if (activeWeaponCasts(w) >= def.cap) { SFX('ting'); return; }
+      if (G.energy[w] < def.cost) { SFX('ting'); return; }
+      const cast = createShotCast(w);
+      G.energy[w] -= def.cost;
+      if (def.fire === 'fireball') G.pshots.push(newWeaponShot('fireball', g.x, g.y, g.f, cast));
+      if (def.fire === 'cryo') for (let i = 0; i < 4; i++) { const s = newWeaponShot('ice', g.x, g.y, g.f, cast); s.ang = i * Math.PI / 2; G.pshots.push(s); }
+      if (def.fire === 'spark') G.pshots.push(newWeaponShot('spark', g.x, g.y, g.f, cast));
+      if (def.fire === 'gale') G.pshots.push(newWeaponShot('gale', g.x, g.y, g.f, cast));
+      if (def.fire === 'quake') G.pshots.push(newWeaponShot('quakePod', g.x, g.y, g.f, cast));
+      if (def.fire === 'tidal') G.pshots.push(newWeaponShot('tidal', g.x, g.y, g.f, cast));
+      if (def.fire === 'hive') G.pshots.push(newWeaponShot('hive', g.x, g.y, g.f, cast));
+      if (def.fire === 'gravity') G.pshots.push(newWeaponShot('gravityOrb', g.x, g.y, g.f, cast));
+      SFX(def.sound);
     }
     this.shootT = 16;
   }
@@ -296,50 +324,73 @@ class Player {
 
 // ---------- Player projectiles ----------
 const PSHOT_DEF = {
-  pellet: { w: 8, h: 6, spd: 6, dmg: 1 },
-  charge1: { w: 14, h: 10, spd: 6.5, dmg: 2 },
-  charge2: { w: 24, h: 16, spd: 7, dmg: 4, pierce: true },
-  fireball: { w: 10, h: 10, spd: 3, dmg: 3 },
-  flame: { w: 10, h: 14, spd: 2.6, dmg: 2, pierce: true },
-  ice: { w: 10, h: 10, spd: 0, dmg: 2 },
-  spark: { w: 12, h: 12, spd: 3.6, dmg: 2 },
+  pellet: { w: 8, h: 6, spd: 6, dmg: 1, weapon: 0 },
+  charge1: { w: 14, h: 10, spd: 6.5, dmg: 2, weapon: 0 },
+  charge2: { w: 24, h: 16, spd: 7, dmg: 4, pierce: true, weapon: 0 },
+  fireball: { w: 10, h: 10, spd: 3, dmg: 3, weapon: 1 },
+  flame: { w: 10, h: 14, spd: 2.6, dmg: 2, pierce: true, weapon: 1 },
+  ice: { w: 10, h: 10, spd: 0, dmg: 2, weapon: 2 },
+  spark: { w: 12, h: 12, spd: 3.6, dmg: 2, weapon: 3 },
+  gale: { w: 14, h: 10, spd: 4, dmg: 2, weapon: 4 },
+  quakePod: { w: 12, h: 12, spd: 3, dmg: 3, pierce: true, weapon: 5 },
+  quakeWave: { w: 16, h: 12, spd: 3, dmg: 3, pierce: true, weapon: 5 },
+  tidal: { w: 20, h: 12, spd: 3, dmg: 2, pierce: true, weapon: 6 },
+  hive: { w: 12, h: 4, spd: 7, dmg: 2, weapon: 7 },
+  gravityOrb: { w: 12, h: 12, spd: 3, dmg: 0, weapon: 8 },
+  gravityField: { w: 80, h: 80, spd: 0, dmg: 3, weapon: 8 },
 };
 class PShot {
-  constructor(kind, x, y, dir) {
+  constructor(kind, x, y, dir, cast) {
     const d = PSHOT_DEF[kind];
     this.kind = kind; this.w = d.w; this.h = d.h; this.dmg = d.dmg; this.pierce = !!d.pierce;
     this.x = x - d.w / 2; this.y = y - d.h / 2; this.dir = dir;
-    this.vx = d.spd * dir; this.vy = 0; this.t = 0; this.dead = false; this.deflected = false; this.hitSet = new Set();
-    this.weapon = kind === 'fireball' || kind === 'flame' ? 1 : kind === 'ice' ? 2 : kind === 'spark' ? 3 : 0;
+    this.vx = d.spd * dir; this.vy = 0; this.t = 0; this.dead = false; this.deflected = false;
+    this.cast = cast || createShotCast(d.weapon); this.cast.weapon = d.weapon;
+    this.weapon = d.weapon; this.hitSet = kind === 'ice' ? new Set() : this.cast.hitSet;
     if (kind === 'fireball') this.vy = -2.6;
     if (kind === 'ice') { this.orbit = true; this.ang = 0; this.life = 600; }
     if (kind === 'spark') { this.ang = dir > 0 ? 0 : Math.PI; }
+    if (kind === 'gale') { this.flight = 'out'; this.outT = 0; this.pierce = true; }
+    if (kind === 'quakePod') { this.vy = -1.5; this.life = 90; }
+    if (kind === 'quakeWave') this.life = 80;
+    if (kind === 'tidal') this.life = 90;
+    if (kind === 'hive') this.life = 60;
+    if (kind === 'gravityOrb') this.life = 30;
+    if (kind === 'gravityField') { this.life = 90; this.field = true; this.pierce = true; }
   }
   update() {
     this.t++;
     const P = G.player;
-    if (this.deflected) { this.x += this.vx; this.y += this.vy; if (this.t > 40) this.dead = true; return; }
+    if (this.deflected) { this.x += this.vx; this.y += this.vy; if (this.t > 40) this.dead = true; this.cull(); return; }
     switch (this.kind) {
       case 'fireball':
-        this.vy += 0.2; this.x += this.vx;
+        this.vy += 0.2;
+        if (this.resolveWorldResult(this.interact(this.x + this.vx, this.y + this.vy))) break;
+        this.x += this.vx;
         if (moveY(this, this.vy)) {
           this.dead = true;
           const fx = this.x + 5, fy = this.y + this.h;
-          for (const d of [-1, 1]) { const f = new PShot('flame', fx, fy - 7, d); G.pshots.push(f); }
+          for (const d of [-1, 1]) G.pshots.push(new PShot('flame', fx, fy - 7, d));
           SFX('fire');
         }
         break;
       case 'flame':
+        if (this.resolveWorldResult(this.interact(this.x + this.vx, this.y))) break;
         if (moveX(this, this.vx) || this.t > 50) this.dead = true;
         this.vy += 0.3; if (moveY(this, this.vy)) this.vy = 0;
         break;
       case 'ice':
         if (this.orbit) {
           this.ang += 0.13; this.life--;
-          this.x = cx(P) + Math.cos(this.ang) * 20 - 5; this.y = P.y + 12 + Math.sin(this.ang) * 20 - 5;
+          const nx = cx(P) + Math.cos(this.ang) * 20 - 5, ny = P.y + 12 + Math.sin(this.ang) * 20 - 5;
+          if (this.resolveWorldResult(this.interact(nx, ny))) break;
+          this.x = nx; this.y = ny;
           if (this.life <= 0 || P.state === 'dead') this.dead = true;
           for (const e of G.eshots) if (!e.dead && !e.big && overlap(this, e)) { e.dead = true; spawnFx('hit', cx(e), cy(e)); }
-        } else { this.x += this.vx; this.y += this.vy; }
+        } else {
+          const result = this.interact(this.x + this.vx, this.y + this.vy);
+          if (!this.resolveWorldResult(result)) { this.x += this.vx; this.y += this.vy; }
+        }
         break;
       case 'spark': {
         let best = null, bd = 220 * 220;
@@ -353,45 +404,162 @@ class PShot {
           let da = ta - this.ang; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
           this.ang += clamp(da, -0.12, 0.12);
         }
-        this.x += Math.cos(this.ang) * 3.6; this.y += Math.sin(this.ang) * 3.6;
+        const nx = this.x + Math.cos(this.ang) * 3.6, ny = this.y + Math.sin(this.ang) * 3.6;
+        if (!this.resolveWorldResult(this.interact(nx, ny))) { this.x = nx; this.y = ny; }
         if (this.t > 150) this.dead = true;
         break;
       }
+      case 'gale': this.updateGale(); break;
+      case 'quakePod': this.updateQuakePod(); break;
+      case 'quakeWave': this.updateQuakeWave(); break;
+      case 'tidal': this.updateLinear(true); break;
+      case 'hive': this.updateLinear(false, true); break;
+      case 'gravityOrb': this.updateGravityOrb(); break;
+      case 'gravityField': this.updateGravityField(); break;
       default:
-        this.x += this.vx;
+        if (!this.resolveWorldResult(this.interact(this.x + this.vx, this.y))) this.x += this.vx;
     }
+    this.cull();
+  }
+  cull() {
     if (this.x < G.camx - 32 || this.x > G.camx + W + 32 || this.y > G.camy + H + 32 || this.y < G.camy - 64) this.dead = true;
   }
+  interact(nx, ny) {
+    const rect = (x, y) => this.kind === 'gravityField'
+      ? { x, y, w: this.w, h: this.h, circle: true, cx: x + 40, cy: y + 40, radius: 40 }
+      : { x, y, w: this.w, h: this.h };
+    return tryWeaponWorldInteraction(this, rect(this.x, this.y), rect(nx, ny));
+  }
+  resolveWorldResult(result) {
+    if (result === 'deflect') { this.deflect(); return true; }
+    if (result === 'stop') { this.dead = true; return true; }
+    return false;
+  }
+  updateLinear(terrain = true, swept = false) {
+    const nx = this.x + this.vx, result = this.interact(nx, this.y);
+    if (this.resolveWorldResult(result)) return;
+    if (swept && moveX(this, this.vx)) { this.dead = true; return; }
+    else if (terrain && moveX(this, this.vx)) { this.dead = true; return; }
+    else if (!terrain) this.x = nx;
+    if (swept) this.sweepBox = { x: Math.min(this.x - this.vx, this.x), y: this.y, w: this.w + Math.abs(this.vx), h: this.h };
+    this.life--;
+    if (this.life <= 0 || this.t > (this.kind === 'tidal' ? 90 : 60)) this.dead = true;
+  }
+  updateGale() {
+    if (this.flight === 'out') {
+      const nx = this.x + this.vx, result = this.interact(nx, this.y);
+      if (this.resolveWorldResult(result)) return;
+      if (moveX(this, this.vx)) this.flight = 'return';
+      else if (++this.outT >= 24) this.flight = 'return';
+      return;
+    }
+    const P = G.player, dx = cx(P) - cx(this), dy = cy(P) - cy(this), d = Math.hypot(dx, dy);
+    if (d <= 12) { this.dead = true; return; }
+    this.vx = dx / d * 5; this.vy = dy / d * 5;
+    const nx = this.x + this.vx, ny = this.y + this.vy;
+    if (this.resolveWorldResult(this.interact(nx, ny))) return;
+    this.x = nx; this.y = ny;
+    if (this.t >= 90) this.dead = true;
+  }
+  updateQuakePod() {
+    const nx = this.x + this.vx, result = this.interact(nx, this.y);
+    if (this.resolveWorldResult(result)) return;
+    if (moveX(this, this.vx)) { this.dead = true; return; }
+    this.vy = Math.min(this.vy + 0.25, 5.5);
+    if (this.resolveWorldResult(this.interact(this.x, this.y + this.vy))) return;
+    const predicted = { x: this.x, y: this.y + this.vy, w: this.w, h: this.h };
+    const probe = { x: this.x, y: this.y, w: this.w, h: this.h };
+    const landed = moveY(probe, this.vy);
+    const transformed = landed && this.vy > 0;
+    if (transformed) {
+      processShotTargets(this, predicted);
+      if (this.dead || this.deflected) return;
+      this.kind = 'quakeWave'; this.w = 16; this.h = 12; this.dmg = 3; this.pierce = true;
+      this.x -= 2; this.y = probe.y; this.vx = this.dir * 3; this.vy = 0; this.t = 0; this.life = 80;
+      return;
+    }
+    this.y = probe.y;
+    this.life--;
+    if (this.life <= 0) this.dead = true;
+  }
+  updateQuakeWave() {
+    const nx = this.x + this.vx, result = this.interact(nx, this.y);
+    if (this.resolveWorldResult(result)) return;
+    const probe = { x: this.x, y: this.y, w: this.w, h: this.h };
+    if (moveX(probe, this.vx)) { this.dead = true; return; }
+    let drop = 0;
+    while (drop <= 16 && !solidAt(cx(probe), probe.y + probe.h + drop)) drop++;
+    if (drop > 16) { this.dead = true; return; }
+    this.x = probe.x; this.y += drop; this.life--;
+    if (this.life <= 0) this.dead = true;
+  }
+  updateGravityOrb() {
+    const nx = this.x + this.vx, result = this.interact(nx, this.y);
+    if (this.resolveWorldResult(result)) return;
+    const wall = moveX(this, this.vx);
+    if (!wall && solidAt(cx(this), this.y + this.h)) this.makeGravityField();
+    else if (wall || this.t >= 30) this.makeGravityField();
+  }
+  makeGravityField() {
+    const x = cx(this), y = cy(this);
+    this.kind = 'gravityField'; this.field = true; this.w = 80; this.h = 80;
+    this.x = x - 40; this.y = y - 40; this.vx = 0; this.vy = 0; this.life = 90; this.t = 0; this.dmg = 3; this.pierce = true;
+  }
+  updateGravityField() {
+    if (this.life <= 0) { this.dead = true; return; }
+    const result = this.interact(this.x, this.y);
+    if (this.resolveWorldResult(result)) return;
+    this.life--;
+    for (const s of G.eshots) if (!s.dead && !s.big && circleRectOverlap(cx(this), cy(this), 40, s)) { s.dead = true; spawnFx('hit', cx(s), cy(s)); }
+    if (this.life <= 0) this.dead = true;
+  }
   deflect() {
+    if (this.kind === 'quakeWave' || this.kind === 'gravityField') { this.dead = true; SFX('ting'); return; }
     this.deflected = true; this.vx = -this.vx * 0.6 || -this.dir * 3; this.vy = -3.5; this.t = 0; SFX('ting');
+    if (this.kind === 'ice') this.orbit = false;
   }
   draw() {
-    const x = cx(this), y = cy(this), f = (G.t >> 2) & 1, fl = this.vx < 0;
-    switch (this.kind) {
-      case 'pellet': drawW(SPR.pellet, x, y, fl); break;
-      case 'charge1': drawW(SPR.charge1[f], x, y, fl); break;
-      case 'charge2': drawW(SPR.charge2[f], x, y, fl); break;
-      case 'fireball': drawW(SPR.fireball[f], x, y, fl); break;
-      case 'flame': drawW(SPR.flame[f], x, this.y + this.h, false); break;
-      case 'ice': drawW(SPR.iceOrb, x, y); break;
-      case 'spark': drawW(SPR.spark[f], x, y); break;
-    }
+    drawProjectile(this, cx(this) - G.camx, cy(this) - G.camy);
   }
 }
 
+function drawProjectile(shot, x, y) {
+  const art = SPR.projectile[shot.kind];
+  if (!art) return;
+  const age = art.localAge ? shot.t : G.t, frame = (age >> 2) % art.frames.length;
+  drawSpr(art.frames[frame], x, y + (art.bottom ? shot.h / 2 : 0), art.flip && shot.vx < 0);
+}
+function spawnWeaponImpact(weapon, x, y) {
+  const frames = SPR.weaponImpact[weapon];
+  if (!frames) return;
+  const fx = new Fx('hit', x, y); fx.frames = frames; fx.rate = 3; G.fx.push(fx);
+}
+
+function circleRectOverlap(x, y, r, box) {
+  const px = clamp(x, box.x, box.x + box.w), py = clamp(y, box.y, box.y + box.h);
+  return (x - px) ** 2 + (y - py) ** 2 <= r * r;
+}
+function shotTouchesTarget(s, e) {
+  return s.kind === 'gravityField' ? circleRectOverlap(cx(s), cy(s), 40, e) : overlap(s, e);
+}
+function processShotTargets(s, box) {
+  if (s.dead || s.deflected || s.kind === 'gravityOrb') return;
+  for (const e of G.ents) {
+    if (!e.enemy || e.dead || e.intangible || (s.kind === 'spark' && e.noHome) || s.hitSet.has(e) || !shotTouchesTarget(box, e)) continue;
+    const result = e.hurt(s);
+    if (result === 'deflect') { s.deflect(); break; }
+    if (!result) continue;
+    s.hitSet.add(e);
+    spawnWeaponImpact(s.weapon, cx(e), cy(e));
+    const alive = !e.dead && e.state !== 'dying';
+    if (!s.pierce || (alive && s.kind !== 'flame' && s.kind !== 'gale' && s.kind !== 'gravityField')) { s.dead = true; break; }
+  }
+}
 function updatePlayerShots() {
   for (const s of G.pshots) {
     s.update();
-    if (s.dead || s.deflected || (s.kind === 'ice' && false)) continue;
-    for (const e of G.ents) {
-      if (!e.enemy || e.dead || e.intangible || s.hitSet.has(e) || !overlap(s, e)) continue;
-      const r = e.hurt(s);
-      if (r === 'deflect') { s.deflect(); break; }
-      if (r) {
-        s.hitSet.add(e);
-        if (!s.pierce || (!e.dead && s.kind !== 'flame')) { s.dead = true; break; }
-      }
-    }
+    processShotTargets(s, s.sweepBox || s);
+    s.sweepBox = null;
   }
   G.pshots = G.pshots.filter(s => !s.dead);
 }

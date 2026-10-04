@@ -1,6 +1,6 @@
 # Player upgrades and refillable tanks
 
-**Status: proposed implementation specification.** Current fixed 28-HP behavior lives in [player.js](../../../../js/player.js); current consumable pickups live in [enemies.js](../../../../js/enemies.js). This page specifies additions, not implemented capabilities.
+**Status: shared implementation and assets complete; stage placements pending.** [inventory.js](../../../../js/inventory.js) owns permanent items and tanks, [player.js](../../../../js/player.js) owns abilities, and [enemies.js](../../../../js/enemies.js) owns consumable pickups. [The implementation ledger](../IMPLEMENTATION.md) records validation and limitations. Individual stage plans install the placements below.
 
 ## Registry and acquisition
 

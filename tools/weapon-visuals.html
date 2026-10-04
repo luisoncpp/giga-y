@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nova Vanguard weapon asset inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{padding:7px;margin:3px}canvas{display:block;width:640px;height:960px;image-rendering:pixelated}iframe{display:block;width:512px;height:448px;border:1px solid #777}pre{white-space:pre-wrap}</style>
+<h1>Nova Vanguard weapon asset inspection</h1>
+<p>Real generated pixels at 2x. In-memory saves and manual game ticks isolate this page from ordinary gameplay.</p>
+<button id="check" disabled>Check sprites and isolated previews</button>
+<label>Reward <select id="weapon"></select></label><button id="show" disabled>Show reward</button><button id="step" disabled>Advance 12 ticks</button><button id="play" disabled>Animate reward</button>
+<p>Sound samples (requires a click): <span id="sounds"></span><button id="mute" disabled>Mute / unmute</button></p>
+<pre id="result">Loading...</pre>
+<canvas id="atlas" width="320" height="480"></canvas>
+<iframe id="game" title="Isolated reward preview"></iframe>
+<script>
+const frame=document.querySelector('#game'),g=document.querySelector('#atlas').getContext('2d'),result=document.querySelector('#result');
+const run=code=>frame.contentWindow.eval(code),render=()=>run('drawWeaponGet();present();');
+const label=(s,x,y)=>{g.fillStyle='#dbe4f0';g.fillText(s,x,y);};
+const spr=(s,x,y,flip=false)=>g.drawImage(flip?s.f:s.c,x-(flip?s.w-s.ax:s.ax),y-s.ay);
+function drawAtlas(){
+  g.imageSmoothingEnabled=false;g.fillStyle='#20283c';g.fillRect(0,0,320,480);g.font='8px monospace';
+  label('9 weapon icons / 12x12',6,12);for(let i=0;i<9;i++){spr(run(`weaponIcon(${i})`),18+i*34,27);label(String(i),15+i*34,43);}
+  label('Motion0 / motion1 / mirrored / impact0 / impact1',6,58);
+  ['gale','quakePod','quakeWave','tidal','hive','gravityOrb'].forEach((kind,i)=>{
+    const art=run(`SPR.projectile.${kind}`),weapon=run(`PSHOT_DEF.${kind}.weapon`),y=89+i*31;
+    label(kind,4,y);spr(art.frames[0],115,y, false);spr(art.frames[1],155,y,false);spr(art.frames[0],195,y,true);
+    spr(run(`SPR.weaponImpact[${weapon}][0]`),245,y);spr(run(`SPR.weaponImpact[${weapon}][1]`),285,y);
+  });
+  label('Gravity field / radius40 / open interior / two frames',6,278);
+  spr(run('SPR.gravityField[0]'),79,327);spr(run('SPR.gravityField[1]'),238,327);
+  label('Against matching palette backgrounds',6,385);
+  ['gale','quakePod','tidal','hive','gravityOrb'].forEach((kind,i)=>{
+    g.fillStyle=run(`HERO_PALS[${i+4}][2]`);g.fillRect(i*64,396,64,76);
+    spr(run(`SPR.projectile.${kind}.frames[0]`),32+i*64,434);spr(run(`weaponIcon(${i+4})`),32+i*64,460);
+  });
+}
+let animation=0;
+const stop=()=>{if(animation)cancelAnimationFrame(animation);animation=0;document.querySelector('#play').textContent='Animate reward';};
+function showReward(){stop();run(`G.state='weaponget';G.wg=${Number(document.querySelector('#weapon').value)};G.st=90;G.rewardDemo=null;G.camx=3200;G.camy=96;inCur={};inPrev={};updateWeaponGet();`);render();}
+document.querySelector('#show').onclick=showReward;
+document.querySelector('#step').onclick=()=>{stop();run('for(let i=0;i<12;i++)updateWeaponGet();');render();};
+document.querySelector('#play').onclick=()=>{if(animation){stop();return;}document.querySelector('#play').textContent='Stop animation';let previous=performance.now();const loop=now=>{if(now-previous>=1000/60){run('updateWeaponGet();');render();previous=now;}animation=requestAnimationFrame(loop);};animation=requestAnimationFrame(loop);};
+document.querySelector('#mute').onclick=()=>run('AudioSys.init();AudioSys.toggleMute();');
+document.querySelector('#check').onclick=async()=>{stop();const button=document.querySelector('#check');button.disabled=true;try{
+  let count=0;for(const kind of run('Object.keys(SPR.projectile)')){count+=run(`(()=>{
+    const assert=(ok,m)=>{if(!ok)throw Error(m)},art=SPR.projectile.${kind};
+    for(const s of art.frames){const a=s.c.getContext('2d').getImageData(0,0,s.w,s.h).data,b=s.f.getContext('2d').getImageData(0,0,s.w,s.h).data;
+      assert(a.some((v,i)=>i%4===3&&v),'blank ${kind}');
+      for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)for(let c=0;c<4;c++)assert(a[(y*s.w+x)*4+c]===b[(y*s.w+s.w-1-x)*4+c],'mirror ${kind}');
+    }
+    if(art.localAge){assert(art.frames.length===2,'two frames');const a=art.frames[0],b=art.frames[1],ap=a.c.getContext('2d').getImageData(0,0,a.w,a.h).data,bp=b.c.getContext('2d').getImageData(0,0,b.w,b.h).data;assert(ap.some((v,i)=>v!==bp[i]),'motion distinction ${kind}');}
+    return art.frames.length;
+  })()`);await new Promise(resolve=>setTimeout(resolve,0));}
+  run(`(()=>{const assert=(ok,m)=>{if(!ok)throw Error(m)};
+    assert(SPR.wicon.length===9&&SPR.wicon.every(s=>s.w===12&&s.h===12),'nine icons');
+    for(const s of SPR.gravityField){assert(s.ax===40&&s.ay===40&&s.w===81,'field anchor');const p=s.c.getContext('2d').getImageData(0,0,81,81).data;for(const [x,y] of [[0,40],[80,40],[40,0],[40,80]])assert(p[(y*81+x)*4+3]>0,'radius40 edge');assert(p[(8*81+8)*4+3]===0,'field square corner');}
+    const before=JSON.stringify([G.pshots,G.energy,G.ents]),castId=nextShotCastId,oldSound=SFX;let sounds=[];SFX=n=>sounds.push(n);
+    try{for(const def of WPN){G.wg=def.index;G.st=90;G.rewardDemo=null;G.camx=3200;G.camy=96;updateWeaponGet();const demo=G.rewardDemo;assert(demo.kind===def.demo,'registry demo');for(let i=0;i<10;i++)drawWeaponGet();assert(sounds.length===def.index+1,'update-only sound');for(let i=0;i<35;i++)updateWeaponGet();if(def.index===5)assert(demo.kind==='quakeWave','pod preview transforms');if(def.index===8)assert(demo.kind==='gravityField','orb preview transforms');}
+    assert(JSON.stringify([G.pshots,G.energy,G.ents])===before&&nextShotCastId===castId,'preview gameplay isolation');goSelect();assert(G.rewardDemo===null,'preview exit');}finally{SFX=oldSound;}
+  })()`);
+  result.textContent='PASS '+count+' real Canvas projectile frames, exact mirrors, distinct motion, nine icons, radius40 field, update-only sounds and isolated transformed previews. Listening remains manual.';
+  showReward();drawAtlas();
+}catch(e){result.textContent='FAIL '+e.stack;}finally{button.disabled=false;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&weaponart=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
+frame.onload=()=>{try{for(const def of run('WPN')){const o=document.createElement('option');o.value=def.index;o.textContent=def.name;document.querySelector('#weapon').append(o);}document.querySelector('#weapon').value=8;
+for(const key of ['gale','quake','tidal','hive','gravity']){const b=document.createElement('button');b.textContent=key;b.onclick=()=>run(`AudioSys.init();SFX('${key}');`);document.querySelector('#sounds').append(b);}
+document.querySelectorAll('button').forEach(b=>b.disabled=false);drawAtlas();showReward();result.textContent='Ready. Reward camera deliberately remains at3200 /96 to check screen-local rendering.';
+}catch(e){result.textContent='FAIL '+e.stack;}};})();
+</script>

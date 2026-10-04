@@ -10,7 +10,7 @@ This page records when graphics are built and how a frame reaches the visible ca
 
 ## Frame composition
 
-`frame(now)` accumulates elapsed time, advances zero to five fixed simulation ticks, draws the active state once, calls `present()`, then requests the next animation frame. Drawing therefore follows browser frames, while animation counters generally follow simulation ticks. `drawWeaponGet()` also plays its weapon-demo sound on qualifying ticks; repeated renders of the same tick can repeat that SFX. See [audio flow](audio.md).
+`frame(now)` accumulates elapsed time, advances zero to five fixed simulation ticks, draws the active state once, calls `present()`, then requests the next animation frame. Drawing therefore follows browser frames, while animation counters generally follow simulation ticks. Weapon reward updates start each demo and its sound once; repeated renders read that demo without emitting sound. See [audio flow](audio.md).
 
 For play and pause, `drawWorld()` composes in this order:
 

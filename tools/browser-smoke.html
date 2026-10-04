@@ -35,11 +35,14 @@ scenario(selected());run(`const L=G.level;G.camx=L.bossRoomX;G.player.x=L.bossRo
 G.ents=[];G.pshots=[];G.eshots=[];G.boss=new BOSS_TYPES[L.def.boss](L.bossRoomX+180);G.boss.hp=G.boss.maxhp;G.boss.start();
 G.ents.push(G.boss);if(G.boss.segs)G.ents.push(...G.boss.segs);G.phase='boss';G.player.state='normal';`);
 });
-document.querySelector('#smoke').onclick=()=>{
+document.querySelector('#smoke').onclick=async()=>{
+const button=document.querySelector('#smoke');button.disabled=true;
 const checks=[];try{
 run(`window.smokeAssert=(ok,msg)=>{if(!ok)throw Error(msg)};`);
 run(`goTitle();STATES[G.state][1]();`);checks.push('title draws');
 for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')){
+result.textContent='Checking '+id+'...\n'+checks.join('\n');
+await new Promise(resolve=>setTimeout(resolve,0));
 scenario(id);
 run(`smokeAssert(G.player.state==='normal','${id}: warp/ready');smokeAssert(G.player.hp>0,'${id}: safe start');
 const startX=G.player.x;inCur={right:true};inPrev={};
@@ -63,6 +66,7 @@ checks.push(id+': ready, move, jump, fire, pause, death retry, full restart, bos
 }
 run('goTitle();');render();result.textContent='PASS\n'+checks.join('\n');
 }catch(e){result.textContent='FAIL\n'+checks.join('\n')+'\n'+e.stack;}
+finally{button.disabled=false;}
 };
 (async()=>{
 const html=await(await fetch('../index.html')).text();

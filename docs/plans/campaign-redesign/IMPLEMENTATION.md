@@ -8,7 +8,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | --- | --- |
 | Campaign and saving | Foundation complete; new map/menu integration follows later plans |
 | Player upgrades and tanks | Complete shared implementation and assets; placements follow individual stage plans |
-| Weapons and weaknesses | Pending |
+| Weapons and weaknesses | Complete shared implementation, assets and semantic checks; new bosses follow stage plans |
 | World mechanics | Pending |
 | Interface and presentation | Pending |
 | 01 Highway Ruins | Pending |
@@ -52,3 +52,11 @@ Shared implementation complete and playable; individual stage plans install the 
 Generated armor is cached lazily by weapon palette and four-bit ownership mask. Pose-local plates, mirrored/flash variants, warp frames, airborne-dash art/trail, fixed pickup sprites, tank fill icons, and acquisition/use sounds are implemented.
 
 Checks: nine semantic upgrade groups, campaign checks, five-map boot harness, five-map real-browser smoke, 1,872 real-Canvas pose checks across nine palettes and sixteen masks, visual inspection of the atlas and full 44-HP equipment pause, and clean browser error log. Atlas checks cover cache identity, dimensions/anchors, mirrored flashes, warp anchors and tank fill states. Audio keys/events were reviewed; listening and actual controller feel remain integration acceptance work.
+
+Completed as `df60d72`, building on the preserved code checkpoint `4139b39`.
+
+### Weapons and weaknesses
+
+Implemented the nine-entry weapon registry, cast limits and shared transformation identity, five new projectile state machines, swept world-interaction hooks, exact circular Gravity contact, and the two eight-boss weakness loops. Existing attacks retain their contracts; gate handling and new boss attack design follow their owning plans. All nine weapons have generated icons/palettes and the five new weapons have animated projectiles, impacts and cast cues. Reward demonstrations share projectile art, use isolated screen coordinates and update-only sound, and clear on transition.
+
+Checks: campaign, upgrade and weapon semantic checks; all-five-map Node boot and real-browser smoke; real-Canvas atlas checks for 26 projectile frames/mirrors, nine icons, radius-40 field and isolated reward transformations; visual review of atlas, Gravity reward and nine-weapon pause; clean browser error log, JavaScript syntax and local documentation links. All passed. Listening and complete player routes remain integration acceptance work.

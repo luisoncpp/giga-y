@@ -296,7 +296,81 @@ function buildSprites() {
     }, null),
     paint(12, 12, p => { const b = SH.poly([[7, 0], [2, 7], [5.5, 7], [4, 12], [10, 4.5], [6.5, 4.5], [8.5, 0]]); blob(p, b, ['#806010', '#c09018', '#ffe040', '#fff290', '#ffffff'], { ol: '#3a2800', flat: true }); }, null),
   ].map(c => mkSpr(c, 6, 6));
+  buildWeaponSprites();
   SPR.enemyCache = {};
+}
+
+// Projectile art metadata is shared by gameplay shots and screen-local reward demonstrations.
+function buildWeaponSprites() {
+  const framePair = (w, h, fn, ax = w / 2, ay = h / 2) => [0, 1].map(f => mkSpr(paint(w, h, p => fn(p, f), null), ax, ay));
+  const GALE = ['#183743', '#437e89', '#83e6ee', '#dcffff', '#ffffff'];
+  const QUAKE = ['#362413', '#93632a', '#dca43d', '#ffdc88', '#fff5ca'];
+  const TIDAL = ['#103145', '#216e88', '#43c9d4', '#b5faff', '#ffffff'];
+  const HIVE = ['#18331d', '#4a792a', '#a8df4c', '#e6ffad', '#ffffff'];
+  const GRAVITY = ['#281541', '#70408a', '#ba86e8', '#f1dbff', '#fff4d5'];
+  SPR.gale = framePair(18, 14, (p, f) => {
+    const blade = SH.or(SH.poly([[1, 2 + f], [11, 1], [17, 6], [10, 5], [5, 7]]), SH.poly([[1, 11 - f], [11, 12], [17, 7], [10, 8], [5, 6]]));
+    blob(p, blade, GALE, { flat: true }); p.hl(5, 3 + f, 8, GALE[3]); p.hl(5, 10 - f, 8, GALE[3]);
+    p.r(8, 5, 3, 3, '#b49852'); p.px(9, 5, '#fff4c0');
+  });
+  SPR.quakePod = framePair(14, 14, (p, f) => {
+    blob(p, SH.poly([[4, 1], [10, 1], [13, 5], [11, 11], [7, 13], [2, 10], [1, 4]]), QUAKE, { flat: true });
+    p.r(4, 3, 7, 5, QUAKE[1]); p.hl(4, 3, 7, QUAKE[3]); p.vl(6 + f, 5, 6, QUAKE[4]); p.hl(2, 10, 8, QUAKE[2]);
+  });
+  SPR.quakeWave = framePair(20, 15, (p, f) => {
+    blob(p, SH.poly([[1, 14], [4, 8], [7, 11], [11, 2 + f], [14, 7], [17, 4], [19, 14]]), QUAKE, { flat: true });
+    p.hl(1, 13, 17, QUAKE[3]); p.vl(10, 7 + f, 5, QUAKE[4]); p.px(4 + f, 5, QUAKE[3]);
+  }, 10, 15);
+  SPR.tidal = framePair(24, 16, (p, f) => {
+    blob(p, SH.poly([[1, 4 + f], [11, 2], [19, 1], [23, 6], [22, 13], [15, 15], [5, 11], [1, 10 - f]]), TIDAL, { flat: true });
+    p.hl(4, 6 + f, 14, TIDAL[2]); p.hl(7, 10 - f, 11, TIDAL[3]); p.vl(20, 5, 6, TIDAL[4]); p.r(16, 3 + f, 4, 2, TIDAL[4]);
+  });
+  SPR.hive = framePair(18, 8, (p, f) => {
+    blob(p, SH.poly([[1, 1], [6, 3], [13, 1 + f], [17, 4], [13, 6 - f], [6, 5], [1, 7], [3, 4]]), HIVE, { flat: true });
+    p.hl(6, 3, 9, HIVE[3]); p.hl(9, 4, 7, HIVE[4]);
+  });
+  SPR.gravityOrb = framePair(16, 16, (p, f) => {
+    blob(p, SH.ell(8, 8, 6.5, 6.5), GRAVITY, { flat: true });
+    tint(p, SH.and(SH.ell(8, 8, 4.8, 4.8), SH.not(SH.ell(8, 8, 2.8, 2.8))), () => GRAVITY[3]);
+    p.r(7, 6, 2, 4, GRAVITY[0]); p.hl(2 + f * 9, 7, 3, GRAVITY[4]);
+  });
+  // Radius40 border is exact at the cardinal edges; an open interior keeps enemies/platforms visible.
+  SPR.gravityField = framePair(81, 81, (p, f) => {
+    const ring = SH.and(SH.ell(40, 40, 40, 40), SH.not(SH.ell(40, 40, 37.7, 37.7)));
+    tint(p, ring, () => GRAVITY[0]);
+    for (let y = 0; y <= 80; y++) for (let x = 0; x <= 80; x++) {
+      const r = Math.hypot(x - 40, y - 40);
+      if (r >= 38.6 && r <= 40 && ((x + y + f * 3) % 10 < 7)) p.px(x, y, GRAVITY[3]);
+    }
+    const r = f ? 20 : 14;
+    tint(p, SH.and(SH.ell(40, 40, r, r), SH.not(SH.ell(40, 40, r - 1.3, r - 1.3))), () => GRAVITY[1]);
+    p.hl(35, 40, 11, GRAVITY[2]); p.vl(40, 35, 11, GRAVITY[2]); p.r(39, 39, 3, 3, GRAVITY[4]);
+  }, 40, 40);
+  SPR.projectile = {};
+  const legacy = { pellet: [SPR.pellet], charge1: SPR.charge1, charge2: SPR.charge2, fireball: SPR.fireball, flame: SPR.flame, ice: [SPR.iceOrb], spark: SPR.spark };
+  for (const [kind, frames] of Object.entries(legacy)) SPR.projectile[kind] = { frames, bottom: kind === 'flame', flip: ['pellet', 'charge1', 'charge2', 'fireball'].includes(kind) };
+  for (const kind of ['gale', 'quakePod', 'quakeWave', 'tidal', 'hive', 'gravityOrb', 'gravityField']) SPR.projectile[kind] = { frames: SPR[kind], bottom: kind === 'quakeWave', flip: kind !== 'gravityField', localAge: true };
+  SPR.weaponImpact = {};
+  [GALE, QUAKE, TIDAL, HIVE, GRAVITY].forEach((ramp, i) => {
+    SPR.weaponImpact[i + 4] = framePair(22, 22, (p, f) => {
+      const radius = f ? 9 : 5;
+      tint(p, SH.and(SH.ell(11, 11, radius, radius), SH.not(SH.ell(11, 11, radius - 1.5, radius - 1.5))), () => ramp[2]);
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; p.r(Math.round(10 + Math.cos(a) * radius), Math.round(10 + Math.sin(a) * radius), 2, 2, ramp[4]); }
+      if (!f) p.r(9, 9, 4, 4, ramp[3]);
+    });
+  });
+  const iconShapes = [
+    SH.or(SH.poly([[0, 2], [8, 1], [11, 5], [6, 4], [3, 6]]), SH.poly([[0, 9], [8, 10], [11, 6], [6, 7], [3, 5]])),
+    SH.poly([[1, 10], [1, 4], [5, 1], [10, 3], [11, 8], [7, 11]]),
+    SH.poly([[0, 3], [7, 1], [11, 4], [10, 10], [5, 11], [1, 8], [6, 8], [8, 5], [6, 4]]),
+    SH.poly([[0, 1], [4, 4], [9, 2], [12, 6], [9, 9], [4, 7], [0, 11], [2, 6]]),
+    SH.and(SH.ell(6, 6, 5.4, 5.4), SH.not(SH.ell(6, 6, 2.5, 2.5))),
+  ];
+  [GALE, QUAKE, TIDAL, HIVE, GRAVITY].forEach((ramp, i) => SPR.wicon.push(mkSpr(paint(12, 12, p => {
+    blob(p, iconShapes[i], ramp, { flat: true });
+    if (i === 1) { p.hl(3, 4, 6, ramp[3]); p.vl(6, 5, 5, ramp[4]); }
+    if (i === 4) p.r(5, 5, 2, 2, ramp[4]);
+  }, null), 6, 6)));
 }
 
 // ---------- Enemy sprites (themed palette) ----------

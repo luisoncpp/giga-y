@@ -16,8 +16,8 @@
 | Theme | `city`, `fire`, `ice`, `elec`, `fortress` styling. |
 | Boss key | `goliath`, `mantis`, `tortoise`, `serpent`, `zenith` in `BOSS_TYPES`. |
 | Progress | Persisted clear flags; elemental boss flags unlock weapons. |
-| Weapon / `WPN` | Nova Buster (0), Blaze Arc (1), Cryo Shield (2), Spark Seeker (3). |
-| Energy | Session ammo pools, separate from health/progress. |
+| Weapon / `WPN` | Nine ordered slots: Nova Buster (0), Blaze Arc (1), Cryo Shield (2), Spark Seeker (3), Gale Cutter (4), Quake Driver (5), Tidal Burst (6), Hive Needle (7), Gravity Anchor (8). |
+| Energy | Nine transient session ammo pools, one aligned to each weapon slot; each pool caps at 28. |
 | Permanent collectible | Saved pickup ID deriving Hearts, armor, or tank ownership; tank contents are stored separately. |
 | Heal queue | Transient HP restoration units, resolved one point every third simulation tick. |
 | Tank | Refillable saved reserve; health tanks scale with max HP, ammo tank holds 28 units. |

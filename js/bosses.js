@@ -2,28 +2,39 @@
 // ---------- Boss base + Goliath (intro), Cinder Mantis (fire), Glacier Tortoise (ice) ----------
 const ROOM = () => { const x = G.level.bossRoomX; return { l: x + 16, r: x + 240, mid: x + 128, floor: 176, top: 32 }; };
 SPR.boss = {};
+const BOSS_WEAKNESS_LOOPS = Object.freeze({
+  mantis: [2, 7], tortoise: [7, 3], serpent: [1, 5], raptor: [3, 8],
+  manta: [4, 2], rhino: [6, 1], hornet: [8, 4], beetle: [5, 6],
+});
+function setBossWeaknesses(boss, key) {
+  boss.bossKey = key;
+  boss.weaknesses = (BOSS_WEAKNESS_LOOPS[key] || []).slice();
+  boss.weak = boss.weaknesses[0] ?? -1;
+}
 
 class Boss {
   constructor(x, w, h, name) {
     this.boss = true; this.enemy = true; this.w = w; this.h = h;
     this.x = x - w / 2; this.y = G.camy - h - 16;
     this.hp = 0; this.maxhp = 28; this.state = 'enter'; this.t = 0; this.inv = 0; this.flash = 0;
-    this.face = -1; this.dmg = 4; this.weak = -1; this.vx = 0; this.vy = 0; this.name = name;
+    this.face = -1; this.dmg = 4; this.weak = -1; this.weaknesses = []; this.vx = 0; this.vy = 0; this.name = name;
     this.ai = 'idle'; this.aiT = 0; this.stun = 0; this.cool = 50; this.onGround = false; this.intangible = true;
   }
   hurt(s) {
     if (this.state === 'dying') return false;
     if (this.state !== 'fight' || this.inv > 0) return 'deflect';
     if (this.guard && this.guard(s)) return 'deflect';
-    let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : s.kind === 'charge2' && s.arms ? 4 : 3) : (s.weapon === this.weak ? 4 : 1);
+    const weak = s.weapon > 0 && this.weaknesses.includes(s.weapon);
+    let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : s.kind === 'charge2' && s.arms ? 4 : 3) : (weak ? 4 : 1);
     if (this.dmgMod) d = this.dmgMod(s, d);
-    this.hp -= d; this.flash = 6; this.inv = s.weapon === this.weak ? 30 : 12;
+    this.hp -= d; this.flash = 6; this.inv = weak ? 30 : 12;
     SFX('bosshit'); spawnFx('hit', cx(s), cy(s));
-    if (s.weapon === this.weak && this.onWeak) this.onWeak();
+    if (weak && this.onWeak) this.onWeak();
     if (this.hp <= 0) { this.hp = 0; this.onZero(); }
     return true;
   }
   onZero() { this.die(); }
+  onWeak() { this.stun = 30; this.setAI('idle'); if (this.bolts) this.bolts = []; }
   die() {
     this.state = 'dying'; this.t = 0; this.intangible = true;
     G.eshots = []; Music.stop(); SFX('bigexplode');
@@ -221,8 +232,7 @@ function mantisSprites() {
 }
 
 class Mantis extends Boss {
-  constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); this.weak = 2; this.S = mantisSprites(); this.hops = 0; }
-  onWeak() { this.stun = 32; this.setAI('idle'); }
+  constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; }
   fight() {
     const P = G.player, R = ROOM();
     switch (this.ai) {
@@ -333,9 +343,8 @@ function tortoiseSprites() {
 }
 
 class Tortoise extends Boss {
-  constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); this.weak = 3; this.S = tortoiseSprites(); this.bounces = 0; this.shell = false; this.landed = false; }
+  constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S = tortoiseSprites(); this.bounces = 0; this.shell = false; this.landed = false; }
   guard() { return this.shell; }
-  onWeak() { if (!this.shell) this.stun = 30; }
   setShell(on) {
     if (on === this.shell) return;
     this.shell = on;
