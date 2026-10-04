@@ -1,6 +1,6 @@
 # Highway Ruins — stage and Goliath specification
 
-Status: proposed behavior approved for future implementation; this document does not describe implemented gameplay. Return to the [campaign plan](../README.md).
+Status: implemented in the current working tree; root browser acceptance and commit are tracked in the implementation ledger. Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and boss weaknesses](../gameplay/weapons-and-weaknesses.md), [campaign and saving](../gameplay/campaign-and-saving.md), and [implementation validation](../gameplay/implementation-and-validation.md). Stage-specific geometry and timings below are authoritative for this encounter.
 
@@ -75,7 +75,7 @@ Low HP changes idle only. Every warning remains24 and projectile counts remain a
 
 Checkpoints are global96/208,row10 with at least three safe floor tiles. Their existing x-crossing activation remains appropriate. Door entry supplies the third checkpoint at x`304*16-40`,y176. Normal death subtracts a life and returns to the latest checkpoint, restoring player health and Buster while retaining ammo, activated checkpoints, and collected map supply flags. Game over occurs when lives fall below0; Continue sets lives2, reloads a fresh stage, resets its checkpoint, and refills weapon ammo. Campaign progress and permanent inventory from other stages survive. There are no permanent pickups to award here.
 
-Future implementation acceptance includes a complete baseline-health/Buster run, every gap without dash, platform arrival at both endpoint waits, destruction and triggering of both Icicles, deaths before/after both checkpoints and in the boss room, and all four boss attacks above/below14HP. Verify no intro clear grants a weapon or upgrade and that selection exposes all eight masters. These are future checks, not tests claimed by this documentation task.
+Acceptance includes a complete baseline-health/Buster run, every gap without dash, platform arrival at both endpoint waits, destruction and triggering of both Icicles, deaths before/after both checkpoints and in the boss room, and all four boss attacks above/below14HP. Verify no intro clear grants a weapon or upgrade and that selection exposes all eight masters. Recorded outcomes and verification limits are below.
 
 Treat floor9 shelves as jumpable approach steps, not ceilings over a walk-under floor11 corridor: that underside gap is only16px. Optional supply platforms above the main route must preserve at least32px clearance or provide the specified base-jump route over them. A decorative rear wall cannot extend downward and seal the ordinary route. Verify platform phase consistency after leaving and reentering its screen, the60-tick retry grace followed by45-tick wait, and the upgraded4-damage charge independently from baseline damage.
 
@@ -84,3 +84,13 @@ Treat floor9 shelves as jumpable approach steps, not ceilings over a walk-under 
 Generate intact/broken guardrails, cracked road edges, visible checkpoint beacons, platform rail indicators, and four distinct Goliath warning poses. Hazards must remain discernible against the sunset. Preserve generated JavaScript art and sprite anchors. Extend the intro song with a contrasting overpass phrase while preserving a seamless loop; use existing boss/clear transitions and synth effects.
 
 Owning sources are [level data](../../../../js/levels.js), [entities/platforms](../../../../js/enemies.js), [Goliath](../../../../js/bosses.js), [campaign orchestration](../../../../js/game.js), and [audio](../../../../js/audio.js). Shared expansion rules belong to the campaign gameplay documents; this stage document owns geometry and encounter placements.
+
+## Implemented validation
+
+`tools/check-highway.cjs` exercises a full seeded2026 baseline28HP/Buster run from the real warp through all nineteen traversal screens, shutter, entry/pose/health fill, Goliath death/victory and intro-only clear. It uses actual held keyboard input and fixed jump/charge/wait waypoints; no dash, armor, position correction, HP/invulnerability grant, death or retry occurs in that run. It finishes with8HP and zero permanent/weapon rewards. A separate enemy-isolated full route verifies all compulsory gaps and joins with the same real Player physics; it is geometry evidence, not a combat completion claim.
+
+Focused fixtures explicitly position actors for section tests: real-input lift boarding, both endpoint waits and full return ride, upper-shelf dismount; deaths before/after both checkpoints and in the boss room; actual170-tick retry and GameOver/Continue/reveal fresh reload; and both Icicle trigger→fall→Buster destruction paths. A hanging row3 Icicle cannot be shot from the flat road by a baseline jump: the muzzle tops out near110px, below its48–64px body. Destruction checks wait for its actual fall instead. Retry preserves ammo/collected supply flags and restores full HP/Buster; GameOver reload resets checkpoints/supplies/ammo while retaining earned progress/equipment.
+
+Encounter fixtures check all four attacks at28/14/13HP, warning24 versus active0 clocks, exact volley counts/times/speeds/damage, jump targeting/landing waves, idle/wall recovery, damage rules and sprite anchors/cache/read-only drawing. Four seeds check bag boundaries; three additional arena-only real-input baseline Buster clears cover different attack orders. These fixtures do not prove every possible attack order, human no-damage mastery, controller feel or perceived audio quality.
+
+The existing intro second phrase is retained. Root inspected the expanded stage in the real browser, including road break/cracked edges and the lift/arrival screen, and confirmed five-map smoke without runtime errors. [The isolated real Canvas tell atlas](../../../../tools/highway-visuals.html) exposes the four warning poses, exact mirrors/flashes and rear-road hardware for visual acceptance.

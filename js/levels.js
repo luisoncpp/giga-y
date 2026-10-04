@@ -371,23 +371,41 @@ const DOOR_APPROACH = (a, b) => [
   '####################', '####################', '####################',
 ];
 
+// Each authored traversal screen starts with a recovery floor; rectangles and
+// marker tuples are local tile coordinates, never generated encounter choices.
+function authoredScreen(terrain, markers) {
+  const rows = Array.from({ length: 14 }, (_, y) => Array(16).fill(y >= 11 ? '#' : '.'));
+  for (const [x, y, w, h, tile] of terrain) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) rows[yy][xx] = tile;
+  for (const [x, y, marker] of markers) rows[y][x] = marker;
+  return rows.map(row => row.join(''));
+}
+
 const LEVEL_DATA = {
   intro: {
     name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
     campaign: { category: 'intro', clearField: 'intro', rewardWeapon: null, nextStage: null },
+    gimmicks: [{ id: 'highway-lift', kind: 'platform', centerX0: 3688, topY0: 160, centerX1: 3688, topY1: 64, width: 32, height: 8 }],
     chunks: [
-      flat(20, '..@..............w..'),
-      ['', '', '', '', '', '..............f', '', '', '', '................====',
-        '...........e....####..w.', '########...#############', '########...#############', '########...#############'],
-      ['', '', '', '', '', '', '...............t', '............############', '.........###############', '......##################',
-        '...h..##################', '########################', '########################', '########################'],
-      ['', '', '', '', '', '...........f', '', '####', '####', '####......===',
-        '####.C', '#######.........########', '#######.........########', '#######.........########'],
-      ['', '', '', '..................E.t...', '..............########..', '..............########..', '..............########..', '......f.......########..', '..............########..', '..............########..',
-        '.........w....########..', '########################', '########################', '########################'],
-      ['..............######', '..............######', '..............######', '..............######', '..............######', '..............######', '..............######', '..............######', '', '',
-        '.....r.....r', '####################', '####################', '####################'],
-      BOSS_ROOM,
+      authoredScreen([], [[2, 10, '@'], [13, 10, 'w']]), // 1: first clear approach
+      authoredScreen([[11, 9, 3, 2, '=']], [[6, 10, 'w']]), // 2: jumpable crate
+      authoredScreen([[6, 11, 3, 3, '.']], [[13, 10, 'e']]), // 3: first road break
+      authoredScreen([[4, 9, 3, 2, '#'], [7, 7, 3, 4, '#']], [[12, 5, 'f']]), // 4: two steps
+      authoredScreen([[4, 11, 3, 3, '.'], [11, 11, 3, 3, '.']], []), // 5: paired gaps
+      authoredScreen([], [[10, 10, 'h'], [14, 10, 'e']]), // 6: Hopper approach
+      authoredScreen([], [[0, 10, 'C'], [10, 10, 'w']]), // 7: sanctuary
+      authoredScreen([[4, 9, 4, 2, '#'], [10, 9, 4, 2, '#']], [[12, 8, 't']]), // 8: shelf fight
+      authoredScreen([[4, 9, 4, 2, '#']], [[12, 10, 'r']]), // 9: Roller refuge
+      authoredScreen([[3, 6, 10, 1, '=']], [[11, 10, 'w'], [14, 10, 'E']]), // 10: overpass
+      authoredScreen([[5, 9, 4, 2, '#'], [10, 7, 4, 1, '=']], [[12, 6, 'P']]), // 11: optional supply
+      authoredScreen([], [[5, 3, 'I'], [12, 3, 'I']]), // 12: two timed Icicles
+      authoredScreen([[4, 11, 3, 3, '.'], [7, 9, 6, 2, '#']], [[12, 5, 'f']]), // 13: raised arrival
+      authoredScreen([], [[0, 10, 'C'], [3, 10, 'e'], [12, 10, 'h']]), // 14: sanctuary
+      authoredScreen([[10, 6, 4, 1, '=']], []), // 15: shared-clock lift and recovery road
+      authoredScreen([[4, 9, 4, 2, '#'], [8, 8, 4, 3, '#']], [[10, 7, 't']]), // 16: short rises
+      authoredScreen([[2, 9, 4, 2, '#']], [[7, 10, 'r']]), // 17: early refuge
+      authoredScreen([], [[5, 10, 'w'], [12, 10, 'h']]), // 18: separated fights
+      authoredScreen([], [[6, 10, 'E'], [10, 10, 'P']]), // 19: preparation
+      BOSS_ROOM, // 20: shutter304, boss315
     ],
   },
   fire: {
@@ -559,8 +577,33 @@ function loadLevel(id) {
     if (v === T_SPIKE) g.drawImage(th.tiles.spike, tx * 16, ty * 16);
     if (v === T_SPIKED) g.drawImage(th.tiles.spikeD, tx * 16, ty * 16);
   }
+  if (id === 'intro') paintHighwayDetails(g, L);
   return L;
 }
+
+// Rear guardrails are decoration, not support. Broken spans point toward road
+// gaps; cracks sit below the support top so the landing edge remains readable.
+function paintHighwayDetails(g, L) {
+  const art = highwaySprites();
+  for (let screen = 0; screen < 19; screen++) {
+    const base = screen * 256;
+    for (const c of [1, 8, 14]) {
+      const gap = tileAt2(L, screen * 16 + c, 11) === T_EMPTY;
+      g.drawImage((gap ? art.brokenRail : art.rail).c, base + c * 16 - 8, 156);
+    }
+  }
+  for (let x = 1; x < 304; x++) {
+    if (!isSolidT(tileAt2(L, x, 11))) continue;
+    const left = tileAt2(L, x - 1, 11) === T_EMPTY, right = tileAt2(L, x + 1, 11) === T_EMPTY;
+    if (left || right) g.drawImage((left ? art.edge.f : art.edge.c), x * 16, 176);
+  }
+  // Actual lift center/top anchors are 3688/160 and3688/64.
+  for (const x of [3667, 3708]) {
+    g.fillStyle = '#374650'; g.fillRect(x, 64, 2, 106);
+    for (let y = 68; y < 168; y += 12) { g.fillStyle = '#b89c70'; g.fillRect(x, y, 2, 3); }
+  }
+}
+
 function tileAt2(L, tx, ty) {
   if (tx < 0 || tx >= L.w) return 1;
   if (ty < 0 || ty >= L.h) return 0;

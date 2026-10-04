@@ -1,0 +1,85 @@
+'use strict';
+// Structural checks are conditional: legacy maps remain bootable while each
+// campaign map is expanded. No authored route or map content is generated here.
+const assert = require('node:assert/strict');
+const { createGame } = require('./game-harness.cjs');
+const { startFresh, advance, drive } = require('./stage-harness.cjs');
+const TARGETS = ['intro', 'fire', 'ice', 'elec', 'wind', 'earth', 'water', 'nature', 'gravity', 'fortress1', 'fortress2', 'final'];
+const SAFE = new Set(['.', '@', 'C', '#', '=', 'i']);
+const fail = (id, message) => { throw new Error(`${id}: ${message}`); };
+function verifyExpanded(game, id) {
+  const { rows, width, loaded, themeOk, musicOk, bossOk, chunksOk } = game.run(`(() => {const d=LEVEL_DATA[${JSON.stringify(id)}];const r=Array.from({length:14},()=> '');let chunksOk=d.chunks.every(ch=>ch.length===14&&ch.every(x=>typeof x==='string'&&x.length===16));for(const ch of d.chunks){for(let y=0;y<14;y++)r[y]+=ch[y];}startStage(${JSON.stringify(id)});return {rows:r,width:G.level.w,loaded:{width:G.level.w,height:G.level.h,id:G.level.id},chunksOk,themeOk:!!d.theme&&!!THEMES[d.theme],musicOk:!!d.music&&!!SONGS[d.music],bossOk:!!d.boss&&typeof BOSS_TYPES[d.boss]==='function'}})()`);
+  const expectedWidth = ['fortress1', 'fortress2', 'final'].includes(id) ? 384 : 320;
+  if (width !== expectedWidth) fail(id, `expanded width ${width}, expected ${expectedWidth}`);
+  if (!chunksOk) fail(id, 'map must use 16x14 chunks');
+  const starts = rows.join('').split('@').length - 1, bosses = rows.join('').split('B').length - 1;
+  if (starts !== 1) fail(id, `expected one start marker, found ${starts}`);
+  if (bosses !== 1) fail(id, `expected one boss marker, found ${bosses}`);
+  if (rows[10][2] !== '@') fail(id, 'start marker must be at column 2, row 10');
+  const doorCol = width - 16 === 304 ? 304 : 368, bossCol = doorCol + 11;
+  if (rows.join('').split('D').length - 1 !== 3) fail(id, 'expected exactly three shutter cells');
+  for (const row of [8, 9, 10]) if (rows[row][doorCol] !== 'D') fail(id, `shutter missing at ${doorCol},${row}`);
+  if (rows[10][bossCol] !== 'B') fail(id, `boss marker missing at ${bossCol},10`);
+  const cpCols = width === 320 ? [96, 208] : [80, 176, 272];
+  for (const col of cpCols) {
+    if (rows[10][col] !== 'C') fail(id, `checkpoint missing at ${col},10`);
+    for (let x = col; x < col + 3; x++) {
+      if (!['#', '=', 'i'].includes(rows[11][x])) fail(id, `checkpoint lacks safe floor at ${x},11`);
+      if (!SAFE.has(rows[10][x]) || rows[10][x] === 'D') fail(id, `checkpoint sanctuary occupied at ${x},10`);
+      if (rows.slice(8, 11).some(row => !SAFE.has(row[x]) || ['^', 'v', '~'].includes(row[x]))) fail(id, `checkpoint sanctuary occupied or hazardous at ${x}`);
+    }
+  }
+  if (loaded.width !== width || loaded.height !== 14 || loaded.id !== id) fail(id, 'loadLevel metadata does not match authored map');
+  if (!themeOk) fail(id, 'unknown theme reference');
+  if (!musicOk) fail(id, 'unknown song reference');
+  if (!bossOk) fail(id, 'unknown boss constructor reference');
+  return true;
+}
+function verifyExpandedFixture() {
+  const game = createGame();
+  const rows = Array.from({ length: 14 }, () => Array(320).fill('.'));
+  rows[10][2] = '@'; rows[10][96] = 'C'; rows[10][208] = 'C'; rows[11].fill('#');
+  for (const y of [8, 9, 10]) rows[y][304] = 'D';
+  rows[10][315] = 'B';
+  const chunks = Array.from({ length: 20 }, (_, c) => rows.map(row => row.slice(c * 16, (c + 1) * 16).join('')));
+  game.run(`LEVEL_DATA.intro.chunks=${JSON.stringify(chunks)};`);
+  verifyExpanded(game, 'intro');
+  game.run("G.progress=defaultProgress();G.lives=3;startStage('intro');for(let i=0;i<180;i++)tick();");
+  assert.equal(game.run("G.state==='play'&&G.phase==='play'&&G.player.state==='normal'&&G.player.hp===G.player.maxhp&&G.player.weapon===0"), true, 'temporary expanded map actual-runtime boot');
+  console.log('PASS stages: isolated expanded-map structure and actual boot fixture');
+}
+// Harness fixtures: one-tick jump must be a real rising edge; sustained input
+// must not retrigger it. A lethal tile and an out-of-map placement exercise
+// the driver's failure reporting without health or invincibility overrides.
+function verifyDriver() {
+  const session = startFresh('intro');
+  advance(session, ['jump'], 1);
+  assert.equal(session.game.run("btnp('jump')"), true, 'jump press edge');
+  advance(session, ['jump'], 1);
+  assert.equal(session.game.run("btnp('jump')"), false, 'held jump has no repeated press edge');
+  const lethal = startFresh('intro');
+  lethal.game.run(`G.state='play';G.phase='play';G.pt=100;G.player.state='normal';const P=G.player;const tx=Math.floor((P.x+7)/16),ty=Math.floor((P.y+P.h-2)/16);G.level.t[ty*G.level.w+tx]=T_SPIKE;`);
+  assert.throws(() => advance(lethal, [], 1), /Player died/, 'driver catches actual lethal tile death');
+  const bounds = startFresh('intro');
+  bounds.game.run('G.player.x=G.level.w*16+1');
+  assert.throws(() => advance(bounds, [], 1), /horizontal map bounds/, 'driver catches end-bound violations');
+}
+verifyDriver();
+console.log('PASS stages: real input edges, death detection, and horizontal bounds');
+verifyExpandedFixture();
+const game = createGame();
+for (const id of TARGETS) {
+  const hasMap = game.run(`!!(LEVEL_DATA[${JSON.stringify(id)}]&&Array.isArray(LEVEL_DATA[${JSON.stringify(id)}].chunks))`);
+  if (!hasMap) { console.log('PENDING stages:', id, 'map unavailable'); continue; }
+  const width = game.run(`(() => {const d=LEVEL_DATA[${JSON.stringify(id)}];return d.chunks.reduce((n,c)=>n+Math.max(...c.map(r=>r.length)),0)})()`);
+  if (![320, 384].includes(width)) { console.log('PENDING stages:', id, `current width ${width}; expanded map not available`); continue; }
+  verifyExpanded(game, id);
+  const session = startFresh(id, { isolateEnemies: true });
+  // Arrival uses the runtime warp and fixed tick flow. Enemy isolation affects
+  // only ordinary enemy spawn records; platforms, tiles, hazards and clocks run.
+  drive(session, [{ buttons: [], ticks: 180 }], { maxTotalTicks: 180 });
+  const s = session.game.run('({phase:G.phase,state:G.state,player:G.player.state,hp:G.player.hp,maxhp:G.player.maxhp,weapon:G.player.weapon})');
+  assert.equal(s.state, 'play'); assert.equal(s.phase, 'play'); assert.equal(s.player, 'normal');
+  assert.equal(s.hp, s.maxhp); assert.equal(s.weapon, 0);
+  console.log('PASS stages: expanded map structure and actual baseline boot', id, width + 'x14');
+}

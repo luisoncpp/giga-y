@@ -546,3 +546,21 @@ function zap(p, x0, y0, x1, y1, Y) {
     px = nx; py = ny;
   }
 }
+
+// Highway rear hardware and fractured road lips; no collision is generated.
+function highwaySprites() {
+  if (SPR.highway) return SPR.highway;
+  const rail = broken => mkSpr(paint(32, 20, p => {
+    for (const x of [3, 26]) { p.r(x, 4, 3, 16, '#202c39'); p.vl(x, 4, 14, '#71808b'); }
+    if (broken) {
+      p.hl(1, 4, 11, '#b9a489'); p.hl(20, 9, 11, '#b9a489'); p.hl(11, 5, 3, '#b9a489'); p.hl(18, 8, 3, '#b9a489');
+      p.hl(1, 7, 10, '#394a58'); p.hl(22, 12, 9, '#394a58');
+    } else { p.hl(1, 4, 30, '#b9a489'); p.hl(1, 5, 30, '#202c39'); p.hl(1, 10, 30, '#627382'); }
+    for (const x of [4, 27]) p.px(x, 6, '#ecd0a0');
+  }, null), 0, 0);
+  const edge = mkSpr(paint(16, 16, p => {
+    p.hl(7, 0, 8, '#eee0b6'); p.hl(12, 1, 3, '#d89957');
+    for (const [x,y,w] of [[12,3,4],[10,4,3],[9,5,2],[10,6,2],[8,7,3],[7,8,2],[9,9,3],[10,10,3]]) p.hl(x,y,w,'#202633');
+  }, null), 0, 0);
+  return SPR.highway = { rail: rail(false), brokenRail: rail(true), edge };
+}

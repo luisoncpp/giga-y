@@ -6,11 +6,13 @@
 
 | ID | Display name | Theme / music | Boss key | Chunks |
 | --- | --- | --- | --- | ---: |
-| `intro` | HIGHWAY RUINS | `city` / `intro` | `goliath` | 7 |
+| `intro` | HIGHWAY RUINS | `city` / `intro` | `goliath` | 20 |
 | `fire` | MAGMA FOUNDRY | `fire` / `fire` | `mantis` | 7 |
 | `ice` | GLACIER BASE | `ice` / `ice` | `tortoise` | 7 |
 | `elec` | STORM REACTOR | `elec` / `elec` | `serpent` | 7 |
 | `final` | ZENITH CITADEL | `fortress` / `final` | `zenith` | 8 |
+
+Highway Ruins uses twenty distinct authored 16×14 screens (320 tiles), with its two checkpoint markers at96/208, shutter304, and boss315. `authoredScreen()` applies local terrain rectangles and fixed markers to a floor11 recovery road; it does not choose encounters or generate repeated sections. Three-tile road gaps, short rises and optional upper shelves follow the [stage manifest](../plans/campaign-redesign/stages/01-highway-ruins.md). The screen15 metadata lift has center3688, top160→64 and a32×8 support; its upper arrival shelf has top96 with recovery floor176 below. No permanent pickups or weapon reward belong to intro.
 
 Each `LEVEL_DATA` entry ends its chunks array with the shared `BOSS_ROOM` chunk (the listed counts include it). `flat(width, row10)` creates a 14-row segment with three solid floor rows, a configurable row above, and empty rows elsewhere. `DOOR_APPROACH` makes the corridor chunk used before the shared `BOSS_ROOM`. Chunks concatenate horizontally; each chunk width is the maximum row string length, and shorter or missing rows are padded with `.`. Rows are 14 tiles high, each tile is 16 px.
 

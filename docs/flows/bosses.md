@@ -16,3 +16,7 @@ This flow is coordinated by [`updatePlay`](../../js/game.js); boss actor behavio
 The door crossing is the encounter checkpoint; the boss-room map has a fixed floor and walls, with no dynamic level hazard added there. Projectile attacks are `EShot` entities and share the regular shot lifetime, update, rendering, and player collision path. Boss death and Zenith's phase transition clear `G.eshots`; unrelated hit projectiles are removed according to `big`/`pierce` flags. The run is tick-based at 60 simulation updates per second; random attack selection makes exact sequences nondeterministic.
 
 
+
+## Highway Goliath warning and recovery
+
+Initial fight idle lasts50 ticks. Goliath selects one entry from its shuffled four-attack bag, locks facing and stops movement for24 warning ticks. `warningT` counts that preparation separately; `aiT` remains zero until the active state begins. Cannon aims again at each12/34 volley; jump acquires its52-tick target on active0. Landing or an active end returns to idle44 (26 below14HP), without shortening warnings or adding shots. Death follows the shared100-tick sequence; Highway victory records only intro progress and returns to the eight-master grid.

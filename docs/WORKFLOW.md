@@ -20,7 +20,7 @@ Open `http://localhost:8765/`. This matches the existing `game` launch configura
 
 1. Trace the owning subsystem and cross-feature flow before editing.
 2. Implement while preserving script order and shared-state contracts.
-3. Reproduce bugs first and use appropriate behavioral regression checks. Dependency-free checks in `tools/check-campaign.cjs`, `tools/check-upgrades.cjs`, `tools/check-weapons.cjs`, `tools/check-world.cjs`, `tools/check-presentation.cjs`, and `tools/game-harness.cjs` cover campaign/save rules, player inventory, projectile/cast and boss damage rules, world metadata/clock/gate/force/platform behavior, menu/registry/theme/music contracts, and map-backed playable boots; run the relevant scripts with Node when changing those behaviors.
+3. Reproduce bugs first and use appropriate behavioral regression checks. Dependency-free checks in `tools/check-campaign.cjs`, `tools/check-upgrades.cjs`, `tools/check-weapons.cjs`, `tools/check-world.cjs`, `tools/check-presentation.cjs`, `tools/check-stages.cjs`, and `tools/game-harness.cjs` cover campaign/save rules, player inventory, projectile/cast and boss damage rules, world metadata/clock/gate/force/platform behavior, menu/registry/theme/music contracts, expanded-map references/structure and map-backed playable boots; run the relevant scripts with Node when changing those behaviors.
 4. Syntax-check changed JavaScript with `node --check js/<file>.js`. This checks parsing, not browser behavior.
 5. Smoke-test affected behavior and inspect the browser console. For cross-cutting changes, cover new game, intro, selection, movement/combat, boss entry, pause/resume, death/retry, and title return. Exercise persistence/controller paths when affected.
 6. Update architecture/flows and useful lessons. Report checks actually performed and verification limits.
@@ -30,9 +30,9 @@ There is no configured lint, package test runner, or CI command. The standalone 
 ## Stage, art, and music content
 
 - Edit maps/themes in `js/levels.js`, character maps in `js/art.js`, sprite construction in `js/sprites.js` and boss files, or synth/song definitions in `js/audio.js`.
-- Verify map markers, spawn dispatch, collision/hazards, boss-room access, and checkpoint recovery for stage changes.
+- Verify map markers, spawn dispatch, collision/hazards, boss-room access, and checkpoint recovery for stage changes. `node tools/check-highway.cjs` includes a seeded complete Highway run using real input, baseline health/Buster, actual enemies and the normal door/boss/reward lifecycle.
 - Visually inspect poses, anchors, palettes, terrain edges, and backgrounds for art changes; listen to loops/transitions for audio changes.
-- Add sanity checks that prevent broken references or inaccessible progression; avoid per-value duplication tests.
+- Add sanity checks that prevent broken references or inaccessible progression; avoid per-value duplication tests. `tools/stage-harness.cjs` drives real runtime input with bounded scripts for stage checks. Its optional ordinary-enemy isolation preserves terrain and machinery but does not establish combat completion.
 - Update docs for changed mechanics/contracts and use the stage/art/audio feature pages to locate the owning definitions.
 
 ## Documentation-only changes

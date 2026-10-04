@@ -11,7 +11,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | Weapons and weaknesses | Complete shared implementation, assets and semantic checks; new bosses follow stage plans |
 | World mechanics | Complete shared mechanics and assets; authored placements follow stage plans |
 | Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
-| 01 Highway Ruins | Pending |
+| 01 Highway Ruins | Complete authored map, encounter and full baseline run |
 | 02 Magma Foundry | Pending |
 | 03 Glacier Base | Pending |
 | 04 Storm Reactor | Pending |
@@ -76,3 +76,13 @@ Committed as `8b040bb`.
 Implemented the wrapped eight-master grid and fortress submenu, map/constructor launch guards, extensible boss display registry, nine-weapon and full-equipment pause layout, scalable boss HUD, five lazy procedural themes and fortress ice art. Added seven expansion tracks, revised final and traversal phrases, complete song notation and pre-initialization mute support. Missing stage content remains guarded while the five existing maps and compatibility finale stay playable. New master portraits are temporary display assets until their individual stage plans.
 
 Checks: all six Node suites, JavaScript syntax, local documentation links and five-map browser smoke passed. Real Canvas review covered the grid, lock feedback, nine weapons, 44-HP equipment, 32-HP boss HUD and terrain/background atlas. The actual synth graph rendered two loops of all eight new/final tracks with finite, nonzero stereo samples. Browser errors: none. Signal validation does not establish subjective music quality; listening and complete player routes remain integration acceptance work.
+
+Committed as `fb224a3`.
+
+### 01 Highway Ruins
+
+Implemented twenty distinct 16x14 authored screens, the exact road gaps/steps/encounters/supplies/checkpoints, shared-clock vertical lift and four generated Goliath warning poses. Goliath now selects nonrepeating shuffled bags with separate 24-tick warnings and exact walk/cannon/missile/jump timelines; low health changes idle only. Added rear guardrails, broken road lips and lift rails. Intro completion unlocks selection without a weapon or permanent reward.
+
+Checks: expanded-map structure/references and all core suites passed. `check-highway.cjs` completed a seeded2026 whole run using actual input, enemies, baseline28HP/Buster, door/entry/fill, boss defeat, victory and selection with8HP remaining, zero deaths, no dash or upgrades and no movement/HP overrides. Three additional arena-only seeds cleared. Focused fixtures passed all four attacks at28/14/13HP, bag boundaries, lift boarding/both waits/return/dismount, checkpoint and boss-room retries, GameOver/Continue fresh reload, and both Icicles triggered then destroyed by falling-phase Buster hits. Section fixtures explicitly position Nova before testing real movement.
+
+Real-Canvas tell checks passed distinct poses, exact mirrors, stable anchors and draw purity/silence; visual review covered all four tells, flashes, road edges and lift. Five-map browser smoke passed without errors. Baseline hanging Icicles on flat floor cannot be shot before triggering; tested falling-phase destruction preserves their existing placement and behavior. Real controller feel/listening remain integration limits.

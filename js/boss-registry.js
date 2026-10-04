@@ -28,7 +28,7 @@ function masterPortrait(key) {
     if (key === 'beetle') { p.vl(19, 0, 12, '#e0c9f8'); p.hl(14, 2, 11, '#e0c9f8'); }
   }, null), 20, 40);
 }
-registerBoss('goliath', { ctor: Goliath, name: 'GOLIATH', theme: 'city', sprite: () => goliathSprites().idle, reveal: false, portraitY: 48, introY: 86 });
+registerBoss('goliath', { ctor: Goliath, name: 'GOLIATH MK-II', theme: 'city', sprite: () => goliathSprites().idle, reveal: false, portraitY: 48, introY: 86 });
 registerBoss('mantis', { ctor: Mantis, name: 'CINDER MANTIS', theme: 'fire', sprite: () => mantisSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 registerBoss('tortoise', { ctor: Tortoise, name: 'GLACIER TORTOISE', theme: 'ice', sprite: () => tortoiseSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 registerBoss('serpent', { ctor: Serpent, name: 'VOLT SERPENT', theme: 'elec', sprite: () => serpentSprites().open, reveal: true, portraitY: 28, introY: 62 });

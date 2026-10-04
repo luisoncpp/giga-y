@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>Highway Ruins art inspection</title>
+<style>body{background:#171c2a;color:#eee;font:14px system-ui;margin:16px}canvas{width:1024px;image-rendering:pixelated;display:block}iframe{width:512px;height:448px}button{padding:8px;margin:4px}pre{white-space:pre-wrap}</style>
+<h1>Highway Ruins generated tells</h1><p>Real Canvas sprites, isolated memory saves. Each row: normal / mirrored / white flash / mirrored flash. No gameplay clock advances while drawing.</p>
+<button id="build" disabled>Build and check tell atlas</button><button id="gap" disabled>Screen 3 road break</button><button id="lift" disabled>Screen 15 lift</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="512" height="448"></canvas><iframe id="game" title="Isolated Highway fixture"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),g=atlas.getContext('2d'),run=code=>frame.contentWindow.eval(code);
+function scene(screen){run(`startStage('intro');G.player.state='normal';G.phase='play';G.camx=${(screen-1)*256};drawPlay();present();`);}
+document.querySelector('#gap').onclick=()=>scene(3);document.querySelector('#lift').onclick=()=>scene(15);
+document.querySelector('#build').onclick=async()=>{try{
+  g.imageSmoothingEnabled=false;g.drawImage(run("buildTheme('city').skyC"),0,0,512,448);g.font='10px monospace';g.fillStyle='#fff4cb';
+  const keys=['warnWalk','warnCannon','warnMissile','warnJump'],hashes=[];
+  for(let row=0;row<keys.length;row++){
+    const key=keys[row],s=run(`goliathSprites().${key}`),y=78+row*88;
+    if(s.w!==54||s.h!==50||s.ax!==26||s.ay!==49)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,54,50).data,mirror=s.f.getContext('2d').getImageData(0,0,54,50).data;
+    for(let y=0;y<50;y++)for(let x=0;x<54;x++)for(let c=0;c<4;c++)if(normal[(y*54+x)*4+c]!==mirror[(y*54+53-x)*4+c])throw Error('mirror '+key);
+    hashes.push(Array.from(normal).join(','));
+    const flashes=run(`(()=>{const s=goliathSprites().${key};drawSpr(s,100,100,false,'#ffffff');drawSpr(s,100,100,true,'#ffffff');return [s.sil['#ffffffn'],s.sil['#fffffff']];})()`);
+    for(const [col,img] of [s.c,s.f,...flashes].entries()){const x=80+col*120;g.drawImage(img,x-(col%2?s.w-s.ax:s.ax),y-s.ay);g.fillStyle='#203343';g.fillRect(x-28,y,56,1);g.fillStyle='#ffe4ac';g.fillRect(x,y-1,1,3);}
+    g.fillStyle='#fff4cb';g.fillText(key,12,y+16);await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  if(new Set(hashes).size!==4)throw Error('warning poses indistinct');
+  const readOnly=run(`(()=>{startStage('intro');const b=new Goliath(ROOM().mid);b.y=136;b.onGround=true;b.hp=28;b.start();b.warn('cannon');const before=JSON.stringify(b,(k,v)=>k==='S'?undefined:v);let calls=0,old=SFX;try{SFX=()=>calls++;for(let i=0;i<8;i++)b.draw();}finally{SFX=old;}return before===JSON.stringify(b,(k,v)=>k==='S'?undefined:v)&&calls===0;})()`);
+  if(!readOnly)throw Error('draw changed simulation/audio');
+  const art=run('highwaySprites()');g.fillStyle='#fff4cb';g.fillText('intact rail / broken rail / cracked edge / lift top',12,382);
+  g.drawImage(art.rail.c,30,395);g.drawImage(art.brokenRail.c,150,395);g.drawImage(art.edge.c,270,395);g.drawImage(run('worldPlatformSprite(false).c'),390,395);
+  result.textContent='PASS: four distinct warning poses, exact pixel mirrors, unchanged54x50/26,49 anchors and read-only/no-sound drawing. Flash/art inspection below; errors '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^"]+)"/g,(_,src)=>`src="${src}&highway=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);scene(3);result.textContent='Ready. Build atlas for pixel/anchor/read-only checks.';};})();
+</script>

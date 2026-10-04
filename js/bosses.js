@@ -89,7 +89,7 @@ function goliathSprites() {
   if (SPR.boss.goliath) return SPR.boss.goliath;
   const Y = rampOf('#d8a020', 0.34, 1.65), GR = rampOf('#8c9bb4', 0.34, 1.6), GD = rampOf('#46526d', 0.4, 1.5);
   const art = (o) => mkSpr(selout(paint(54, 50, p => {
-    const c = o.crouch ? 4 : 0, lb = o.walk > 0 ? 3 : 0, lf = o.walk < 0 ? 3 : 0;
+    const c = o.crouch ? 4 : 0, lb = o.brace ? 4 : o.walk > 0 ? 3 : 0, lf = o.brace ? 2 : o.walk < 0 ? 3 : 0;
     const plate = (pts, R) => armorPlate(p, pts.map(([x, y]) => [x, y + c]), R);
     // Offset far leg and backpack establish a right-facing silhouette.
     blob(p, SH.cap(20, 29 + c, 17 - lb, 38 - lb, 3), GD, { flat: true, dith: 0 });
@@ -115,65 +115,90 @@ function goliathSprites() {
     plate([[31,18],[37,17],[41,21],[39,27],[33,28],[29,23]], Y);
     p.hl(32,20+c,5,Y[4]);
     if (o.shoot) { p.r(52,20+c,2,5,'#ffe060'); p.r(52,21+c,2,2,'#ffffff'); }
+    if (o.warn === 'walk') { p.hl(24, 42, 18, '#fff0a8'); p.hl(8, 39, 10, '#fff0a8'); p.r(20, 29, 3, 6, '#bf6336'); }
+    if (o.warn === 'cannon') { p.r(44, 19, 8, 7, '#ed8a3a'); p.r(48, 20, 5, 5, '#ffe48b'); p.r(50, 21, 3, 3, '#ffffff'); }
+    if (o.warn === 'missile') {
+      for (const x of [6, 12]) { p.r(x, 0, 4, 10, '#1b2739'); p.r(x + 1, 0, 2, 7, '#e1d3b1'); p.px(x + 1, 0, '#ff9862'); }
+      p.hl(5, 11, 13, '#fff0a8');
+    }
+    if (o.warn === 'jump') { p.hl(11, 47, 31, '#fff0a8'); p.r(25, 34, 3, 5, '#fa9b57'); p.r(35, 38, 3, 4, '#fa9b57'); }
+
   }, null)), 26, 49);
-  return SPR.boss.goliath = { idle: art({}), walk0: art({walk:1}), walk1: art({walk:-1}), shoot: art({shoot:1}), crouch: art({crouch:1}) };
+  return SPR.boss.goliath = { idle: art({}), walk0: art({walk:1}), walk1: art({walk:-1}), shoot: art({shoot:1}), crouch: art({crouch:1}), warnWalk: art({brace:1,warn:'walk'}), warnCannon: art({warn:'cannon'}), warnMissile: art({warn:'missile'}), warnJump: art({crouch:1,warn:'jump'}) };
 }
 
+// Every attack appears once per bag; adjacent bags cannot repeat at their seam.
+function nextBossAttack(boss, choices) {
+  if (!boss.attackBag || !boss.attackBag.length) {
+    boss.attackBag = choices.slice();
+    for (let i = boss.attackBag.length - 1; i > 0; i--) {
+      const j = rndi(0, i); [boss.attackBag[i], boss.attackBag[j]] = [boss.attackBag[j], boss.attackBag[i]];
+    }
+    if (boss.attackBag[0] === boss.lastAttack) [boss.attackBag[0], boss.attackBag[1]] = [boss.attackBag[1], boss.attackBag[0]];
+  }
+  return boss.lastAttack = boss.attackBag.shift();
+}
 class Goliath extends Boss {
-  constructor(x) { super(x, 34, 40, 'GOLIATH MK-II'); this.S = goliathSprites(); }
+  constructor(x) { super(x, 34, 40, 'GOLIATH MK-II'); this.S = goliathSprites(); this.initialIdle = true; this.warningT = 0; }
+  warn(attack) { this.attack = attack; this.warningT = 0; this.vx = 0; this.setAI('warning'); }
+  recover() { this.vx = 0; this.cool = this.hp < 14 ? 26 : 44; this.setAI('idle'); }
+  cannonVolley() {
+    const mx = cx(this) + this.face * 24, my = this.y + 22;
+    const base = Math.atan2(cy(G.player) - my, cx(G.player) - mx);
+    for (const da of [-0.28, 0, 0.28]) G.eshots.push(new EShot('ball', mx, my, Math.cos(base + da) * 2.3, Math.sin(base + da) * 2.3, { w: 8, h: 8, dmg: 3 }));
+    SFX('eshot');
+  }
   fight() {
-    const P = G.player;
     switch (this.ai) {
       case 'idle':
         this.vx = 0; this.facePlayer();
-        if (++this.aiT > this.cool) {
-          const r = Math.random();
-          this.setAI(r < 0.28 ? 'walk' : r < 0.52 ? 'cannon' : r < 0.76 ? 'missile' : 'jump');
-          this.cool = this.hp < 14 ? 26 : 44;
-        }
+        this.cool = this.initialIdle ? 50 : this.hp < 14 ? 26 : 44;
+        if (++this.aiT >= this.cool) { this.initialIdle = false; this.warn(nextBossAttack(this, ['walk', 'cannon', 'missile', 'jump'])); }
+        break;
+      case 'warning':
+        this.vx = 0;
+        if (++this.warningT === 24) this.setAI(this.attack);
         break;
       case 'walk':
         this.vx = this.face * 0.7;
-        if (this.aiT % 24 === 0) { SFX('stomp'); G.shake = 2; }
-        if (++this.aiT > 70 || this.atWall()) this.setAI('idle');
-        break;
+        if (++this.aiT % 24 === 0) { SFX('stomp'); G.shake = 2; }
+        this.physics();
+        if (this.aiT >= 70 || this.hitWall || this.atWall()) this.recover();
+        return;
       case 'cannon':
-        this.vx = 0;
-        if (this.aiT % 22 === 12 && this.aiT < 70) {
-          const mx = cx(this) + this.face * 24, my = this.y + 22;
-          const base = Math.atan2(cy(P) - my, cx(P) - mx);
-          for (const da of [-0.28, 0, 0.28]) G.eshots.push(new EShot('ball', mx, my, Math.cos(base + da) * 2.3, Math.sin(base + da) * 2.3, { w: 8, h: 8, dmg: 3 }));
-          SFX('eshot');
-        }
-        if (++this.aiT > 80) this.setAI('idle');
+        if (this.aiT === 12 || this.aiT === 34) this.cannonVolley();
+        if (++this.aiT >= 58) this.recover();
         break;
       case 'missile':
         if (this.aiT === 10 || this.aiT === 34) {
-          const s = new EShot('missile', cx(this) - this.face * 10, this.y + 4, this.face * 1.5, -3, { w: 10, h: 6, dmg: 3, life: 260, upd: homingMissile });
-          G.eshots.push(s); SFX('missile');
+          G.eshots.push(new EShot('missile', cx(this) - this.face * 10, this.y + 4, this.face * 1.5, -3, { w: 10, h: 6, dmg: 3, life: 260, upd: homingMissile }));
+          SFX('missile');
         }
-        if (++this.aiT > 70) this.setAI('idle');
+        if (++this.aiT >= 70) this.recover();
         break;
       case 'jump':
-        if (this.aiT === 0) { this.vy = -6.5; this.vx = clamp((cx(P) - cx(this)) / 52, -2.4, 2.4); }
+        if (this.aiT === 0) { this.vy = -6.5; this.vx = clamp((cx(G.player) - cx(this)) / 52, -2.4, 2.4); }
         this.aiT++;
+        this.physics();
         if (this.onGround && this.aiT > 5) {
-          SFX('stomp'); G.shake = 8; this.vx = 0;
+          SFX('stomp'); G.shake = 8;
           for (const d of [-1, 1]) G.eshots.push(new EShot('shock', cx(this) + d * 14, ROOM().floor - 7, d * 2.6, 0, { w: 12, h: 12, dmg: 3, life: 140, big: true, upd: groundWave }));
-          this.setAI('idle');
+          this.recover();
         }
-        break;
+        return;
     }
     this.physics();
   }
   draw() {
     let s = this.S.idle;
-    if (!this.onGround) s = this.S.crouch;
+    if (this.ai === 'warning') s = this.S['warn' + this.attack[0].toUpperCase() + this.attack.slice(1)];
+    else if (!this.onGround) s = this.S.crouch;
     else if (this.ai === 'walk') s = (this.aiT >> 3) & 1 ? this.S.walk0 : this.S.walk1;
-    else if (this.ai === 'cannon' && this.aiT % 22 > 10 && this.aiT % 22 < 16) s = this.S.shoot;
+    else if (this.ai === 'cannon' && ((this.aiT >= 12 && this.aiT < 17) || (this.aiT >= 34 && this.aiT < 39))) s = this.S.shoot;
     drawW(s, cx(this), this.y + this.h + 1, this.face < 0, this.fl());
   }
 }
+
 function homingMissile(s) {
   if (s.t < 22) { s.vy += 0.12; }
   else {
