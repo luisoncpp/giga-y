@@ -39,6 +39,11 @@ const HERO_PALS = [
   ['#d8541c', '#ff9c5c', '#7a200c'], // Blaze Arc
   ['#3c8ce8', '#9cd4ff', '#1a4498'], // Cryo Shield
   ['#d4b418', '#fff278', '#806808'], // Spark Seeker
+  ['#63b8bb', '#dcffff', '#776235'], // Gale
+  ['#b68028', '#ffd578', '#61431a'], // Quake
+  ['#259fbd', '#edffff', '#155271'], // Tidal
+  ['#46943a', '#ceff79', '#23542b'], // Hive
+  ['#9360cd', '#ffefcf', '#4a2778'], // Gravity
 ];
 const VISOR = '#ff8a1c';
 
@@ -57,25 +62,83 @@ function heroPal(M, back, mood) {
   if (mood === 'hurt') Object.assign(P, { v: '#ffffff', V: '#ffffff', k: '#3a4468', w: '#ffffff' });
   return P;
 }
-function composeHero(p, M, layout, shoot, mood) {
+function composeHero(p, M, layout, shoot, mood, mask = 0) {
   const pals = { f: heroPal(M, false, mood), b: heroPal(M, true, mood) };
   for (const [part, x, y, fl = ''] of layout) {
     let name = part;
     if (shoot && fl.includes('f')) name = 'buster';
     p.map(HERO_ART[name], x, y, fl.includes('b') ? pals.b : pals.f, fl.includes('x'));
+    const equipment = name === 'head' && mask & 8 ? 'helmet' : name === 'torso' && mask & 4 ? 'body'
+      : name.startsWith('boot') && mask & 1 ? name : ['arm', 'armUp', 'buster', 'reach'].includes(name) && mask & 2 ? name : null;
+    if (equipment) p.map(HERO_EQUIPMENT_ART[equipment], x, y, fl.includes('b') ? pals.b : pals.f, fl.includes('x'));
   }
 }
 
 const SPR = {};
-function buildSprites() {
-  // ---- hero ----
-  SPR.hero = HERO_PALS.map(M => {
+const playerArmorMask = () => ARMOR_IDS.reduce((mask, id, bit) => mask | (hasCollectible(id) ? 1 << bit : 0), 0);
+const EQUIPMENT_ICONS = {
+  boots: ['............', '............', '..oooo......', '..occco.....', '..obVco.....', '..obVco.....', '..obccooo...', '..obccccco..', '..ooooooo...', '............', '............', '............'],
+  arms: ['............', '............', '............', '.ooooooo....', '.occccccoo..', '.obbbccccko.', '.oaaabbbbko.', '..oooooooo..', '............', '............', '............', '............'],
+  body: ['............', '...oooooo...', '..occcccco..', '.ocbbbbbbco.', '.oboocooobo.', '..obcVcbbo..', '..obcccbo...', '...obcbo....', '...obbo.....', '....oo......', '............', '............'],
+  helmet: ['............', '.....oo.....', '....ocdo....', '..ooccccoo..', '.occcccccco.', '.ocboooobco.', '.obowwwwobo.', '..oboooobo..', '...oooooo...', '............', '............', '............'],
+};
+function equipmentSprite(kind, owned = true, amount = 0, capacity = 28) {
+  const tank = kind === 'healthTank' || kind === 'ammoTank';
+  // Nonzero partial tanks never appear empty or full; these are content levels, not ownership colors.
+  const fill = !amount ? 0 : amount >= capacity ? 8 : clamp(Math.ceil(amount / capacity * 8), 1, 7);
+  const key = kind + ':' + Number(owned) + ':' + (tank ? fill : 0);
+  if (SPR.equipmentCache[key]) return SPR.equipmentCache[key];
+  const P = heroPal(HERO_PALS[0]);
+  if (!owned) for (const color in P) if (color !== 'o') P[color] = '#55566d';
+  const sprite = mkSpr(paint(12, tank ? 16 : 12, p => {
+    if (!tank) p.map(EQUIPMENT_ICONS[kind], 0, 0, P);
+    else {
+      p.r(3, 0, 6, 2, OL); p.hl(4, 1, 4, P.c);
+      p.r(1, 2, 10, 13, OL); p.r(2, 3, 8, 11, P.a); p.hl(3, 3, 6, P.d);
+      p.r(3, 5, 6, 8, '#1c263a');
+      if (owned && fill) { p.r(4, 13 - fill, 4, fill, kind === 'ammoTank' ? '#ffe070' : '#6ff0cc'); p.vl(4, 13 - fill, fill, '#ffffff'); }
+      if (kind === 'healthTank') { p.hl(4, 4, 4, P.d); p.vl(5, 3, 3, P.d); }
+      else { p.px(7, 3, P.d); p.hl(5, 4, 3, P.d); p.px(5, 5, P.d); }
+      p.hl(3, 15, 6, OL);
+    }
+    if (!owned) { const y = tank ? 9 : 6; p.hl(3, y, 6, '#0e0c1a'); p.hl(4, y + 1, 4, '#9294ab'); }
+  }, null), 6, tank ? 16 : 12);
+  return SPR.equipmentCache[key] = sprite;
+}
+function buildEquipmentSprites() {
+  SPR.equipmentCache = Object.create(null);
+  SPR.permanent = {};
+  SPR.permanent.heart = mkSpr(paint(12, 12, p => p.map([
+    '............', '..ooo..ooo..', '.odddoodddo.', 'odddccccbbbo', 'odccccbbbbao', 'occccbbbbaao', '.ocbbbbbaao.', '..obbbbaao..', '...obbaao...', '....oao.....', '.....o......', '............',
+  ], 0, 0, { o: OL, d: '#ffe6ec', c: '#ff829e', b: '#e9416c', a: '#972746' }), null), 6, 12);
+  for (const kind of ARMOR_IDS.map(id => UPGRADE_DATA[id].kind)) {
+    SPR.permanent[kind] = mkSpr(paint(20, 28, p => {
+      p.r(4, 0, 12, 2, OL); p.r(2, 2, 16, 24, OL); p.r(3, 3, 14, 21, '#4a596e');
+      p.r(4, 4, 12, 18, '#142e42'); p.hl(5, 4, 10, '#9cd4e6'); p.vl(4, 5, 16, '#75b7cf');
+      p.map(EQUIPMENT_ICONS[kind], 4, 7, heroPal(HERO_PALS[0]));
+      p.hl(6, 6, 8, '#305774'); p.hl(6, 20, 8, '#305774');
+      p.r(1, 23, 18, 4, OL); p.r(3, 24, 14, 2, '#d6deee'); p.hl(7, 25, 6, '#ffd85a'); p.hl(4, 27, 12, OL);
+    }, null), 10, 28);
+  }
+  SPR.permanent.healthTank = equipmentSprite('healthTank');
+  SPR.permanent.ammoTank = equipmentSprite('ammoTank');
+  SPR.airDashTrail = [0, 1].map(frame => mkSpr(paint(27, 16, p => {
+    for (let i = 0; i < 3; i++) {
+      const y = 2 + i * 5 + ((frame + i) & 1), x = 2 + ((i + frame) % 3) * 4;
+      p.hl(x, y, 25 - x, '#18657c'); p.hl(x + 4, y + 1, 21 - x, '#63dfef'); p.hl(19, y + 1, 6, '#e2ffff');
+    }
+  }, null), 27, 16));
+}
+function heroSprites(palette, mask = playerArmorMask()) {
+  const key = palette + ':' + (mask & 15);
+  if (SPR.heroCache[key]) return SPR.heroCache[key];
+  const M = HERO_PALS[palette] || HERO_PALS[0];
     const set = {};
     for (const k in HERO_LAYOUT) {
       const mood = k === 'blink' ? 'blink' : k === 'hurt' ? 'hurt' : null;
-      set[k] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], false, mood), null)), 18, 35);
+      set[k] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], false, mood, mask), null)), 18, 35);
       if (k !== 'hurt' && k !== 'blink')
-        set[k + 'S'] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], true, mood), null)), 18, 35);
+        set[k + 'S'] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], true, mood, mask), null)), 18, 35);
     }
     // teleport beam: layered column with a pointed tip
     const R = ramp5(M[0], 0.34, 1.9);
@@ -86,13 +149,22 @@ function buildSprites() {
         for (let x = pinch; x < 10 - pinch; x++) p.px(x, y, x === pinch || x === 9 - pinch ? OL : cols[x]);
       }
       for (let y = 2; y < 30; y += 7) { p.px(4, y, R[5]); p.px(5, y + 3, R[5]); }
+      // Materialisation bands carry equipment identity while the narrow beam hides the body.
+      [27, 20, 16, 8].forEach((y, bit) => { if (mask & 1 << bit) { p.hl(2, y, 6, '#d6deee'); p.hl(3, y + 1, 4, '#ffffff'); } });
     }, null), 5, 35);
     // materialising: squashed copy of the idle frame
     const squash = (k) => { const c = makeCanvas(36, 36), g = c.getContext('2d'); const h = Math.round(36 * k); g.drawImage(set.idle.c, 0, 0, 36, 36, 0, 36 - h, 36, h); return mkSpr(c, 18, 35); };
     set.tp0 = squash(0.42);
     set.tp1 = squash(0.72);
+    SPR.heroCache[key] = set;
     return set;
-  });
+}
+function buildSprites() {
+  SPR.heroCache = Object.create(null);
+  // Compatibility palette access stays lazy, including menu and reward callers.
+  SPR.hero = HERO_PALS.map((_, palette) => null);
+  HERO_PALS.forEach((_, palette) => Object.defineProperty(SPR.hero, palette, { get: () => heroSprites(palette) }));
+  buildEquipmentSprites();
   const head = selout(paint(11, 9, p => p.map(HERO_ART.headS, 0, 0, heroPal(HERO_PALS[0])), null));
   SPR.lifeIcon = mkSpr(head, 5, 4);
   SPR.oneUp = mkSpr(head, 5, 9);

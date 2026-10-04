@@ -22,11 +22,11 @@ During play, `G.phase` moves from ready through traversal and the boss door/intr
 - Fortress1/2 advance to their declared next stage when its map exists. Expanded `final` completion starts the ending.
 - In compatibility mode, the original finale saves `legacyFinal` and starts the ending without claiming expanded fortress completion.
 
-Progress is saved at successful stage completion and New Game, plus future permanent/tank changes. It is not written when selecting a stage, entering a checkpoint, dying, or returning to title. `novavanguard_save` stores the normalized version-two progress record. Legacy saves migrate the original four flags; malformed roots and future versions do not expose Continue. The separate input-binding key is `novavanguard_input`.
+Progress is saved at successful stage completion and New Game, plus permanent acquisition and actual tank fill/spend. It is not written when selecting a stage, entering a checkpoint, dying, collecting ordinary pickups, or returning to title. `novavanguard_save` stores the normalized version-two progress record. Legacy saves migrate the original four flags; malformed roots and future versions do not expose Continue. The separate input-binding key is `novavanguard_input`.
 
 ## Pause and configuration route
 
-Pause input works during traversal and the boss fight while Nova is alive. The pause menu freezes gameplay updates. Selecting CONFIG opens configuration with a return state of `pause`; leaving configuration returns to the still-paused menu. Selecting EXIT STAGE (available after the intro clear, except while playing intro) returns to stage select without recording completion. Weapon selections immediately change Nova's current weapon and resume play. See [controls flow](controls.md) for the remapping interaction.
+Pause input works during traversal and the boss fight while Nova is alive, and cancels active charge. The three tabs separate weapon selection, equipment/tank use, and system actions; tank transfers keep the game paused and save only positive transfers. The pause menu freezes gameplay updates, including Helmet timing and healing. Selecting CONFIG opens configuration with a return state of `pause`; leaving configuration returns to the still-paused menu. Selecting EXIT STAGE (available after the intro clear, except while playing intro) returns to stage select without recording completion. Weapon selections immediately change Nova's current weapon and resume play. See [controls flow](controls.md) for the remapping interaction.
 
 ## Death, lives, and retry
 

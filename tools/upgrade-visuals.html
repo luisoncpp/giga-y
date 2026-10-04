@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nova Vanguard upgrade asset inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{padding:6px;margin:4px}canvas{display:block;width:864px;height:1280px;image-rendering:pixelated}iframe{display:none}pre{white-space:pre-wrap}</style>
+<h1>Nova Vanguard upgrade asset inspection</h1>
+<p>Real generated pixels at 2x. Isolated memory saves; all-mask generation happens only when this inspection opens.</p>
+<label>Pose mask <select id="mask"></select></label>
+<button id="check" disabled>Check all palettes / masks / poses / flashes</button>
+<pre id="result">Loading...</pre>
+<canvas id="atlas" width="432" height="640"></canvas>
+<iframe id="game"></iframe>
+<script>
+const frame=document.querySelector('#game'), atlas=document.querySelector('#atlas'), g=atlas.getContext('2d'), result=document.querySelector('#result');
+const run=code=>frame.contentWindow.eval(code);
+const label=(s,x,y)=>{g.fillStyle='#cfd6ed';g.fillText(s,x,y);};
+const sprite=(s,x,y,flip=false)=>g.drawImage(flip?s.f:s.c,Math.round(x-(flip?s.w-s.ax:s.ax)),Math.round(y-s.ay));
+for(let i=0;i<16;i++){const o=document.createElement('option');o.value=i;o.textContent=i+' (boots1 arms2 body4 helmet8)';document.querySelector('#mask').append(o);}
+document.querySelector('#mask').value=15;
+function drawAtlas(){
+  g.imageSmoothingEnabled=false;g.fillStyle='#20283c';g.fillRect(0,0,432,640);g.font='8px monospace';
+  label('16 masks / Buster / same feet anchor',8,12);
+  for(let mask=0;mask<16;mask++){const x=27+(mask%8)*54,y=54+Math.floor(mask/8)*48; sprite(run(`heroSprites(0,${mask}).idle`),x,y);label(String(mask),x-3,y+11);}
+  const mask=Number(document.querySelector('#mask').value), poses=run('Object.keys(HERO_LAYOUT)');
+  label('All poses / mirror / shooting where available',8,129);
+  poses.forEach((pose,i)=>{const x=54+(i%4)*108,y=172+Math.floor(i/4)*48,set=run(`heroSprites(0,${mask})`);sprite(set[pose],x-20,y);sprite(set[pose+'S']||set[pose],x+20,y,true);label(pose,x-40,y+10);});
+  label('9 palettes / owned plates / flash at right',8,339);
+  for(let pal=0;pal<9;pal++){const x=36+(pal%6)*72,y=382+Math.floor(pal/6)*49,set=run(`heroSprites(${pal},${mask})`);sprite(set.idle,x-12,y);const flash=run(`ctx.clearRect(0,0,W,H);drawSpr(heroSprites(${pal},${mask}).idle,18,35,true,'#ffffff');buf`);g.drawImage(flash,0,0,36,36,x+6-18,y-35,36,36);label('P'+pal,x-10,y+10);}
+  label('Fixed pickups: heart / 4 capsules / empty H & ammo',8,451);
+  const kinds=['heart','boots','arms','body','helmet','healthTank','ammoTank'];
+  kinds.forEach((kind,i)=>{sprite(run(`SPR.permanent.${kind}`),27+i*59,487);label(kind.replace('Tank',''),7+i*59,501);});
+  label('Equipment: unowned / owned | tank absent empty partial full',8,523);
+  ['boots','arms','body','helmet'].forEach((kind,i)=>{sprite(run(`equipmentSprite('${kind}',false)`),18+i*54,548);sprite(run(`equipmentSprite('${kind}',true)`),38+i*54,548);});
+  ['healthTank','ammoTank'].forEach((kind,i)=>{[false,true,true,true].forEach((owned,j)=>sprite(run(`equipmentSprite('${kind}',${owned},${[0,0,14,28][j]},28)`),258+j*36,548+i*27));});
+  label('Air dash: owned / mirrored / shooting / exhaust',8,599);
+  const set=run(`heroSprites(0,${mask})`),trail=run('SPR.airDashTrail[0]');
+  sprite(trail,85,637);sprite(set.airDash,94,639);sprite(trail,182,637,true);sprite(set.airDash,173,639,true);sprite(set.airDashS,275,639);
+}
+document.querySelector('#mask').onchange=drawAtlas;
+document.querySelector('#check').onclick=async()=>{const button=document.querySelector('#check');button.disabled=true;try{
+  let count=0;
+  for(let palette=0;palette<run('HERO_PALS.length');palette++)for(let mask=0;mask<16;mask++){
+    count+=run(`(()=>{const palette=${palette},mask=${mask};let count=0;const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+    const set=heroSprites(palette,mask);assert(set===heroSprites(palette,mask),'cache identity');
+    for(const pose in HERO_LAYOUT){const s=set[pose];assert(s.w===36&&s.h===36&&s.ax===18&&s.ay===35,'pose anchor '+pose);
+      if(mask)assert(s!==heroSprites(palette,0)[pose],'mask isolated');
+      const pixels=s.c.getContext('2d').getImageData(0,0,36,36).data;assert(pixels.some((v,i)=>i%4===3&&v),'empty pose');
+      ctx.clearRect(0,0,W,H);drawSpr(s,18,35,false,'#ffffff');drawSpr(s,90,35,true,'#ffffff');assert(Object.keys(s.sil).length===2,'flash orientations');count++;
+    }
+    for(const pose of ['tp0','tp1'])assert(set[pose].ax===18&&set[pose].ay===35,'warp anchor');
+    return count;})()`);
+    result.textContent='Checking '+count+' real-canvas poses...';await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  result.textContent=run(`(()=>{const assert=(ok,msg)=>{if(!ok)throw Error(msg)};
+  for(const [kind,s] of Object.entries(SPR.permanent)){const armor=ARMOR_IDS.some(id=>UPGRADE_DATA[id].kind===kind);assert(s.w===(armor?20:12)&&s.h===(armor?28:kind==='heart'?12:16),'pickup dimensions');assert(s.ay===s.h,'bottom anchor');}
+  for(const kind of ['healthTank','ammoTank'])assert(equipmentSprite(kind,true,0)!==equipmentSprite(kind,true,14)&&equipmentSprite(kind,true,14)!==equipmentSprite(kind,true,28),'tank fill states');
+  return 'PASS ${count} real-canvas poses; lazy cache identity, independent masks, anchors, mirrored flashes, warp anchors, pickup dimensions, tank states. Audio playback not checked.';
+})()`);drawAtlas();}catch(e){result.textContent='FAIL '+e.stack;}finally{button.disabled=false;}};
+(async()=>{const html=await(await fetch('../index.html')).text();const bootstrap=`<base href="../"><script>window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&assets=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
+frame.onload=()=>{try{result.textContent='Ready. Boot cache entries before atlas: '+run('Object.keys(SPR.heroCache).length');drawAtlas();document.querySelector('#check').disabled=false;}catch(e){result.textContent='FAIL '+e.stack;}};})();
+</script>

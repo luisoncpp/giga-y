@@ -20,12 +20,12 @@ Open `http://localhost:8765/`. This matches the existing `game` launch configura
 
 1. Trace the owning subsystem and cross-feature flow before editing.
 2. Implement while preserving script order and shared-state contracts.
-3. Reproduce bugs first and use appropriate behavioral regression checks. Add automated tests when meaningful harness work is warranted; no suite currently exists.
+3. Reproduce bugs first and use appropriate behavioral regression checks. Dependency-free checks in `tools/check-campaign.cjs`, `tools/check-upgrades.cjs`, and `tools/game-harness.cjs` cover campaign/save rules, player inventory, and map-backed playable boots; run the relevant scripts with Node when changing those behaviors.
 4. Syntax-check changed JavaScript with `node --check js/<file>.js`. This checks parsing, not browser behavior.
 5. Smoke-test affected behavior and inspect the browser console. For cross-cutting changes, cover new game, intro, selection, movement/combat, boss entry, pause/resume, death/retry, and title return. Exercise persistence/controller paths when affected.
 6. Update architecture/flows and useful lessons. Report checks actually performed and verification limits.
 
-There is no configured lint, package test, or CI command. Use the available checks above and record their verification limits.
+There is no configured lint, package test runner, or CI command. The standalone Node checks above run directly. Use the available checks above and record their verification limits.
 
 ## Stage, art, and music content
 

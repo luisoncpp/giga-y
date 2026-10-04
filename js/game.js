@@ -111,6 +111,7 @@ function spawnPlayer(fresh) {
   L.door = L.door && Object.assign(L.door, { h: 48, state: 'closed' });
   if (L.door) setDoorTiles(T_DOOR);
   G.ents = []; G.pshots = []; G.eshots = []; G.fx = []; G.boss = null; G.bossDefeated = false; G.healQueue = 0;
+  G.upgradeBanner = null;
   resetSpawns();
   spawnPermanentActors(G.level.def.permanents || []);
   const sp = G.checkpoint || L.start;
@@ -349,7 +350,7 @@ function updatePause() {
   if (row.tank) {
     const result = useTank(row.tank);
     G.pauseMessage = result.message; G.pauseMessageT = 90;
-    SFX(result.amount ? 'pickup' : 'ting'); return;
+    SFX(result.amount ? 'tank' : 'ting'); return;
   }
   G.pauseMessage = hasCollectible(row.id) ? row.help : 'NOT FOUND'; G.pauseMessageT = 90; SFX('ting');
 }
@@ -367,12 +368,14 @@ function drawPause() {
       if (!w) text('FREE', 126, y, '#80f0d0');
       else for (let k = 0; k < 28; k++) { ctx.fillStyle = k < G.energy[w] ? HERO_PALS[w][1] : '#2a2a40'; ctx.fillRect(126 + k * 2, y + 8, 1, 4); }
     } else if (row.id) {
-      text(row.label, 28, y, selected ? '#ffffff' : '#9890c0');
+      drawSpr(equipmentSprite(UPGRADE_DATA[row.id].kind, hasCollectible(row.id)), 32, y + 10);
+      text(row.label, 42, y, selected ? '#ffffff' : '#9890c0');
       text(hasCollectible(row.id) ? 'FOUND' : 'NOT FOUND', 112, y, hasCollectible(row.id) ? '#80f0d0' : '#706a90');
     } else if (row.tank) {
-      text(row.label, 28, y, selected ? '#ffffff' : '#9890c0');
+      text(row.label, 42, y, selected ? '#ffffff' : '#9890c0');
       const key = row.tank, id = key === 'health1' ? 'tank-health-1' : key === 'health2' ? 'tank-health-2' : 'tank-ammo';
       const cap = key === 'ammo' ? 28 : G.player.maxhp, amount = G.progress.tanks[key];
+      drawSpr(equipmentSprite(key === 'ammo' ? 'ammoTank' : 'healthTank', hasCollectible(id), amount, cap), 32, y + 12);
       text(hasCollectible(id) ? amount + '/' + cap : 'NOT FOUND', 112, y, '#b0e8df');
     } else text(row.cfg ? 'CONFIG' : 'EXIT STAGE', 28, y, selected ? '#ffffff' : '#9890c0');
   });

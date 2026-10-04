@@ -44,7 +44,7 @@ If jump and dash are pressed together while grounded, process the existing groun
 
 ## Arms, Body and Helmet
 
-**Arms:** charge thresholds become 24/64 instead of 32/88. Pellet damage remains one; first charge remains two; maximum charge becomes six against regular enemies and four against bosses. Keep existing shot dimensions, speed and maximum-charge piercing behavior. Boss weaknesses still use their special-weapon rules. Charge audio starts at the existing 16-tick point; changing weapon, pause, damage, door entry and death still cancel charge. Acquiring Arms while already charging immediately changes the thresholds; no automatic shot occurs until release.
+**Arms:** charge thresholds become 24/64 instead of 32/88. Pellet damage remains one; first charge remains two; maximum charge becomes six against regular enemies and four against bosses. Keep existing shot dimensions, speed and maximum-charge piercing behavior. Boss weaknesses still use their special-weapon rules. Charge audio starts at the existing 16-tick point; changing weapon, pause, door entry and death still cancel charge. Acquiring Arms while already charging immediately changes the thresholds; no automatic shot occurs until release.
 
 **Body:** after ordinary damage eligibility checks, compute `max(1, Math.round(n*0.75))`. For damage 2/3/4/5/6 the result is 2/2/3/4/5. Do not extend invulnerability, reduce knockback or modify direct lethal tile/fall checks. Armor cannot turn spikes or lava into a conventional damage actor. Timed steam/piston/thorn attacks are conventional three-damage hazards and become two.
 

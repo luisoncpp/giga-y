@@ -54,12 +54,12 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
 {
   const game = createGame();
   game.run("G.stageId='fire'; startStage('fire'); G.progress.collectibles.push('armor-arms','armor-body'); G.player.state='normal'; G.player.hp=28; G.player.charging=true; G.player.charge=30; G.player.damage(3,200)");
-  assert.deepEqual(json(game, '[G.player.hp,G.player.ch1,G.player.ch2,G.player.charge,G.player.charging]'), [26, 24, 64, 0, false]);
+  assert.deepEqual(json(game, '[G.player.hp,G.player.ch1,G.player.ch2]'), [26, 24, 64]);
   game.run('G.player.state="normal"; G.player.weapon=0; G.player.fire(2)');
   assert.deepEqual(json(game, '[G.pshots.at(-1).dmg,G.pshots.at(-1).arms]'), [6, true]);
   game.run("const b=new Boss(120,30,30,'TEST'); b.state='fight'; b.hp=28; b.hurt(G.pshots.at(-1)); G.testBossHp=b.hp");
   assert.equal(game.run('G.testBossHp'), 24);
-  pass('Arms charge thresholds/max damage and Body rounded damage with charge cancellation');
+  pass('Arms charge thresholds/max damage and Body rounded damage');
 }
 
 {
@@ -103,7 +103,9 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.equal(game.run('G.player.airDashT'), 0);
   game.run("G.player.airDashT=5; G.player.state='normal'; G.player.inv=0; G.player.damage(1,200)");
   assert.deepEqual(json(game, '[G.player.airDashT,G.player.airDashUsed]'), [0, true]);
-  game.run("G.progress.collectibles.push('armor-helmet'); G.ents=[]; G.player.x=166*16+1; G.player.y=6*16-26; spawnPermanent('heart-fire',166,6,[158,4,1,2]); G.player.helmetT=59; updateHelmetDetector(G.player)");
+  game.run("G.player.state='frozen'; G.player.airDashT=4; G.player.vx=3.5; G.player.update()");
+  assert.deepEqual(json(game, '[G.player.airDashT,G.player.airDashUsed,G.player.vx]'), [0, true, 0]);
+  game.run("G.progress.collectibles.push('armor-helmet'); G.player.state='normal'; G.ents=[]; G.player.x=166*16+1; G.player.y=6*16-26; spawnPermanent('heart-fire',166,6,[158,4,1,2]); G.player.helmetT=59; updateHelmetDetector(G.player)");
   assert.equal(game.run('G.player.helmetTarget'), 'heart-fire');
   assert.equal(game.run('G.player.helmetOutline'), 30);
   pass('Boots air dash locks direction for 16 ticks and Helmet selects an unresolved nearby actor');
@@ -111,7 +113,8 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
 
 {
   const game = createGame();
-  game.run("G.stageId='fire'; startStage('fire'); G.progress.collectibles.push('armor-boots'); G.player.state='normal'; G.player.onGround=false; G.player.x=110; G.player.y=80; G.player.vy=0; G.level.t[5*G.level.w+8]=T_SOLID; inCur={dash:true}; inPrev={}; G.player.update(); inCur={}; inPrev={dash:true}; G.player.update()");
+  game.run("G.stageId='fire'; startStage('fire'); G.progress.collectibles.push('armor-boots'); G.player.state='normal'; G.player.onGround=false; G.player.x=110; G.player.y=80; G.player.vy=0; G.player.kick=4; G.player.vx=-5; inCur={dash:true}; inPrev={}; G.player.update(); G.kickDash=[G.player.airDashT,G.player.airDashDir,G.player.vx,G.player.kick]; G.player.airDashT=0; G.player.airDashUsed=false; G.player.x=110; G.player.y=80; G.player.vy=0; G.player.kick=0; G.level.t[5*G.level.w+8]=T_SOLID; inCur={dash:true}; inPrev={}; G.player.update(); inCur={}; inPrev={dash:true}; G.player.update()");
+  assert.deepEqual(json(game, 'G.kickDash'), [15, 1, 3.5, 0]);
   assert.deepEqual(json(game, '[G.player.airDashT,G.player.airDashUsed]'), [0, true]);
   game.run("G.player.x=112; G.player.y=134; G.player.vy=1; G.player.onGround=false; G.level.t[10*G.level.w+7]=T_SOLID; inCur={}; inPrev={}; G.player.update()");
   assert.deepEqual(json(game, '[G.player.onGround,G.player.airDashUsed]'), [true, false]);

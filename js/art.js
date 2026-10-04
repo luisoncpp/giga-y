@@ -151,11 +151,26 @@ const HERO_LAYOUT = {
   jump: heroPose([['thV', 11, 20], ['bootT', 8, 25]], [['thF', 18, 21], ['boot', 20, 23]], heroUpper(-3)),
   fall: heroPose([['thV', 11, 21], ['bootT', 8, 26]], [['thV', 18, 21], ['boot', 16, 26]], heroUpper(-2)),
   dash: heroPose([['thF', 7, 25, 'x'], ['bootT', 1, 27]], [['thF', 19, 25], ['boot', 22, 28]], heroUpper(3, 2, 1)),
+  // Tucked rear leg and raised leading boot distinguish Boots flight; upper body keeps dash muzzle.
+  airDash: heroPose([['thF', 7, 24, 'x'], ['bootT', 1, 23, 'x']], [['thF', 19, 25], ['boot', 22, 26]], heroUpper(3, 2, 1)),
   wall: heroPose([['thV', 13, 23], ['boot', 11, 28]], [['thF', 19, 22], ['boot', 21, 25]], heroUpper(0, 0, 0, ['reach', 7, 15, 'bx'])),
   land: heroPose([['thV', 10, 25], ['boot', 6, 28]], [['thV', 19, 25], ['boot', 18, 28]], heroUpper(2)),
   hurt: heroPose([['thV', 10, 23], ['boot', 6, 28]], [['thV', 19, 23], ['bootT', 18, 27]], heroUpper(0, -1, 0, ['armUp', 8, 8, 'b'], ['armUp', 21, 8])),
 };
 HERO_LAYOUT.blink = HERO_LAYOUT.idle;
+
+// Silver plates change each owned part's silhouette and construction, independently of weapon color.
+// Maps share the parent part's origin; mirrored limbs mirror their equipment as well.
+const HERO_EQUIPMENT_ART = {
+  helmet: ['.....ooo.......', '....ocdo.......', '...occdcooo....', '..ocbbbbbcco...', '.ocbo....obco..', '.obo......obo..'],
+  body: ['...oooooo...', '..ocddddco..', '.ocbbbbbbco.', '.ocboooobco.', '..obcGcbco..', '...obcbo....', '...obbo.....'],
+  arm: ['..oooo.', '.ocddco', 'ocbbcco', 'obaaabo', '.......', '.......', '.ooooo.', 'ocddcco', 'obbbcbo', '.obbbo.', '.......', '.......', '.......'],
+  armUp: ['.......', 'ocddcco', 'obbbcbo', '.......', '.......', '.......', '.......', '.......', 'ocddcco', 'obbbcbo'],
+  buster: ['..oooo.................', '.ocddco................', 'ocbbcco.....oooooo.....', 'obaaabo.....ocddco.....', '............obccbo.....', '............obbbbo.....'],
+  reach: ['.ooooo........', 'ocddco........', 'obccbo........', 'obbbbo........'],
+  boot: ['.oooooo...', 'ocddddco..', 'obbbcccoo.', 'obooobccco', 'ocVGobbbbo', 'ocVgobbbo.', 'oboooboo..', '.ooooo....'],
+  bootT: ['.oooo....', 'ocddco...', 'obcccoo..', 'obooobco.', 'ocVGobco.', '.oVgobco.', '..ooobbo.', '...oooo..'],
+};
 
 // ===== ENEMY parts (facing right). Keys: 1-5 theme ramp, a-d metal, k/K dark, r/R/w eye glow =====
 const ENEMY_ART = {

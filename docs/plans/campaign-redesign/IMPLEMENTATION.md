@@ -7,7 +7,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | Plan | Status |
 | --- | --- |
 | Campaign and saving | Foundation complete; new map/menu integration follows later plans |
-| Player upgrades and tanks | Code implementation complete and playable; design review / art assets pending |
+| Player upgrades and tanks | Complete shared implementation and assets; placements follow individual stage plans |
 | Weapons and weaknesses | Pending |
 | World mechanics | Pending |
 | Interface and presentation | Pending |
@@ -41,10 +41,14 @@ Committed as `bd6bf31`.
 
 ### Player upgrades and tanks
 
-Code implementation complete and playable:
+Shared implementation complete and playable; individual stage plans install the fifteen authored placements:
 - Implemented `js/inventory.js` defining permanent upgrade items registry (`heart-*`, `armor-*`, `tank-*`), derived max HP (up to 44 HP), equipment state, and refillable tanks.
 - Player upgrades: Boots (air dash locking direction with proper physics/collision cancel), Arms (faster charge thresholds 24/64, increased max damage), Body (25% damage reduction via rounded formula, lethal tiles intact), Helmet (nearby collectible detector).
 - Health and ammo pickup allocation logic: heal queue preservation, overflow spill into owned tanks, single-target ammo replenishment.
 - Refillable tanks: usable from the pause menu Equipment/Tanks tab without resuming gameplay, transferring exact deficits and displaying status feedback.
 - Reconstructed players properly retain permanent upgrades on respawn/retry.
 - Verification checks: all core and upgrade test suites executed cleanly; game scripts validate without runtime errors.
+
+Generated armor is cached lazily by weapon palette and four-bit ownership mask. Pose-local plates, mirrored/flash variants, warp frames, airborne-dash art/trail, fixed pickup sprites, tank fill icons, and acquisition/use sounds are implemented.
+
+Checks: nine semantic upgrade groups, campaign checks, five-map boot harness, five-map real-browser smoke, 1,872 real-Canvas pose checks across nine palettes and sixteen masks, visual inspection of the atlas and full 44-HP equipment pause, and clean browser error log. Atlas checks cover cache identity, dimensions/anchors, mirrored flashes, warp anchors and tank fill states. Audio keys/events were reviewed; listening and actual controller feel remain integration acceptance work.

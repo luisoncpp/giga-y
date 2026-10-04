@@ -111,7 +111,7 @@ function collectPermanent(id) {
   if (actor) actor.dead = true;
   if (P.helmetTarget === id) { P.helmetTarget = null; P.helmetOutline = 0; }
   G.upgradeBanner = { id, t: 90 };
-  saveGame(); SFX('pickup');
+  saveGame(); SFX(id.startsWith('tank-') ? 'tank' : 'upgrade');
   return true;
 }
 function spawnPermanent(id, col, floorRow, clueRect) {
@@ -147,11 +147,7 @@ class PermanentPickup {
     if (P === G.player) collectPermanent(this.id);
   }
   draw() {
-    const x = Math.round(this.x - G.camx), y = Math.round(this.y - G.camy), armor = this.id.startsWith('armor-');
-    ctx.fillStyle = '#101020'; ctx.fillRect(x, y, this.w, this.h);
-    ctx.fillStyle = armor ? '#ffd85a' : this.id.startsWith('tank-') ? '#58e8df' : '#ff6078';
-    ctx.fillRect(x + 2, y + 2, this.w - 4, this.h - 4);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + this.w / 2 - 1, y + 3, 2, this.h - 6);
+    drawW(SPR.permanent[this.kind], this.anchorX, this.anchorY);
   }
 }
 function updateHelmetDetector(P) {

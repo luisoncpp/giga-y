@@ -18,6 +18,8 @@ Initialization also builds pulse `PeriodicWave`s at duty ratios .125, .25, and .
 
 ## Music data and notation
 
+Permanent Heart/armor collection emits one rising `upgrade` cue after its atomic ownership/save update. Tank acquisition and successful paused tank transfers emit one paired `tank` cue; failed transfers retain `ting`. These effects run from logical pickup/input events in [inventory.js](../../js/inventory.js) and [game.js](../../js/game.js), never from equipment drawing, so repeated renders cannot repeat them. Browser playback/listening is a separate acceptance check from syntax and event verification.
+
 `SONGS` defines all tracks below. Every track loops unless marked one-shot. Chord strings provide one chord per 16-step bar; the track's `bpm` sets each sixteenth-note step to `60 / bpm / 4`. `lead` divides bar patterns with `|`; whitespace tokens are note names optionally followed by `:steps` (default two), and `r[:steps]` consumes a rest. A shorter lead pattern repeats across chord bars; excess tokens are clipped at step 16. Note names are one-digit octave MIDI names. Bass is one 16-character rhythm reused for each bar: `r` root, `o` octave, `f` fifth, `t` third, `-` sustain extension, `.` rest. `arp: 1` adds a four-note root/third/fifth/octave pattern; zero disables it. Drum characters are `k` kick, `s` snare, `h` hat, `x` kick+hat, `c` crash, `.` rest. For tracks with a nonempty drum pattern, on bar one step one the compiler forces a crash; on the final bar of tracks longer than three bars with a snare pattern, it substitutes a fixed snare fill.
 
 | Track | BPM | Chords / bars | Arpeggio | Loop |

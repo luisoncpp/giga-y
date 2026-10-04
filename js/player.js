@@ -257,7 +257,7 @@ class Player {
     if (this.hp < this.maxhp) G.healQueue = (G.healQueue || 0) + n;
   }
   draw() {
-    const S = SPR.hero[this.pal];
+    const S = heroSprites(this.pal);
     const bx = cx(this), by = this.y + this.h;
     if (this.state === 'warp' || (this.state === 'warpout' && this.stT > 16)) { drawW(S.beam, bx, this.beamY); return; }
     if (this.state === 'warpland') { drawW(this.stT < 5 ? S.tp0 : this.stT < 10 ? S.tp1 : S.idle, bx, by, this.face < 0); return; }
@@ -266,7 +266,7 @@ class Player {
     if ((this.inv > 0 || G.phase === 'door') && this.state !== 'hurt' && (G.t & 2)) return;
     let pose, flip = this.face < 0;
     if (this.state === 'hurt') pose = 'hurt';
-    else if (this.airDashT > 0) pose = 'dash';
+    else if (this.airDashT > 0) pose = 'airDash';
     else if (this.onGround) {
       if (this.dashT > 0) pose = 'dash';
       else if (this.landT > 0) pose = 'land';
@@ -280,6 +280,7 @@ class Player {
       const lv2 = this.charge >= this.ch2;
       if ((G.t >> 1) % (lv2 ? 2 : 3) === 0) flash = lv2 ? ((G.t >> 2) & 1 ? '#a0f8ff' : '#ffffff') : HERO_PALS[0][1];
     }
+    if (this.airDashT > 0) drawW(SPR.airDashTrail[(G.t >> 1) & 1], bx - this.airDashDir * 9, by - 2, flip);
     drawW(S[pose], bx, by, flip, flash);
     if (this.charge >= this.ch1) {
       const lv2 = this.charge >= this.ch2;
