@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Nova Vanguard browser validation</title>
-<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{margin:4px;padding:8px}iframe{display:block;width:768px;height:672px;border:1px solid #777}pre{white-space:pre-wrap}label{display:inline-block}</style>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{margin:4px;padding:8px}iframe{display:block;width:512px;height:448px;border:1px solid #777}pre{white-space:pre-wrap;font-size:12px;max-height:92px;overflow:auto}label{display:inline-block}</style>
 <h1>Nova Vanguard browser validation</h1>
 <p>Runs the real classic scripts with isolated in-memory saves and manual simulation ticks. The normal game and browser saves are unaffected.</p>
 <button id="smoke" disabled>Run playable smoke checks</button>
@@ -10,6 +10,9 @@
 <button id="boss" disabled>Show boss</button>
 <button id="select" disabled>Show campaign menu</button>
 <button id="pause" disabled>Show full inventory pause</button>
+<button class="pause-input" data-action="ui_right" disabled>Pause next tab</button>
+<button class="pause-input" data-action="ui_down" disabled>Next row</button>
+<button class="pause-input" data-action="ui_ok" disabled>Confirm row</button>
 <pre id="result">Loading real game scripts...</pre>
 <iframe title="Game validation canvas" id="game"></iframe>
 <script>
@@ -26,6 +29,7 @@ G.energy=WPN.map(()=>28);`);}
 document.querySelector('#traverse').onclick=()=>report(()=>scenario(selected()));
 document.querySelector('#select').onclick=()=>report(()=>{fullInventory();run('goSelect();');});
 document.querySelector('#pause').onclick=()=>report(()=>{fullInventory();scenario(selected());run(`G.state='pause'; G.pauseSel=0; G.pauseTab=0;`);});
+document.querySelectorAll('.pause-input').forEach(button=>button.onclick=()=>report(()=>run(`if(G.state==='pause'){inPrev={};inCur={${JSON.stringify(button.dataset.action)}:true};updatePause();inCur={};inPrev={};}`)));
 document.querySelector('#boss').onclick=()=>report(()=>{
 scenario(selected());run(`const L=G.level;G.camx=L.bossRoomX;G.player.x=L.bossRoomX+40;G.player.y=150;G.player.onGround=true;
 G.ents=[];G.pshots=[];G.eshots=[];G.boss=new BOSS_TYPES[L.def.boss](L.bossRoomX+180);G.boss.hp=G.boss.maxhp;G.boss.start();
@@ -64,7 +68,8 @@ run('goTitle();');render();result.textContent='PASS\n'+checks.join('\n');
 const html=await(await fetch('../index.html')).text();
 const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));
 window.requestAnimationFrame=()=>0;const validationStore=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>validationStore.get(k)||null,setItem:(k,v)=>validationStore.set(k,String(v)),removeItem:k=>validationStore.delete(k)}});<\/script>`;
-frame.srcdoc=html.replace('<head>','<head>'+bootstrap);
+const currentScripts=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&validation=${Date.now()}"`);
+frame.srcdoc=currentScripts.replace('<head>','<head>'+bootstrap);
 frame.onload=()=>{try{for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')){const option=document.createElement('option');option.value=id;option.textContent=id;document.querySelector('#stage').append(option);}document.querySelectorAll('button').forEach(b=>b.disabled=false);render();result.textContent='Ready. Isolated game booted.';}catch(e){result.textContent='Boot failure: '+e.stack;}};
 })();
 </script>

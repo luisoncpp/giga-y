@@ -9,6 +9,7 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | Script | Responsibility |
 | --- | --- |
 | `core.js` | Display, state/save helpers, input, drawing/math/font primitives |
+| `inventory.js` | Permanent registry, derived equipment/health, pickup allocation, tanks and detector |
 | `audio.js` | Audio graph, effects, charge voice, songs/sequencing |
 | `art.js` | Hero/enemy pixel maps and pose layouts |
 | `sprites.js` | Sprite generation, palettes, shaded-shape helpers |

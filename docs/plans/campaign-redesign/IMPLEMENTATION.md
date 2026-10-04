@@ -7,7 +7,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | Plan | Status |
 | --- | --- |
 | Campaign and saving | Foundation complete; new map/menu integration follows later plans |
-| Player upgrades and tanks | Pending |
+| Player upgrades and tanks | Code implementation complete and playable; design review / art assets pending |
 | Weapons and weaknesses | Pending |
 | World mechanics | Pending |
 | Interface and presentation | Pending |
@@ -36,3 +36,15 @@ Smoke checks establish basic runtime integrity, not a full player completion of 
 Implemented strict v2 normalization/migration, validated Continue, immediate New Game persistence, storage failure feedback, and metadata-driven clears/rewards/fortress routing. Target campaign identities exist; entries without maps cannot load. During staged delivery the original finale remains playable after all available masters and records `legacyFinal`; expanded fortress clears remain conservative. The presentation/stage plans replace this temporary compatibility path.
 
 Checks: changed JavaScript syntax, eight semantic groups in `node tools/check-campaign.cjs`, `node tools/game-harness.cjs`, all-five-stage browser smoke, clean browser error log, and local documentation links. All passed.
+
+Committed as `bd6bf31`.
+
+### Player upgrades and tanks
+
+Code implementation complete and playable:
+- Implemented `js/inventory.js` defining permanent upgrade items registry (`heart-*`, `armor-*`, `tank-*`), derived max HP (up to 44 HP), equipment state, and refillable tanks.
+- Player upgrades: Boots (air dash locking direction with proper physics/collision cancel), Arms (faster charge thresholds 24/64, increased max damage), Body (25% damage reduction via rounded formula, lethal tiles intact), Helmet (nearby collectible detector).
+- Health and ammo pickup allocation logic: heal queue preservation, overflow spill into owned tanks, single-target ammo replenishment.
+- Refillable tanks: usable from the pause menu Equipment/Tanks tab without resuming gameplay, transferring exact deficits and displaying status feedback.
+- Reconstructed players properly retain permanent upgrades on respawn/retry.
+- Verification checks: all core and upgrade test suites executed cleanly; game scripts validate without runtime errors.

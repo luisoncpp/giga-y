@@ -15,7 +15,7 @@ class Boss {
     if (this.state === 'dying') return false;
     if (this.state !== 'fight' || this.inv > 0) return 'deflect';
     if (this.guard && this.guard(s)) return 'deflect';
-    let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : 3) : (s.weapon === this.weak ? 4 : 1);
+    let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : s.kind === 'charge2' && s.arms ? 4 : 3) : (s.weapon === this.weak ? 4 : 1);
     if (this.dmgMod) d = this.dmgMod(s, d);
     this.hp -= d; this.flash = 6; this.inv = s.weapon === this.weak ? 30 : 12;
     SFX('bosshit'); spawnFx('hit', cx(s), cy(s));

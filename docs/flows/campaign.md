@@ -32,14 +32,14 @@ Pause input works during traversal and the boss fight while Nova is alive. The p
 
 At player death, gameplay continues through the death animation. At `deadT === 170`, `G.lives` is decremented. Since title selection initializes lives to 2 and game over occurs only when the decremented value is less than zero, three deaths in that campaign attempt lead to game over. The HUD clamps a negative life count to zero.
 
-If lives remain, `spawnPlayer(false)` reconstructs Nova at the current `G.checkpoint` or the stage start, clears projectile/effect/entity arrays, and resets boss encounter state. It reinitializes spawn `seen`/entity references but preserves `gone`, so collected map-placed items remain gone; random drops are cleared with actors. The same level object and energy pools remain; the new `Player` has full health and weapon 0. A checkpoint acquired in traversal or the temporary checkpoint set at boss-door entry is session-only. Starting a stage again (including the game-over retry path) calls `startStage()`, reloads the level, clears checkpoint state, and refills ammo.
+If lives remain, `spawnPlayer(false)` reconstructs Nova at the current `G.checkpoint` or the stage start, clears projectile/effect/entity arrays, and resets boss encounter state. It reinitializes spawn `seen`/entity references but preserves `gone`, so collected map-placed items remain gone; random drops are cleared with actors. Permanent actors are reconstructed from stage metadata only when their saved ID is not owned. Hearts, armor, and tank contents persist in progression; the new `Player` has full derived health and weapon 0, while ammo pools remain as they were. The heal queue is cleared at death. A checkpoint acquired in traversal or the temporary checkpoint set at boss-door entry is session-only. Starting a stage again (including the game-over retry path) calls `startStage()`, reloads the level, clears checkpoint state, and refills weapon ammo but not tanks.
 
 When lives fall below zero, game over offers CONTINUE or STAGE SELECT (the latter label is TITLE if the intro has not yet been cleared). CONTINUE resets lives to 2 and replays the current `G.stageId` from a fresh stage load; it does not restore a checkpoint or preserve the current run's ammo/weapon. STAGE SELECT returns to select if intro is cleared, otherwise to title. Neither route changes persisted progress.
 
 ## Current recovery limits
 
 - Saved progress is not a run snapshot. Browser reload returns to title; Continue routes only according to the intro clear flag.
-- Session retries rebuild the player at full health with the default weapon, while preserving current energy and stage spawn bookkeeping. A full stage retry reloads the level and resets both.
+- Session retries rebuild the player at full derived health with the default weapon, while preserving current energy, collectible ownership, tank contents, and stage spawn bookkeeping. A full stage retry reloads the level and resets weapon energy, but retains saved collectibles and tank contents.
 - The current stage is replayable even when its boss clear flag is already true. Clearing it again rewrites the same progress flag and shows the same reward flow.
 - Malformed roots, unsupported future versions, and unavailable storage hide CONTINUE. A legacy record migrates in memory even if its migration write fails.
 

@@ -255,12 +255,10 @@ class Item {
   collect(P) {
     this.dead = true;
     if (this.spawn) this.spawn.gone = true;
-    if (this.kind === 'hpS') P.heal(2);
-    if (this.kind === 'hpB') P.heal(8);
+    if (this.kind === 'hpS') allocateHealthPickup(2);
+    if (this.kind === 'hpB') allocateHealthPickup(8);
     if (this.kind === 'wpS' || this.kind === 'wpB') {
-      let w = P.weapon;
-      if (w === 0) { w = [1, 2, 3].find(i => hasWeapon(i) && G.energy[i] < 28) || 0; }
-      if (w) G.energy[w] = Math.min(28, G.energy[w] + (this.kind === 'wpS' ? 3 : 10));
+      allocateAmmoPickup(this.kind === 'wpS' ? 3 : 10);
       SFX('pickup');
     }
     if (this.kind === 'L') { G.lives = Math.min(9, G.lives + 1); SFX('oneup'); }

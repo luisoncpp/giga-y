@@ -101,6 +101,7 @@ function goSelect() { G.state = 'select'; G.st = 0; Music.play('select'); if (G.
 function goStageIntro(id) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; Music.stop(); SFX('start'); }
 function startStage(id) {
   G.stageId = id; G.level = loadLevel(id); G.checkpoint = null;
+  G.upgradeBanner = null;
   G.energy = [28, 28, 28, 28];
   G.state = 'play';
   spawnPlayer(true);
@@ -111,6 +112,7 @@ function spawnPlayer(fresh) {
   if (L.door) setDoorTiles(T_DOOR);
   G.ents = []; G.pshots = []; G.eshots = []; G.fx = []; G.boss = null; G.bossDefeated = false; G.healQueue = 0;
   resetSpawns();
+  spawnPermanentActors(G.level.def.permanents || []);
   const sp = G.checkpoint || L.start;
   G.player = new Player(sp.x, sp.y);
   const prevW = G.player.weapon;
@@ -178,7 +180,10 @@ function updatePlay() {
   G.pt++;
   if (G.flash > 0) G.flash--;
   if (G.shake > 0) G.shake--;
-  if (btnp('pause') && (G.phase === 'play' || G.phase === 'boss') && P.state !== 'dead') { G.state = 'pause'; G.pauseSel = 0; SFX('pause'); Charge.stop(); return; }
+  if (btnp('pause') && (G.phase === 'play' || G.phase === 'boss') && P.state !== 'dead') {
+    G.state = 'pause'; G.pauseTab = 0; G.pauseSelByTab = G.pauseSelByTab || [0, 0, 0];
+    G.pauseSel = G.pauseSelByTab[0]; SFX('pause'); P.stopCharge(); return;
+  }
   if (G.phase === 'ready') {
     if (G.pt > 80) { G.phase = 'play'; }
     return;
@@ -188,6 +193,8 @@ function updatePlay() {
   for (const e of G.ents) if (e.platform && !e.dead) e.update();
   for (const e of G.ents) if (!e.platform && !e.dead) e.update();
   P.update();
+  updateHelmetDetector(P);
+  if (G.phase === 'play' && G.upgradeBanner && --G.upgradeBanner.t <= 0) G.upgradeBanner = null;
   updatePlayerShots();
   for (const s of G.eshots) s.update();
   for (const f of G.fx) f.update();
@@ -197,6 +204,7 @@ function updatePlay() {
     const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
     for (const e of G.ents) {
       if (e.dead) continue;
+      if (e.permanent && (P.state !== 'normal' && P.state !== 'hurt')) continue;
       if (e.item && overlap(P, e)) { e.collect(P); continue; }
       if (e.enemy && !(e.boss && e.state !== 'fight') && overlap(hb, e)) P.damage(e.dmg, cx(e));
     }
@@ -207,7 +215,7 @@ function updatePlay() {
   G.fx = G.fx.filter(f => !f.dead);
 
   // healing
-  if (G.healQueue > 0 && G.t % 3 === 0) {
+  if (P.state !== 'dead' && G.healQueue > 0 && G.t % 3 === 0) {
     if (P.hp < P.maxhp) { P.hp++; SFX('hp'); G.healQueue--; } else G.healQueue = 0;
   }
   // checkpoints
@@ -273,13 +281,14 @@ function drawWorld() {
   for (const s of G.pshots) s.draw();
   for (const s of G.eshots) s.draw();
   for (const f of G.fx) f.draw();
+  drawHelmetDetector(P);
   ctx.restore();
   drawWeather();
 }
 function drawHUD() {
   const P = G.player;
   drawBar(8, 20, P.hp, P.maxhp, '#fff4b0', '#e8a020', SPR.lifeIcon);
-  text('' + Math.max(0, G.lives), 12, 94, '#ffffff');
+  text('' + Math.max(0, G.lives), 12, 134, '#ffffff');
   if (P.weapon > 0) drawBar(21, 20, G.energy[P.weapon], 28, HERO_PALS[P.weapon][1], HERO_PALS[P.weapon][0], SPR.wicon[P.weapon]);
   const B = G.boss;
   if (B && (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')) {
@@ -290,6 +299,12 @@ function drawHUD() {
 function drawPlay() {
   drawWorld();
   drawHUD();
+  if (G.upgradeBanner && G.upgradeBanner.t > 0) {
+    const info = UPGRADE_DATA[G.upgradeBanner.id];
+    const label = info.kind === 'heart' ? 'MAX HP +2' : info.kind === 'boots' ? 'AIR DASH' : info.kind === 'arms' ? 'FASTER CHARGE' : info.kind === 'body' ? 'DAMAGE -25%' : info.kind === 'helmet' ? 'SECRET FINDER' : info.kind === 'healthTank' ? 'HEALTH RESERVE' : 'AMMO RESERVE';
+    const name = G.upgradeBanner.id.toUpperCase().replace(/-/g, ' ');
+    panel(38, 180, 180, 28); text(name, 128, 186, '#ffe070', 'center'); text(label, 128, 196, '#ffffff', 'center');
+  }
   if (G.phase === 'ready' && (G.pt >> 3) & 1) text('READY', W / 2, H / 2 - 12, '#ffffff', 'center');
   if (G.phase === 'ready' && G.pt < 50) text(G.level.def.name, W / 2, 60, '#ffe070', 'center');
   if (G.phase === 'bossintro' && G.boss && G.boss.state !== 'enter') text(G.boss.name, W / 2, 48, '#ffffff', 'center');
@@ -298,40 +313,76 @@ function drawPlay() {
 }
 
 // ---------- PAUSE ----------
-function pauseItems() {
-  const it = [];
-  for (let i = 0; i < 4; i++) if (hasWeapon(i)) it.push({ w: i });
-  it.push({ cfg: true });
-  if (G.progress.intro && G.stageId !== 'intro') it.push({ exit: true });
-  return it;
+const PAUSE_EQUIPMENT = [
+  { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH' }, { id: 'armor-arms', label: 'ARMS', help: 'FASTER CHARGE' },
+  { id: 'armor-body', label: 'BODY', help: 'DAMAGE -25%' }, { id: 'armor-helmet', label: 'HELMET', help: 'FIND SECRETS' },
+  { tank: 'health1', label: 'HEALTH 1' }, { tank: 'health2', label: 'HEALTH 2' }, { tank: 'ammo', label: 'AMMO' },
+];
+const PAUSE_TABS = ['WEAPONS', 'EQUIPMENT/TANKS', 'SYSTEM'];
+function pauseRows(tab = G.pauseTab || 0) {
+  if (tab === 0) return WPN.map((w, i) => hasWeapon(i) ? { weapon: i } : null).filter(Boolean);
+  if (tab === 1) return PAUSE_EQUIPMENT;
+  return [{ cfg: true }, ...(G.progress.intro && G.stageId !== 'intro' ? [{ exit: true }] : [])];
 }
 function updatePause() {
-  const it = pauseItems();
-  G.pauseSel = Math.min(G.pauseSel, it.length - 1);
-  if (btnp('ui_down')) { G.pauseSel = (G.pauseSel + 1) % it.length; SFX('move'); }
-  if (btnp('ui_up')) { G.pauseSel = (G.pauseSel - 1 + it.length) % it.length; SFX('move'); }
-  if (btnp('ui_back')) { G.state = 'play'; SFX('pause'); return; }
-  if (btnp('ui_ok') || btnp('shoot')) {
-    const s = it[G.pauseSel];
-    if (s.cfg) { goConfig('pause'); return; }
-    if (s.exit) { Charge.stop(); goSelect(); return; }
-    G.player.setWeapon(s.w); G.state = 'play'; SFX('select');
+  G.pauseTab = G.pauseTab || 0;
+  G.pauseSelByTab = G.pauseSelByTab || [0, 0, 0];
+  if (!Number.isInteger(G.pauseSel)) G.pauseSel = G.pauseSelByTab[G.pauseTab] || 0;
+  let rows = pauseRows();
+  G.pauseSel = clamp(G.pauseSel, 0, Math.max(0, rows.length - 1));
+  if (G.pauseMessageT > 0 && --G.pauseMessageT === 0) G.pauseMessage = '';
+  if (btnp('ui_left') || btnp('ui_right')) {
+    G.pauseSelByTab[G.pauseTab] = G.pauseSel;
+    G.pauseTab = (G.pauseTab + (btnp('ui_right') ? 1 : 2)) % 3;
+    rows = pauseRows();
+    G.pauseSel = Math.min(G.pauseSelByTab[G.pauseTab] || 0, rows.length - 1); SFX('move');
   }
+  if (btnp('ui_down')) { G.pauseSel = (G.pauseSel + 1) % rows.length; SFX('move'); }
+  if (btnp('ui_up')) { G.pauseSel = (G.pauseSel - 1 + rows.length) % rows.length; SFX('move'); }
+  G.pauseSelByTab[G.pauseTab] = G.pauseSel;
+  if (btnp('ui_back')) { G.state = 'play'; SFX('pause'); return; }
+  if (!(btnp('ui_ok') || btnp('shoot'))) return;
+  const row = rows[G.pauseSel];
+  if (row.weapon !== undefined) { G.player.setWeapon(row.weapon); G.state = 'play'; SFX('select'); return; }
+  if (row.cfg) { goConfig('pause'); return; }
+  if (row.exit) { Charge.stop(); goSelect(); return; }
+  if (row.tank) {
+    const result = useTank(row.tank);
+    G.pauseMessage = result.message; G.pauseMessageT = 90;
+    SFX(result.amount ? 'pickup' : 'ting'); return;
+  }
+  G.pauseMessage = hasCollectible(row.id) ? row.help : 'NOT FOUND'; G.pauseMessageT = 90; SFX('ting');
 }
 function drawPause() {
   drawWorld(); drawHUD();
-  const it = pauseItems();
-  panel(44, 30, 168, 30 + it.length * 20);
-  text('WEAPONS', 128, 38, '#ffe070', 'center');
-  it.forEach((s, i) => {
-    const y = 54 + i * 20, sel = i === G.pauseSel;
-    if (sel && (G.t >> 3) & 1) text('>', 52, y, '#ffffff');
-    if (s.cfg || s.exit) { text(s.cfg ? 'CONFIG' : 'EXIT STAGE', 76, y, sel ? '#ffffff' : '#9890c0'); return; }
-    drawSpr(SPR.wicon[s.w], 66, y + 3);
-    text(WPN[s.w].name, 76, y, sel ? '#ffffff' : '#9890c0');
-    if (s.w > 0) for (let k = 0; k < 28; k++) { ctx.fillStyle = k < G.energy[s.w] ? HERO_PALS[s.w][1] : '#2a2a40'; ctx.fillRect(76 + k * 4, y + 9, 3, 3); }
+  panel(12, 12, 232, 200);
+  PAUSE_TABS.forEach((label, i) => text(label, [26, 86, 190][i], 24, i === G.pauseTab ? '#ffe070' : '#8981b0'));
+  const rows = pauseRows();
+  rows.forEach((row, i) => {
+    const y = G.pauseTab === 0 ? 44 + i * 16 : G.pauseTab === 1 ? 48 + i * 18 : 64 + i * 24;
+    const selected = i === G.pauseSel;
+    if (selected && (G.t >> 3) & 1) text('>', 19, y, '#ffffff');
+    if (row.weapon !== undefined) {
+      const w = row.weapon; drawSpr(SPR.wicon[w], 31, y + 3); text(WPN[w].name, 42, y, selected ? '#ffffff' : '#9890c0');
+      if (!w) text('FREE', 126, y, '#80f0d0');
+      else for (let k = 0; k < 28; k++) { ctx.fillStyle = k < G.energy[w] ? HERO_PALS[w][1] : '#2a2a40'; ctx.fillRect(126 + k * 2, y + 8, 1, 4); }
+    } else if (row.id) {
+      text(row.label, 28, y, selected ? '#ffffff' : '#9890c0');
+      text(hasCollectible(row.id) ? 'FOUND' : 'NOT FOUND', 112, y, hasCollectible(row.id) ? '#80f0d0' : '#706a90');
+    } else if (row.tank) {
+      text(row.label, 28, y, selected ? '#ffffff' : '#9890c0');
+      const key = row.tank, id = key === 'health1' ? 'tank-health-1' : key === 'health2' ? 'tank-health-2' : 'tank-ammo';
+      const cap = key === 'ammo' ? 28 : G.player.maxhp, amount = G.progress.tanks[key];
+      text(hasCollectible(id) ? amount + '/' + cap : 'NOT FOUND', 112, y, '#b0e8df');
+    } else text(row.cfg ? 'CONFIG' : 'EXIT STAGE', 28, y, selected ? '#ffffff' : '#9890c0');
   });
-  text('LIVES ' + G.lives, 128, 44 + it.length * 20 + 8, '#9890c0', 'center');
+  if (G.pauseTab === 1) {
+    text('HEARTS ' + heartCount() + '/8  HP ' + G.player.hp + '/' + G.player.maxhp, 128, 184, '#9890c0', 'center');
+    const row = rows[G.pauseSel] || {}, help = row.help && hasCollectible(row.id) ? row.help : G.pauseMessage || '';
+    text(help, 128, 200, G.pauseMessage ? '#ffe070' : '#9890c0', 'center');
+  } else if (G.pauseTab === 0) {
+    const row = rows[G.pauseSel]; text(row ? (row.weapon ? 'ENERGY ' + G.energy[row.weapon] : 'NOVA BUSTER FREE') : '', 128, 200, '#9890c0', 'center');
+  } else text(G.pauseMessage || 'BACK: RESUME', 128, 200, G.pauseMessage ? '#ffe070' : '#9890c0', 'center');
 }
 
 // ---------- TITLE / STORY ----------
