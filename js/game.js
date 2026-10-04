@@ -114,7 +114,9 @@ function spawnPlayer(fresh) {
   G.ents = []; G.pshots = []; G.eshots = []; G.fx = []; G.boss = null; G.bossDefeated = false; G.healQueue = 0;
   G.upgradeBanner = null;
   resetSpawns();
-  spawnPermanentActors(G.level.def.permanents || []);
+  resetWorldClock();
+  spawnWorldPlatforms(L);
+  spawnPermanentActors(L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || []));
   const sp = G.checkpoint || L.start;
   G.player = new Player(sp.x, sp.y);
   const prevW = G.player.weapon;
@@ -190,11 +192,13 @@ function updatePlay() {
     if (G.pt > 80) { G.phase = 'play'; }
     return;
   }
+  advanceWorldClock(P);
   doorUpdate();
   if (G.phase === 'play') updateSpawns();
   for (const e of G.ents) if (e.platform && !e.dead) e.update();
   for (const e of G.ents) if (!e.platform && !e.dead) e.update();
   P.update();
+  updateWorldHazards(P);
   updateHelmetDetector(P);
   if (G.phase === 'play' && G.upgradeBanner && --G.upgradeBanner.t <= 0) G.upgradeBanner = null;
   updatePlayerShots();
@@ -275,6 +279,7 @@ function drawWorld() {
   if (L.theme === 'elec' && (G.t % 317 < 5 || (G.t % 317 > 9 && G.t % 317 < 12))) { ctx.fillStyle = 'rgba(200,220,255,0.35)'; ctx.fillRect(0, 0, W, H); }
   ctx.save(); ctx.translate(sx, sy);
   drawLevelTiles();
+  drawWorldMechanics();
   for (const cp of L.checkpoints) drawW(SPR.checkpoint[cp.on ? 1 : 0], cp.x, cp.y);
   for (const e of G.ents) if (e.platform) e.draw();
   for (const e of G.ents) if (!e.platform && !e.boss) e.draw();

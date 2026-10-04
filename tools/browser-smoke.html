@@ -8,6 +8,8 @@
 <label>Stage <select id="stage"></select></label>
 <button id="traverse" disabled>Show traversal</button>
 <button id="boss" disabled>Show boss</button>
+<label>Scene <input id="scene" type="number" min="1" value="1" style="width:48px"></label>
+<button id="show-scene" disabled>Show scene</button>
 <button id="select" disabled>Show campaign menu</button>
 <button id="pause" disabled>Show full inventory pause</button>
 <button class="pause-input" data-action="ui_right" disabled>Pause next tab</button>
@@ -20,13 +22,17 @@ const frame=document.querySelector('#game'), result=document.querySelector('#res
 const run=code=>frame.contentWindow.eval(code);
 const render=()=>run('STATES[G.state][1](); present();');
 const selected=()=>document.querySelector('#stage').value;
-function report(action){try{action();render();result.textContent=run('JSON.stringify({state:G.state,phase:G.phase,stage:G.stageId,hp:G.player?.hp,errors:window.validationErrors},null,2)');}catch(e){result.textContent='FAIL: '+e.stack;}}
-function scenario(id){run(`G.lives=2;startStage(${JSON.stringify(id)}); for(let i=0;i<180;i++)tick();`);}
+function report(action){try{action();render();result.textContent=run('JSON.stringify({state:G.state,phase:G.phase,stage:G.stageId,hp:G.player?.hp,playAge:G.level?.playAge,loadMs:window.validationLoadMs,errors:window.validationErrors},null,2)');}catch(e){result.textContent='FAIL: '+e.stack;}}
+function scenario(id){run(`G.lives=2;window.validationLoadStart=performance.now();startStage(${JSON.stringify(id)});window.validationLoadMs=Math.round((performance.now()-window.validationLoadStart)*10)/10;for(let i=0;i<180;i++)tick();`);}
 function fullInventory(){run(`G.progress.intro=true; for(const w of WPN)if(w.boss)G.progress[w.boss]=true;
 if(typeof COLLECTIBLE_IDS!=='undefined')G.progress.collectibles=COLLECTIBLE_IDS.slice();
 else if(typeof UPGRADE_REGISTRY!=='undefined')G.progress.collectibles=Object.keys(UPGRADE_REGISTRY);
 G.energy=WPN.map(()=>28);`);}
 document.querySelector('#traverse').onclick=()=>report(()=>scenario(selected()));
+document.querySelector('#show-scene').onclick=()=>report(()=>{
+scenario(selected());const scene=Math.max(1,Math.floor(+document.querySelector('#scene').value)||1);
+run(`G.camx=Math.min((${scene}-1)*W,G.level.w*16-W);G.player.x=G.camx+32;G.player.y=150;G.player.state='normal';G.player.onGround=true;updateSpawns();`);
+});
 document.querySelector('#select').onclick=()=>report(()=>{fullInventory();run('goSelect();');});
 document.querySelector('#pause').onclick=()=>report(()=>{fullInventory();scenario(selected());run(`G.state='pause'; G.pauseSel=0; G.pauseTab=0;`);});
 document.querySelectorAll('.pause-input').forEach(button=>button.onclick=()=>report(()=>run(`if(G.state==='pause'){inPrev={};inCur={${JSON.stringify(button.dataset.action)}:true};updatePause();inCur={};inPrev={};}`)));
@@ -62,7 +68,7 @@ G.ents=[];G.pshots=[];G.eshots=[];G.boss=new BOSS_TYPES[G.level.def.boss](G.camx
 G.ents.push(G.boss);if(G.boss.segs)G.ents.push(...G.boss.segs);G.phase='boss';
 for(let i=0;i<900;i++){if(G.player.state==='dead')spawnPlayer(false);G.player.inv=80;G.t++;updatePlay();drawPlay();}
 smokeAssert(window.validationErrors.length===0,'${id}: runtime errors');`);
-checks.push(id+': ready, move, jump, fire, pause, death retry, full restart, boss simulation/draw');
+checks.push(id+': ready, move, jump, fire, pause, death retry, full restart, boss simulation/draw; initial load '+run('window.validationLoadMs')+'ms');
 }
 run('goTitle();');render();result.textContent='PASS\n'+checks.join('\n');
 }catch(e){result.textContent='FAIL\n'+checks.join('\n')+'\n'+e.stack;}

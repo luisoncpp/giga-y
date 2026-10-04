@@ -43,7 +43,7 @@ class Player {
     this.kick = 0; this.wallDir = 0; this.sliding = false;
     this.charge = 0; this.charging = false; this.chargePending = false; this.shootT = 0;
     this.inv = 0; this.hurtT = 0; this.landT = 0; this.runA = 0;
-    this.weapon = 0; this.ride = null; this.deadT = 0; this.fxT = 0;
+    this.weapon = 0; this.ride = null; this.platformRiddenThisTick = false; this.deadT = 0; this.fxT = 0;
     this.helmetT = 0; this.helmetOutline = 0; this.helmetTarget = null;
   }
   get ch1() { return hasCollectible('armor-arms') ? 24 : CH1; }
@@ -69,9 +69,10 @@ class Player {
     if (this.landT > 0) this.landT--;
 
     // ride moving platform
+    this.platformRiddenThisTick = false;
     if (this.ride) {
       const r = this.ride;
-      if (!r.dead && this.x + this.w > r.x && this.x < r.x + r.w) { moveX(this, r.dx); this.y = r.y - this.h; }
+      if (!r.dead && this.x + this.w > r.x && this.x < r.x + r.w) { moveX(this, r.dx); this.y = r.y - this.h; this.platformRiddenThisTick = true; }
       this.ride = null;
     }
 
@@ -152,6 +153,7 @@ class Player {
       if (this.dashT) this.dashT = 0;
       if (this.airDashT) this.airDashT = 0;
     }
+    if (ctl && typeof applyWorldForces === 'function') applyWorldForces(this);
     if (airDashing) this.vy = 0;
     const hit = moveY(this, this.vy);
     this.onGround = false;

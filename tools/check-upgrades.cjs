@@ -123,7 +123,7 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
 
 {
   const game = createGame();
-  game.run("G.stageId='fire'; G.level=loadLevel('fire'); G.level.def.permanents=[{id:'heart-fire',col:166,floorRow:6,clueRect:[165,4,1,2]}]; spawnPlayer(false)");
+  game.run("G.stageId='fire'; G.level=loadLevel('fire'); G.level.permanents=[{...UPGRADE_DATA['heart-fire'],clueRect:[165,4,1,2]}]; spawnPlayer(false)");
   assert.equal(game.run('G.ents.filter(e=>e.permanent).length'), 1);
   game.run("G.phase='play'; G.player.state='normal'; G.ents[0].collect(G.player); spawnPlayer(false)");
   assert.equal(game.run("G.ents.some(e=>e.permanent && e.id==='heart-fire')"), false);

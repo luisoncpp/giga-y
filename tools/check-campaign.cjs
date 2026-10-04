@@ -13,9 +13,10 @@ const pass = name => console.log('PASS', name);
   assert.deepEqual(fresh.collectibles, []);
   assert.deepEqual(fresh.tanks, { health1: 0, health2: 0, ammo: 0 });
   assert.equal(game.run("Object.keys(LEVEL_DATA).filter(id=>LEVEL_DATA[id].campaign.category==='master').length"), 8);
-  assert.equal(game.run("['wind','earth','water','nature','gravity','fortress1','fortress2'].every(id=>!Array.isArray(LEVEL_DATA[id].chunks))"), true);
+  assert.equal(game.run("Object.keys(LEVEL_DATA).every(id=>stageHasMap(id)===Array.isArray(LEVEL_DATA[id].chunks))"), true);
+  game.run("delete LEVEL_DATA.wind.chunks"); // Deliberate unavailable-content fixture, independent of delivered maps.
   assert.throws(() => game.run("loadLevel('wind')"), /Stage map is not available/);
-  pass('clean v2 record and metadata-only stage registry');
+  pass('clean v2 record, stage registry and unavailable-map guard');
 }
 
 {
@@ -119,8 +120,13 @@ const pass = name => console.log('PASS', name);
   game.run("G.progress.fortress1=true; G.stageId='fortress2'; finishStage()");
   assert.equal(game.run("G.state==='stageintro' && G.nextStage==='final' && G.wg===3 && G.progress.fortress2"), true);
   const legacy = createGame();
-  legacy.run("G.progress.intro=true; for(const id of availableMasterStages()) G.progress[LEVEL_DATA[id].campaign.clearField]=true; G.stageId='final'; finishStage()");
-  assert.equal(legacy.run("G.state==='ending' && G.progress.legacyFinal && !G.progress.final"), true);
+  if (legacy.run("LEVEL_DATA.final.campaign.compatibilityFinal && !fortressContentAvailable()")) {
+    legacy.run("G.progress.intro=true; for(const id of availableMasterStages()) G.progress[LEVEL_DATA[id].campaign.clearField]=true; G.stageId='final'; finishStage()");
+    assert.equal(legacy.run("G.state==='ending' && G.progress.legacyFinal && !G.progress.final"), true);
+  } else {
+    legacy.run("G.progress.intro=true;for(const field of masterClearFields())G.progress[field]=true;G.progress.fortress1=true;G.progress.fortress2=true;G.stageId='final';finishStage()");
+    assert.equal(legacy.run("G.state==='ending' && G.progress.final"), true);
+  }
   pass('stage clear uses metadata rewards and advances fortress without a weapon reward');
 }
 

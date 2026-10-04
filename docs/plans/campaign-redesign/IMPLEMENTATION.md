@@ -9,7 +9,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | Campaign and saving | Foundation complete; new map/menu integration follows later plans |
 | Player upgrades and tanks | Complete shared implementation and assets; placements follow individual stage plans |
 | Weapons and weaknesses | Complete shared implementation, assets and semantic checks; new bosses follow stage plans |
-| World mechanics | Pending |
+| World mechanics | Complete shared mechanics and assets; authored placements follow stage plans |
 | Interface and presentation | Pending |
 | 01 Highway Ruins | Pending |
 | 02 Magma Foundry | Pending |
@@ -60,3 +60,11 @@ Completed as `df60d72`, building on the preserved code checkpoint `4139b39`.
 Implemented the nine-entry weapon registry, cast limits and shared transformation identity, five new projectile state machines, swept world-interaction hooks, exact circular Gravity contact, and the two eight-boss weakness loops. Existing attacks retain their contracts; gate handling and new boss attack design follow their owning plans. All nine weapons have generated icons/palettes and the five new weapons have animated projectiles, impacts and cast cues. Reward demonstrations share projectile art, use isolated screen coordinates and update-only sound, and clear on transition.
 
 Checks: campaign, upgrade and weapon semantic checks; all-five-map Node boot and real-browser smoke; real-Canvas atlas checks for 26 projectile frames/mirrors, nine icons, radius-40 field and isolated reward transformations; visual review of atlas, Gravity reward and nine-weapon pause; clean browser error log, JavaScript syntax and local documentation links. All passed. Listening and complete player routes remain integration acceptance work.
+
+Committed as `9bb7e3b`.
+
+### World mechanics
+
+Implemented validated map metadata, weapon-specific solid gates and nonsolid controls, session-persistent opens/disables, traversal-only clocks with initial grace, deterministic fans/belts/timed hazards and linear moving platforms. All ten gate styles, nine control symbols, complete warning regions, direction cues and gate/valve sounds are generated and cached. Ordinary retries recreate platforms and reset the clock while preserving gate/control state; a fresh stage resets it.
+
+Checks: seven world semantic groups covering cycle boundaries, both-axis rider carry, offscreen platforms, force/support contracts, damage, swept contacts, atomic openings, circular Gravity contact and metadata failures; campaign/upgrades/weapons checks and five-map boot. Real-Canvas fixture checks passed gate caches/transparency, real collision reopening, nonsolid controls, read-only repeated drawing, disabled-platform freeze/retry and pause. Reviewed active and warning artwork in the browser. Listening and full authored route completion remain integration acceptance work.

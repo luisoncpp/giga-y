@@ -10,6 +10,10 @@ These observations describe implementation constraints, not a speculative backlo
 - **Storage content is normalized before Continue.** Malformed roots and future versions do not offer Continue; legacy progress migrates in memory even when storage rejects the migration write. Bindings still use their separate key.
 - **Capabilities require runtime verification.** Audio starts on title interaction; controllers/fullscreen/storage depend on browser/device behavior. Static review cannot establish those paths.
 - **Keep reward sound cues in updates.** `updateWeaponGet()` owns preview cadence and sound events; repeated `drawWeaponGet()` calls only render and cannot replay audio. See [audio](../architecture/audio.md).
+- **Safe grace begins with traversal control.** The player warp still runs after phase `play` begins; counting it spends grace before Nova can move. World age advances only during living normal/hurt traversal.
+- **Conveyors act at the support plane.** Body overlap misses floor belts and can affect players below them. Check solid feet support at the tagged top, exclude ice and platform riders, and resolve extra movement through ordinary collision.
+- **World interactions follow contact order.** A nonsolid controller may pass a shot, but processing must continue to any later blocking gate. Gate cells have exclusive owners and clear atomically; opened/disabled map state survives retry, while fresh entry resets it.
+- **Collision spies need isolated fixtures.** Replacing shared classic-script helpers in one VM can hide later failures. World checks use fresh contexts and actual movement/rider fixtures alongside narrow spies.
 - **No verification framework is configured.** Use proportional syntax/browser/link checks; unconfigured lint/test commands would be misleading.
 
 Feature pages place specific constraints beside the owning behavior: [feature inventory](../live/features.md).

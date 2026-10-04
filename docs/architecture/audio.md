@@ -18,6 +18,8 @@ Initialization also builds pulse `PeriodicWave`s at duty ratios .125, .25, and .
 
 ## Music data and notation
 
+`gate` combines a short latch noise and rising triangle; `valve` uses a descending pulse/triangle pair. World logic emits them once after an atomic opening or successful controller disable. Repeated contacts with open/disabled records and world drawing emit none. [The world fixture](../../tools/world-visuals.html) provides click-triggered samples; no world art code starts audio.
+
 The new weapon cues are `gale` (airy pulse/noise), `quake` (low metallic impact), `tidal` (rising filtered noise), `hive` (short high pulse) and `gravity` (descending paired tone). Weapon registry sound keys drive one cue per successful cast and one per reward demonstration trigger. Drawing projectile art/impacts schedules no sound. [The weapon inspection page](../../tools/weapon-visuals.html) provides user-click sound samples and the existing master mute path; automated checks verify events rather than perceived sound quality.
 
 Permanent Heart/armor collection emits one rising `upgrade` cue after its atomic ownership/save update. Tank acquisition and successful paused tank transfers emit one paired `tank` cue; failed transfers retain `ting`. These effects run from logical pickup/input events in [inventory.js](../../js/inventory.js) and [game.js](../../js/game.js), never from equipment drawing, so repeated renders cannot repeat them. Browser playback/listening is a separate acceptance check from syntax and event verification.

@@ -15,7 +15,9 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `sprites.js` | Sprite generation, palettes, shaded-shape helpers |
 | `levels.js` | Themes, maps, loading/prerender, collision, doors |
 | `player.js` | Player movement/state/weapons/projectiles |
-| `enemies.js` | Enemies, enemy shots, platforms/items/effects/spawns |
+| `enemies.js` | Enemies, enemy shots, legacy platforms/items/effects/spawns |
+| `world.js` | Loaded-map metadata, gates/controls, traversal clocks, forces/hazards and deterministic platforms |
+| `world-art.js` | Cached gate/control/mechanic art, warning regions and platform direction cues |
 | `bosses.js` | Boss base, Goliath, Mantis, Tortoise and art |
 | `bosses2.js` | Serpent/segments, Zenith, effects, boss registry |
 | `game.js` | Screen/phase transitions, actor orchestration, UI/HUD, boot/frame loop |

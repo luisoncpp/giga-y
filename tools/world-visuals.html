@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><title>Nova Vanguard world asset inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button,select{padding:7px;margin:3px}canvas{display:block;width:960px;height:1080px;image-rendering:pixelated}iframe{display:block;width:512px;height:448px;border:1px solid #777}pre{white-space:pre-wrap}</style>
+<h1>Nova Vanguard world asset inspection</h1>
+<p>Generated pixels at 2x; isolated in-memory saves. Fixture metadata lives only in this page, never in stage content.</p>
+<button id="check" disabled>Check real pixels / collision / drawing</button>
+<label>Theme <select id="theme"><option>city</option><option>fire</option><option>ice</option><option>elec</option><option>fortress</option></select></label>
+<button id="reset" disabled>Reset fixture</button><button id="step" disabled>Step 20 ticks</button><button id="pause" disabled>Pause / resume</button>
+<button id="open" disabled>Fire matching gate shot</button><button id="control" disabled>Activate nonsolid control</button><button id="platform" disabled>Disable platform</button>
+<label>Clock <select id="age"><option value="0">Grace0</option><option value="60">First warning60</option><option value="90">Fan warning90</option><option value="120">Active120</option><option value="180">Rest / dwell1 at180</option><option value="240">Platform returning240</option></select></label><button id="clock" disabled>Set fixture clock</button>
+<button id="gateSound" disabled>Hear gate</button><button id="valveSound" disabled>Hear valve</button>
+<pre id="result">Loading...</pre><iframe id="game" title="World mechanics fixture"></iframe>
+<canvas id="atlas" width="480" height="540"></canvas>
+<script>
+const frame=document.querySelector('#game'),g=document.querySelector('canvas').getContext('2d'),result=document.querySelector('#result');
+const run=code=>frame.contentWindow.eval(code),render=()=>run('drawPlay();present();');
+const label=(s,x,y)=>{g.fillStyle='#dbe4f0';g.fillText(s,x,y);};
+const spr=(s,x,y)=>g.drawImage(s.c,x-s.ax,y-s.ay);
+function resetFixture(){run(`(()=>{
+  const rows=Array.from({length:14},(_,y)=>'.'.repeat(32));for(let y=11;y<14;y++)rows[y]='#'.repeat(32);
+  rows[10]='..@'+'.'.repeat(27)+'DB';rows[9]='.'.repeat(30)+'D.';rows[8]='.'.repeat(30)+'D.';
+  const chunks=[rows.map(r=>r.slice(0,16)),rows.map(r=>r.slice(16))];
+  LEVEL_DATA.worldfixture={...LEVEL_DATA.intro,name:'ART FIXTURE',theme:'${document.querySelector('#theme').value}',chunks,
+    gates:[{id:'fixture-gate',style:'vent',weapon:0,rect:[14,9,1,2]}],
+    controls:[{id:'fixture-control',weapon:6,rect:[7,8,1,2],controls:'steam'}],
+    gimmicks:[{id:'fan',kind:'fan',rect:[16,40,48,32],direction:1},{id:'belt',kind:'conveyor',rect:[16,176,64,8],direction:-1},
+      {id:'piston',kind:'piston',rect:[80,56,32,64]},{id:'steam',kind:'steam',rect:[128,56,32,64]},{id:'thorn',kind:'thorn',rect:[176,88,32,32]},
+      {id:'lift',kind:'platform',centerX0:48,topY0:136,centerX1:112,topY1:152,width:32,height:8}],permanents:[]};
+  startStage('worldfixture');G.phase='play';G.player.state='normal';G.player.hp=G.player.maxhp;G.player.inv=0;G.camx=0;G.camy=0;spawnWorldPlatforms();
+})()`);render();}
+function setClock(age){run(`G.level.playAge=${age};for(const m of G.level.gimmicks)m.state=worldGimmickState(m,G.level.playAge);for(const e of G.ents)if(e.worldPlatform)e.update();`);render();}
+function fixtureStatus(){result.textContent=run(`JSON.stringify({age:G.level.playAge,state:G.state,gateOpen:G.level.gates[0].open,mechanics:G.level.gimmicks.map(g=>[g.id,g.state]),errors:validationErrors},null,2)`);}
+document.querySelector('#reset').onclick=()=>{resetFixture();fixtureStatus();};
+document.querySelector('#step').onclick=()=>{run('for(let i=0;i<20;i++){tick();}');render();fixtureStatus();};
+document.querySelector('#pause').onclick=()=>{run(`G.state=G.state==='pause'?'play':'pause';G.pauseTab=0;G.pauseSel=0;`);render();fixtureStatus();};
+document.querySelector('#clock').onclick=()=>{setClock(Number(document.querySelector('#age').value));fixtureStatus();};
+document.querySelector('#open').onclick=()=>{run(`worldWeaponImpact(G.level,{weapon:0,kind:'pellet'},{x:200,y:150,w:8,h:6},{x:234,y:150,w:8,h:6});`);render();fixtureStatus();};
+document.querySelector('#control').onclick=()=>{run(`worldWeaponImpact(G.level,{weapon:6,kind:'tidal'},{x:100,y:140,w:20,h:12},{x:130,y:140,w:20,h:12});`);render();fixtureStatus();};
+document.querySelector('#platform').onclick=()=>{run(`disableWorldGimmick(G.level,'lift');`);render();fixtureStatus();};
+for(const key of ['gate','valve'])document.querySelector('#'+key+'Sound').onclick=()=>run(`AudioSys.init();SFX('${key}');`);
+function drawAtlas(){
+  g.imageSmoothingEnabled=false;g.fillStyle='#20283c';g.fillRect(0,0,480,540);g.font='8px monospace';
+  label('10 solid gate styles /16x32; open versions are fully transparent',8,12);
+  run('G.camx=0;G.camy=0;');
+  run('Object.keys(WORLD_GATE_STYLES)').forEach((style,i)=>{
+    const x=22+i*46;const weapon=[2,1,8,4,6,5,1,3,7,0][i];spr(run(`worldGateSprite({style:'${style}',weapon:${weapon},rect:[0,0,1,2],open:false})`),x,23);label(style.replace('-valve',''),x-14,68);
+  });
+  label('All9 symbols; nonsolid open mount / disabled strike',8,87);
+  for(let i=0;i<9;i++){spr(run(`worldControlSprite({weapon:${i}},false)`),24+i*50,107);spr(run(`worldControlSprite({weapon:${i}},true)`),24+i*50,132);}
+  label('grace0   | warn90   | active120| rest180 | disabled (actual state label)',8,155);
+  ['fan','conveyor','piston','steam','thorn'].forEach((kind,row)=>{
+    const y=169+row*70;label(kind,2,y+10);
+    [0,90,120,180,120].forEach((age,col)=>{
+      const rect=kind==='fan'?[0,0,48,32]:kind==='conveyor'?[0,0,48,8]:kind==='thorn'?[0,0,32,32]:[0,0,32,48];
+      const art=run(`(()=>{const m={kind:'${kind}',rect:${JSON.stringify(rect)},direction:1,disabled:${col===4}};ctx.clearRect(0,0,W,H);drawWorldGimmick(m,${age});return {canvas:buf,state:worldGimmickState(m,${age})};})()`);
+      g.drawImage(art.canvas,0,0,rect[2]+1,rect[3]+1,80+col*78,y,rect[2]+1,rect[3]+1);label(art.state,80+col*78,y+60);
+    });
+  });
+  label('32x8 top-anchored platform: normal / disabled; dwell arrows in live fixture',8,530);
+  spr(run('worldPlatformSprite(false)'),350,522);spr(run('worldPlatformSprite(true)'),425,522);
+  render();
+}
+document.querySelector('#check').onclick=async()=>{const button=document.querySelector('#check');button.disabled=true;try{
+  for(const style of run('Object.keys(WORLD_GATE_STYLES)')){
+    run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},r={style:'${style}',weapon:0,rect:[0,0,1,2],open:false},s=worldGateSprite(r);
+      a(s===worldGateSprite(r)&&s.w===16&&s.h===32&&s.ax===0&&s.ay===0,'gate cache/anchor');
+      const p=s.c.getContext('2d').getImageData(0,0,16,32).data;a(p.some((v,i)=>i%4===3&&v),'closed gate pixels');
+      r.open=true;const o=worldGateSprite(r).c.getContext('2d').getImageData(0,0,16,32).data;a(!o.some((v,i)=>i%4===3&&v),'open gate art remains');
+    })()`);await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  resetFixture();run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},L=G.level,P=G.player;
+    const snapshot=()=>JSON.stringify([L.playAge,L.gates,L.gimmicks,[...L.disabledGimmicks],G.energy,P.hp,G.ents.map(e=>[e.x,e.y,e.dx,e.dy])]);
+    const before=snapshot();for(let i=0;i<8;i++){drawWorldMechanics();for(const e of G.ents)if(e.worldPlatform)e.draw();}a(snapshot()===before,'draw mutates simulation');
+    P.x=224-P.w;P.y=150;a(moveX(P,3)&&P.x===224-P.w,'closed gate collision');
+    a(worldWeaponImpact(L,{weapon:1},{x:200,y:150,w:8,h:6},{x:234,y:150,w:8,h:6})==='deflect','wrong gate weapon');
+    a(worldWeaponImpact(L,{weapon:0},{x:200,y:150,w:8,h:6},{x:234,y:150,w:8,h:6})==='stop','matched gate open');
+    a(!solidAt(232,150)&&!solidAt(232,170),'both gate cells clear');a(!moveX(P,3)&&P.x===213,'passage traversable');
+    const opened=worldGateSprite(L.gates[0]);a(!opened.c.getContext('2d').getImageData(0,0,16,32).data.some((v,i)=>i%4===3&&v),'live open art disappears');
+    a(!solidAt(120,140),'control nonsolid');a(worldWeaponImpact(L,{weapon:6},{x:100,y:140,w:20,h:12},{x:130,y:140,w:20,h:12})==='pass'&&L.disabledGimmicks.has('steam'),'controller disables steam');
+    const lift=G.ents.find(e=>e.worldPlatform);L.playAge=130;lift.update();const xy=[lift.x,lift.y];disableWorldGimmick(L,'lift');L.playAge=230;lift.update();a(lift.x===xy[0]&&lift.y===xy[1]&&lift.dx===0&&lift.dy===0,'disabled platform must freeze');
+    const ps=worldPlatformSprite(true);a(ps.w===32&&ps.h===8&&ps.ax===16&&ps.ay===0,'platform top anchor');
+    resetWorldClock();G.ents=[];spawnWorldPlatforms();const retry=G.ents[0];a(retry.x===32&&retry.y===136,'disabled retry reconstructs anchor0');
+    const age=L.playAge;G.state='pause';for(let i=0;i<5;i++)tick();a(L.playAge===age,'pause clock');G.state='play';
+  })()`);
+  result.textContent='PASS10 gate caches/anchors/transparency; real collision opens both cells; nonsolid control; read-only draw; disabled platform freeze/retry; pause. Warning/active appearance and sound listening remain visual/manual.';
+  resetFixture();drawAtlas();
+}catch(e){result.textContent='FAIL '+e.stack;}finally{button.disabled=false;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&worldart=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
+frame.onload=()=>{try{document.querySelectorAll('button').forEach(b=>b.disabled=false);resetFixture();drawAtlas();fixtureStatus();}catch(e){result.textContent='FAIL '+e.stack;}};})();
+</script>

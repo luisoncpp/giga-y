@@ -6,7 +6,7 @@
 
 1. `startStage(id)` calls `loadLevel`, clears the session checkpoint, refills all nine weapon-energy pools to 28, and calls `spawnPlayer(true)`.
 2. `spawnPlayer` restores the door to closed collision, clears actors, player/enemy shots, effects, and boss state, resets spawn visibility, then places Nova at the saved checkpoint or map start. It sets horizontal camera position around that spawn, fixes `G.camy` at 0, sets phase `ready`, and starts stage music.
-3. `ready` lasts until `G.pt > 80`; then the gameplay phase becomes `play`. Spawn markers are activated while inside the camera view (with an 8 px margin); far entities despawn outside a wider margin and can reappear when their spawn point returns to view.
+3. `ready` lasts until `G.pt > 80`; then the gameplay phase becomes `play`. Metadata platforms are reconstructed at anchor zero before Nova. `L.playAge` begins advancing once per living normal/hurt traversal tick after arrival finishes; spawn markers are activated while inside the camera view (with an 8 px margin), while metadata gimmicks remain map-wide and marker-backed entities can despawn outside a wider margin.
 4. In `play`, the camera follows player center, clamped before the boss shutter. Checkpoint records activate in map order when player center reaches their x coordinate; activation updates the session respawn position.
 
 The map format, character alphabet, collision semantics, platform support, and camera limits are described in [world architecture](../architecture/world.md).
@@ -20,7 +20,7 @@ The map format, character alphabet, collision semantics, platform support, and c
 
 ## Death and retry
 
-At death timer 170, the stage loop removes one life. With lives remaining, `spawnPlayer(false)` performs the transient reset described above and warps Nova in at the current session checkpoint. A death after passing the boss door therefore returns Nova to the pre-door checkpoint and closes the shutter again. At `G.lives < 0`, the game-over menu appears instead; continuing resets lives to 2 and routes back through stage intro, which creates a fresh level and clears checkpoint progress. See [campaign flow](campaign.md) for menu choices and [player flow](player-combat.md) for death state details.
+At death timer 170, the stage loop removes one life. With lives remaining, `spawnPlayer(false)` performs the transient reset described above, resets the world clock, reconstructs metadata platforms at anchor zero, and warps Nova in at the current session checkpoint. Opened gates and disabled gimmicks stay changed in that loaded level. A death after passing the boss door therefore returns Nova to the pre-door checkpoint and closes the shutter again. At `G.lives < 0`, the game-over menu appears instead; continuing resets lives to 2 and routes back through stage intro, which creates a fresh level and clears checkpoint progress. See [campaign flow](campaign.md) for menu choices and [player flow](player-combat.md) for death state details.
 
 ## Flow boundaries
 

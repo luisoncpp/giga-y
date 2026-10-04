@@ -500,6 +500,7 @@ function loadLevel(id) {
     else if (c !== '.') L.spawns.push({ k: c, x: x * 16 + 8, y: (y + 1) * 16, ent: null, seen: false, gone: false });
   }
   L.bossRoomX = L.door ? L.door.col * 16 : LW * 16 - W;
+  installWorldMetadata(L, rows);
   // prerender static tiles: per-pixel autotiling (caps on exposed tops, lit/shaded sides, rounded corners)
   const th = buildTheme(def.theme), T = th.terrain;
   L.theme = def.theme;
@@ -568,7 +569,7 @@ function tileAt2(L, tx, ty) {
 
 // ---------- Collision helpers ----------
 function tileAt(tx, ty) { return tileAt2(G.level, tx, ty); }
-const isSolidT = v => v === 1 || v === 2 || v === 6 || v === 7;
+const isSolidT = v => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE;
 function solidAt(px, py) { return isSolidT(tileAt(Math.floor(px / 16), Math.floor(py / 16))); }
 function boxTouches(x, y, w, h, pred) {
   const x0 = Math.floor(x / 16), x1 = Math.floor((x + w - 0.01) / 16);

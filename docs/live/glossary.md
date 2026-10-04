@@ -23,6 +23,10 @@
 | Tank | Refillable saved reserve; health tanks scale with max HP, ammo tank holds 28 units. |
 | Entity | Actor in `G.ents`: enemies, platforms, items, bosses, serpent segments. |
 | Player/enemy shot | Projectile in `G.pshots`/`G.eshots`. |
+| World clock / `L.playAge` | Loaded-map traversal age; freezes outside living normal/hurt traversal and resets with safe grace on ordinary retry. |
+| Weapon gate / `T_GATE` | Metadata-owned solid passage; matching weapon clears its cells atomically for the loaded map. |
+| Control | Nonsolid weapon target that disables a linked gimmick without consuming the cast. |
+| World gimmick | Loaded fan, conveyor, piston, steam, thorn or platform record with deterministic state independent of camera visibility. |
 | Checkpoint | Session respawn position acquired in traversal/boss-door entry. |
 | Spawn marker | Text-map character resolved to an entity or metadata. |
 | `dead` | Actor cleanup flag; distinct from player `state === 'dead'`. |
