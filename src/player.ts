@@ -193,7 +193,7 @@ class Player {
     if (ctl || this.state === 'hurt') this.weapons(ctl);
 
     // hazards
-    if (this.state !== 'auto' && (G.phase as string) !== 'door') {
+    if (this.state !== 'auto' && G.phase !== 'door') {
       if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, (v: number) => v === T_SPIKE || v === T_SPIKED || v === T_LAVA)) this.die();
       else if (this.y > G.level.h * 16 + 16) this.die();
     }
@@ -273,7 +273,7 @@ class Player {
     this.shootT = 16;
   }
   damage(n: number, srcX: number) {
-    if ((G.phase as string) === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
+    if (G.phase === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
     this.hp -= hasCollectible('armor-body') ? Math.max(1, Math.round(n * 0.75)) : n;
     SFX('hurt'); G.shake = 4;
     if (this.hp <= 0) { this.hp = 0; this.die(); return; }
@@ -292,7 +292,7 @@ class Player {
     SFX('die'); Music.stop();
     for (let i = 0; i < 16; i++) {
       const a = (i % 8) / 8 * Math.PI * 2, sp = i < 8 ? 1.2 : 2.4;
-      G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal) as unknown as Fx); // DeathOrb is not an Fx (see report: G.fx type)
+      G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal));
     }
   }
   heal(n: number) {
@@ -305,7 +305,7 @@ class Player {
     if (this.state === 'warpland') { drawW(this.stT < 5 ? S.tp0 : this.stT < 10 ? S.tp1 : S.idle, bx, by, this.face < 0); return; }
     if (this.state === 'warpout') { drawW(this.stT < 6 ? S.idle : this.stT < 11 ? S.tp1 : S.tp0, bx, by, this.face < 0); return; }
     if (this.state === 'dead') return;
-    if ((this.inv > 0 || (G.phase as string) === 'door') && this.state !== 'hurt' && (G.t & 2)) return;
+    if ((this.inv > 0 || G.phase === 'door') && this.state !== 'hurt' && (G.t & 2)) return;
     let pose, flip = this.face < 0;
     if (this.state === 'hurt') pose = 'hurt';
     else if (this.airDashT > 0) pose = 'airDash';

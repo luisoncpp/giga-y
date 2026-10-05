@@ -447,7 +447,7 @@ class Player {
         Music.stop();
         for (let i = 0; i < 16; i++) {
             const a = (i % 8) / 8 * Math.PI * 2, sp = i < 8 ? 1.2 : 2.4;
-            G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal)); // DeathOrb is not an Fx (see report: G.fx type)
+            G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal));
         }
     }
     heal(n) {

@@ -4,7 +4,7 @@
 
 type GameStateName =
   'title' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config';
-type StagePhase = 'ready' | 'play' | 'boss' | 'victory';
+type StagePhase = 'ready' | 'play' | 'boss' | 'victory' | 'door';
 
 type Rect4 = [number, number, number, number];
 
@@ -114,7 +114,7 @@ interface Level {
   gates: LevelGate[]; controls: LevelControl[]; gimmicks: LevelGimmick[]; permanents: LevelPermanent[];
   disabledGimmicks: Set<string>; playAge: number;
   worldPlatformsSpawned?: boolean;
-  weaponImpact: (shot: PShot, from: unknown, to: unknown) => unknown;
+  weaponImpact: (shot: PShot, from: ShotRect, to: ShotRect) => WeaponImpactResult;
 }
 
 /** LEVEL_DATA entry (authored in levels.ts). */
@@ -137,7 +137,7 @@ interface GameState {
   state: GameStateName;
   t: number; camx: number; camy: number;
   level: Level; player: Player; boss: Boss | null;
-  ents: Entity[]; pshots: PShot[]; eshots: EShot[]; fx: Fx[];
+  ents: Entity[]; pshots: PShot[]; eshots: EShot[]; fx: (Fx | DeathOrb)[];
   lives: number; shake: number;
   progress: Progress; saveWarning: number;
 
