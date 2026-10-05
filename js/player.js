@@ -13,7 +13,7 @@ const WPN = [
     { index: 7, name: 'HIVE NEEDLE', boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
     { index: 8, name: 'GRAVITY ANCHOR', boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
 ];
-const hasWeapon = i => i === 0 || !!WPN[i] && !!G.progress[WPN[i].clearField || WPN[i].boss];
+const hasWeapon = (i) => i === 0 || !!WPN[i] && !!G.progress[(WPN[i].clearField || WPN[i].boss)];
 G.energy = Array(WPN.length).fill(28);
 let nextShotCastId = 1;
 function createShotCast(weapon, hitSet) { return { id: nextShotCastId++, weapon, hitSet: hitSet || new Set() }; }
@@ -277,7 +277,7 @@ class Player {
             this.weapons(ctl);
         // hazards
         if (this.state !== 'auto' && G.phase !== 'door') {
-            if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, v => v === T_SPIKE || v === T_SPIKED || v === T_LAVA))
+            if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, (v) => v === T_SPIKE || v === T_SPIKED || v === T_LAVA))
                 this.die();
             else if (this.y > G.level.h * 16 + 16)
                 this.die();
@@ -447,7 +447,7 @@ class Player {
         Music.stop();
         for (let i = 0; i < 16; i++) {
             const a = (i % 8) / 8 * Math.PI * 2, sp = i < 8 ? 1.2 : 2.4;
-            G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal));
+            G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal)); // DeathOrb is not an Fx (see report: G.fx type)
         }
     }
     heal(n) {

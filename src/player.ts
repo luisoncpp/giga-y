@@ -2,7 +2,7 @@
 // ---------- Player: Nova (run, dash, dash-jump, wall slide/kick, charge buster, special weapons) ----------
 const WALK = 1.5, DASH = 3.5, JUMPV = -5.2, GRAV = 0.25, MAXFALL = 5.5, WALLSLIDE = 1.1, KICKV = -5.0;
 const CH1 = 32, CH2 = 88;
-const WPN = [
+const WPN: WeaponDef[] = [
   { index: 0, name: 'NOVA BUSTER', boss: null, cost: 0, cap: 3, fire: 'buster', icon: 0, palette: 0, sound: 'shoot', demo: 'pellet' },
   { index: 1, name: 'BLAZE ARC', boss: 'mantis', cost: 2, cap: 2, fire: 'fireball', icon: 1, palette: 1, sound: 'fire', demo: 'fireball' },
   { index: 2, name: 'CRYO SHIELD', boss: 'tortoise', cost: 3, cap: 1, fire: 'cryo', icon: 2, palette: 2, sound: 'ice', demo: 'ice' },
@@ -13,26 +13,38 @@ const WPN = [
   { index: 7, name: 'HIVE NEEDLE', boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
   { index: 8, name: 'GRAVITY ANCHOR', boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
 ];
-const hasWeapon = i => i === 0 || !!WPN[i] && !!G.progress[WPN[i].clearField || WPN[i].boss];
+const hasWeapon = (i: number): boolean => i === 0 || !!WPN[i] && !!G.progress[(WPN[i].clearField || WPN[i].boss)!];
 G.energy = Array(WPN.length).fill(28);
 let nextShotCastId = 1;
-function createShotCast(weapon, hitSet) { return { id: nextShotCastId++, weapon, hitSet: hitSet || new Set() }; }
-function newWeaponShot(kind, x, y, dir, cast) { return new PShot(kind, x, y, dir, cast); }
-function activeWeaponCasts(weapon) {
+function createShotCast(weapon: number, hitSet?: Set<Entity>): ShotCast { return { id: nextShotCastId++, weapon, hitSet: hitSet || new Set() }; }
+function newWeaponShot(kind: PShotKind, x: number, y: number, dir: number, cast?: ShotCast): PShot { return new PShot(kind, x, y, dir, cast); }
+function activeWeaponCasts(weapon: number): number {
   const shots = G.pshots.filter(s => !s.dead && s.weapon === weapon);
   if (weapon === 0) return shots.filter(s => s.kind === 'pellet').length;
   if (weapon === 1) return shots.filter(s => s.kind === 'fireball').length;
   if (weapon === 2) return shots.some(s => s.kind === 'ice' && s.orbit) ? 1 : 0;
   return new Set(shots.map(s => s.cast.id)).size;
 }
-function tryWeaponWorldInteraction(shot, from, to) {
+function tryWeaponWorldInteraction(shot: PShot, from: ShotRect, to: ShotRect): WeaponImpactResult {
   const handler = G.level && G.level.weaponImpact;
   if (typeof handler !== 'function') return 'none';
-  return handler(shot, from, to) || 'none';
+  return (handler(shot, from, to) as WeaponImpactResult) || 'none';
 }
 
 class Player {
-  constructor(x, y) {
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare vx: number; declare vy: number; declare face: number;
+  declare maxhp: number; declare hp: number;
+  declare state: PlayerState; declare beamY: number; declare stT: number;
+  declare onGround: boolean; declare dashT: number; declare dashDir: number; declare dashJump: boolean;
+  declare airDashT: number; declare airDashDir: number; declare airDashUsed: boolean;
+  declare kick: number; declare wallDir: number; declare sliding: boolean;
+  declare charge: number; declare charging: boolean; declare chargePending: boolean; declare shootT: number;
+  declare inv: number; declare hurtT: number; declare landT: number; declare runA: number;
+  declare weapon: number; declare ride: Entity | null; declare platformRiddenThisTick: boolean; declare deadT: number; declare fxT: number;
+  declare helmetT: number; declare helmetOutline: number; declare helmetTarget: string | null;
+  declare dead?: boolean;
+  constructor(x: number, y: number) {
     this.w = 14; this.h = 26;
     this.x = x - 7; this.y = y - 26;
     this.vx = 0; this.vy = 0; this.face = 1;
@@ -72,7 +84,7 @@ class Player {
     this.platformRiddenThisTick = false;
     if (this.ride) {
       const r = this.ride;
-      if (!r.dead && this.x + this.w > r.x && this.x < r.x + r.w) { moveX(this, r.dx); this.y = r.y - this.h; this.platformRiddenThisTick = true; }
+      if (!r.dead && this.x + this.w > r.x && this.x < r.x + r.w) { moveX(this, r.dx as number); this.y = r.y - this.h; this.platformRiddenThisTick = true; }
       this.ride = null;
     }
 
@@ -181,12 +193,12 @@ class Player {
     if (ctl || this.state === 'hurt') this.weapons(ctl);
 
     // hazards
-    if (this.state !== 'auto' && G.phase !== 'door') {
-      if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, v => v === T_SPIKE || v === T_SPIKED || v === T_LAVA)) this.die();
+    if (this.state !== 'auto' && (G.phase as string) !== 'door') {
+      if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, (v: number) => v === T_SPIKE || v === T_SPIKED || v === T_LAVA)) this.die();
       else if (this.y > G.level.h * 16 + 16) this.die();
     }
   }
-  weapons(ctl) {
+  weapons(ctl: boolean) {
     if (ctl && (btnp('prev') || btnp('next'))) {
       const d = btnp('next') ? 1 : -1;
       let w = this.weapon;
@@ -214,7 +226,7 @@ class Player {
     }
   }
   stopCharge() { this.charging = false; this.chargePending = false; this.charge = 0; Charge.stop(); }
-  setWeapon(w) {
+  setWeapon(w: number) {
     this.weapon = w; this.stopCharge();
     for (const s of G.pshots) if (s.kind === 'ice' && s.orbit) s.dead = true;
   }
@@ -224,14 +236,14 @@ class Player {
     const dy = this.dashT > 0 || this.airDashT > 0 ? 3 : this.onGround || this.sliding ? 0 : this.vy < 0 ? -3 : -2;
     return { x: cx(this) + f * 16, y: this.y + 10 + dy, f };
   }
-  fire(level) {
+  fire(level: number) {
     const g = this.gunPos();
     const w = this.weapon;
     const def = WPN[w];
     if (!def || !hasWeapon(w)) return;
     if (def.fire === 'buster') {
       if (level === 0 && activeWeaponCasts(0) >= def.cap) { SFX('ting'); return; }
-      const shot = newWeaponShot(['pellet', 'charge1', 'charge2'][level], g.x, g.y, g.f, createShotCast(0));
+      const shot = newWeaponShot((['pellet', 'charge1', 'charge2'] as PShotKind[])[level], g.x, g.y, g.f, createShotCast(0));
       shot.chargeLevel = level; shot.arms = hasCollectible('armor-arms');
       if (level === 2 && shot.arms) shot.dmg = 6;
       G.pshots.push(shot);
@@ -260,8 +272,8 @@ class Player {
     }
     this.shootT = 16;
   }
-  damage(n, srcX) {
-    if (G.phase === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
+  damage(n: number, srcX: number) {
+    if ((G.phase as string) === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
     this.hp -= hasCollectible('armor-body') ? Math.max(1, Math.round(n * 0.75)) : n;
     SFX('hurt'); G.shake = 4;
     if (this.hp <= 0) { this.hp = 0; this.die(); return; }
@@ -280,10 +292,10 @@ class Player {
     SFX('die'); Music.stop();
     for (let i = 0; i < 16; i++) {
       const a = (i % 8) / 8 * Math.PI * 2, sp = i < 8 ? 1.2 : 2.4;
-      G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal));
+      G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal) as unknown as Fx); // DeathOrb is not an Fx (see report: G.fx type)
     }
   }
-  heal(n) {
+  heal(n: number) {
     if (this.hp < this.maxhp) G.healQueue = (G.healQueue || 0) + n;
   }
   draw() {
@@ -293,7 +305,7 @@ class Player {
     if (this.state === 'warpland') { drawW(this.stT < 5 ? S.tp0 : this.stT < 10 ? S.tp1 : S.idle, bx, by, this.face < 0); return; }
     if (this.state === 'warpout') { drawW(this.stT < 6 ? S.idle : this.stT < 11 ? S.tp1 : S.tp0, bx, by, this.face < 0); return; }
     if (this.state === 'dead') return;
-    if ((this.inv > 0 || G.phase === 'door') && this.state !== 'hurt' && (G.t & 2)) return;
+    if ((this.inv > 0 || (G.phase as string) === 'door') && this.state !== 'hurt' && (G.t & 2)) return;
     let pose, flip = this.face < 0;
     if (this.state === 'hurt') pose = 'hurt';
     else if (this.airDashT > 0) pose = 'airDash';
@@ -310,7 +322,7 @@ class Player {
       const lv2 = this.charge >= this.ch2;
       if ((G.t >> 1) % (lv2 ? 2 : 3) === 0) flash = lv2 ? ((G.t >> 2) & 1 ? '#a0f8ff' : '#ffffff') : HERO_PALS[0][1];
     }
-    if (this.airDashT > 0) drawW(SPR.airDashTrail[(G.t >> 1) & 1], bx - this.airDashDir * 9, by - 2, flip);
+    if (this.airDashT > 0) drawW((SPR as SprTable).airDashTrail[(G.t >> 1) & 1], bx - this.airDashDir * 9, by - 2, flip);
     drawW(S[pose], bx, by, flip, flash);
     if (this.charge >= this.ch1) {
       const lv2 = this.charge >= this.ch2;
@@ -325,7 +337,7 @@ class Player {
 }
 
 // ---------- Player projectiles ----------
-const PSHOT_DEF = {
+const PSHOT_DEF: Record<PShotKind, PShotDef> = {
   pellet: { w: 8, h: 6, spd: 6, dmg: 1, weapon: 0 },
   charge1: { w: 14, h: 10, spd: 6.5, dmg: 2, weapon: 0 },
   charge2: { w: 24, h: 16, spd: 7, dmg: 4, pierce: true, weapon: 0 },
@@ -342,7 +354,15 @@ const PSHOT_DEF = {
   gravityField: { w: 80, h: 80, spd: 0, dmg: 3, weapon: 8 },
 };
 class PShot {
-  constructor(kind, x, y, dir, cast) {
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare vx: number; declare vy: number;
+  declare kind: PShotKind; declare dmg: number; declare pierce: boolean; declare dir: number; declare t: number;
+  declare dead: boolean; declare deflected: boolean;
+  declare cast: ShotCast; declare weapon: number; declare hitSet: Set<Entity>;
+  declare orbit?: boolean; declare ang: number; declare life: number;
+  declare flight: 'out' | 'return'; declare outT: number; declare field?: boolean;
+  declare sweepBox?: Box | null; declare chargeLevel?: number; declare arms?: boolean;
+  constructor(kind: PShotKind, x: number, y: number, dir: number, cast?: ShotCast) {
     const d = PSHOT_DEF[kind];
     this.kind = kind; this.w = d.w; this.h = d.h; this.dmg = d.dmg; this.pierce = !!d.pierce;
     this.x = x - d.w / 2; this.y = y - d.h / 2; this.dir = dir;
@@ -426,13 +446,13 @@ class PShot {
   cull() {
     if (this.x < G.camx - 32 || this.x > G.camx + W + 32 || this.y > G.camy + H + 32 || this.y < G.camy - 64) this.dead = true;
   }
-  interact(nx, ny) {
-    const rect = (x, y) => this.kind === 'gravityField'
+  interact(nx: number, ny: number): WeaponImpactResult {
+    const rect = (x: number, y: number): ShotRect => this.kind === 'gravityField'
       ? { x, y, w: this.w, h: this.h, circle: true, cx: x + 40, cy: y + 40, radius: 40 }
       : { x, y, w: this.w, h: this.h };
     return tryWeaponWorldInteraction(this, rect(this.x, this.y), rect(nx, ny));
   }
-  resolveWorldResult(result) {
+  resolveWorldResult(result: WeaponImpactResult): boolean {
     if (result === 'deflect') { this.deflect(); return true; }
     if (result === 'stop') { this.dead = true; return true; }
     return false;
@@ -525,30 +545,30 @@ class PShot {
   }
 }
 
-function drawProjectile(shot, x, y) {
-  const art = SPR.projectile[shot.kind];
+function drawProjectile(shot: PShot, x: number, y: number) {
+  const art = (SPR as SprTable).projectile[shot.kind];
   if (!art) return;
   const age = art.localAge ? shot.t : G.t, frame = (age >> 2) % art.frames.length;
   drawSpr(art.frames[frame], x, y + (art.bottom ? shot.h / 2 : 0), art.flip && shot.vx < 0);
 }
-function spawnWeaponImpact(weapon, x, y) {
-  const frames = SPR.weaponImpact[weapon];
+function spawnWeaponImpact(weapon: number, x: number, y: number) {
+  const frames = (SPR as SprTable).weaponImpact[weapon];
   if (!frames) return;
   const fx = new Fx('hit', x, y); fx.frames = frames; fx.rate = 3; G.fx.push(fx);
 }
 
-function circleRectOverlap(x, y, r, box) {
+function circleRectOverlap(x: number, y: number, r: number, box: Box): boolean {
   const px = clamp(x, box.x, box.x + box.w), py = clamp(y, box.y, box.y + box.h);
   return (x - px) ** 2 + (y - py) ** 2 <= r * r;
 }
-function shotTouchesTarget(s, e) {
+function shotTouchesTarget(s: Box & { kind?: string }, e: Box): boolean {
   return s.kind === 'gravityField' ? circleRectOverlap(cx(s), cy(s), 40, e) : overlap(s, e);
 }
-function processShotTargets(s, box) {
+function processShotTargets(s: PShot, box: Box) {
   if (s.dead || s.deflected || s.kind === 'gravityOrb') return;
   for (const e of G.ents) {
     if (!e.enemy || e.dead || e.intangible || (s.kind === 'spark' && e.noHome) || s.hitSet.has(e) || !shotTouchesTarget(box, e)) continue;
-    const result = e.hurt(s);
+    const result = e.hurt!(s);
     if (result === 'deflect') { s.deflect(); break; }
     if (!result) continue;
     s.hitSet.add(e);

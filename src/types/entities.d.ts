@@ -1,0 +1,65 @@
+// Ambient types for player.ts, enemies.ts and world.ts (no import/export: shared global scope).
+
+/** Optional markers read across entity kinds when scanning G.ents (declaration-merged into model.d.ts's Entity). */
+interface Entity {
+  enemy?: boolean;
+  platform?: boolean;
+  boss?: boolean;
+  item?: boolean;
+  intangible?: boolean;
+  noHome?: boolean;
+  spawn?: LevelSpawn;
+  x0?: number; y0?: number; dx?: number; dy?: number;
+  hurt?(s: PShot): boolean | 'deflect';
+  state?: string | number;
+}
+
+/** Shape of the SPR sprite table (sprites.ts / art.ts) for the keys used by player/enemies/world. */
+interface SprTable {
+  boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[];
+  ebullet: Sprite; eball: Sprite[]; missile: Sprite[]; shock: Sprite[]; icicle: Sprite; iceSpike: Sprite;
+  fireball: Sprite[]; flame: Sprite[]; spark: Sprite[]; iceOrb: Sprite;
+  hpS: Sprite; hpB: Sprite; wpS: Sprite; wpB: Sprite; oneUp: Sprite;
+  airDashTrail: Sprite[];
+  projectile: Record<string, ProjectileArt | undefined>;
+  weaponImpact: Record<number, Sprite[] | undefined>;
+}
+
+type PlayerState = 'warp' | 'warpland' | 'warpout' | 'dead' | 'normal' | 'auto' | 'hurt' | 'frozen';
+
+type WeaponFire = 'buster' | 'fireball' | 'cryo' | 'spark' | 'gale' | 'quake' | 'tidal' | 'hive' | 'gravity';
+interface WeaponDef {
+  index: number; name: string; boss: ProgressField | null; clearField?: ProgressField;
+  cost: number; cap: number; fire: WeaponFire; icon: number; palette: number; sound: string; demo: string;
+}
+
+type PShotKind =
+  'pellet' | 'charge1' | 'charge2' | 'fireball' | 'flame' | 'ice' | 'spark' | 'gale' | 'quakePod' | 'quakeWave' |
+  'tidal' | 'hive' | 'gravityOrb' | 'gravityField';
+interface PShotDef { w: number; h: number; spd: number; dmg: number; pierce?: boolean; weapon: number; }
+
+interface ShotCast { id: number; weapon: number; hitSet: Set<Entity>; }
+
+/** Rect handed to Level.weaponImpact; gravity fields add circle geometry. */
+interface ShotRect extends Box { circle?: boolean; cx?: number; cy?: number; radius?: number; }
+type WeaponImpactResult = 'none' | 'deflect' | 'stop' | 'pass';
+
+interface EShotOpts {
+  w?: number; h?: number; dmg?: number; grav?: number; life?: number; solid?: boolean; big?: boolean;
+  upd?: ((s: EShot) => void) | null; drw?: ((s: EShot) => void) | null; pierce?: boolean;
+  [k: string]: unknown;
+}
+
+type FxKind = 'boom' | 'hit' | 'dust';
+type ItemKind = 'hpS' | 'hpB' | 'wpS' | 'wpB' | 'L';
+
+/** Result of validateWorldMetadata. */
+interface WorldMetadata {
+  gates: NonNullable<LevelDef['gates']>;
+  controls: NonNullable<LevelDef['controls']>;
+  gimmicks: NonNullable<LevelDef['gimmicks']>;
+  permanents: LevelPermanent[];
+}
+type WorldContact =
+  { t: number; type: 'gate'; record: LevelGate } | { t: number; type: 'control'; record: LevelControl };
+interface UpgradeDataEntry { stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }

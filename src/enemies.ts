@@ -1,24 +1,33 @@
 'use strict';
 // ---------- Enemies, enemy shots, items, platforms, FX, spawning ----------
 class Fx {
-  constructor(kind, x, y) {
+  declare x: number; declare y: number;
+  declare kind: FxKind; declare t: number; declare dead: boolean; declare rate: number; declare frames: Sprite[];
+  constructor(kind: FxKind, x: number, y: number) {
     this.kind = kind; this.x = x; this.y = y; this.t = 0; this.dead = false;
     this.rate = kind === 'boom' ? 4 : kind === 'hit' ? 3 : 5;
-    this.frames = kind === 'boom' ? SPR.boom : kind === 'hit' ? SPR.hit : SPR.dust;
+    this.frames = kind === 'boom' ? (SPR as SprTable).boom : kind === 'hit' ? (SPR as SprTable).hit : (SPR as SprTable).dust;
   }
   update() { this.t++; if (this.kind === 'dust') this.y -= 0.3; if (this.t >= this.frames.length * this.rate) this.dead = true; }
   draw() { drawW(this.frames[Math.min(this.frames.length - 1, Math.floor(this.t / this.rate))], this.x, this.y); }
 }
-function spawnFx(kind, x, y) { G.fx.push(new Fx(kind, x, y)); }
+function spawnFx(kind: FxKind, x: number, y: number) { G.fx.push(new Fx(kind, x, y)); }
 class DeathOrb {
-  constructor(x, y, vx, vy, pal) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.pal = pal; this.t = 0; this.dead = false; }
+  declare x: number; declare y: number;
+  declare vx: number; declare vy: number; declare pal: number; declare t: number; declare dead: boolean;
+  constructor(x: number, y: number, vx: number, vy: number, pal: number) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.pal = pal; this.t = 0; this.dead = false; }
   update() { this.t++; this.x += this.vx; this.y += this.vy; if (this.t > 220) this.dead = true; }
-  draw() { if ((this.t >> 2) & 1) drawW(SPR.orb[this.pal], this.x, this.y); else drawW(SPR.hit[1], this.x, this.y); }
+  draw() { if ((this.t >> 2) & 1) drawW((SPR as SprTable).orb[this.pal], this.x, this.y); else drawW((SPR as SprTable).hit[1], this.x, this.y); }
 }
 
 // ---------- Enemy projectiles ----------
 class EShot {
-  constructor(kind, x, y, vx, vy, o = {}) {
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare vx: number; declare vy: number;
+  declare kind: string; declare dmg: number; declare grav: number; declare life: number; declare solid: boolean;
+  declare big: boolean; declare upd: ((s: EShot) => void) | null; declare drw: ((s: EShot) => void) | null;
+  declare t: number; declare dead: boolean; declare pierce: boolean; declare o: EShotOpts;
+  constructor(kind: string, x: number, y: number, vx: number, vy: number, o: EShotOpts = {}) {
     this.kind = kind; this.w = o.w || 6; this.h = o.h || 6;
     this.x = x - this.w / 2; this.y = y - this.h / 2; this.vx = vx; this.vy = vy;
     this.dmg = o.dmg || 2; this.grav = o.grav || 0; this.life = o.life || 400; this.solid = !!o.solid;
@@ -44,26 +53,26 @@ class EShot {
     if (this.drw) return this.drw(this);
     const x = cx(this), y = cy(this), f = (G.t >> 2) & 1;
     switch (this.kind) {
-      case 'bullet': drawW(SPR.ebullet, x, y); break;
-      case 'ball': drawW(SPR.eball[f], x, y); break;
-      case 'missile': drawW(SPR.missile[f], x, y, this.vx < 0); break;
-      case 'shock': drawW(SPR.shock[f], x, this.y + this.h, this.vx < 0); break;
-      case 'icicle': drawW(SPR.icicle, x, this.y); break;
-      case 'spike': drawW(SPR.iceSpike, x, y, this.vx < 0); break;
-      case 'fire': drawW(SPR.fireball[f], x, y, this.vx < 0); break;
-      case 'flame': drawW(SPR.flame[f], x, this.y + this.h); break;
-      case 'spark': drawW(SPR.spark[f], x, y); break;
-      case 'ice': drawW(SPR.iceOrb, x, y); break;
+      case 'bullet': drawW((SPR as SprTable).ebullet, x, y); break;
+      case 'ball': drawW((SPR as SprTable).eball[f], x, y); break;
+      case 'missile': drawW((SPR as SprTable).missile[f], x, y, this.vx < 0); break;
+      case 'shock': drawW((SPR as SprTable).shock[f], x, this.y + this.h, this.vx < 0); break;
+      case 'icicle': drawW((SPR as SprTable).icicle, x, this.y); break;
+      case 'spike': drawW((SPR as SprTable).iceSpike, x, y, this.vx < 0); break;
+      case 'fire': drawW((SPR as SprTable).fireball[f], x, y, this.vx < 0); break;
+      case 'flame': drawW((SPR as SprTable).flame[f], x, this.y + this.h); break;
+      case 'spark': drawW((SPR as SprTable).spark[f], x, y); break;
+      case 'ice': drawW((SPR as SprTable).iceOrb, x, y); break;
     }
   }
 }
-function shotTouchesDoor(x0, y0, x1, y1, w, h) {
+function shotTouchesDoor(x0: number, y0: number, x1: number, y1: number, w: number, h: number): boolean {
   const d = G.level.door;
   if (!d) return false;
   const left = d.col * 16 - w / 2, right = (d.col + 1) * 16 + w / 2;
   const top = d.top * 16 - h / 2, bottom = (d.bot + 1) * 16 + h / 2;
   const cx0 = x0 + w / 2, cy0 = y0 + h / 2, dx = x1 - x0, dy = y1 - y0;
-  const interval = (start, delta, min, max) => {
+  const interval = (start: number, delta: number, min: number, max: number): [number, number] | null => {
     if (delta === 0) return start < min || start > max ? null : [0, 1];
     const a = (min - start) / delta, b = (max - start) / delta;
     return [Math.min(a, b), Math.max(a, b)];
@@ -72,20 +81,26 @@ function shotTouchesDoor(x0, y0, x1, y1, w, h) {
   if (!ix || !iy) return false;
   return Math.max(0, ix[0], iy[0]) <= Math.min(1, ix[1], iy[1]);
 }
-function aimAt(fromX, fromY, spd) {
+function aimAt(fromX: number, fromY: number, spd: number): [number, number] {
   const P = G.player, dx = cx(P) - fromX, dy = cy(P) - fromY, d = Math.hypot(dx, dy) || 1;
   return [dx / d * spd, dy / d * spd];
 }
 
 // ---------- Enemy base ----------
 class Enemy {
-  constructor(x, y, w, h, hp) {
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare vx: number; declare vy: number;
+  declare hp: number; declare enemy: boolean; declare dmg: number; declare flash: number; declare t: number;
+  declare face: number; declare dead: boolean; declare onGround: boolean;
+  declare S: ReturnType<typeof enemySprites>;
+  declare spawn?: LevelSpawn; declare hitWall?: boolean;
+  constructor(x: number, y: number, w: number, h: number, hp: number) {
     this.w = w; this.h = h; this.x = x - w / 2; this.y = y - h;
     this.hp = hp; this.enemy = true; this.dmg = 2; this.flash = 0; this.t = 0; this.face = -1;
     this.vx = 0; this.vy = 0; this.dead = false; this.onGround = false;
     this.S = enemySprites(G.level.theme);
   }
-  hurt(s) {
+  hurt(s: PShot): boolean | 'deflect' {
     this.hp -= s.dmg; this.flash = 4;
     spawnFx('hit', cx(s), cy(s));
     if (this.hp <= 0) this.kill(); else SFX('enemyhit');
@@ -96,7 +111,7 @@ class Enemy {
     spawnFx('boom', cx(this), cy(this)); SFX('explode');
     if (this.spawn) this.spawn.ent = null;
     const r = Math.random();
-    let k = null;
+    let k: ItemKind | null = null;
     if (r < 0.14) k = 'hpS'; else if (r < 0.22) k = 'wpS'; else if (r < 0.26) k = 'hpB'; else if (r < 0.29) k = 'wpB'; else if (r < 0.3) k = 'L';
     if (k) G.ents.push(new Item(k, cx(this), this.y + this.h, true));
   }
@@ -115,8 +130,9 @@ class Enemy {
 }
 
 class Walker extends Enemy {
-  constructor(x, y) { super(x, y, 16, 20, 3); this.timer = 60; this.shooting = 0; }
-  think() {
+  declare timer: number; declare shooting: number;
+  constructor(x: number, y: number) { super(x, y, 16, 20, 3); this.timer = 60; this.shooting = 0; }
+  override think() {
     if (this.shooting > 0) {
       this.shooting--; this.vx = 0;
       if (this.shooting === 12) {
@@ -142,8 +158,9 @@ class Walker extends Enemy {
 }
 
 class Drone extends Enemy {
-  constructor(x, y) { super(x, y - 8, 14, 10, 1); this.baseY = this.y; this.mode = 0; }
-  think() {
+  declare baseY: number; declare mode: number;
+  constructor(x: number, y: number) { super(x, y - 8, 14, 10, 1); this.baseY = this.y; this.mode = 0; }
+  override think() {
     const P = G.player;
     if (this.mode === 0) {
       this.y = this.baseY + Math.sin(this.t * 0.06) * 6;
@@ -160,8 +177,9 @@ class Drone extends Enemy {
 }
 
 class Turret extends Enemy {
-  constructor(x, y) { super(x, y, 14, 12, 4); this.timer = 50; this.frame = 0; }
-  think() {
+  declare timer: number; declare frame: number;
+  constructor(x: number, y: number) { super(x, y, 14, 12, 4); this.timer = 50; this.frame = 0; }
+  override think() {
     const P = G.player;
     this.facePlayer();
     const dx = Math.abs(cx(P) - cx(this)), dy = (this.y + 4) - cy(P);
@@ -179,8 +197,9 @@ class Turret extends Enemy {
 }
 
 class Hopper extends Enemy {
-  constructor(x, y) { super(x, y, 16, 16, 3); this.wait = 40; }
-  think() {
+  declare wait: number;
+  constructor(x: number, y: number) { super(x, y, 16, 16, 3); this.wait = 40; }
+  override think() {
     if (this.onGround) {
       this.vx = 0;
       if (this.distP() < 150 && --this.wait <= 0) {
@@ -193,8 +212,9 @@ class Hopper extends Enemy {
 }
 
 class Roller extends Enemy {
-  constructor(x, y) { super(x, y, 14, 14, 3); this.started = false; }
-  think() {
+  declare started: boolean;
+  constructor(x: number, y: number) { super(x, y, 14, 14, 3); this.started = false; }
+  override think() {
     if (!this.started && this.distP() < 150) { this.started = true; this.facePlayer(); }
     if (this.started) this.vx = approach(this.vx, this.face * 1.8, 0.05);
     this.physics();
@@ -204,8 +224,9 @@ class Roller extends Enemy {
 }
 
 class Icicle extends Enemy {
-  constructor(x, y) { super(x, y - 16, 8, 16, 1); this.y = y - 16; this.state = 0; this.dmg = 3; }
-  think() {
+  declare state: number;
+  constructor(x: number, y: number) { super(x, y - 16, 8, 16, 1); this.y = y - 16; this.state = 0; this.dmg = 3; }
+  override think() {
     if (this.state === 0 && Math.abs(cx(G.player) - cx(this)) < 28 && G.player.y > this.y) { this.state = 1; this.t = 0; }
     if (this.state === 1 && this.t > 18) this.state = 2;
     if (this.state === 2) {
@@ -213,13 +234,16 @@ class Icicle extends Enemy {
       if (moveY(this, this.vy)) { this.dead = true; if (this.spawn) this.spawn.ent = null; spawnFx('hit', cx(this), this.y + this.h); SFX('ice'); }
     }
   }
-  kill() { this.dead = true; spawnFx('hit', cx(this), cy(this)); SFX('ice'); if (this.spawn) this.spawn.ent = null; }
-  draw() { drawW(SPR.icicle, cx(this) + (this.state === 1 ? ((this.t >> 1) & 1) * 2 - 1 : 0), this.y - 1, false, this.fl()); }
+  override kill() { this.dead = true; spawnFx('hit', cx(this), cy(this)); SFX('ice'); if (this.spawn) this.spawn.ent = null; }
+  draw() { drawW((SPR as SprTable).icicle, cx(this) + (this.state === 1 ? ((this.t >> 1) & 1) * 2 - 1 : 0), this.y - 1, false, this.fl()); }
 }
 
 // ---------- Moving platforms ----------
 class Platform {
-  constructor(x, y, vertical) {
+  declare platform: boolean; declare x: number; declare y: number; declare w: number; declare h: number;
+  declare x0: number; declare y0: number; declare vertical: boolean; declare t: number;
+  declare dx: number; declare dy: number; declare dead: boolean; declare spawn?: LevelSpawn;
+  constructor(x: number, y: number, vertical: boolean) {
     this.platform = true; this.w = 32; this.h = 8; this.x = x - 16; this.y = y - 16;
     this.x0 = this.x; this.y0 = this.y; this.vertical = vertical; this.t = 0; this.dx = 0; this.dy = 0; this.dead = false;
   }
@@ -235,7 +259,10 @@ class Platform {
 
 // ---------- Items ----------
 class Item {
-  constructor(kind, x, y, drop) {
+  declare item: boolean; declare kind: ItemKind; declare drop: boolean;
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare vy: number; declare t: number; declare dead: boolean; declare spawn?: LevelSpawn;
+  constructor(kind: ItemKind, x: number, y: number, drop: boolean) {
     this.item = true; this.kind = kind; this.drop = drop;
     const s = kind === 'hpB' || kind === 'wpB' ? 12 : kind === 'L' ? 12 : 8;
     this.w = s; this.h = s; this.x = x - s / 2; this.y = y - s - (drop ? 4 : 0);
@@ -249,10 +276,10 @@ class Item {
   }
   draw() {
     if (this.drop && this.t > 330 && (G.t & 2)) return;
-    const s = { hpS: SPR.hpS, hpB: SPR.hpB, wpS: SPR.wpS, wpB: SPR.wpB, L: SPR.oneUp }[this.kind];
+    const s = { hpS: (SPR as SprTable).hpS, hpB: (SPR as SprTable).hpB, wpS: (SPR as SprTable).wpS, wpB: (SPR as SprTable).wpB, L: (SPR as SprTable).oneUp }[this.kind];
     drawW(s, cx(this), this.y + this.h + 1);
   }
-  collect(P) {
+  collect(P?: Player) {
     this.dead = true;
     if (this.spawn) this.spawn.gone = true;
     if (this.kind === 'hpS') allocateHealthPickup(2);
@@ -267,7 +294,7 @@ class Item {
 }
 
 // ---------- Spawning ----------
-function spawnEntity(sp) {
+function spawnEntity(sp: LevelSpawn): Entity | null {
   switch (sp.k) {
     case 'w': return new Walker(sp.x, sp.y);
     case 'f': return new Drone(sp.x, sp.y);
@@ -300,8 +327,8 @@ function updateSpawns() {
   // despawn far-away entities (they respawn when their spawn point re-enters view)
   for (const e of G.ents) {
     if (!e.spawn || e.dead || e.boss) continue;
-    const ex = e.platform ? e.x0 + 16 : cx(e);
-    const ey = e.platform ? e.y0 : cy(e);
+    const ex = e.platform ? e.x0! + 16 : cx(e);
+    const ey = e.platform ? e.y0! : cy(e);
     const outsideX = ex < G.camx - 80 || ex > G.camx + W + 80;
     const outsideY = tall && (ey < G.camy - 120 || ey > G.camy + H + 120);
     if (outsideX || outsideY) { e.dead = true; e.spawn.ent = null; }

@@ -15,7 +15,8 @@ function worldRectValid(rect, maxX, maxY, label) {
     }
 }
 function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
-    const gates = def.gates || [], controls = def.controls || [], gimmicks = def.gimmicks || [], permanents = def.permanents || [];
+    const gates = def.gates || [], controls = def.controls || [], gimmicks = def.gimmicks || [];
+    const permanents = (def.permanents || []); // authored entries are complete (model.d.ts types them Partial)
     const unique = (records, category) => {
         const ids = new Set();
         for (const r of records) {
@@ -27,7 +28,7 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
     };
     const gateIds = unique(gates, 'gate'), controlIds = unique(controls, 'control'), gimmickIds = unique(gimmicks, 'gimmick');
     const permanentIds = unique(permanents, 'permanent');
-    const beforeArena = col => Number.isFinite(col) && col <= bossCol;
+    const beforeArena = (col) => Number.isFinite(col) && col <= bossCol;
     const gateCells = new Set();
     for (const gate of gates) {
         worldRectValid(gate.rect, width, height, 'gate ' + gate.id);
@@ -67,12 +68,13 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
         if (!Number.isInteger(delay) || delay < 0)
             throw new Error('Invalid gimmick delay: ' + g.id);
         if (g.kind === 'platform') {
-            const vals = [g.centerX0, g.topY0, g.centerX1, g.topY1, g.width, g.height];
-            if (!vals.every(Number.isFinite) || g.width !== 32 || g.height !== 8 ||
-                Math.abs(g.centerX1 - g.centerX0) > 128 || Math.abs(g.topY1 - g.topY0) > 96 ||
-                Math.min(g.centerX0, g.centerX1) - 16 < 0 || Math.max(g.centerX0, g.centerX1) + 16 > width * 16 ||
-                Math.min(g.topY0, g.topY1) < 0 || Math.max(g.topY0, g.topY1) + 8 > height * 16 ||
-                !beforeArena((Math.max(g.centerX0, g.centerX1) + 16) / 16))
+            const pg = g;
+            const vals = [pg.centerX0, pg.topY0, pg.centerX1, pg.topY1, pg.width, pg.height];
+            if (!vals.every(Number.isFinite) || pg.width !== 32 || pg.height !== 8 ||
+                Math.abs(pg.centerX1 - pg.centerX0) > 128 || Math.abs(pg.topY1 - pg.topY0) > 96 ||
+                Math.min(pg.centerX0, pg.centerX1) - 16 < 0 || Math.max(pg.centerX0, pg.centerX1) + 16 > width * 16 ||
+                Math.min(pg.topY0, pg.topY1) < 0 || Math.max(pg.topY0, pg.topY1) + 8 > height * 16 ||
+                !beforeArena((Math.max(pg.centerX0, pg.centerX1) + 16) / 16))
                 throw new Error('Invalid platform anchors: ' + g.id);
         }
         else {
@@ -150,7 +152,7 @@ function circleRectDistanceSq(x, y, rect) {
 function sweptRectTime(from, to, target, shape) {
     if (shape === 'circle') {
         const dx = to.cx - from.cx, dy = to.cy - from.cy;
-        const distanceAt = t => circleRectDistanceSq(from.cx + dx * t, from.cy + dy * t, target);
+        const distanceAt = (t) => circleRectDistanceSq(from.cx + dx * t, from.cy + dy * t, target);
         let lo = 0, hi = 1;
         for (let i = 0; i < 48; i++) {
             const a = (2 * lo + hi) / 3, b = (lo + 2 * hi) / 3;

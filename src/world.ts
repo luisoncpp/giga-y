@@ -3,22 +3,23 @@
 // levels/enemies; loadLevel is called only after the full classic-script stack.
 const T_GATE = 8;
 const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'piston', 'steam', 'thorn', 'platform']);
-const WORLD_GIMMICK_CYCLES = { fan: 150, piston: 180, steam: 180, thorn: 225 };
+const WORLD_GIMMICK_CYCLES: Record<string, number> = { fan: 150, piston: 180, steam: 180, thorn: 225 };
 
-function worldRect(rect, scale = 1) {
+function worldRect(rect: Rect4, scale = 1): Box {
   return { x: rect[0] * scale, y: rect[1] * scale, w: rect[2] * scale, h: rect[3] * scale };
 }
-function worldRectValid(rect, maxX, maxY, label) {
+function worldRectValid(rect: Rect4, maxX: number, maxY: number, label: string): void {
   if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(Number.isFinite) ||
       rect[0] < 0 || rect[1] < 0 || rect[2] <= 0 || rect[3] <= 0 ||
       rect[0] + rect[2] > maxX || rect[1] + rect[3] > maxY) {
     throw new Error('Invalid world rectangle: ' + label);
   }
 }
-function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
-  const gates = def.gates || [], controls = def.controls || [], gimmicks = def.gimmicks || [], permanents = def.permanents || [];
-  const unique = (records, category) => {
-    const ids = new Set();
+function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], width: number, height: number, bossCol: number): WorldMetadata {
+  const gates = def.gates || [], controls = def.controls || [], gimmicks = def.gimmicks || [];
+  const permanents = (def.permanents || []) as LevelPermanent[]; // authored entries are complete (model.d.ts types them Partial)
+  const unique = (records: { id: string }[], category: string) => {
+    const ids = new Set<string>();
     for (const r of records) {
       if (!r || typeof r.id !== 'string' || !r.id || ids.has(r.id)) throw new Error('Duplicate or missing ' + category + ' id');
       ids.add(r.id);
@@ -27,8 +28,8 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
   };
   const gateIds = unique(gates, 'gate'), controlIds = unique(controls, 'control'), gimmickIds = unique(gimmicks, 'gimmick');
   const permanentIds = unique(permanents, 'permanent');
-  const beforeArena = col => Number.isFinite(col) && col <= bossCol;
-  const gateCells = new Set();
+  const beforeArena = (col: number) => Number.isFinite(col) && col <= bossCol;
+  const gateCells = new Set<string>();
   for (const gate of gates) {
     worldRectValid(gate.rect, width, height, 'gate ' + gate.id);
     if (!gate.rect.every(Number.isInteger)) throw new Error('Gate rectangle must use tile integers: ' + gate.id);
@@ -54,12 +55,13 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
     const delay = g.delay === undefined ? 0 : g.delay;
     if (!Number.isInteger(delay) || delay < 0) throw new Error('Invalid gimmick delay: ' + g.id);
     if (g.kind === 'platform') {
-      const vals = [g.centerX0, g.topY0, g.centerX1, g.topY1, g.width, g.height];
-      if (!vals.every(Number.isFinite) || g.width !== 32 || g.height !== 8 ||
-          Math.abs(g.centerX1 - g.centerX0) > 128 || Math.abs(g.topY1 - g.topY0) > 96 ||
-          Math.min(g.centerX0, g.centerX1) - 16 < 0 || Math.max(g.centerX0, g.centerX1) + 16 > width * 16 ||
-          Math.min(g.topY0, g.topY1) < 0 || Math.max(g.topY0, g.topY1) + 8 > height * 16 ||
-          !beforeArena((Math.max(g.centerX0, g.centerX1) + 16) / 16)) throw new Error('Invalid platform anchors: ' + g.id);
+      const pg = g as typeof g & { centerX0: number; topY0: number; centerX1: number; topY1: number; width: number; height: number };
+      const vals = [pg.centerX0, pg.topY0, pg.centerX1, pg.topY1, pg.width, pg.height];
+      if (!vals.every(Number.isFinite) || pg.width !== 32 || pg.height !== 8 ||
+          Math.abs(pg.centerX1 - pg.centerX0) > 128 || Math.abs(pg.topY1 - pg.topY0) > 96 ||
+          Math.min(pg.centerX0, pg.centerX1) - 16 < 0 || Math.max(pg.centerX0, pg.centerX1) + 16 > width * 16 ||
+          Math.min(pg.topY0, pg.topY1) < 0 || Math.max(pg.topY0, pg.topY1) + 8 > height * 16 ||
+          !beforeArena((Math.max(pg.centerX0, pg.centerX1) + 16) / 16)) throw new Error('Invalid platform anchors: ' + g.id);
     } else {
       if (!Array.isArray(g.rect) || g.rect.length !== 4 || !g.rect.every(Number.isFinite) || g.rect[0] < 0 || g.rect[1] < 0 ||
           g.rect[2] <= 0 || g.rect[3] <= 0 || g.rect[0] + g.rect[2] > width * 16 || g.rect[1] + g.rect[3] > height * 16 ||
@@ -69,7 +71,7 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
     }
   }
   for (const p of permanents) {
-    const item = UPGRADE_DATA[p.id];
+    const item = (UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id];
     if (!item || item.stage !== stageId || permanentIds.has(p.id) !== true || p.kind !== item.kind) throw new Error('Invalid permanent id/stage/kind: ' + p.id);
     if (!Number.isInteger(p.col) || !Number.isInteger(p.floorRow) || p.col !== item.col || p.floorRow !== item.floorRow || p.col < 0 || p.col >= width || p.floorRow < 1 || p.floorRow >= height || !beforeArena(p.col + 1)) throw new Error('Invalid permanent anchor: ' + p.id);
     if (p.gateId && !gateIds.has(p.gateId)) throw new Error('Permanent references missing gate: ' + p.id);
@@ -87,18 +89,18 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
   return { gates, controls, gimmicks, permanents };
 }
 
-function installWorldMetadata(L, rows) {
+function installWorldMetadata(L: Level, rows: string[]): void {
   const m = validateWorldMetadata(L.id, L.def, rows, L.w, L.h, L.door ? L.door.col : L.w);
-  L.gates = m.gates.map(g => ({ ...g, rect: g.rect.slice(), open: false }));
-  L.controls = m.controls.map(c => ({ ...c, rect: c.rect.slice() }));
-  L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && g.rect.slice(), state: 'grace', disabled: false }));
-  L.permanents = m.permanents.map(p => ({ ...UPGRADE_DATA[p.id], ...p, clueRect: (p.clueRect || (p.gateId && L.gates.find(g => g.id === p.gateId)?.rect) || UPGRADE_DATA[p.id].clueRect).slice() }));
+  L.gates = m.gates.map(g => ({ ...g, rect: g.rect.slice() as Rect4, open: false }));
+  L.controls = m.controls.map(c => ({ ...c, rect: c.rect.slice() as Rect4 }));
+  L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && (g.rect.slice() as Rect4), state: 'grace', disabled: false }));
+  L.permanents = m.permanents.map(p => ({ ...(UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id], ...p, clueRect: (p.clueRect || (p.gateId && L.gates.find(g => g.id === p.gateId)?.rect) || (UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id].clueRect).slice() as Rect4 }));
   L.disabledGimmicks = new Set(); L.playAge = 0;
   for (const gate of L.gates) for (let y = gate.rect[1]; y < gate.rect[1] + gate.rect[3]; y++) for (let x = gate.rect[0]; x < gate.rect[0] + gate.rect[2]; x++) L.t[y * L.w + x] = T_GATE;
-  L.weaponImpact = (shot, from, to) => worldWeaponImpact(L, shot, from, to);
+  L.weaponImpact = (shot: PShot, from: unknown, to: unknown) => worldWeaponImpact(L, shot, from as ShotRect, to as ShotRect);
 }
 
-function segmentRectTime(x0, y0, x1, y1, rect) {
+function segmentRectTime(x0: number, y0: number, x1: number, y1: number, rect: Box): number | null {
   let lo = 0, hi = 1;
   for (const [p, q] of [[-(x1 - x0), x0 - rect.x], [x1 - x0, rect.x + rect.w - x0], [-(y1 - y0), y0 - rect.y], [y1 - y0, rect.y + rect.h - y0]]) {
     if (p === 0) { if (q < 0) return null; continue; }
@@ -108,17 +110,17 @@ function segmentRectTime(x0, y0, x1, y1, rect) {
   }
   return lo;
 }
-function circleRectDistanceSq(x, y, rect) {
+function circleRectDistanceSq(x: number, y: number, rect: Box): number {
   const nx = clamp(x, rect.x, rect.x + rect.w), ny = clamp(y, rect.y, rect.y + rect.h);
   return (x - nx) ** 2 + (y - ny) ** 2;
 }
-function sweptRectTime(from, to, target, shape) {
+function sweptRectTime(from: ShotRect, to: ShotRect, target: Box, shape: 'circle' | 'box'): number | null {
   if (shape === 'circle') {
-    const dx = to.cx - from.cx, dy = to.cy - from.cy;
-    const distanceAt = t => circleRectDistanceSq(from.cx + dx * t, from.cy + dy * t, target);
+    const dx = to.cx! - from.cx!, dy = to.cy! - from.cy!;
+    const distanceAt = (t: number) => circleRectDistanceSq(from.cx! + dx * t, from.cy! + dy * t, target);
     let lo = 0, hi = 1;
     for (let i = 0; i < 48; i++) { const a = (2 * lo + hi) / 3, b = (lo + 2 * hi) / 3; if (distanceAt(a) <= distanceAt(b)) hi = b; else lo = a; }
-    const closest = (lo + hi) / 2, radiusSq = from.radius ** 2;
+    const closest = (lo + hi) / 2, radiusSq = from.radius! ** 2;
     if (distanceAt(closest) > radiusSq) return null;
     if (distanceAt(0) <= radiusSq) return 0;
     lo = 0; hi = closest;
@@ -130,9 +132,9 @@ function sweptRectTime(from, to, target, shape) {
   const x1 = (to.x || 0) + w / 2, y1 = (to.y || 0) + h / 2;
   return segmentRectTime(x0, y0, x1, y1, { x: target.x - w / 2, y: target.y - h / 2, w: target.w + w, h: target.h + h });
 }
-function worldWeaponImpact(L, shot, from, to) {
+function worldWeaponImpact(L: Level, shot: PShot, from: ShotRect, to: ShotRect): WeaponImpactResult {
   if (!L || !shot || !Number.isInteger(shot.weapon) || !from || !to) return 'none';
-  const contacts = [];
+  const contacts: WorldContact[] = [];
   for (const gate of L.gates || []) if (!gate.open) {
     const t = sweptRectTime(from, to, worldRect(gate.rect, 16), shot.kind === 'gravityField' ? 'circle' : 'box');
     if (t !== null) contacts.push({ t, type: 'gate', record: gate });
@@ -148,23 +150,23 @@ function worldWeaponImpact(L, shot, from, to) {
     if (hit.type === 'gate') {
       if (record.weapon !== shot.weapon) return 'deflect';
       for (let y = record.rect[1]; y < record.rect[1] + record.rect[3]; y++) for (let x = record.rect[0]; x < record.rect[0] + record.rect[2]; x++) L.t[y * L.w + x] = T_EMPTY;
-      record.open = true;
+      (record as LevelGate).open = true;
       if (record.controls) disableWorldGimmick(L, record.controls, null);
       SFX('gate'); return 'stop';
     }
-    if (record.weapon === shot.weapon && disableWorldGimmick(L, record.controls, 'valve')) passed = true;
+    if (record.weapon === shot.weapon && disableWorldGimmick(L, record.controls!, 'valve')) passed = true;
   }
   return passed ? 'pass' : 'none';
 }
-function disableWorldGimmick(L, id, sound = 'valve') {
+function disableWorldGimmick(L: Level, id: string, sound: string | null = 'valve'): boolean {
   if (!L || !L.gimmicks.some(g => g.id === id) || L.disabledGimmicks.has(id)) return false;
   L.disabledGimmicks.add(id);
-  const g = L.gimmicks.find(item => item.id === id); g.disabled = true; g.state = 'disabled';
+  const g = L.gimmicks.find(item => item.id === id)!; g.disabled = true; g.state = 'disabled';
   if (sound) SFX(sound); return true;
 }
 
-function worldGraceAge(g) { return 60 + (g.delay || 0); }
-function worldGimmickState(g, age) {
+function worldGraceAge(g: LevelGimmick): number { return 60 + (g.delay || 0); }
+function worldGimmickState(g: LevelGimmick, age: number): string {
   if (g.disabled) return 'disabled';
   const elapsed = age - worldGraceAge(g);
   if (elapsed < 0) return 'grace';
@@ -179,7 +181,7 @@ function worldGimmickState(g, age) {
   if (g.kind === 'thorn') return cycle < 45 ? 'warning' : cycle < 105 ? 'active' : 'rest';
   return 'inactive';
 }
-function worldPlayerAlive(P) { return !!P && P.state !== 'dead' && P.hp > 0; }
+function worldPlayerAlive(P: Player | null | undefined): boolean { return !!P && P.state !== 'dead' && P.hp > 0; }
 function advanceWorldClock(P = G.player) {
   const L = G.level;
   if (!L || G.state !== 'play' || G.phase !== 'play' || !worldPlayerAlive(P) || !['normal', 'hurt'].includes(P.state)) return false;
@@ -193,19 +195,21 @@ function resetWorldClock() {
   L.worldPlatformsSpawned = false;
   for (const g of L.gimmicks || []) g.state = g.disabled ? 'disabled' : 'grace';
 }
-function worldPlatformPosition(g, age) {
+function worldPlatformPosition(g: LevelGimmick, age: number): [number, number] {
   const elapsed = age - worldGraceAge(g);
-  if (elapsed < 0) return [g.centerX0 - 16, g.topY0];
+  if (elapsed < 0) return [g.centerX0! - 16, g.topY0!];
   const tick = elapsed % 240;
   let p;
   if (tick < 45) p = 0;
   else if (tick < 120) p = (tick - 44) / 75;
   else if (tick < 165) p = 1;
   else p = 1 - (tick - 164) / 75;
-  return [g.centerX0 - 16 + (g.centerX1 - g.centerX0) * p, g.topY0 + (g.topY1 - g.topY0) * p];
+  return [g.centerX0! - 16 + (g.centerX1! - g.centerX0!) * p, g.topY0! + (g.topY1! - g.topY0!) * p];
 }
 class WorldPlatform {
-  constructor(meta) {
+  declare platform: boolean; declare worldPlatform: boolean; declare x: number; declare y: number; declare w: number; declare h: number;
+  declare dead: boolean; declare meta: LevelGimmick; declare x0: number; declare y0: number; declare dx: number; declare dy: number;
+  constructor(meta: LevelGimmick) {
     Object.assign(this, { platform: true, worldPlatform: true, w: 32, h: 8, dead: false, meta });
     [this.x, this.y] = worldPlatformPosition(meta, G.level.playAge);
     this.x0 = this.x; this.y0 = this.y; this.dx = 0; this.dy = 0;
@@ -217,7 +221,7 @@ class WorldPlatform {
   }
   draw() { if (typeof drawWorldPlatform === 'function') drawWorldPlatform(this); }
 }
-function spawnWorldPlatforms(L = G.level) {
+function spawnWorldPlatforms(L: Level = G.level): void {
   if (!L || L.worldPlatformsSpawned) return;
   L.worldPlatformsSpawned = true;
   for (const g of L.gimmicks || []) if (g.kind === 'platform') G.ents.push(new WorldPlatform(g));
@@ -226,27 +230,27 @@ function updateWorldHazards(P = G.player) {
   if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt')) return;
   for (const g of G.level.gimmicks || []) {
     if (!['piston', 'steam', 'thorn'].includes(g.kind) || g.state !== 'active') continue;
-    const r = g.rect;
+    const r = g.rect!;
     if (overlap(P, { x: r[0], y: r[1], w: r[2], h: r[3] })) P.damage(3, r[0] + r[2] / 2);
   }
 }
-function moveWorldForce(P, dx) {
+function moveWorldForce(P: Player, dx: number): boolean {
   const hit = moveX(P, dx);
   if (hit) { P.dashT = 0; P.airDashT = 0; }
   return hit;
 }
-function applyWorldForces(P) {
+function applyWorldForces(P: Player): void {
   if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || P !== G.player || P.state !== 'normal') return;
-  const L = G.level, active = (g, rect) => g.state === 'active' && overlap(P, rect);
+  const L = G.level, active = (g: LevelGimmick, rect: Box) => g.state === 'active' && overlap(P, rect);
   let wind = 0;
-  for (const g of L.gimmicks || []) if (g.kind === 'fan' && active(g, worldRect(g.rect))) wind += g.direction * 0.6;
+  for (const g of L.gimmicks || []) if (g.kind === 'fan' && active(g, worldRect(g.rect!))) wind += g.direction! * 0.6;
   wind = clamp(wind, -0.6, 0.6);
   if (wind) moveWorldForce(P, wind);
   if (!P.onGround || P.platformRiddenThisTick || groundType(P) === T_ICE) return;
   const feet = P.y + P.h;
   if (!solidAt(P.x + 2, feet + 0.1) && !solidAt(P.x + P.w - 2, feet + 0.1)) return;
   const belt = (L.gimmicks || []).find(g => g.kind === 'conveyor' && g.state === 'active' &&
-    P.x + P.w > g.rect[0] && P.x < g.rect[0] + g.rect[2] &&
-    Math.abs(feet - g.rect[1]) <= 1);
-  if (belt) moveWorldForce(P, belt.direction * 0.5);
+    P.x + P.w > g.rect![0] && P.x < g.rect![0] + g.rect![2] &&
+    Math.abs(feet - g.rect![1]) <= 1);
+  if (belt) moveWorldForce(P, belt.direction! * 0.5);
 }
