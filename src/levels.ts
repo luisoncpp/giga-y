@@ -1,14 +1,14 @@
 'use strict';
 // ---------- Tilesets, parallax backgrounds, stage maps, tile collision ----------
-function srng(seed) {
+function srng(seed: number): () => number {
   let s = (seed >>> 0) || 1;
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
 }
 const T_EMPTY = 0, T_SOLID = 1, T_ALT = 2, T_SPIKE = 3, T_SPIKED = 4, T_LAVA = 5, T_ICE = 6, T_DOOR = 7;
-const TILE_CHARS = { '#': 1, '=': 2, '^': 3, 'v': 4, '~': 5, 'i': 6, 'D': 7 };
+const TILE_CHARS: Record<string, number> = { '#': 1, '=': 2, '^': 3, 'v': 4, '~': 5, 'i': 6, 'D': 7 };
 
 // ----- spike tiles (16x16) -----
-function spikes(p, base, tip, dark, down) {
+function spikes(p: Painter, base: string, tip: string, dark: string, down?: boolean) {
   const lt = shade(base, 1.35), dk = shade(base, 0.7);
   for (let i = 0; i < 4; i++) {
     for (let r = 0; r < 12; r++) {
@@ -23,9 +23,9 @@ function spikes(p, base, tip, dark, down) {
   for (let x = 2; x < 16; x += 4) p.px(x, down ? 1 : 14, lt);
 }
 // ----- terrain texturing (per world pixel, so patterns span tile boundaries) -----
-const hash2 = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const hash2 = (x: number, y: number): number => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // running-bond blocks with bevels, speckle, per-block tone and optional cracks
-function blockPx(x, y, o) {
+function blockPx(x: number, y: number, o: BlockOpts): string {
   const ch = o.ch, bw = o.bw, row = Math.floor(y / ch), by = y - row * ch;
   const off = (row * o.step) % bw, bid = Math.floor((x + off) / bw), bx = x + off - bid * bw;
   const h = hash2(bid * 7 + 3, row * 13 + 1);
@@ -47,7 +47,7 @@ function blockPx(x, y, o) {
   return h > 0.78 && o.tone ? o.tone : o.base;
 }
 // 32px machine panels: bevelled seams, corner bolts, vents, glowing traces and indicator lights
-function panelPx(x, y, o) {
+function panelPx(x: number, y: number, o: PanelOpts): string {
   const s = 32, px = x & 31, py = y & 31, h = hash2(x >> 5, y >> 5);
   if (px === 31 || py === 31) return o.seam;
   if (px === 0 || py === 0) return o.light;
@@ -67,11 +67,11 @@ function panelPx(x, y, o) {
   const n = hash2(x, y);
   return n < 0.05 ? o.speck : o.base;
 }
-const blockOf = o => (x, y) => blockPx(x, y, o);
-const panelOf = o => (x, y) => panelPx(x, y, o);
+const blockOf = (o: BlockOpts): TerrainWallFn => (x, y) => blockPx(x, y, o);
+const panelOf = (o: PanelOpts): TerrainWallFn => (x, y) => panelPx(x, y, o);
 // ----- background helpers (layers are 512px wide and wrap horizontally) -----
 // filled ellipse; d = 1 solid, 0.5 checker dither, 0.25 sparse dither
-function bgEll(p, cx, cy, rx, ry, col, d = 1, w = 512) {
+function bgEll(p: Painter, cx: number, cy: number, rx: number, ry: number, col: string, d = 1, w = 512) {
   p.g.fillStyle = col;
   for (const ox of [0, -w, w]) {
     if (cx + ox + rx < 0 || cx + ox - rx > w) continue;
@@ -86,13 +86,13 @@ function bgEll(p, cx, cy, rx, ry, col, d = 1, w = 512) {
   }
 }
 // cloud = cluster of ellipses with a lit top and darker underside
-function bgCloud(p, cx, cy, sz, cols, R) {
+function bgCloud(p: Painter, cx: number, cy: number, sz: number, cols: string[], R: () => number) {
   const parts = Array.from({ length: 5 }, (_, i) => [cx + (i - 2) * sz * 0.8 + (R() - 0.5) * sz * 0.5, cy + (R() - 0.5) * sz * 0.3, sz * (0.7 + R() * 0.5)]);
   for (const [x, y, r] of parts) bgEll(p, x, y + r * 0.25, r, r * 0.45, cols[0]);
   for (const [x, y, r] of parts) bgEll(p, x, y, r * 0.95, r * 0.42, cols[1]);
   for (const [x, y, r] of parts) bgEll(p, x - r * 0.15, y - r * 0.12, r * 0.7, r * 0.26, cols[2], 0.5);
 }
-const THEMES = {
+const THEMES: Record<string, ThemeDef> = {
   city: {
     sky: ['#1a1038', '#2c1850', '#482266', '#6e2c6e', '#a0406c', '#d06462', '#f09060', '#ffc078'],
     spike: ['#b8c0d0', '#ffffff', '#3a3e50'],
@@ -340,9 +340,9 @@ const THEMES = {
   },
 };
 
-function buildTheme(name) {
+function buildTheme(name: string): BuiltTheme {
   const th = THEMES[name];
-  if (th.built) return th;
+  if (th.built) return th as BuiltTheme;
   th.tiles = {
     spike: paint(16, 16, p => spikes(p, ...th.spike), null),
     spikeD: paint(16, 16, p => spikes(p, ...th.spike, true), null),
@@ -351,7 +351,7 @@ function buildTheme(name) {
   th.farC = paint(512, H, p => th.far(p, 512, H, srng(name.length * 977 + 1)), null);
   th.midC = paint(512, H, p => th.mid(p, 512, H, srng(name.length * 131 + 7)), null);
   th.built = true;
-  return th;
+  return th as BuiltTheme;
 }
 
 // ---------- Stage maps (14 rows per chunk; chunks concatenated left→right) ----------
@@ -362,9 +362,9 @@ const BOSS_ROOM = [
   'D..............#', 'D..............#', 'D..........B...#',
   '################', '################', '################',
 ];
-const col = n => '.'.repeat(n);
-const flat = (w, row10, extra = {}) => Array.from({ length: 14 }, (_, y) => y >= 11 ? '#'.repeat(w) : y === 10 ? row10.padEnd(w, '.') : (extra[y] || '').padEnd(w, '.'));
-const DOOR_APPROACH = (a, b) => [
+const col = (n: number) => '.'.repeat(n);
+const flat = (w: number, row10: string, extra: Record<number, string> = {}) => Array.from({ length: 14 }, (_, y) => y >= 11 ? '#'.repeat(w) : y === 10 ? row10.padEnd(w, '.') : (extra[y] || '').padEnd(w, '.'));
+const DOOR_APPROACH = (a?: string, b?: string) => [
   '....' + col(10) + '######', '....' + col(10) + '######', '....' + col(10) + '######', '####' + col(10) + '######',
   '####' + col(10) + '######', '####' + col(10) + '######', '####' + col(10) + '######', '####' + col(10) + '######',
   '####' + col(16), '####' + (a || '').padEnd(16, '.'), '####' + (b || '').padEnd(16, '.'),
@@ -373,26 +373,26 @@ const DOOR_APPROACH = (a, b) => [
 
 // Each authored traversal screen starts with a recovery floor; rectangles and
 // marker tuples are local tile coordinates, never generated encounter choices.
-function authoredScreen(terrain, markers) {
+function authoredScreen(terrain: TileRect[], markers: TileMarker[]): string[] {
   const rows = Array.from({ length: 14 }, (_, y) => Array(16).fill(y >= 11 ? '#' : '.'));
   for (const [x, y, w, h, tile] of terrain) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) rows[yy][xx] = tile;
   for (const [x, y, marker] of markers) rows[y][x] = marker;
   return rows.map(row => row.join(''));
 }
 
-function authoredGrid(width, height) { return Array.from({ length: height }, () => Array(width).fill('.')); }
-function stampRects(grid, rects) {
+function authoredGrid(width: number, height: number): string[][] { return Array.from({ length: height }, () => Array(width).fill('.')); }
+function stampRects(grid: string[][], rects: TileRect[]) {
   for (const [x, y, w, h, tile] of rects) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) grid[yy][xx] = tile;
 }
-function stampMarkers(grid, markers) { for (const [x, y, key] of markers) grid[y][x] = key; }
-function copyChunk(grid, chunk, x0, y0 = 0) {
+function stampMarkers(grid: string[][], markers: TileMarker[]) { for (const [x, y, key] of markers) grid[y][x] = key; }
+function copyChunk(grid: string[][], chunk: string[], x0: number, y0 = 0) {
   for (let y = 0; y < chunk.length; y++) for (let x = 0; x < chunk[y].length; x++) if (chunk[y][x] !== '.') grid[y0 + y][x0 + x] = chunk[y][x];
 }
 
 // Magma Foundry is carved from a solid 304x28 mass. Rectangles are global
 // tiles [col,row,w,h,char], applied in order; markers are stamped last.
 // Floors: roof/bridge row 11 (y176), interior floor row 25 (y400), press line row 23 (y368).
-const foundryRects = [
+const foundryRects: TileRect[] = [
   [0, 0, 304, 28, '#'],         // foundry mass; every room below is carved out of it
 
   // 1 Roof Intake (cols 0..39): open sky over the floor-11 roof
@@ -444,7 +444,7 @@ const foundryRects = [
   [279, 9, 4, 2, '#'],                            // last rise
 ];
 
-const foundryMarkers = [
+const foundryMarkers: TileMarker[] = [
   [2, 10, '@'], [13, 10, 'w'], [25, 10, 'h'], [32, 8, 'e'],       // roof
   [47, 11, 'f'], [41, 15, 'p'], [53, 24, 'C'],                    // shaft
   [30, 24, 'h'], [6, 24, 'E'],                                    // cellar
@@ -465,7 +465,7 @@ function foundryVerticalChunks() {
   return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
 }
 
-const LEVEL_DATA = {
+const LEVEL_DATA: Record<string, StageDef> = {
   intro: {
     name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
     campaign: { category: 'intro', clearField: 'intro', rewardWeapon: null, nextStage: null },
@@ -604,7 +604,7 @@ Object.assign(LEVEL_DATA, {
 });
 
 // ---------- Loading & prerender ----------
-function loadLevel(id) {
+function loadLevel(id: string): Level {
   const def = LEVEL_DATA[id];
   if (!def || !Array.isArray(def.chunks)) throw new Error('Stage map is not available: ' + id);
   const LH = Math.max(14, ...def.chunks.map(ch => ch.length));
@@ -616,7 +616,7 @@ function loadLevel(id) {
   }
   const LW = rows[0].length;
   const t = new Uint8Array(LW * LH);
-  const L = { id, def, theme: def.theme, w: LW, h: LH, t, spawns: [], checkpoints: [], lava: [], door: null, start: { x: 32, y: 160 } };
+  const L = { id, def, theme: def.theme, w: LW, h: LH, t, spawns: [] as LevelSpawn[], checkpoints: [] as Checkpoint[], lava: [] as [number, number][], door: null as LevelDoor | null, start: { x: 32, y: 160 } } as Level;
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
     const c = rows[y][x];
     if (TILE_CHARS[c]) {
@@ -640,10 +640,10 @@ function loadLevel(id) {
   L.th = th;
   const PW = LW * 16, PH = LH * 16;
   L.canvas = makeCanvas(PW, PH);
-  const g = L.canvas.getContext('2d');
+  const g = L.canvas.getContext('2d')!;
   const img = g.createImageData(PW, PH), px = new Uint32Array(img.data.buffer);
   const cache = new Map();
-  const C = (hex, f = 1) => {
+  const C = (hex: string, f = 1) => {
     const k = f === 1 ? hex : hex + f;
     let v = cache.get(k);
     if (v === undefined) {
@@ -653,7 +653,7 @@ function loadLevel(id) {
     }
     return v;
   };
-  const isS = (x, y) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7; };
+  const isS = (x: number, y: number) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7; };
   for (let ty = 0; ty < LH; ty++) for (let tx = 0; tx < LW; tx++) {
     const v = t[ty * LW + tx];
     if (v !== 1 && v !== 2 && v !== 6) continue;
@@ -661,17 +661,17 @@ function loadLevel(id) {
     const kind = v === 2 ? 'alt' : v === 6 && T.ice ? 'ice' : 'wall';
     for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
       const X = tx * 16 + lx, Y = ty * 16 + ly;
-      let col = null;
+      let col: string | null = null;
       if (kind === 'alt') col = T.alt(X, Y, lx, ly);
-      else if (kind === 'ice') col = T.ice(X, Y, lx, ly);
+      else if (kind === 'ice') col = T.ice!(X, Y, lx, ly);
       else { if (up) col = T.top(X, Y, ly); if (!col) col = T.wall(X, Y); }
       let f = 1;
       if (lf && lx === 0 && !(up && ly < 6)) f = 1.22;
       if (rt && lx === 15) f = 0.68;
       if (dn && ly >= 14) f = ly === 15 ? 0.52 : 0.74;
-      px[Y * PW + X] = C(col, f);
+      px[Y * PW + X] = C(col!, f);
     }
-    const cut = (x, y) => { px[(ty * 16 + y) * PW + tx * 16 + x] = 0; };
+    const cut = (x: number, y: number) => { px[(ty * 16 + y) * PW + tx * 16 + x] = 0; };
     if (up && lf && !isS(tx - 1, ty - 1)) { cut(0, 0); cut(1, 0); cut(0, 1); }
     if (up && rt && !isS(tx + 1, ty - 1)) { cut(15, 0); cut(14, 0); cut(15, 1); }
     if (dn && lf && !isS(tx - 1, ty + 1)) { cut(0, 15); cut(1, 15); cut(0, 14); }
@@ -700,7 +700,7 @@ function loadLevel(id) {
 
 // Rear guardrails are decoration, not support. Broken spans point toward road
 // gaps; cracks sit below the support top so the landing edge remains readable.
-function paintHighwayDetails(g, L) {
+function paintHighwayDetails(g: CanvasRenderingContext2D, L: Level) {
   const art = highwaySprites();
   for (let screen = 0; screen < 19; screen++) {
     const base = screen * 256;
@@ -723,8 +723,8 @@ function paintHighwayDetails(g, L) {
 
 // Interior air cells (below the roof, inside the furnace mass) get a dark rear
 // wall so carved rooms read as indoors; outdoor roof/bridge keeps the sky.
-const foundryInterior = (col, row) => col < 192 && (row >= 13 || col >= 52);
-function paintFoundryBackWall(g, L) {
+const foundryInterior = (col: number, row: number) => col < 192 && (row >= 13 || col >= 52);
+function paintFoundryBackWall(g: CanvasRenderingContext2D, L: Level) {
   for (let row = 0; row < L.h; row++) for (let col = 0; col < 304; col++) {
     if (tileAt2(L, col, row) !== T_EMPTY || !foundryInterior(col, row)) continue;
     const x = col * 16, y = row * 16;
@@ -741,22 +741,22 @@ function paintFoundryBackWall(g, L) {
   }
 }
 
-function paintFoundryDetails(g, L) {
+function paintFoundryDetails(g: CanvasRenderingContext2D, L: Level) {
   paintFoundryBackWall(g, L);
   paintFoundryShelves(g, L);
   for (const station of L.gimmicks) {
-    if (station.kind === 'piston') paintFoundryPress(g, L, station.rect);
-    if (station.kind === 'steam') paintFoundrySteam(g, station.rect);
+    if (station.kind === 'piston') paintFoundryPress(g, L, station.rect!);
+    if (station.kind === 'steam') paintFoundrySteam(g, station.rect!);
   }
   // Dry rehearsal and lava test share the same carrier markings.
   const art = foundrySprites();
-  const rail = (x, y, w) => {
+  const rail = (x: number, y: number, w: number) => {
     g.fillStyle = '#342f3e'; g.fillRect(x, y, w, 2);
     g.fillStyle = '#a96542'; g.fillRect(x, y + 2, w, 1);
     for (let bolt = x + 8; bolt < x + w; bolt += 16) { g.fillStyle = '#ffca78'; g.fillRect(bolt, y - 1, 2, 3); }
   };
   // Service rails frame vertical lifts without adding collision.
-  for (const lift of L.gimmicks.filter(item => item.kind === 'platform' && item.topY0 !== item.topY1)) {
+  for (const lift of L.gimmicks.filter((item): item is PlatformGimmick => item.kind === 'platform' && item.topY0 !== item.topY1)) {
     const left = lift.centerX0 - 20, right = lift.centerX0 + 18;
     const top = Math.min(lift.topY0, lift.topY1), bottom = Math.max(lift.topY0, lift.topY1) + lift.height;
     for (const x of [left, right]) {
@@ -767,7 +767,7 @@ function paintFoundryDetails(g, L) {
   }
 
   // Route rails retain dry carrier guidance and endpoint lamps.
-  for (const carrier of L.gimmicks.filter(item => item.kind === 'platform' && item.topY0 === item.topY1)) {
+  for (const carrier of L.gimmicks.filter((item): item is PlatformGimmick => item.kind === 'platform' && item.topY0 === item.topY1)) {
     const start = carrier.centerX0, travel = carrier.centerX1 - start;
     const railY = carrier.topY0 + carrier.height - 1;
     g.fillStyle = '#522d2c'; g.fillRect(start - 24, railY, travel + 48, 2);
@@ -782,7 +782,7 @@ function paintFoundryDetails(g, L) {
 
 // Rear machinery is deliberately open and darker than the collision surfaces.
 // All mounting feet and feed manifolds terminate inside existing solid terrain.
-function paintFoundryPress(g, L, rect) {
+function paintFoundryPress(g: CanvasRenderingContext2D, L: Level, rect: Rect4) {
   const [x, y, w, h] = rect, floor = y + h;
   for (const X of [x - 8, x + w + 5]) {
     let support = floor;
@@ -807,7 +807,7 @@ function paintFoundryPress(g, L, rect) {
   for (let X = x; X < x + w; X += 8) { g.fillStyle = '#ad7849'; g.fillRect(X, floor + 6, 3, 1); }
 }
 
-function paintFoundrySteam(g, rect) {
+function paintFoundrySteam(g: CanvasRenderingContext2D, rect: Rect4) {
   const [x, y, w, h] = rect, floor = y + h;
   // A buried heat exchanger feeds the grate; its pressure line stays beside the jet.
   g.fillStyle = '#30272c'; g.fillRect(x - 6, floor + 3, w + 12, 12);
@@ -829,7 +829,7 @@ function paintFoundrySteam(g, rect) {
   g.fillStyle = '#64443a'; g.fillRect(x - 3, floor - 2, 3, 5); g.fillRect(x + w, floor - 2, 3, 5);
 }
 
-function paintFoundryShelves(g, L) {
+function paintFoundryShelves(g: CanvasRenderingContext2D, L: Level) {
   for (let row = 1; row < L.h - 1; row++) for (let col = 1; col < 304; col++) {
     if (![T_SOLID, T_ALT].includes(tileAt2(L, col, row)) || tileAt2(L, col, row + 1) !== T_EMPTY) continue;
     const x = col * 16, y = (row + 1) * 16;
@@ -845,7 +845,7 @@ function paintFoundryShelves(g, L) {
   }
 }
 
-function paintGlacierDetails(g, L) {
+function paintGlacierDetails(g: CanvasRenderingContext2D, L: Level) {
   // Bright seams label slippery support without repainting its entire surface.
   for (let y = 0; y < 14; y++) for (let x = 1; x < 319; x++) {
     if (tileAt2(L, x, y) !== T_ICE) continue;
@@ -859,27 +859,27 @@ function paintGlacierDetails(g, L) {
   g.fillStyle = '#c8faff'; for (const x of [146 * 16 + 2, 149 * 16 + 4]) g.fillRect(x, 160, 3, 2);
   g.fillStyle = '#3b6b93'; g.fillRect(177 * 16 + 3, 69, 30, 4); g.fillRect(177 * 16 + 3, 69, 4, 23);
   g.fillStyle = '#d2f8ff'; g.fillRect(177 * 16 + 4, 70, 27, 1); g.fillRect(177 * 16 + 4, 71, 1, 19);
-  g.drawImage(SPR.wicon[1].c, 178 * 16 + 3, 78);
+  g.drawImage((SPR as { wicon: Sprite[] }).wicon[1].c, 178 * 16 + 3, 78);
   for (const x of [3132, 3284]) { g.fillStyle = '#344b69';g.fillRect(x - 3, 155, 6, 10);g.fillStyle = '#c8faff';g.fillRect(x - 1, 156, 2, 3); }
 }
 
-function tileAt2(L, tx, ty) {
+function tileAt2(L: Level, tx: number, ty: number): number {
   if (tx < 0 || tx >= L.w) return 1;
   if (ty < 0 || ty >= L.h) return 0;
   return L.t[ty * L.w + tx];
 }
 
 // ---------- Collision helpers ----------
-function tileAt(tx, ty) { return tileAt2(G.level, tx, ty); }
-const isSolidT = v => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE;
-function solidAt(px, py) { return isSolidT(tileAt(Math.floor(px / 16), Math.floor(py / 16))); }
-function boxTouches(x, y, w, h, pred) {
+function tileAt(tx: number, ty: number) { return tileAt2(G.level, tx, ty); }
+const isSolidT = (v: number) => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE;
+function solidAt(px: number, py: number) { return isSolidT(tileAt(Math.floor(px / 16), Math.floor(py / 16))); }
+function boxTouches(x: number, y: number, w: number, h: number, pred: (t: number) => boolean) {
   const x0 = Math.floor(x / 16), x1 = Math.floor((x + w - 0.01) / 16);
   const y0 = Math.floor(y / 16), y1 = Math.floor((y + h - 0.01) / 16);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (pred(tileAt(tx, ty))) return true;
   return false;
 }
-function moveX(e, dx) {
+function moveX(e: Box, dx: number) {
   if (!dx) return false;
   e.x += dx;
   const y0 = Math.floor(e.y / 16), y1 = Math.floor((e.y + e.h - 0.01) / 16);
@@ -892,7 +892,7 @@ function moveX(e, dx) {
   }
   return false;
 }
-function moveY(e, dy) {
+function moveY(e: Box, dy: number) {
   if (!dy) return false;
   e.y += dy;
   const x0 = Math.floor(e.x / 16), x1 = Math.floor((e.x + e.w - 0.01) / 16);
@@ -905,8 +905,8 @@ function moveY(e, dy) {
   }
   return false;
 }
-const onGroundTile = e => solidAt(e.x + 1, e.y + e.h + 0.5) || solidAt(e.x + e.w - 1, e.y + e.h + 0.5);
-const groundType = e => {
+const onGroundTile = (e: Box) => solidAt(e.x + 1, e.y + e.h + 0.5) || solidAt(e.x + e.w - 1, e.y + e.h + 0.5);
+const groundType = (e: Box) => {
   const a = tileAt(Math.floor((e.x + 2) / 16), Math.floor((e.y + e.h + 0.5) / 16));
   const b = tileAt(Math.floor((e.x + e.w - 2) / 16), Math.floor((e.y + e.h + 0.5) / 16));
   return a === T_ICE || b === T_ICE ? T_ICE : isSolidT(a) ? a : b;
@@ -918,16 +918,16 @@ function doorUpdate() {
   if (d.state === 'opening') { d.h -= 1.5; if (d.h <= 0) { d.h = 0; d.state = 'open'; setDoorTiles(0); } }
   else if (d.state === 'closing') { d.h += 1.5; if (d.h >= 48) { d.h = 48; d.state = 'closed'; } }
 }
-function setDoorTiles(v) {
-  const d = G.level.door, L = G.level;
+function setDoorTiles(v: number) {
+  const d = G.level.door!, L = G.level;
   for (let y = d.top; y <= d.bot; y++) L.t[y * L.w + d.col] = v;
 }
 
 // ---------- Draw ----------
 function drawBackground() {
-  const th = G.level.th, cx = G.camx;
+  const th = G.level.th as BuiltTheme, cx = G.camx;
   ctx.drawImage(th.skyC, 0, 0);
-  const drawLayer = (c, f) => {
+  const drawLayer = (c: HTMLCanvasElement, f: number) => {
     const o = -Math.floor((cx * f) % 512);
     ctx.drawImage(c, o, 0); ctx.drawImage(c, o + 512, 0);
   };

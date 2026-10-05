@@ -1,6 +1,6 @@
 'use strict';
 // Five traversal looks extend the existing lazy theme builder; no canvases are built here.
-function expansionTerrain(base, accent, kind) {
+function expansionTerrain(base: string, accent: string, kind: ExpansionKind): ThemeTerrain {
   const wall = kind === 'earth' || kind === 'nature'
     ? blockOf({ ch: 8, bw: 24, step: 9, base, light: shade(base, 1.35), dark: shade(base, .7), mortar: shade(base, .4), speck1: shade(base, 1.15), speck2: shade(base, .8), crack: shade(accent, .6), crackP: .12 })
     : panelOf({ base, light: shade(base, 1.35), dark: shade(base, .7), seam: shade(base, .4), bolt: '#a5b9c7', vent: shade(base, .5), trace: shade(accent, .65), traceD: shade(base, .6), lamp: accent, speck: shade(base, 1.15) });
@@ -10,14 +10,14 @@ function expansionTerrain(base, accent, kind) {
     alt: (x, y, lx, ly) => lx === 0 || ly === 0 ? accent : lx === 15 || ly === 15 ? shade(base, .35) : (lx + ly) % 9 === 0 ? shade(base, 1.4) : base,
   };
 }
-const EXPANSION_THEMES = {
+const EXPANSION_THEMES: Record<ExpansionKind, ExpansionPalette> = {
   wind: { sky: ['#152945', '#28435d', '#41637b', '#7293a1', '#a3b4b7'], base: '#3f5b69', accent: '#c6dfc5', far: '#344f64', mid: '#243b4e' },
   earth: { sky: ['#211b27', '#3a2934', '#674346', '#926a58', '#b99c79'], base: '#6a5848', accent: '#d7b978', far: '#59414a', mid: '#382c35' },
   water: { sky: ['#102b43', '#17465b', '#286675', '#5c949b', '#a0bfb8'], base: '#3b6069', accent: '#a4dbd6', far: '#244957', mid: '#173644' },
   nature: { sky: ['#102c29', '#21443a', '#365c45', '#698060', '#a7b082'], base: '#425e4b', accent: '#bad98a', far: '#305043', mid: '#1c382d' },
   gravity: { sky: ['#160e32', '#2b1e48', '#493559', '#6c4d72', '#9a7897'], base: '#54446f', accent: '#d9b8de', far: '#3d2c59', mid: '#261c43' },
 };
-function expansionFar(kind, p, size) {
+function expansionFar(kind: ExpansionKind, p: Painter, size: BgSize) {
   const { w, h, R } = size, colors = EXPANSION_THEMES[kind];
   if (kind === 'wind') {
     for (let i = 0; i < 7; i++) bgCloud(p, i * 83, 35 + R() * 45, 13 + R() * 9, ['#3a5d74', '#537a8d', '#7f9ca6'], R);
@@ -44,7 +44,7 @@ function expansionFar(kind, p, size) {
     for (let x = 12; x < w; x += 83) { const y = 134 + R() * 30; p.r(x, y, 48, 14, colors.far); p.hl(x + 4, y + 1, 39, '#6b527f'); }
   }
 }
-function expansionMid(kind, p, size) {
+function expansionMid(kind: ExpansionKind, p: Painter, size: BgSize) {
   const { w, h, R } = size, color = EXPANSION_THEMES[kind].mid;
   for (let x = 0; x < w; x += 64) {
     if (kind === 'wind') {
@@ -65,7 +65,7 @@ function expansionMid(kind, p, size) {
     }
   }
 }
-for (const [kind, data] of Object.entries(EXPANSION_THEMES)) THEMES[kind] = {
+for (const [kind, data] of Object.entries(EXPANSION_THEMES) as [ExpansionKind, ExpansionPalette][]) THEMES[kind] = {
   sky: data.sky, spike: [data.accent, '#ffffff', shade(data.base, .35)], terrain: expansionTerrain(data.base, data.accent, kind),
   far: (p, w, h, R) => expansionFar(kind, p, { w, h, R }), mid: (p, w, h, R) => expansionMid(kind, p, { w, h, R }),
 };

@@ -130,7 +130,7 @@ interface LevelDef {
 }
 
 /** buildTheme() result (themes.ts); only the parts core/G needs are typed. */
-interface ThemeData { terrain: Record<string, any>; [k: string]: unknown; }
+type ThemeData = BuiltTheme;
 
 /** The global game state `G`. Fields without an initializer in core.ts are set before first use by game.ts. */
 interface GameState {

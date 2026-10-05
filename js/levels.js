@@ -87,8 +87,8 @@ function panelPx(x, y, o) {
     const n = hash2(x, y);
     return n < 0.05 ? o.speck : o.base;
 }
-const blockOf = o => (x, y) => blockPx(x, y, o);
-const panelOf = o => (x, y) => panelPx(x, y, o);
+const blockOf = (o) => (x, y) => blockPx(x, y, o);
+const panelOf = (o) => (x, y) => panelPx(x, y, o);
 // ----- background helpers (layers are 512px wide and wrap horizontally) -----
 // filled ellipse; d = 1 solid, 0.5 checker dither, 0.25 sparse dither
 function bgEll(p, cx, cy, rx, ry, col, d = 1, w = 512) {
@@ -556,7 +556,7 @@ const BOSS_ROOM = [
     'D..............#', 'D..............#', 'D..........B...#',
     '################', '################', '################',
 ];
-const col = n => '.'.repeat(n);
+const col = (n) => '.'.repeat(n);
 const flat = (w, row10, extra = {}) => Array.from({ length: 14 }, (_, y) => y >= 11 ? '#'.repeat(w) : y === 10 ? row10.padEnd(w, '.') : (extra[y] || '').padEnd(w, '.'));
 const DOOR_APPROACH = (a, b) => [
     '....' + col(10) + '######', '....' + col(10) + '######', '....' + col(10) + '######', '####' + col(10) + '######',
@@ -1022,7 +1022,7 @@ function paintFoundryDetails(g, L) {
         }
     };
     // Service rails frame vertical lifts without adding collision.
-    for (const lift of L.gimmicks.filter(item => item.kind === 'platform' && item.topY0 !== item.topY1)) {
+    for (const lift of L.gimmicks.filter((item) => item.kind === 'platform' && item.topY0 !== item.topY1)) {
         const left = lift.centerX0 - 20, right = lift.centerX0 + 18;
         const top = Math.min(lift.topY0, lift.topY1), bottom = Math.max(lift.topY0, lift.topY1) + lift.height;
         for (const x of [left, right]) {
@@ -1035,7 +1035,7 @@ function paintFoundryDetails(g, L) {
         rail(lift.centerX0 - 16, lift.topY0 - 4, 32);
     }
     // Route rails retain dry carrier guidance and endpoint lamps.
-    for (const carrier of L.gimmicks.filter(item => item.kind === 'platform' && item.topY0 === item.topY1)) {
+    for (const carrier of L.gimmicks.filter((item) => item.kind === 'platform' && item.topY0 === item.topY1)) {
         const start = carrier.centerX0, travel = carrier.centerX1 - start;
         const railY = carrier.topY0 + carrier.height - 1;
         g.fillStyle = '#522d2c';
@@ -1204,7 +1204,7 @@ function tileAt2(L, tx, ty) {
 }
 // ---------- Collision helpers ----------
 function tileAt(tx, ty) { return tileAt2(G.level, tx, ty); }
-const isSolidT = v => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE;
+const isSolidT = (v) => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE;
 function solidAt(px, py) { return isSolidT(tileAt(Math.floor(px / 16), Math.floor(py / 16))); }
 function boxTouches(x, y, w, h, pred) {
     const x0 = Math.floor(x / 16), x1 = Math.floor((x + w - 0.01) / 16);
@@ -1261,8 +1261,8 @@ function moveY(e, dy) {
     }
     return false;
 }
-const onGroundTile = e => solidAt(e.x + 1, e.y + e.h + 0.5) || solidAt(e.x + e.w - 1, e.y + e.h + 0.5);
-const groundType = e => {
+const onGroundTile = (e) => solidAt(e.x + 1, e.y + e.h + 0.5) || solidAt(e.x + e.w - 1, e.y + e.h + 0.5);
+const groundType = (e) => {
     const a = tileAt(Math.floor((e.x + 2) / 16), Math.floor((e.y + e.h + 0.5) / 16));
     const b = tileAt(Math.floor((e.x + e.w - 2) / 16), Math.floor((e.y + e.h + 0.5) / 16));
     return a === T_ICE || b === T_ICE ? T_ICE : isSolidT(a) ? a : b;
