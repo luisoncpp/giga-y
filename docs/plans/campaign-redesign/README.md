@@ -2,7 +2,7 @@
 
 **Status: implementation in progress.** This package specifies the twelve-stage campaign. [The implementation ledger](IMPLEMENTATION.md) records delivered plans, commits, checks and remaining work. Current behavior is documented in [architecture](../../architecture/README.md) and [flows](../../flows/README.md); specifications alone do not establish that a feature is playable.
 
-The user's level-design feedback supersedes the repeated route/secret templates in the original manifests. Follow the [design rework direction](DESIGN-REWORK.md) before implementing further stages; existing playable checkpoints still require that review.
+The user's level-design feedback supersedes the repeated route/secret templates in the original manifests. Follow the [design rework direction](DESIGN-REWORK.md) and [Foundry vertical layout](stages/02-magma-foundry-vertical.md) before implementing further stages; existing playable checkpoints still require that review.
 
 ## Reading order
 
@@ -50,7 +50,7 @@ Citadel Ramparts -> Core Works -> Zenith Citadel -> Ending
 ## Approved campaign decisions
 
 - Twelve playable stages: keep the intro, expand three masters to eight, replace the single finale with three fortress missions. Five new masters and two fortress bosses retain the original five encounter identities.
-- Intro/master maps320x14 tiles, twenty screens each; fortress384x14, twenty-four screens each. Required start-to-door traversal exceeds twice current extent; secrets and arenas do not supply that length credit.
+- Intro/master maps320 tiles wide, twenty chunks each; fortress384 tiles wide, twenty-four chunks each. The original14-row manifests remain the baseline; the user's vertical-scrolling revision permits taller maps, starting with Foundry's28-row layout. Required start-to-door traversal exceeds twice current extent; secrets and arenas do not supply that length credit.
 - Eight optional+2HP hearts give28->44HP. Exactly four armor parts, two refillable health tanks and one refillable ammo tank are hidden across master stages.
 - Mix base-access discovery and weapon/Boots revisits. Every main route uses base movement and Buster; the fortress expects roughly36HP plus some optional equipment, with no equipment unlock requirement.
 - Each master has two equal weaknesses arranged in two different eight-master loops. Together the loops preserve all three original matchups and share no neighboring pair.
@@ -64,7 +64,7 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 
 | Permanent ID | Stage | Column / support | Access |
 | --- | --- | --- | --- |
-| `heart-fire` | fire |166/6 | Cryo coolant gate |
+| `heart-fire` | fire |9/25 | Cellar behind the drop shaft; dash jump over lava |
 | `heart-ice` | ice |185/6 | Blaze frozen valve |
 | `heart-elec` | elec |171/6 | Boots upper gap; safe floor13 below |
 | `heart-wind` | wind |152/8 | Cryo fan grille |
@@ -73,7 +73,7 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 | `heart-nature` | nature |152/8 | Blaze thorn seal |
 | `heart-gravity` | gravity |136/8 | Spark socket |
 | `armor-boots` | wind |88/7 | Base movement/Buster vent |
-| `armor-arms` | fire |236/8 | Gravity latch |
+| `armor-arms` | fire |129/9 | Press Line ceiling chimney; wall-kick climb |
 | `armor-body` | earth |232/7 | Blaze slag |
 | `armor-helmet` | nature |232/7 | Gale leaf screen |
 | `tank-health-1` | ice |150/11 | Base supply tunnel |

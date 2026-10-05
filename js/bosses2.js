@@ -45,7 +45,7 @@ class Serpent extends Boss {
   constructor(x) {
     super(x, 22, 18, 'VOLT SERPENT'); setBossWeaknesses(this, 'serpent'); this.S = serpentSprites();
     const R = ROOM();
-    this.x = R.r + 30; this.y = 20; this.ph = 0; this.hist = [];
+    this.x = R.r + 30; this.y = R.top - 12; this.ph = 0; this.hist = [];
     for (let i = 0; i < 90; i++) this.hist.push([cx(this) + i * 2, cy(this) - i]);
     this.segs = [];
     for (let i = 0; i < 9; i++) this.segs.push(new SerpentSeg(this, i));
@@ -55,7 +55,7 @@ class Serpent extends Boss {
   onDie() { for (const s of this.segs) { s.dead = true; spawnFx('boom', cx(s), cy(s)); } }
   enter() {
     const R = ROOM();
-    this.moveTo(R.mid + 50, 80, 0.035);
+    this.moveTo(R.mid + 50, R.top + 48, 0.035);
     if (this.t > 110) { this.state = 'pose'; this.aiT = 0; SFX('thunder'); G.flash = 6; }
   }
   moveTo(tx, ty, k) {
@@ -84,7 +84,7 @@ class Serpent extends Boss {
     switch (this.ai) {
       case 'idle': case 'swim':
         this.ph += this.hp < 14 ? 0.028 : 0.022;
-        this.moveTo(R.mid + Math.sin(this.ph * 0.9) * 92, 118 + Math.sin(this.ph * 1.7) * 40, 0.07);
+        this.moveTo(R.mid + Math.sin(this.ph * 0.9) * 92, R.top + 86 + Math.sin(this.ph * 1.7) * 40, 0.07);
         if (++this.aiT > (this.hp < 14 ? 80 : 120)) {
           const r = Math.random();
           this.setAI(r < 0.4 ? 'spread' : r < 0.7 ? 'bolt' : 'dive');
@@ -137,13 +137,13 @@ class Serpent extends Boss {
     for (const x of this.bolts) {
       if ((G.t >> 1) & 1) continue;
       const sx = Math.round(x - G.camx);
-      ctx.fillStyle = '#ffe040'; ctx.fillRect(sx - 6, ROOM().floor - 3, 12, 3);
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 1, ROOM().top, 2, 6);
+      ctx.fillStyle = '#ffe040'; ctx.fillRect(sx - 6, ROOM().floor - 3 - G.camy, 12, 3);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 1, ROOM().top - G.camy, 2, 6);
     }
   }
 }
 function drawBolt(s) {
-  const x0 = Math.round(cx(s) - G.camx), y0 = Math.round(s.y), y1 = y0 + s.h;
+  const x0 = Math.round(cx(s) - G.camx), y0 = Math.round(s.y - G.camy), y1 = y0 + s.h;
   let x = x0;
   for (let y = y0; y < y1; y += 6) {
     const nx = x0 + rndi(-5, 5);
@@ -285,7 +285,7 @@ class Zenith extends Boss {
   fight2(P, R) {
     switch (this.ai) {
       case 'idle': case 'float': {
-        const tx = R.mid + Math.sin(this.t * 0.02) * 80, ty = 70 + Math.sin(this.t * 0.05) * 16;
+        const tx = R.mid + Math.sin(this.t * 0.02) * 80, ty = R.top + 38 + Math.sin(this.t * 0.05) * 16;
         this.vx = (tx - cx(this)) * 0.05; this.vy = (ty - cy(this)) * 0.05; this.facePlayer();
         if (++this.aiT > 70) { const r = Math.random(); this.setAI(r < 0.3 ? 'laser' : r < 0.55 ? 'rain' : r < 0.8 ? 'spiral' : 'dive'); }
         break;

@@ -9,9 +9,9 @@
 | Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
 | Tick | Fixed simulation step at 60 Hz; timers/velocities generally use ticks/pixels per tick. |
 | Logical screen | 256 × 224 pixel buffer, integer-scaled to the display. |
-| Tile / `TS` | 16-pixel cell; maps have 14 rows. |
+| Tile / `TS` | 16-pixel cell; maps have at least 14 rows. Foundry uses 28. |
 | World coordinates | Level positions; drawing subtracts `G.camx`/`G.camy`. |
-| Chunk | 14-row text-map segment concatenated horizontally by `loadLevel`. |
+| Chunk | Text-map segment concatenated horizontally by `loadLevel`; the tallest chunk sets map height, with a 14-row minimum. |
 | Stage ID | Target registry: `intro`, eight master IDs, and `fortress1`/`fortress2`/`final`; only definitions with map chunks are launchable. |
 | Theme | `city`, `fire`, `ice`, `elec`, `fortress` styling. |
 | Boss key | `goliath`, `mantis`, `tortoise`, `serpent`, `zenith` in `BOSS_TYPES`. |

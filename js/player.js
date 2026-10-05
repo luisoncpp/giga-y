@@ -183,7 +183,7 @@ class Player {
     // hazards
     if (this.state !== 'auto' && G.phase !== 'door') {
       if (this.inv === 0 && boxTouches(this.x + 2, this.y + 4, this.w - 4, this.h - 3, v => v === T_SPIKE || v === T_SPIKED || v === T_LAVA)) this.die();
-      else if (this.y > G.camy + H + 16) this.die();
+      else if (this.y > G.level.h * 16 + 16) this.die();
     }
   }
   weapons(ctl) {

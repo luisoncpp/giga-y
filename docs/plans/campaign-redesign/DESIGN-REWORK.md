@@ -1,6 +1,6 @@
 # Level design rework
 
-Status: required by user feedback; concrete replacement layouts are pending. The existing playable commits are checkpoints, not acceptance of their level design. Return to the [campaign plan](README.md) and [implementation ledger](IMPLEMENTATION.md).
+Status: required by user feedback; the Foundry replacement is implemented as the first playable prototype, with design acceptance awaiting user playtesting. The existing playable commits are checkpoints, not acceptance of their level design. Return to the [campaign plan](README.md) and [implementation ledger](IMPLEMENTATION.md).
 
 ## Problem to correct
 
@@ -20,3 +20,5 @@ The user rejected the plain routes and repeated optional-upgrade chambers becaus
 First preserve the in-progress Glacier implementation as a validated functional checkpoint. Then Sol designs a concrete replacement for Magma Foundry as the first correction, including the complete main route, both optional routes, encounter placement and exact machinery/collision layout. The design must explain what the player discovers, does and learns, and why its branches differ. Luna implements that specified design without inventing geometry. Review actual traversal, exploration and acquisition before committing the revised stage or expanding the pattern to other stages.
 
 Retain the completed shared systems and boss work unless a concrete layout requirement needs a change. Do not implement the remaining old manifests merely to increase the delivered stage count. Highway and Glacier also require design review, and remaining stage plans must adopt the revised direction before implementation.
+
+The first concrete replacement is the [Magma Foundry vertical slice](stages/02-magma-foundry-vertical.md). It descends from an outdoor roof into the foundry, crosses lava on carriers, times crushers over opposing belts, climbs back out on chained lifts and finishes on an outdoor bridge. Its secrets use no weapon-keyed doors: the Heart is found by backtracking into a cellar and earned with a dash jump; Arms is found in a ceiling chimney and earned with wall kicks. An earlier gated-branch replacement was rejected. Whole-stage baseline completion, both secrets and recovery checks pass. The user approved this direction: no weapon-keyed doors (weapon interactions wait for real environmental-puzzle mechanics), secrets found by exploration and earned with base-kit skill, mechanics taught safely before pressure, and lethal falls only into visible hazards. Apply it to the Highway and Glacier rework and to new stages.

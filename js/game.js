@@ -114,11 +114,11 @@ function spawnPlayer(fresh) {
   spawnWorldPlatforms(L);
   spawnPermanentActors(L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || []));
   const sp = G.checkpoint || L.start;
-  G.player = new Player(sp.x, sp.y);
-  const prevW = G.player.weapon;
+  G.phase = 'ready'; G.pt = 0; G.doorStage = 0;
   G.camx = clamp(Math.round(sp.x - W / 2), 0, camMaxX());
-  G.camy = 0; G.phase = 'ready'; G.pt = 0; G.doorStage = 0;
-  G.player.beamY = -40;
+  G.camy = clamp(Math.round(sp.y - 176), 0, camMaxY());
+  G.player = new Player(sp.x, sp.y);
+  G.player.beamY = G.camy - 40;
   Charge.stop();
   Music.play(L.def.music);
 }
@@ -127,6 +127,7 @@ function camMaxX() {
   if (L.door && G.doorStage < 1) return L.door.col * 16 + 16 - W;
   return L.w * 16 - W;
 }
+function camMaxY() { return Math.max(0, G.level.h * 16 - H); }
 function finishStage() {
   const id = G.stageId;
   const meta = LEVEL_DATA[id].campaign;
@@ -221,22 +222,33 @@ function updatePlay() {
     if (P.hp < P.maxhp) { P.hp++; SFX('hp'); G.healQueue--; } else G.healQueue = 0;
   }
   // checkpoints
-  for (const cp of L.checkpoints) if (!cp.on && cx(P) >= cp.x) { cp.on = true; G.checkpoint = cp; SFX('pickup'); }
+  for (const cp of L.checkpoints) {
+    const traversing = G.phase === 'play' && (P.state === 'normal' || P.state === 'hurt');
+    const nearCheckpoint = L.h === 14 || (traversing && P.onGround && Math.abs(P.y + P.h - cp.y) <= 16);
+    if (!cp.on && nearCheckpoint && cx(P) >= cp.x) { cp.on = true; G.checkpoint = cp; SFX('pickup'); }
+  }
 
   // phases
   const d = L.door;
   if (G.phase === 'play') {
     G.camx = Math.round(clamp(cx(P) - W / 2, 0, camMaxX()));
-    if (d && d.state === 'closed' && P.state === 'normal' && P.x + P.w >= d.col * 16 - 1 && P.y + P.h > d.top * 16 && P.onGround) {
+    if (P.state === 'normal' || P.state === 'hurt') G.camy = Math.round(clamp(P.y + P.h - 176, 0, camMaxY()));
+    const doorFloor = d && (d.bot + 1) * 16;
+    const atDoorRun = d && P.y + P.h >= d.top * 16 && P.y < (d.bot + 1) * 16;
+    const atDoorFloor = d && Math.abs(P.y + P.h - doorFloor) <= 2;
+    if (d && d.state === 'closed' && P.state === 'normal' && P.x + P.w >= d.col * 16 - 1 && P.x < (d.col + 1) * 16 && P.onGround && atDoorRun && atDoorFloor) {
       G.phase = 'door'; d.state = 'opening'; SFX('door'); P.state = 'frozen'; P.stopCharge(); P.vx = 0;
-      G.checkpoint = { x: d.col * 16 - 40, y: 176 };
+      G.checkpoint = { x: d.col * 16 - 40, y: doorFloor };
       for (const s of G.pshots) s.dead = true;
     }
   } else if (G.phase === 'door') {
     if (G.doorStage === 0 && d.state === 'open') { G.doorStage = 1; P.state = 'auto'; }
-    if (G.doorStage >= 1) G.camx = Math.round(approach(G.camx, L.bossRoomX, 2.5));
+    if (G.doorStage >= 1) {
+      G.camx = Math.round(approach(G.camx, L.bossRoomX, 2.5));
+      G.camy = Math.round(approach(G.camy, L.bossRoomY, 2.5));
+    }
     if (G.doorStage === 1 && P.x > d.col * 16 + 22) { P.state = 'frozen'; P.vx = 0; d.state = 'closing'; setDoorTiles(T_DOOR); SFX('door'); G.doorStage = 2; }
-    if (G.doorStage === 2 && d.state === 'closed' && G.camx === L.bossRoomX) {
+    if (G.doorStage === 2 && d.state === 'closed' && G.camx === L.bossRoomX && G.camy === L.bossRoomY) {
       for (const e of G.ents) if (!e.boss) e.dead = true;
       const sp = L.spawns.find(s => s.k === 'B');
       G.boss = new BOSS_TYPES[L.def.boss](sp ? sp.x : L.bossRoomX + 180);

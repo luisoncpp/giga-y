@@ -28,9 +28,11 @@ At death timer 170, the stage loop removes one life. With lives remaining, `spaw
 - A retry reuses the loaded map, so per-map checkpoint activation and persistent spawn/item flags are not generally reconstructed. A new stage entry reloads map data.
 - The shutter’s visual height and collision array are coordinated by the stage flow, while static terrain and its rendering are owned by `levels.js`.
 
-## Foundry optional paths
+## Foundry secrets
 
-The lower road remains usable beneath both closed vaults. A full base jump reaches each one-layer48px-high approach; the Heart continues through two16px rises. Cryo orbit/launch opens the Heart front; Gravity orb/radius40 field opens the Arms front. Nova collects and saves the permanent during ordinary overlap, then returns left through the same opened gate. No chamber edge drops through its floor or rear wall. Retry retains the opened gate, removes the owned pickup and restarts carriers with safe grace. A fresh visit reloads closed gates while suppressing owned pickups; permanent ownership never creates a second acquisition.
+The main route needs baseline movement and the Buster; no secret is behind a weapon. At the shaft foot a low doorway leads west into the cellar under the starting roof. Its 96px lava pit kills a walking jump; a ground dash then jump clears it both ways to the Heart. In the Press Line, the refuge block sits under a ceiling chimney whose hood wall reaches down; jump, hold toward the wall and kick repeatedly to reach the hidden service room and Arms. Abandoning the climb drops back onto the block. Missing a hall lift lands on the dry hall floor near the first lift.
+
+Ordinary retry resets the world clock/platform phase with safe grace and suppresses acquired pickups. [The Foundry check](../../tools/check-foundry.cjs) covers the full route, both secrets, their negatives, recovery and retries; [the preview](../../tools/foundry-playtest.html) supports manual play and recorded replays.
 
 ## Glacier optional paths and Icicles
 

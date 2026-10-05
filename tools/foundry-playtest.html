@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova Vanguard — Foundry playtest</title>
+<style>
+  body{background:#151421;color:#eee;font:14px system-ui;margin:12px}
+  h1{font-size:22px;margin:8px 0}p{max-width:760px;line-height:1.4;margin:8px 0}
+  button{padding:8px 12px;margin:0 8px 4px 0;font:inherit;cursor:pointer}
+  iframe{display:block;width:512px;max-width:100%;height:448px;border:2px solid #85759e;background:#000}
+  #status{color:#bde8fc}
+  select{padding:7px;font:inherit;background:#292638;color:#eee;border:1px solid #85759e}
+</style>
+<h1>Magma Foundry playtest</h1>
+<p>Try the Foundry vertical slice. Both secrets need only the base kit: look for places the route does not point you to. Each start resets this preview; your campaign save is unaffected.</p>
+<button id="baseline" disabled>Start baseline Foundry</button>
+<button id="checkpoint2" disabled>Start at checkpoint 2</button>
+<button id="checkpoint3" disabled>Start at checkpoint 3</button>
+<p><select id="trace" aria-label="Recorded route"><option value="0">Baseline main route</option><option value="1">Heart cellar (spoiler)</option><option value="2">Arms chimney (spoiler)</option></select> <button id="replay" disabled>Watch verified route</button></p>
+<p>Arrows / WASD: move · Z / Space: jump (hold for height) · X: shoot / charge · C: dash · Q / E: change weapon · Enter: pause · M: mute · F: fullscreen. Click the game to restore keyboard focus.</p>
+<p id="status" role="status">Loading…</p>
+<iframe id="game" title="Playable Magma Foundry"></iframe>
+<script>
+'use strict';
+const gameFrame=document.querySelector('#game'), statusLine=document.querySelector('#status');
+let previewGeneration=0;
+// Checkpoint starts activate the real checkpoint record, then use the normal retry warp.
+function startPreview(checkpoint){
+  try{
+    gameFrame.contentWindow.eval(`
+      AudioSys.init();
+      G.progress=defaultProgress();G.progress.intro=true;
+      G.lives=3;G.checkpoint=null;Input.keyDown={};Input.keyHit={};inCur={};inPrev={};
+      startStage('fire');
+      if(${checkpoint}>0){const cp=[...G.level.checkpoints].sort((a,b)=>a.x-b.x)[${checkpoint}-1];cp.on=true;G.checkpoint=cp;spawnPlayer(false);}
+    `);
+    statusLine.textContent='Baseline: 28 HP and Nova Buster. The main route needs no upgrades or special weapons.';
+    gameFrame.contentWindow.focus();
+  }catch(error){statusLine.textContent='Could not start: '+error.message;}
+}
+async function loadPreview(replay=false,start=null){
+  const generation=++previewGeneration;
+  try{
+    const response=await fetch('../index.html');
+    if(!response.ok)throw Error('Game page unavailable');
+    const html=await response.text();
+    const bootstrap=`<base href="../"><script>
+      const playtestStore=new Map();
+      ${replay?'window.requestAnimationFrame=()=>0;':''}
+      Object.defineProperty(window,'localStorage',{value:{
+        getItem:key=>playtestStore.get(key)??null,
+        setItem:(key,value)=>playtestStore.set(key,String(value)),
+        removeItem:key=>playtestStore.delete(key)
+      }});
+      addEventListener('error',event=>parent.document.querySelector('#status').textContent='Runtime error: '+event.message);
+    <\/script>`;
+    const freshHtml=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}playtest=${Date.now()}"`);
+    gameFrame.onload=()=>{
+      if(generation!==previewGeneration)return;
+      try{
+        gameFrame.contentWindow.eval("if(typeof startStage!=='function')throw Error('Game did not load');");
+        document.querySelectorAll('button').forEach(button=>button.disabled=false);
+        statusLine.textContent='Ready. Choose a start above.';
+        if(replay)runReplay(generation);
+        else if(start!==null)startPreview(start);
+      }catch(error){statusLine.textContent='Boot failed: '+error.message;}
+    };
+    gameFrame.srcdoc=freshHtml.replace('<head>','<head>'+bootstrap);
+  }catch(error){statusLine.textContent='Could not load: '+error.message;}
+}
+async function runReplay(generation){
+  try{
+    const data=await(await fetch('foundry-replay.json')).json();
+    if(generation!==previewGeneration)return;
+    const trace=data.traces[Number(document.querySelector('#trace').value)], run=code=>gameFrame.contentWindow.eval(code);
+    run(`G.progress=defaultProgress();G.lives=3;G.checkpoint=null;Input.keyDown={};Input.keyHit={};inCur={};inPrev={};startStage('fire');Math.random=srng(${trace.seed});for(let i=0;i<180;i++)tick();`);
+    if(trace.start){
+      const p=trace.start;
+      run(`for(const sp of G.level.spawns)if(['w','f','t','h','r','I'].includes(sp.k))sp.gone=true;G.ents=G.ents.filter(e=>!e.enemy);G.eshots=[];G.player.x=${p.x}-7;G.player.y=${p.feet}-26;G.player.onGround=true;G.camx=Math.max(0,${p.x}-128);G.camy=Math.max(0,Math.min(224,${p.feet}-176));tick();`);
+    }
+    const keys={left:'ArrowLeft',right:'ArrowRight',jump:'KeyZ',dash:'KeyC',shoot:'KeyX',prev:'KeyQ',next:'KeyE'};
+    let index=0,remaining=trace.actions[0].ticks,failed=false;
+    function frame(){
+      if(generation!==previewGeneration)return;
+      for(let n=0;n<4&&index<trace.actions.length;n++){
+        run(`Input.keyDown=${JSON.stringify(Object.fromEntries(trace.actions[index].buttons.map(b=>[keys[b],true])))};tick();`);
+        if(run("G.player.state==='dead'")){failed=true;break;}
+        if(--remaining===0&&++index<trace.actions.length)remaining=trace.actions[index].ticks;
+      }
+      run('drawPlay();present()');
+      statusLine.textContent=failed?'Replay failed: Nova died.':`${trace.name} · ${Math.round(index/trace.actions.length*100)}% · HP ${run('G.player.hp')} · ${trace.start?'positioned route, ordinary enemies isolated':'baseline equipment, actual enemies'}`;
+      if(!failed&&index<trace.actions.length)requestAnimationFrame(frame);
+      else {
+        const complete=!failed&&(trace.start?run(`hasCollectible('${trace.name.startsWith('Heart')?'heart-fire':'armor-arms'}')&&G.player.onGround`):run("G.phase==='door'"));
+        statusLine.textContent+=' · '+(complete?'Complete':failed?'':'Replay ended before the expected return');run('Input.keyDown={};');
+      }
+    }
+    requestAnimationFrame(frame);
+  }catch(error){statusLine.textContent='Replay failed: '+error.message;}
+}
+document.querySelector('#replay').onclick=()=>loadPreview(true);
+document.querySelector('#baseline').onclick=()=>loadPreview(false,0);
+document.querySelector('#checkpoint2').onclick=()=>loadPreview(false,2);
+document.querySelector('#checkpoint3').onclick=()=>loadPreview(false,3);
+loadPreview();
+</script>
+</html>

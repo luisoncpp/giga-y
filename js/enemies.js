@@ -107,7 +107,7 @@ class Enemy {
     if (moveX(this, this.vx)) { this.hitWall = true; } else this.hitWall = false;
     this.onGround = false;
     if (moveY(this, this.vy)) { if (this.vy > 0) this.onGround = true; this.vy = 0; }
-    if (this.y > H + 32) { this.dead = true; if (this.spawn) this.spawn.ent = null; }
+    if (this.y > G.level.h * 16 + 32) { this.dead = true; if (this.spawn) this.spawn.ent = null; }
   }
   update() { this.t++; if (this.flash > 0) this.flash--; this.think(); }
   think() {}
@@ -121,7 +121,7 @@ class Walker extends Enemy {
       this.shooting--; this.vx = 0;
       if (this.shooting === 12) {
         const [vx, vy] = aimAt(cx(this) + this.face * 10, this.y + 11, 2.4);
-        G.eshots.push(new EShot('bullet', cx(this) + this.face * 10, this.y + 11, vx, clamp(vy, -1, 1)));
+        G.eshots.push(new EShot('bullet', cx(this) + this.face * 10, this.y + 11, vx, clamp(vy, -1, 1), { solid: G.level.h > 14 }));
         SFX('eshot');
       }
     } else {
@@ -171,7 +171,7 @@ class Turret extends Enemy {
       this.timer = 90;
       const mx = cx(this) + (this.frame === 2 ? 0 : this.face * 8), my = this.y + (this.frame === 0 ? 3 : this.frame === 1 ? -2 : -6);
       const [vx, vy] = aimAt(mx, my, 1.9);
-      G.eshots.push(new EShot('ball', mx, my, vx, vy, { w: 8, h: 8 }));
+      G.eshots.push(new EShot('ball', mx, my, vx, vy, { w: 8, h: 8, solid: G.level.h > 14 }));
       SFX('eshot');
     }
   }
@@ -287,9 +287,10 @@ function spawnEntity(sp) {
 }
 function updateSpawns() {
   const L = G.level, left = G.camx - 8, right = G.camx + W + 8;
+  const tall = L.h > 14, top = G.camy - 48, bottom = G.camy + H + 48;
   for (const sp of L.spawns) {
     if (sp.gone || sp.k === 'B') continue;
-    const inView = sp.x > left && sp.x < right;
+    const inView = sp.x > left && sp.x < right && (!tall || (sp.y >= top && sp.y <= bottom));
     if (inView && !sp.seen && !sp.ent) {
       const e = spawnEntity(sp);
       if (e) { e.spawn = sp; sp.ent = e; G.ents.push(e); }
@@ -300,7 +301,10 @@ function updateSpawns() {
   for (const e of G.ents) {
     if (!e.spawn || e.dead || e.boss) continue;
     const ex = e.platform ? e.x0 + 16 : cx(e);
-    if (ex < G.camx - 80 || ex > G.camx + W + 80) { e.dead = true; e.spawn.ent = null; }
+    const ey = e.platform ? e.y0 : cy(e);
+    const outsideX = ex < G.camx - 80 || ex > G.camx + W + 80;
+    const outsideY = tall && (ey < G.camy - 120 || ey > G.camy + H + 120);
+    if (outsideX || outsideY) { e.dead = true; e.spawn.ent = null; }
   }
 }
 function resetSpawns() {

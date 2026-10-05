@@ -15,7 +15,8 @@ These observations describe implementation constraints, not a speculative backlo
 - **World interactions follow contact order.** A nonsolid controller may pass a shot, but processing must continue to any later blocking gate. Gate cells have exclusive owners and clear atomically; opened/disabled map state survives retry, while fresh entry resets it.
 - **Collision spies need isolated fixtures.** Replacing shared classic-script helpers in one VM can hide later failures. World checks use fresh contexts and actual movement/rider fixtures alongside narrow spies.
 - **Jump duration belongs to route validation.** A one-tick jump press creates a rising edge but releasing immediately cuts upward velocity. Scripted routes must hold jump through the intended ascent and exercise actual collision; checking input edges alone does not prove a gap or shelf is reachable.
-- **Spawn markers replace terrain cells.** A manifest enemy placed on a secret roof or rear wall erases that enclosure tile. Preserve the canonical sealed box and relocate the conflicting encounter into open air; Foundry’s Drone uses239,row5 because238,row5 belongs to the Arms vault.
+- **A nearby wall does not prove recovery.** Foundry's first discovery shaft left Nova under a shelf whose vertical edge ended above the player, so wall contact never latched and the overhang blocked ascent. Open headroom above a real intermediate step restored ordinary jump recovery. Validate optional-route failure exits with actual input before accepting their geometry.
+- **Spawn markers replace terrain cells.** A manifest enemy placed on a secret roof or rear wall erases that enclosure tile. Check enclosure and support tiles after placing encounters; an enemy marker must not erase a required wall, roof or landing. The original Foundry vault exposed this conflict at its rear roof corner.
 - **No verification framework is configured.** Use proportional syntax/browser/link checks; unconfigured lint/test commands would be misleading.
 
 Feature pages place specific constraints beside the owning behavior: [feature inventory](../live/features.md).
@@ -24,3 +25,7 @@ Feature pages place specific constraints beside the owning behavior: [feature in
 
 - Portrait top and frame origin differ by two pixels. Fit the entire selection frame before reserving footer lines; otherwise a bottom-row highlight can overlap labels even when its portrait fits.
 - Mute can be toggled before the first audio graph exists. Graph creation must honor that stored in-memory flag as well as later toggles.
+
+- **A low ceiling changes horizontal jump reach.** Foundry’s gantry roof shortened airtime enough to land a full held jump back on the lift before the24px transfer. Extending the landing one tile creates an8px gap verified on the live moving lift. Flat-ground jump distance and frozen-platform fixtures do not establish that transfer.
+- **Turrets need a perch.** The Buster muzzle passes 1px above a 12px Turret standing on Nova's floor, so a same-level turret cannot be hit without a charged shot. Place turrets one tile above the surface the player fights from. Walkers (20px) are hittable on the same floor.
+- **A ceiling opening is not a climbable wall.** A jump into a chimney opening only reaches its walls for a few pixels at the apex. Extend one wall down (a hood) so wall contact starts early in the jump, and verify the climb with real input.

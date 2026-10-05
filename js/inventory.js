@@ -1,7 +1,7 @@
 'use strict';
 // Permanent content contract shared by pickups, Player abilities and the world loader.
 const UPGRADE_DATA = {
-  'heart-fire': { stage: 'fire', kind: 'heart', col: 166, floorRow: 6 },
+  'heart-fire': { stage: 'fire', kind: 'heart', col: 9, floorRow: 25 },
   'heart-ice': { stage: 'ice', kind: 'heart', col: 185, floorRow: 6 },
   'heart-elec': { stage: 'elec', kind: 'heart', col: 171, floorRow: 6, clueRect: [158, 4, 1, 2] },
   'heart-wind': { stage: 'wind', kind: 'heart', col: 152, floorRow: 8 },
@@ -10,7 +10,7 @@ const UPGRADE_DATA = {
   'heart-nature': { stage: 'nature', kind: 'heart', col: 152, floorRow: 8 },
   'heart-gravity': { stage: 'gravity', kind: 'heart', col: 136, floorRow: 8 },
   'armor-boots': { stage: 'wind', kind: 'boots', col: 88, floorRow: 7 },
-  'armor-arms': { stage: 'fire', kind: 'arms', col: 236, floorRow: 8 },
+  'armor-arms': { stage: 'fire', kind: 'arms', col: 129, floorRow: 9 },
   'armor-body': { stage: 'earth', kind: 'body', col: 232, floorRow: 7 },
   'armor-helmet': { stage: 'nature', kind: 'helmet', col: 232, floorRow: 7 },
   'tank-health-1': { stage: 'ice', kind: 'healthTank', col: 150, floorRow: 11, clueRect: [146, 9, 1, 2] },
@@ -20,7 +20,7 @@ const UPGRADE_DATA = {
 for (const [id, item] of Object.entries(UPGRADE_DATA)) {
   item.id = id;
   if (!item.clueRect) item.clueRect = [item.col, item.floorRow - 2, 1, 2];
-  if (id !== 'heart-elec' && id !== 'tank-health-1' && id !== 'tank-health-2') item.gateId = id + '-gate';
+  if (id !== 'heart-fire' && id !== 'armor-arms' && id !== 'heart-elec' && id !== 'tank-health-1' && id !== 'tank-health-2') item.gateId = id + '-gate';
 }
 const HEART_IDS = COLLECTIBLE_IDS.filter(id => id.startsWith('heart-'));
 const ARMOR_IDS = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];

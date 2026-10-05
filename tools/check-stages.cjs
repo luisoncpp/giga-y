@@ -8,28 +8,30 @@ const TARGETS = ['intro', 'fire', 'ice', 'elec', 'wind', 'earth', 'water', 'natu
 const SAFE = new Set(['.', '@', 'C', '#', '=', 'i']);
 const fail = (id, message) => { throw new Error(`${id}: ${message}`); };
 function verifyExpanded(game, id) {
-  const { rows, width, loaded, themeOk, musicOk, bossOk, chunksOk } = game.run(`(() => {const d=LEVEL_DATA[${JSON.stringify(id)}];const r=Array.from({length:14},()=> '');let chunksOk=d.chunks.every(ch=>ch.length===14&&ch.every(x=>typeof x==='string'&&x.length===16));for(const ch of d.chunks){for(let y=0;y<14;y++)r[y]+=ch[y];}startStage(${JSON.stringify(id)});return {rows:r,width:G.level.w,loaded:{width:G.level.w,height:G.level.h,id:G.level.id},chunksOk,themeOk:!!d.theme&&!!THEMES[d.theme],musicOk:!!d.music&&!!SONGS[d.music],bossOk:!!d.boss&&typeof BOSS_TYPES[d.boss]==='function'}})()`);
+  const expectedHeight = id === 'fire' ? 28 : 14;
+  const { rows, width, loaded, themeOk, musicOk, bossOk, chunksOk } = game.run(`(() => {const d=LEVEL_DATA[${JSON.stringify(id)}];const h=Math.max(14,...d.chunks.map(ch=>ch.length));const r=Array.from({length:h},()=> '');let chunksOk=h===${expectedHeight}&&d.chunks.every(ch=>ch.length===h&&ch.every(x=>typeof x==='string'&&x.length===16));for(const ch of d.chunks){for(let y=0;y<h;y++)r[y]+=ch[y];}startStage(${JSON.stringify(id)});return {rows:r,width:G.level.w,loaded:{width:G.level.w,height:G.level.h,id:G.level.id},chunksOk,themeOk:!!d.theme&&!!THEMES[d.theme],musicOk:!!d.music&&!!SONGS[d.music],bossOk:!!d.boss&&typeof BOSS_TYPES[d.boss]==='function'}})()`);
   const expectedWidth = ['fortress1', 'fortress2', 'final'].includes(id) ? 384 : 320;
   if (width !== expectedWidth) fail(id, `expanded width ${width}, expected ${expectedWidth}`);
-  if (!chunksOk) fail(id, 'map must use 16x14 chunks');
+  if (!chunksOk) fail(id, `map must use 16x${expectedHeight} chunks`);
   const starts = rows.join('').split('@').length - 1, bosses = rows.join('').split('B').length - 1;
   if (starts !== 1) fail(id, `expected one start marker, found ${starts}`);
   if (bosses !== 1) fail(id, `expected one boss marker, found ${bosses}`);
-  if (rows[10][2] !== '@') fail(id, 'start marker must be at column 2, row 10');
+  const startRow = 10;
+  if (rows[startRow][2] !== '@') fail(id, `start marker must be at column 2, row ${startRow}`);
   const doorCol = width - 16 === 304 ? 304 : 368, bossCol = doorCol + 11;
   if (rows.join('').split('D').length - 1 !== 3) fail(id, 'expected exactly three shutter cells');
   for (const row of [8, 9, 10]) if (rows[row][doorCol] !== 'D') fail(id, `shutter missing at ${doorCol},${row}`);
   if (rows[10][bossCol] !== 'B') fail(id, `boss marker missing at ${bossCol},10`);
-  const cpCols = width === 320 ? [96, 208] : [80, 176, 272];
-  for (const col of cpCols) {
-    if (rows[10][col] !== 'C') fail(id, `checkpoint missing at ${col},10`);
+  const checkpoints = id === 'fire' ? [[53, 24], [112, 24], [193, 10]] : (width === 320 ? [[96, 10], [208, 10]] : [[80, 10], [176, 10], [272, 10]]);
+  for (const [col, row] of checkpoints) {
+    if (rows[row][col] !== 'C') fail(id, `checkpoint missing at ${col},${row}`);
     for (let x = col; x < col + 3; x++) {
-      if (!['#', '=', 'i'].includes(rows[11][x])) fail(id, `checkpoint lacks safe floor at ${x},11`);
-      if (!SAFE.has(rows[10][x]) || rows[10][x] === 'D') fail(id, `checkpoint sanctuary occupied at ${x},10`);
-      if (rows.slice(8, 11).some(row => !SAFE.has(row[x]) || ['^', 'v', '~'].includes(row[x]))) fail(id, `checkpoint sanctuary occupied or hazardous at ${x}`);
+      if (!['#', '=', 'i'].includes(rows[row + 1][x])) fail(id, `checkpoint lacks safe floor at ${x},${row + 1}`);
+      if (!SAFE.has(rows[row][x]) || rows[row][x] === 'D') fail(id, `checkpoint sanctuary occupied at ${x},${row}`);
+      if (rows.slice(Math.max(0, row - 2), row + 1).some(line => !SAFE.has(line[x]) || ['^', 'v', '~'].includes(line[x]))) fail(id, `checkpoint sanctuary occupied or hazardous at ${x}`);
     }
   }
-  if (loaded.width !== width || loaded.height !== 14 || loaded.id !== id) fail(id, 'loadLevel metadata does not match authored map');
+  if (loaded.width !== width || loaded.height !== expectedHeight || loaded.id !== id) fail(id, 'loadLevel metadata does not match authored map');
   if (!themeOk) fail(id, 'unknown theme reference');
   if (!musicOk) fail(id, 'unknown song reference');
   if (!bossOk) fail(id, 'unknown boss constructor reference');
@@ -81,5 +83,5 @@ for (const id of TARGETS) {
   const s = session.game.run('({phase:G.phase,state:G.state,player:G.player.state,hp:G.player.hp,maxhp:G.player.maxhp,weapon:G.player.weapon})');
   assert.equal(s.state, 'play'); assert.equal(s.phase, 'play'); assert.equal(s.player, 'normal');
   assert.equal(s.hp, s.maxhp); assert.equal(s.weapon, 0);
-  console.log('PASS stages: expanded map structure and actual baseline boot', id, width + 'x14');
+  console.log('PASS stages: expanded map structure and actual baseline boot', id, `${width}x${id === 'fire' ? 28 : 14}`);
 }

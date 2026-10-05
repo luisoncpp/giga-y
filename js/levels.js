@@ -380,6 +380,91 @@ function authoredScreen(terrain, markers) {
   return rows.map(row => row.join(''));
 }
 
+function authoredGrid(width, height) { return Array.from({ length: height }, () => Array(width).fill('.')); }
+function stampRects(grid, rects) {
+  for (const [x, y, w, h, tile] of rects) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) grid[yy][xx] = tile;
+}
+function stampMarkers(grid, markers) { for (const [x, y, key] of markers) grid[y][x] = key; }
+function copyChunk(grid, chunk, x0, y0 = 0) {
+  for (let y = 0; y < chunk.length; y++) for (let x = 0; x < chunk[y].length; x++) if (chunk[y][x] !== '.') grid[y0 + y][x0 + x] = chunk[y][x];
+}
+
+// Magma Foundry is carved from a solid 304x28 mass. Rectangles are global
+// tiles [col,row,w,h,char], applied in order; markers are stamped last.
+// Floors: roof/bridge row 11 (y176), interior floor row 25 (y400), press line row 23 (y368).
+const foundryRects = [
+  [0, 0, 304, 28, '#'],         // foundry mass; every room below is carved out of it
+
+  // 1 Roof Intake (cols 0..39): open sky over the floor-11 roof
+  [0, 0, 40, 11, '.'],
+  [9, 9, 2, 2, '='],            // crate hop
+  [30, 9, 4, 2, '#'],           // vent housing (32px step)
+
+  // 2 Drop Shaft (cols 40..51): safe fall from the roof edge to floor 25
+  [40, 0, 12, 25, '.'],
+  [40, 16, 4, 1, '='],          // first landing under the roof edge
+  [47, 20, 5, 1, '='],          // second landing
+
+  // Heart cellar under the roof, entered by turning back at the shaft foot
+  [38, 22, 2, 3, '.'],          // low doorway in the shaft wall
+  [4, 17, 34, 8, '.'],          // cellar hall, floor 25
+  [18, 25, 6, 1, '.'],          // 96px slag pit (walk jump falls short; dash jump clears)
+  [18, 26, 6, 2, '~'],
+
+  // 3 Ladle Floor (cols 52..115): interior, ceiling y272
+  [52, 17, 64, 8, '.'],
+  [74, 25, 3, 1, '.'],          // first lava hop (48px)
+  [74, 26, 3, 2, '~'],
+  [82, 25, 24, 1, '.'],         // ladle lake, two carriers via island 91..94
+  [82, 26, 24, 2, '~'],
+  [91, 25, 4, 3, '#'],
+
+  // 4 Press Line (cols 116..167): floor row 23, crushers from the y272 ceiling
+  [116, 17, 52, 6, '.'],
+  [133, 21, 4, 2, '#'],         // refuge block between the belts
+  [134, 9, 2, 8, '.'],          // chimney above the refuge (wall-kick climb)
+  [136, 17, 1, 2, '#'],         // hood: the chimney's right wall reaches down toward the refuge
+  [127, 4, 15, 5, '.'],         // hidden service room, floor row 9
+
+  // 5 Furnace Hall (cols 168..191): two chained lifts climb floor 25 -> 13 -> 11
+  [168, 5, 24, 20, '.'],
+  [174, 19, 5, 1, '='],         // ledge between lifts (y304)
+  [182, 13, 6, 1, '='],         // upper ledge (y208)
+  [188, 11, 4, 14, '#'],        // exit step to floor 11
+
+  // 6 Slag Bridge (cols 192..287) and approach (288..303): outdoor, floor 11 over a lava gorge
+  [192, 0, 112, 11, '.'],
+  [200, 11, 3, 15, '.'], [200, 26, 3, 2, '~'],    // gap 1
+  [227, 11, 3, 15, '.'], [227, 26, 3, 2, '~'],    // gap 2 at the end of the forward belt
+  [233, 9, 5, 2, '#'],                            // turret block: land on its west end...
+  [237, 8, 1, 1, '#'],                            // ...and shoot the turret on its one-step perch
+  [242, 11, 8, 15, '.'], [242, 26, 8, 2, '~'],    // carrier gorge
+  [253, 3, 10, 2, '#'],                           // press gantry
+  [266, 11, 3, 15, '.'], [266, 26, 3, 2, '~'],    // gap 4
+  [279, 9, 4, 2, '#'],                            // last rise
+];
+
+const foundryMarkers = [
+  [2, 10, '@'], [13, 10, 'w'], [25, 10, 'h'], [32, 8, 'e'],       // roof
+  [47, 11, 'f'], [41, 15, 'p'], [53, 24, 'C'],                    // shaft
+  [30, 24, 'h'], [6, 24, 'E'],                                    // cellar
+  [70, 24, 'w'], [100, 20, 'f'], [108, 24, 'e'], [112, 24, 'C'],  // ladle floor
+  [135, 20, 'p'], [152, 22, 'h'], [162, 22, 'w'], [139, 8, 'E'],  // press line / service room
+  [176, 9, 'f'], [184, 24, 'w'], [187, 12, 'w'],                  // furnace hall
+  [193, 10, 'C'], [197, 10, 'e'],                                 // bridge checkpoint
+  [207, 10, 'h'], [237, 7, 't'], [240, 10, 'r'], [246, 6, 'f'], [264, 10, 'r'], [276, 10, 'w'],
+  [295, 10, 'E'], [298, 10, 'P'],
+];
+
+function foundryVerticalChunks() {
+  const grid = authoredGrid(320, 28);
+  stampRects(grid, foundryRects);
+  stampMarkers(grid, foundryMarkers);
+  stampRects(grid, [[304, 14, 16, 14, '#']]);
+  for (let y = 0; y < BOSS_ROOM.length; y++) for (let x = 0; x < 16; x++) grid[y][304 + x] = BOSS_ROOM[y][x];
+  return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+
 const LEVEL_DATA = {
   intro: {
     name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
@@ -411,40 +496,30 @@ const LEVEL_DATA = {
   fire: {
     name: 'MAGMA FOUNDRY', theme: 'fire', music: 'fire', boss: 'mantis',
     campaign: { category: 'master', clearField: 'mantis', rewardWeapon: 1, nextStage: null },
-    gates: [
-      { id: 'heart-fire-gate', weapon: 2, rect: [162, 4, 1, 2], style: 'frozen-valve' },
-      { id: 'armor-arms-gate', weapon: 8, rect: [232, 6, 1, 2], style: 'magnet' },
-    ],
     permanents: [
-      { id: 'heart-fire', kind: 'heart', col: 166, floorRow: 6, gateId: 'heart-fire-gate', clueRect: [162, 4, 1, 2] },
-      { id: 'armor-arms', kind: 'arms', col: 236, floorRow: 8, gateId: 'armor-arms-gate', clueRect: [232, 6, 1, 2] },
+      { id: 'heart-fire', kind: 'heart', col: 9, floorRow: 25 },
+      { id: 'armor-arms', kind: 'arms', col: 129, floorRow: 9 },
     ],
     gimmicks: [
-      { id: 'foundry-carrier-1', kind: 'platform', centerX0: 1096, topY0: 160, centerX1: 1224, topY1: 160, width: 32, height: 8 },
-      { id: 'foundry-carrier-2', kind: 'platform', centerX0: 3144, topY0: 160, centerX1: 3272, topY1: 160, width: 32, height: 8 },
+      { id: 'foundry-roof-belt', kind: 'conveyor', rect: [256, 176, 192, 16], direction: 1, delay: 0 },
+      { id: 'foundry-steam-lesson', kind: 'steam', rect: [1024, 352, 32, 48], delay: 0 },
+      { id: 'foundry-ladle-carrier-1', kind: 'platform', centerX0: 1336, topY0: 400, centerX1: 1432, topY1: 400, width: 32, height: 8, delay: 0 },
+      { id: 'foundry-ladle-carrier-2', kind: 'platform', centerX0: 1544, topY0: 400, centerX1: 1672, topY1: 400, width: 32, height: 8, delay: 120 },
+      { id: 'foundry-press-1', kind: 'piston', rect: [1920, 272, 32, 96], delay: 0 },
+      { id: 'foundry-press-belt-1', kind: 'conveyor', rect: [1984, 368, 128, 16], direction: -1, delay: 0 },
+      { id: 'foundry-press-2', kind: 'piston', rect: [2032, 272, 32, 96], delay: 60 },
+      { id: 'foundry-press-belt-2', kind: 'conveyor', rect: [2192, 368, 192, 16], direction: -1, delay: 0 },
+      { id: 'foundry-press-3', kind: 'piston', rect: [2256, 272, 32, 96], delay: 120 },
+      { id: 'foundry-press-4', kind: 'piston', rect: [2336, 272, 32, 96], delay: 30 },
+      { id: 'foundry-hall-lift-1', kind: 'platform', centerX0: 2760, topY0: 400, centerX1: 2760, topY1: 304, width: 32, height: 8, delay: 0 },
+      { id: 'foundry-hall-lift-2', kind: 'platform', centerX0: 2888, topY0: 304, centerX1: 2888, topY1: 208, width: 32, height: 8, delay: 120 },
+      { id: 'foundry-bridge-belt', kind: 'conveyor', rect: [3408, 176, 192, 16], direction: 1, delay: 0 },
+      { id: 'foundry-bridge-steam', kind: 'steam', rect: [3472, 128, 32, 48], delay: 0 },
+      { id: 'foundry-gorge-carrier', kind: 'platform', centerX0: 3896, topY0: 176, centerX1: 3976, topY1: 176, width: 32, height: 8, delay: 0 },
+      { id: 'foundry-gantry-press-1', kind: 'piston', rect: [4064, 80, 32, 96], delay: 0 },
+      { id: 'foundry-gantry-press-2', kind: 'piston', rect: [4144, 80, 32, 96], delay: 90 },
     ],
-    chunks: [
-      authoredScreen([[6, 12, 4, 2, '~']], [[2, 10, '@'], [13, 10, 'w']]), // 1: protected furnace below road
-      authoredScreen([[6, 11, 4, 1, '.'], [6, 12, 4, 2, '~']], [[14, 10, 'e']]), // 2: first four-tile lava jump
-      authoredScreen([[4, 9, 3, 2, '#'], [7, 7, 4, 4, '#']], [[9, 6, 'h']]), // 3: loading steps
-      authoredScreen([[10, 9, 4, 2, '#']], [[12, 8, 't'], [4, 10, 'e']]), // 4: dry shelf encounter
-      authoredScreen([[5, 11, 8, 1, '.'], [5, 12, 8, 2, '~']], []), // 5: carrier route
-      authoredScreen([[6, 11, 4, 1, '.'], [6, 12, 4, 2, '~']], [[13, 5, 'f']]), // 6: dry Drone landing
-      authoredScreen([], [[0, 10, 'C'], [3, 10, 'E'], [12, 10, 'w']]), // 7: recovery sanctuary
-      authoredScreen([[3, 9, 4, 2, '#']], [[12, 10, 'r']]), // 8: raised refuge
-      authoredScreen([[3, 7, 10, 1, '=']], [[11, 10, 'w'], [4, 10, 'p']]), // 9: cooling duct
-      authoredScreen([[10, 8, 3, 1, '='], [13, 7, 3, 1, '=']], []), // 10: floating heart approach
-      authoredScreen([[0, 6, 10, 1, '='], [2, 3, 8, 1, '#'], [9, 4, 1, 2, '#']], [[13, 10, 'h']]), // 11: sealed heart vault over free lower road
-      authoredScreen([[10, 9, 4, 2, '#']], [[3, 10, 'P'], [12, 8, 't']]), // 12: turret before carrier
-      authoredScreen([[5, 11, 8, 1, '.'], [5, 12, 8, 2, '~']], []), // 13: second carrier
-      authoredScreen([], [[0, 10, 'C'], [3, 10, 'e'], [12, 10, 'w']]), // 14: sanctuary
-      authoredScreen([[4, 8, 11, 1, '='], [8, 5, 7, 1, '#'], [14, 6, 1, 2, '#']], [[15, 5, 'f']]), // 15: sealed arms vault; Drone outside back-wall corner
-      authoredScreen([[5, 11, 4, 1, '.'], [5, 12, 4, 2, '~']], []), // 16: independent dry arrival
-      authoredScreen([[4, 11, 4, 1, '.'], [4, 12, 4, 2, '~'], [10, 9, 4, 2, '#']], [[12, 8, 'h'], [3, 10, 'e']]), // 17: gap before dry fight
-      authoredScreen([[2, 9, 3, 2, '#']], [[6, 10, 'r'], [13, 10, 'w']]), // 18: last grounded encounter
-      authoredScreen([], [[6, 10, 'E'], [10, 10, 'P']]), // 19: preparation
-      BOSS_ROOM,
-    ],
+    chunks: foundryVerticalChunks(),
   },
   ice: {
     name: 'GLACIER BASE', theme: 'ice', music: 'ice', boss: 'tortoise',
@@ -532,12 +607,14 @@ Object.assign(LEVEL_DATA, {
 function loadLevel(id) {
   const def = LEVEL_DATA[id];
   if (!def || !Array.isArray(def.chunks)) throw new Error('Stage map is not available: ' + id);
-  const rows = Array.from({ length: 14 }, () => '');
+  const LH = Math.max(14, ...def.chunks.map(ch => ch.length));
+  if (!Number.isInteger(LH) || LH < 14) throw new Error('Invalid stage map height: ' + id);
+  const rows = Array.from({ length: LH }, () => '');
   for (const ch of def.chunks) {
     const w = Math.max(...ch.map(r => r.length));
-    for (let y = 0; y < 14; y++) rows[y] += (ch[y] || '').padEnd(w, '.');
+    for (let y = 0; y < LH; y++) rows[y] += (ch[y] || '').padEnd(w, '.');
   }
-  const LW = rows[0].length, LH = 14;
+  const LW = rows[0].length;
   const t = new Uint8Array(LW * LH);
   const L = { id, def, theme: def.theme, w: LW, h: LH, t, spawns: [], checkpoints: [], lava: [], door: null, start: { x: 32, y: 160 } };
   for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
@@ -554,6 +631,8 @@ function loadLevel(id) {
     else if (c !== '.') L.spawns.push({ k: c, x: x * 16 + 8, y: (y + 1) * 16, ent: null, seen: false, gone: false });
   }
   L.bossRoomX = L.door ? L.door.col * 16 : LW * 16 - W;
+  L.bossRoomY = L.door ? (L.door.bot + 1) * 16 - 176 : (def.bossRoomY === undefined ? 0 : def.bossRoomY);
+  if (!Number.isInteger(L.bossRoomY) || L.bossRoomY < 0 || L.bossRoomY + H > LH * 16) throw new Error('Invalid boss arena view: ' + id);
   installWorldMetadata(L, rows);
   // prerender static tiles: per-pixel autotiling (caps on exposed tops, lit/shaded sides, rounded corners)
   const th = buildTheme(def.theme), T = th.terrain;
@@ -642,26 +721,127 @@ function paintHighwayDetails(g, L) {
   }
 }
 
+// Interior air cells (below the roof, inside the furnace mass) get a dark rear
+// wall so carved rooms read as indoors; outdoor roof/bridge keeps the sky.
+const foundryInterior = (col, row) => col < 192 && (row >= 13 || col >= 52);
+function paintFoundryBackWall(g, L) {
+  for (let row = 0; row < L.h; row++) for (let col = 0; col < 304; col++) {
+    if (tileAt2(L, col, row) !== T_EMPTY || !foundryInterior(col, row)) continue;
+    const x = col * 16, y = row * 16;
+    g.fillStyle = '#1e1418'; g.fillRect(x, y, 16, 16);
+    g.fillStyle = '#291b1f'; g.fillRect(x, y + 7, 16, 1); g.fillRect(x, y + 15, 16, 1);
+    g.fillRect(x + (row % 2 ? 3 : 11), y, 1, 7); g.fillRect(x + (row % 2 ? 11 : 3), y + 8, 1, 7);
+    if (col % 12 === 0) {
+      g.fillStyle = '#150e11'; g.fillRect(x + 4, y, 8, 16);
+      g.fillStyle = '#3a2826'; g.fillRect(x + 4, y, 1, 16);
+      if (row % 3 === 0) { g.fillStyle = '#5a3a30'; g.fillRect(x + 6, y + 6, 2, 2); }
+    }
+    const r = hash2(col * 7 + 3, row * 13 + 5);
+    if (r < 0.05) { g.fillStyle = '#4a1c10'; g.fillRect(x + 5, y + 3, 6, 3); g.fillStyle = '#a0401a'; g.fillRect(x + 6, y + 4, 4, 1); }
+  }
+}
+
 function paintFoundryDetails(g, L) {
-  // Lava lips outline the dry support, never draw a bridge over lethal cells.
-  for (let x = 1; x < 304; x++) {
-    if (!isSolidT(tileAt2(L, x, 11))) continue;
-    for (const dir of [-1, 1]) if (tileAt2(L, x + dir, 12) === T_LAVA && tileAt2(L, x + dir, 11) === T_EMPTY) {
-      g.fillStyle = '#ffc078'; g.fillRect(x * 16 + (dir < 0 ? 0 : 12), 176, 4, 2);
-      g.fillStyle = '#712b24'; g.fillRect(x * 16 + (dir < 0 ? 0 : 14), 178, 2, 12);
+  paintFoundryBackWall(g, L);
+  paintFoundryShelves(g, L);
+  for (const station of L.gimmicks) {
+    if (station.kind === 'piston') paintFoundryPress(g, L, station.rect);
+    if (station.kind === 'steam') paintFoundrySteam(g, station.rect);
+  }
+  // Dry rehearsal and lava test share the same carrier markings.
+  const art = foundrySprites();
+  const rail = (x, y, w) => {
+    g.fillStyle = '#342f3e'; g.fillRect(x, y, w, 2);
+    g.fillStyle = '#a96542'; g.fillRect(x, y + 2, w, 1);
+    for (let bolt = x + 8; bolt < x + w; bolt += 16) { g.fillStyle = '#ffca78'; g.fillRect(bolt, y - 1, 2, 3); }
+  };
+  // Service rails frame vertical lifts without adding collision.
+  for (const lift of L.gimmicks.filter(item => item.kind === 'platform' && item.topY0 !== item.topY1)) {
+    const left = lift.centerX0 - 20, right = lift.centerX0 + 18;
+    const top = Math.min(lift.topY0, lift.topY1), bottom = Math.max(lift.topY0, lift.topY1) + lift.height;
+    for (const x of [left, right]) {
+      g.fillStyle = '#343447'; g.fillRect(x, top, 2, bottom - top);
+      g.fillStyle = '#b58bcf'; for (let y = top + 4; y < bottom; y += 12) g.fillRect(x, y, 2, 3);
+    }
+    rail(lift.centerX0 - 16, lift.topY0 - 4, 32);
+  }
+
+  // Route rails retain dry carrier guidance and endpoint lamps.
+  for (const carrier of L.gimmicks.filter(item => item.kind === 'platform' && item.topY0 === item.topY1)) {
+    const start = carrier.centerX0, travel = carrier.centerX1 - start;
+    const railY = carrier.topY0 + carrier.height - 1;
+    g.fillStyle = '#522d2c'; g.fillRect(start - 24, railY, travel + 48, 2);
+    for (let x = start - 8; x <= start + travel + 8; x += 16) { g.fillStyle = '#a96542'; g.fillRect(x, railY + 2, 1, 3); }
+    for (const x of [start - 20, start + travel + 20]) {
+      g.fillStyle = '#382b32'; g.fillRect(x - 3, carrier.topY0 - 24, 6, 8);
+      g.fillStyle = '#ffca78'; g.fillRect(x - 1, carrier.topY0 - 23, 2, 3);
+      g.fillStyle = '#a96542'; g.fillRect(x - 4, carrier.topY0 - 16, 8, 2);
     }
   }
-  const art = foundrySprites();
-  g.drawImage(art.coolant.c, 160 * 16 + 2, 67); g.drawImage(art.coil.c, 230 * 16 + 1, 99);
-  // Rear guide lines tie the persistent carriers to both endpoint pads.
-    for (const start of [1096, 3144]) {
-      g.fillStyle = '#522d2c'; g.fillRect(start - 16, 167, 160, 2);
-      for (let x = start; x <= start + 128; x += 16) { g.fillStyle = '#a96542'; g.fillRect(x, 168, 1, 3); }
-      for (const x of [start - 12, start + 140]) {
-        g.fillStyle = '#382b32'; g.fillRect(x - 3, 155, 6, 8);
-        g.fillStyle = '#ffca78'; g.fillRect(x - 1, 156, 2, 3);
-        g.fillStyle = '#a96542'; g.fillRect(x - 4, 163, 8, 2);
-      }
+}
+
+// Rear machinery is deliberately open and darker than the collision surfaces.
+// All mounting feet and feed manifolds terminate inside existing solid terrain.
+function paintFoundryPress(g, L, rect) {
+  const [x, y, w, h] = rect, floor = y + h;
+  for (const X of [x - 8, x + w + 5]) {
+    let support = floor;
+    while (support < L.h * 16 && !isSolidT(tileAt2(L, Math.floor(X / 16), Math.floor(support / 16)))) support += 16;
+    g.fillStyle = '#352b30'; g.fillRect(X, y - 14, 3, support - y + 17);
+    g.fillStyle = '#69443a'; g.fillRect(X, y - 12, 1, support - y + 12);
+    g.fillStyle = '#8e5b42'; g.fillRect(X - 3, support + 1, 9, 3);
+    for (let Y = y - 5; Y < support; Y += 12) {
+      g.fillStyle = '#30252b'; g.fillRect(X - 1, Y, 5, 3);
+      g.fillStyle = '#9b694a'; g.fillRect(X, Y, 1, 1);
+    }
+  }
+  g.fillStyle = '#302830'; g.fillRect(x - 8, y - 14, w + 16, 10);
+  g.fillStyle = '#785040'; g.fillRect(x - 7, y - 14, w + 14, 1);
+  g.fillStyle = '#4c3433'; g.fillRect(x - 6, y - 11, w + 12, 4);
+  g.fillStyle = '#97674a'; g.fillRect(x - 4, y - 9, w + 8, 1);
+  g.fillStyle = '#51404a'; g.fillRect(x + w / 2 - 6, y - 19, 12, 13);
+  g.fillStyle = '#9b8070'; g.fillRect(x + w / 2 - 4, y - 18, 8, 1);
+  g.fillStyle = '#b4784b'; g.fillRect(x - 5, y - 8, 3, 10);
+  g.fillStyle = '#31272b'; g.fillRect(x - 6, floor + 4, w + 12, 5);
+  g.fillStyle = '#865541'; g.fillRect(x - 4, floor + 4, w + 8, 1);
+  for (let X = x; X < x + w; X += 8) { g.fillStyle = '#ad7849'; g.fillRect(X, floor + 6, 3, 1); }
+}
+
+function paintFoundrySteam(g, rect) {
+  const [x, y, w, h] = rect, floor = y + h;
+  // A buried heat exchanger feeds the grate; its pressure line stays beside the jet.
+  g.fillStyle = '#30272c'; g.fillRect(x - 6, floor + 3, w + 12, 12);
+  g.fillStyle = '#865540'; g.fillRect(x - 5, floor + 4, w + 10, 2);
+  for (let X = x - 2; X < x + w + 3; X += 6) {
+    g.fillStyle = '#b37145'; g.fillRect(X, floor + 7, 2, 5);
+    g.fillStyle = '#4b3030'; g.fillRect(X + 2, floor + 7, 2, 6);
+  }
+  g.fillStyle = '#382b30'; g.fillRect(x - 16, floor - 23, 4, 34); g.fillRect(x - 16, floor + 8, 14, 4);
+  g.fillStyle = '#8d5b43'; g.fillRect(x - 15, floor - 21, 1, 31); g.fillRect(x - 14, floor + 8, 12, 1);
+  for (const Y of [floor - 19, floor - 5]) {
+    g.fillStyle = '#28242b'; g.fillRect(x - 18, Y, 8, 3);
+    g.fillStyle = '#b27d53'; g.fillRect(x - 17, Y, 6, 1);
+  }
+  g.fillStyle = '#44353a'; g.fillRect(x - 20, floor - 25, 12, 9);
+  g.fillStyle = '#a78462'; g.fillRect(x - 18, floor - 24, 8, 6);
+  g.fillStyle = '#1f292c'; g.fillRect(x - 17, floor - 23, 6, 4);
+  g.fillStyle = '#96c2b5'; g.fillRect(x - 14, floor - 22, 2, 1);
+  g.fillStyle = '#64443a'; g.fillRect(x - 3, floor - 2, 3, 5); g.fillRect(x + w, floor - 2, 3, 5);
+}
+
+function paintFoundryShelves(g, L) {
+  for (let row = 1; row < L.h - 1; row++) for (let col = 1; col < 304; col++) {
+    if (![T_SOLID, T_ALT].includes(tileAt2(L, col, row)) || tileAt2(L, col, row + 1) !== T_EMPTY) continue;
+    const x = col * 16, y = (row + 1) * 16;
+    // Narrow I-beam and recessed conduit connect vent panels without filling their underpass.
+    g.fillStyle = '#29252c'; g.fillRect(x, y - 5, 16, 4);
+    g.fillStyle = '#79513e'; g.fillRect(x, y - 5, 16, 1);
+    g.fillStyle = '#533833'; g.fillRect(x, y - 2, 16, 1);
+    g.fillStyle = '#b17d54'; g.fillRect(x + 2, y - 4, 2, 1);
+    if (col % 2 === 0) {
+      g.fillStyle = '#35292f'; g.fillRect(x + 4, y, 7, 2); g.fillRect(x + 6, y + 2, 3, 3);
+      g.fillStyle = '#75503e'; g.fillRect(x + 5, y, 5, 1);
+    }
   }
 }
 
@@ -755,13 +935,16 @@ function drawBackground() {
   drawLayer(th.midC, 0.35);
 }
 function drawLevelTiles() {
-  const L = G.level, cx = G.camx;
-  const sx0 = clamp(cx, 0, L.canvas.width - W);
-  ctx.drawImage(L.canvas, sx0, 0, W, H, sx0 - cx, 0, W, H);
+  const L = G.level, cx = G.camx, cy = G.camy;
+  const sx0 = clamp(cx, 0, Math.max(0, L.canvas.width - W));
+  const sy0 = clamp(cy, 0, Math.max(0, L.canvas.height - H));
+  const sw = Math.min(W, L.canvas.width - sx0), sh = Math.min(H, L.canvas.height - sy0);
+  if (sw > 0 && sh > 0) ctx.drawImage(L.canvas, sx0, sy0, sw, sh, sx0 - cx, sy0 - cy, sw, sh);
   // animated lava: slow bright veins, dark crust drifting, wavy glowing surface with bubbles
   for (const [x, y] of L.lava) {
-    const sx = x * 16 - cx; if (sx < -16 || sx > W) continue;
-    const sy = y * 16, top = tileAt(x, y - 1) !== T_LAVA;
+    const sx = x * 16 - cx, sy = y * 16 - cy;
+    if (sx < -16 || sx > W || sy < -16 || sy > H) continue;
+    const top = tileAt(x, y - 1) !== T_LAVA;
     ctx.fillStyle = '#b82a0c'; ctx.fillRect(sx, sy, 16, 16);
     for (let i = 0; i < 16; i++) {
       const wx = x * 16 + i;
@@ -790,7 +973,7 @@ function drawLevelTiles() {
   // door shutter
   const d = L.door;
   if (d && d.h > 0) {
-    const sx = d.col * 16 - cx, sy = d.top * 16;
+    const sx = d.col * 16 - cx, sy = d.top * 16 - cy;
     ctx.fillStyle = '#2a2a3a'; ctx.fillRect(sx, sy, 16, d.h);
     for (let y = 0; y < d.h; y += 6) {
       ctx.fillStyle = '#8a90a8'; ctx.fillRect(sx + 1, sy + y, 14, 4);

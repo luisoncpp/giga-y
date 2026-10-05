@@ -1,5 +1,7 @@
 # Magma Foundry — stage and Cinder Mantis specification
 
+Replacement authority: [the Foundry vertical slice](02-magma-foundry-vertical.md) supersedes this page's stage geometry, encounters, secrets and world metadata. The implemented Cinder Mantis/reward and shared-system contracts below remain authoritative; old route acceptance is only a functional checkpoint.
+
 Status: implemented; semantic/real-input checks and real Canvas review passed. Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [upgrades and tanks](../gameplay/player-upgrades-and-tanks.md), and [campaign saving](../gameplay/campaign-and-saving.md). Specific geometry, gates, and boss timelines below supplement those contracts.

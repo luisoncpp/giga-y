@@ -1,12 +1,12 @@
 <!doctype html><meta charset="utf-8"><title>Magma Foundry art inspection</title>
 <style>body{background:#171c2a;color:#eee;font:14px system-ui;margin:16px}canvas{width:1024px;image-rendering:pixelated;display:block}iframe{width:512px;height:448px}button{padding:8px;margin:4px}pre{white-space:pre-wrap}</style>
 <h1>Magma Foundry generated tells</h1><p>Real Canvas sprites, isolated memory saves. Each row: normal / mirrored / white flash / mirrored flash. No gameplay clock advances while drawing.</p>
-<button id="build" disabled>Build and check tell atlas</button><button id="gap" disabled>Screen 11 coolant vault</button><button id="lift" disabled>Screen 15 Arms vault</button><pre id="result">Loading...</pre>
+<button id="build" disabled>Build and check tell atlas</button><button id="gap" disabled>Heart cellar</button><button id="lift" disabled>Arms chimney</button><pre id="result">Loading...</pre>
 <canvas id="atlas" width="512" height="448"></canvas><iframe id="game" title="Isolated Foundry fixture"></iframe>
 <script>
 const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),g=atlas.getContext('2d'),run=code=>frame.contentWindow.eval(code);
-function scene(screen){run(`startStage('fire');G.player.state='normal';G.phase='play';G.camx=${(screen-1)*256};drawPlay();present();`);}
-document.querySelector('#gap').onclick=()=>scene(11);document.querySelector('#lift').onclick=()=>scene(15);
+function scene(x,y){run(`startStage('fire');G.player.state='normal';G.phase='play';G.camx=${x};G.camy=${y};drawPlay();present();`);}
+document.querySelector('#gap').onclick=()=>scene(0,224);document.querySelector('#lift').onclick=()=>scene(2040,100);
 document.querySelector('#build').onclick=async()=>{try{
   g.imageSmoothingEnabled=false;g.drawImage(run("buildTheme('fire').skyC"),0,0,512,448);g.font='10px monospace';g.fillStyle='#fff4cb';
   const keys=['warnHop','warnSlash','warnCrescent','warnLeap'],hashes=[];
@@ -27,6 +27,6 @@ document.querySelector('#build').onclick=async()=>{try{
   result.textContent='PASS: four distinct warning poses, exact pixel mirrors, unchanged46x46/22,46 anchors and read-only/no-sound drawing. Flash/art inspection below; errors '+run('JSON.stringify(validationErrors)');
 }catch(e){result.textContent='FAIL '+e.stack;}};
 (async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
-frame.srcdoc=html.replace(/src="(js\/[^"]+)"/g,(_,src)=>`src="${src}&foundry=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);scene(11);result.textContent='Ready. Build atlas for pixel/anchor/read-only checks.';};})();
+frame.srcdoc=html.replace(/src="(js\/[^"]+)"/g,(_,src)=>`src="${src}&foundry=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);scene(0,224);result.textContent='Ready. Build atlas for pixel/anchor/read-only checks.';};})();
 </script>
 

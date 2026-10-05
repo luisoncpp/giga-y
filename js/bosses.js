@@ -1,6 +1,6 @@
 'use strict';
 // ---------- Boss base + Goliath (intro), Cinder Mantis (fire), Glacier Tortoise (ice) ----------
-const ROOM = () => { const x = G.level.bossRoomX; return { l: x + 16, r: x + 240, mid: x + 128, floor: 176, top: 32 }; };
+const ROOM = () => { const x = G.level.bossRoomX, y = G.level.bossRoomY || 0; return { l: x + 16, r: x + 240, mid: x + 128, floor: y + 176, top: y + 32 }; };
 SPR.boss = {};
 const BOSS_WEAKNESS_LOOPS = Object.freeze({
   mantis: [2, 7], tortoise: [7, 3], serpent: [1, 5], raptor: [3, 8],
@@ -442,15 +442,15 @@ class Tortoise extends Boss {
     else if(!this.onGround)s=this.S.stomp;
     else if(this.ai==='spikes')s=this.aiT<24?this.S.warnSpikes:this.S.shoot;
     drawW(s,cx(this),this.y+this.h+(this.shell?2:1),this.face<0,this.fl());
-    if(this.stompLane){ctx.fillStyle='#8eefff';const x=this.stompLane.x-G.camx;ctx.fillRect(x,173,40,1);ctx.fillRect(x,169,2,4);ctx.fillRect(x+38,169,2,4);}
+    if(this.stompLane){ctx.fillStyle='#8eefff';const x=this.stompLane.x-G.camx, y=ROOM().floor-3-G.camy;ctx.fillRect(x,y,40,1);ctx.fillRect(x,y-4,2,4);ctx.fillRect(x+38,y-4,2,4);}
   }
 }
 function drawFallingIcicle(s) {
   drawW(SPR.icicle,cx(s),s.y);
   if(s.t>=s.o.delay)return;
   const x=s.o.markX-G.camx;
-  ctx.fillStyle='#638bb8';ctx.fillRect(x-6,ROOM().floor-2,12,2);
-  ctx.fillStyle='#e8fbff';ctx.fillRect(x-1,ROOM().floor-6,2,3);
+  ctx.fillStyle='#638bb8';ctx.fillRect(x-6,ROOM().floor-2-G.camy,12,2);
+  ctx.fillStyle='#e8fbff';ctx.fillRect(x-1,ROOM().floor-6-G.camy,2,3);
 }
 function fallingIcicle(s) {
   if (s.t < s.o.delay) { s.x += (s.t & 2) ? 0.5 : -0.5; return; }

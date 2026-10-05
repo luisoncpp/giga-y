@@ -6,7 +6,7 @@ The owning behaviors are in [player and projectile code](../../js/player.js); th
 
 1. Starting a stage loads its level, resets all weapon energy to 28, creates Nova at the start marker, clears actors and projectiles, and enters the `ready` phase. For the first 81 ticks `updatePlay` returns before player simulation. The arrival beam, warpland pose, and normal control then advance in `Player.update`.
 2. During play, each tick updates platforms first, other entities second, then Nova, player shots, enemy shots, and effects. After those updates, `game.js` checks ordinary pickups and eligible permanent pickups with the full player box, then enemy contact/enemy-shot hits with an inset body hitbox, and filters dead actors and shots. Permanent collection saves ownership before effects can be applied again. Healing advances one HP every third global tick while a heal queue remains; tank overflow is allocated once at pickup time.
-3. Checkpoints become active as Nova passes their world x-coordinate. Collision helpers treat map edges as solid horizontally, the space above the map as empty, and the space below as empty; falling below the camera threshold is handled by the player as death.
+3. Checkpoints become active as Nova passes their world x-coordinate; tall maps additionally require grounded contact at the checkpoint elevation. Collision helpers treat map edges as solid horizontally, the space above the map as empty, and the space below as empty. Falling beyond the level bottom plus16px kills Nova, independently of camera position, so a valid lower route can continue below the previous viewport.
 
 ## Input and combat sequence
 

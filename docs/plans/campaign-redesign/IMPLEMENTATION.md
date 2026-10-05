@@ -4,7 +4,7 @@ The campaign redesign is being implemented in dependency order, with one active 
 
 The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 
-User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Foundry are functional checkpoints with design acceptance reopened. Glacier is being closed as a functional checkpoint before revising the route/secret templates. Further stage expansion follows the revised design direction.
+User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Foundry are functional checkpoints with design acceptance reopened. Glacier has a verified functional checkpoint; route and secret design remains open. Further stage expansion follows the revised design direction.
 
 | Plan | Status |
 | --- | --- |
@@ -13,8 +13,8 @@ User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Fo
 | Weapons and weaknesses | Complete shared implementation, assets and semantic checks; new bosses follow stage plans |
 | World mechanics | Complete shared mechanics and assets; authored placements follow stage plans |
 | Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
-| 01 Highway Ruins | Complete authored map, encounter and full baseline run |
-| 02 Magma Foundry | Complete authored map, secrets, encounter and full baseline run |
+| 01 Highway Ruins | Functional checkpoint complete; level design review reopened |
+| 02 Magma Foundry | Vertical slice remade with a new layout and ungated secrets; traversal/secret/recovery checks pass; design direction approved by the user |
 | 03 Glacier Base | Verified functional checkpoint; design rework required |
 | 04 Storm Reactor | Pending |
 | 05 Sky Turbine | Pending |
@@ -108,3 +108,19 @@ Sol implemented the original twenty-screen Glacier brief, carrier, tank tunnel/s
 `check-glacier.cjs` passes the real-input actual-enemy baseline28HP/Buster main route at28HP on reaching the shutter, then normal boss entry/fill, Tortoise clear at22HP, Cryo reward and selection. Section fixtures pass the main145-to149 jump avoiding the tank, actual tunnel collection/both exits/save/retry suppression, Heart ascent/Blaze gate/front return/persistence, and all four Icicles triggered by jump then destroyed with falling-phase Buster without damage. Boss fixtures cover28/14/13HP boundaries, four bag seeds, three spin bounces/30 guaranteed recovery, immediate real-landing marks,40px safe lanes including width/jitter at both arena edges, delays24+i*8, both weaknesses/guards/cancellation and preserved delayed shots.
 
 Stage/world/weapon regression checks, changed-script syntax and five-map real-browser smoke passed. Browser errors: none. Tank/Heart geometry and clues were visually reviewed; individual Tortoise pose/pixel inspection and subjective listening remain pending. Functional validation does not approve the repeated route/secret design; follow [the rework direction](DESIGN-REWORK.md).
+
+Committed as `c079576`. Sol is designing the Foundry replacement before Luna implements it.
+
+### Foundry skill-driven vertical-slice revision
+
+Applied the engine-neutral level-design workflow to the in-progress replacement: added a dry carrier rehearsal, removed post-lava steam for a release beat, shortened the main discovery gap, raised the cooling bridge, placed Heart in a dry sump and extended the gantry landing to fix the low-ceiling lift transfer. Preserved the existing main/branch gates, controls, Mantis, saves and campaign contracts.
+
+`check-foundry.cjs` now targets the replacement: full baseline real-enemy traversal/boss/reward, both Heart directions, live lift transfer and timed/valve-assisted Arms, reverse wall-kick entry, recovery, bypass denial and retry/Continue pass. World, upgrades, weapons, stages, presentation and campaign checks pass; unavailable expansion stages remain pending in the structural report. Browser main/branch replays and manual preview are provided by `tools/foundry-playtest.html`; user judgment of level quality remains open.
+
+### Foundry vertical slice remake
+
+User feedback rejected the previous replacement. The layout was remade from scratch with the same music, theme, tiles, backgrounds, Mantis and reward: [vertical slice](stages/02-magma-foundry-vertical.md). All weapon-keyed gates and weapon controls were removed; the Heart (cellar dash jump) and Arms (chimney wall kicks) need only base-kit movement. During validation, a turret standing on the same floor as Nova proved unhittable by the Buster, so turrets moved onto one-tile perches; a hood wall was added below the Arms chimney so a jump from the refuge block reaches a wall. Interior rooms gained a painted rear wall.
+
+Checks: `check-foundry.cjs` passes the enemy-isolated route without damage, the seeded actual-enemy Buster route through Mantis/Blaze/selection, both secrets with save/retry/reload, negative checks (walking jump dies in the cellar slag; plain jump cannot reach the service room), lift/chimney recovery, three checkpoint retries and GameOver/Continue. All other check scripts pass. Browser review covered every section's rendering. Enjoyment and controller feel remain for user playtesting.
+
+The user approved this level-design direction. Remaining stages, and the Highway/Glacier rework, follow it.
