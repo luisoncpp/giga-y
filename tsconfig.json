@@ -4,7 +4,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "rootDir": "src",
     "outDir": "js",
-    "strict": false,
+    "strict": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
     "removeComments": false,
