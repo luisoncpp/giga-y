@@ -2,7 +2,7 @@
 
 These observations describe implementation constraints, not a speculative backlog.
 
-- **Script order is an interface.** Shared globals depend on earlier scripts. `node --check` proves parsing, not dependency order or browser API behavior.
+- **Script order is an interface.** Shared globals depend on earlier scripts. `tsc` proves types across the shared scope, not dependency order or browser API behavior.
 - **Ticks differ from rendered frames.** Simulation is 60 Hz, drawing follows the browser, and long delays are capped/discarded. Tick counters are not wall-clock guarantees.
 - **Saves are partial.** Progress and bindings have separate keys. Checkpoints, lives, health, selected weapon, and ammo are not resumable snapshots.
 - **New Game replaces campaign progress immediately.** The normalized v2 record is written before the story; storage denial keeps the run usable and shows `SAVE UNAVAILABLE`. See [campaign](../architecture/campaign.md).
@@ -17,6 +17,7 @@ These observations describe implementation constraints, not a speculative backlo
 - **Jump duration belongs to route validation.** A one-tick jump press creates a rising edge but releasing immediately cuts upward velocity. Scripted routes must hold jump through the intended ascent and exercise actual collision; checking input edges alone does not prove a gap or shelf is reachable.
 - **A nearby wall does not prove recovery.** Foundry's first discovery shaft left Nova under a shelf whose vertical edge ended above the player, so wall contact never latched and the overhang blocked ascent. Open headroom above a real intermediate step restored ordinary jump recovery. Validate optional-route failure exits with actual input before accepting their geometry.
 - **Spawn markers replace terrain cells.** A manifest enemy placed on a secret roof or rear wall erases that enclosure tile. Check enclosure and support tiles after placing encounters; an enemy marker must not erase a required wall, roof or landing. The original Foundry vault exposed this conflict at its rear roof corner.
+- **TypeScript stays non-module.** `tsc` checks all `src/*.ts` as one global scope, matching classic-script loading, so adding `import`/`export` would silently break sharing. Under ES2022 emit a plain class field emits an `undefined` initializer that can clobber values set by a base constructor; use `declare` fields. `G.level`/`G.player`/`G.progress` are typed non-null although they are null before the first stage starts.
 - **No verification framework is configured.** Use proportional syntax/browser/link checks; unconfigured lint/test commands would be misleading.
 
 Feature pages place specific constraints beside the owning behavior: [feature inventory](../live/features.md).

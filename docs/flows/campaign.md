@@ -1,6 +1,6 @@
 # Campaign, menus, saving, death and retry
 
-This page follows screen transitions in [`js/game.js`](../../js/game.js). Campaign flags and save helpers are in [`js/core.js`](../../js/core.js); stage IDs and boss associations are defined in [`js/levels.js`](../../js/levels.js). See [campaign architecture](../architecture/campaign.md) for state and data contracts.
+This page follows screen transitions in [`src/game.ts`](../../src/game.ts). Campaign flags and save helpers are in [`src/core.ts`](../../src/core.ts); stage IDs and boss associations are defined in [`src/levels.ts`](../../src/levels.ts). See [campaign architecture](../architecture/campaign.md) for state and data contracts.
 
 ## Boot, title, and new game
 

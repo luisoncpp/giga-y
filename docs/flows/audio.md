@@ -1,6 +1,6 @@
 # Audio flow
 
-This page records when [`game.js`](../../js/game.js) requests tracks and how those requests reach the sequencer in [`audio.js`](../../js/audio.js). The audio graph, notation, effects and limitations are documented in [audio architecture](../architecture/audio.md).
+This page records when [`game.js`](../../src/game.ts) requests tracks and how those requests reach the sequencer in [`audio.js`](../../src/audio.ts). The audio graph, notation, effects and limitations are documented in [audio architecture](../architecture/audio.md).
 
 ## Readiness
 

@@ -3,8 +3,8 @@
 | Term | Meaning |
 | --- | --- |
 | Nova Vanguard | Product; `megamano-gpt` is the repository directory. |
-| Nova / Player | Player android; `Player` in `js/player.js`. |
-| `G` | Shared mutable state declared in `js/core.js`. |
+| Nova / Player | Player android; `Player` in `src/player.ts`. |
+| `G` | Shared mutable state declared in `src/core.ts`. |
 | State | Screen mode in `G.state`, dispatched through `STATES`. |
 | Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
 | Tick | Fixed simulation step at 60 Hz; timers/velocities generally use ticks/pixels per tick. |

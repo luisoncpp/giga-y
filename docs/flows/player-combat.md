@@ -1,6 +1,6 @@
 # Player movement, shooting, and damage flow
 
-The owning behaviors are in [player and projectile code](../../js/player.js); the gameplay ordering and phase transitions are in [js/game.js](../../js/game.js). This page records when those behaviors run and how stage transitions affect them.
+The owning behaviors are in [player and projectile code](../../src/player.ts); the gameplay ordering and phase transitions are in [src/game.ts](../../src/game.ts). This page records when those behaviors run and how stage transitions affect them.
 
 ## Arrival and ordinary play
 

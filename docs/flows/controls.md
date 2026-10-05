@@ -1,6 +1,6 @@
 # Input polling and binding configuration
 
-This flow describes the per-tick input path in [`js/core.js`](../../js/core.js) and the CONFIG screen in [`js/game.js`](../../js/game.js). The action set, default bindings, persistence, and device-label limits are documented in [controls architecture](../architecture/controls.md).
+This flow describes the per-tick input path in [`src/core.ts`](../../src/core.ts) and the CONFIG screen in [`src/game.ts`](../../src/game.ts). The action set, default bindings, persistence, and device-label limits are documented in [controls architecture](../architecture/controls.md).
 
 ## Poll and dispatch
 

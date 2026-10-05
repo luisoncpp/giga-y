@@ -8,7 +8,7 @@
 
 ## Run locally
 
-There is no install/build step. Open `index.html` in a modern browser, or serve the repository for a consistent local origin:
+Source is TypeScript in `src/`. After editing, run `npm install` once, then `npm run build` (or `npm run watch`) to regenerate the committed `js/` output and `index.html` cache hashes. Never edit `js/` directly. Open `index.html` in a modern browser, or serve the repository for a consistent local origin:
 
 ```powershell
 python -m http.server 8765
@@ -21,15 +21,15 @@ Open `http://localhost:8765/`. This matches the existing `game` launch configura
 1. Trace the owning subsystem and cross-feature flow before editing.
 2. Implement while preserving script order and shared-state contracts.
 3. Reproduce bugs first and use appropriate behavioral regression checks. Dependency-free checks in `tools/check-campaign.cjs`, `tools/check-upgrades.cjs`, `tools/check-weapons.cjs`, `tools/check-world.cjs`, `tools/check-presentation.cjs`, `tools/check-stages.cjs`, and `tools/game-harness.cjs` cover campaign/save rules, player inventory, projectile/cast and boss damage rules, world metadata/clock/gate/force/platform behavior, menu/registry/theme/music contracts, expanded-map references/structure and map-backed playable boots; run the relevant scripts with Node when changing those behaviors.
-4. Syntax-check changed JavaScript with `node --check js/<file>.js`. This checks parsing, not browser behavior.
+4. Run `npm run typecheck`; it must report zero errors under `strict`. Then `npm run build` so the Node checks and browser use the new output. Types do not prove browser behavior.
 5. Smoke-test affected behavior and inspect the browser console. For cross-cutting changes, cover new game, intro, selection, movement/combat, boss entry, pause/resume, death/retry, and title return. Exercise persistence/controller paths when affected.
 6. Update architecture/flows and useful lessons. Report checks actually performed and verification limits.
 
-There is no configured lint, package test runner, or CI command. The standalone Node checks above run directly. Use the available checks above and record their verification limits.
+`npm run typecheck` is the static check; there is no configured lint, package test runner, or CI command. The standalone Node checks above run directly. Use the available checks above and record their verification limits.
 
 ## Stage, art, and music content
 
-- Edit maps/themes in `js/levels.js`, character maps in `js/art.js`, sprite construction in `js/sprites.js` and boss files, or synth/song definitions in `js/audio.js`.
+- Edit maps/themes in `src/levels.ts`, character maps in `src/art.ts`, sprite construction in `src/sprites.ts` and boss files, or synth/song definitions in `src/audio.ts`, then rebuild.
 - Verify map markers, spawn dispatch, collision/hazards, boss-room access, and checkpoint recovery for stage changes. `node tools/check-highway.cjs`, `node tools/check-foundry.cjs` and `node tools/check-glacier.cjs` include seeded complete runs using real input, baseline health/Buster, actual enemies and the normal door/boss/reward lifecycle. Successful completion checks establish playability; separately review the stage's mechanical and exploration challenges. `node tools/check-vertical.cjs` covers variable-height camera, spawning, world-bottom cleanup and translated-arena behavior. For hands-on Foundry review, serve the repository and open `tools/foundry-playtest.html`: baseline and checkpoint starts use the real game loop with isolated in-memory saves. Recorded main/Heart/Arms replays are regenerated with `node tools/foundry-route.cjs --record`; secret recordings use explicit positioned fixtures with ordinary enemies isolated. Review low and high elevations, lift boarding/transfers, missed-transfer recovery and camera behavior alongside route completion.
 - Visually inspect poses, anchors, palettes, terrain edges, and backgrounds for art changes; listen to loops/transitions for audio changes.
 - Add sanity checks that prevent broken references or inaccessible progression; avoid per-value duplication tests. `tools/stage-harness.cjs` drives real runtime input with bounded scripts for stage checks. Its optional ordinary-enemy isolation preserves terrain and machinery but does not establish combat completion.

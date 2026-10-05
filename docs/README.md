@@ -1,6 +1,6 @@
 # Nova Vanguard documentation
 
-These documents describe the current working-tree implementation. Product behavior is derived from `index.html` and `js/`; proposals are not implementation claims.
+These documents describe the current working-tree implementation. Product behavior is derived from `index.html` and the TypeScript sources in `src/` (compiled to `js/`); proposals are not implementation claims.
 
 - [Feature inventory](live/features.md): functionality and source ownership.
 - [Glossary](live/glossary.md): terminology, identifiers, and units.

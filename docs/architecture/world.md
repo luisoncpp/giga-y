@@ -1,6 +1,6 @@
 # World and stages
 
-`js/levels.js` owns stage definitions, theme construction, tile loading, static terrain prerendering, collision queries, and the boss shutter. `js/world.js` installs map-owned gates, gimmicks, and deterministic platforms. `js/game.js` owns stage lifecycle, camera progression, checkpoint activation, and boss-door sequencing. `js/player.js` consumes the shared tile and platform collision helpers. Runtime maps are authored directly in `levels.js`; no external runtime map format is loaded. Campaign plan documents specify future stage content.
+`src/levels.ts` owns stage definitions, theme construction, tile loading, static terrain prerendering, collision queries, and the boss shutter. `src/world.ts` installs map-owned gates, gimmicks, and deterministic platforms. `src/game.ts` owns stage lifecycle, camera progression, checkpoint activation, and boss-door sequencing. `src/player.ts` consumes the shared tile and platform collision helpers. Runtime maps are authored directly in `levels.js`; no external runtime map format is loaded. Campaign plan documents specify future stage content.
 
 ## Campaign stage data
 
@@ -66,7 +66,7 @@ When the player’s death timer reaches 170, `updatePlay` subtracts one life. If
 
 ## Current constraints
 
-World art lives in [world-art.js](../../js/world-art.js), loaded after mechanics and drawn after terrain/before actors. Gate `style` is optional; supported keys and per-weapon defaults are documented in [graphics](graphics.md). Closed gates fill their collision rectangle with a weapon symbol; open versions are transparent. Nonsolid controls use circular mounts, while disabled controls are struck through. Hazard warning outlines cover their full authored rectangles before active damage art appears. Draw routines read age/state without mutating simulation or scheduling effects.
+World art lives in [world-art.js](../../src/world-art.ts), loaded after mechanics and drawn after terrain/before actors. Gate `style` is optional; supported keys and per-weapon defaults are documented in [graphics](graphics.md). Closed gates fill their collision rectangle with a weapon symbol; open versions are transparent. Nonsolid controls use circular mounts, while disabled controls are struck through. Hazard warning outlines cover their full authored rectangles before active damage art appears. Draw routines read age/state without mutating simulation or scheduling effects.
 
 A disabled metadata platform freezes its current position and zeroes both deltas while retaining one-way support. Its lamps dim and departure arrows disappear. Ordinary retry still reconstructs the platform at anchor zero with the disabled flag retained; fresh entry resets disable state.
 

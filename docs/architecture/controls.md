@@ -1,6 +1,6 @@
 # Controls and configuration
 
-`js/core.js` owns action bindings, browser input listeners, gamepad polling, action edges, and binding labels. `js/game.js` owns the CONFIG screen. The shared contract uses `ACTIONS`, `SLOTS`, `DEFAULT_BINDS`, and `Input`; gameplay and menus consume `btn`, `btnp`, and derived `ui_*` actions.
+`src/core.ts` owns action bindings, browser input listeners, gamepad polling, action edges, and binding labels. `src/game.ts` owns the CONFIG screen. The shared contract uses `ACTIONS`, `SLOTS`, `DEFAULT_BINDS`, and `Input`; gameplay and menus consume `btn`, `btnp`, and derived `ui_*` actions.
 
 ## Actions and defaults
 
@@ -40,5 +40,5 @@ After capture ends, CONFIG ignores input until all current actions are released,
 
 The pad tab displays the representative browser-reported device ID (sanitized and truncated), or “NO GAMEPAD - PRESS ANY BUTTON” when none is available. Friendly labels are inferred from standard mapping and ID substrings for Xbox, PlayStation, and Nintendo; other standard-mapped pads fall back to Xbox labels, while nonstandard pads show generic button/axis labels. Browser IDs and mappings vary, so labels are indicative. `gamepadconnected` marks `padSeen`, but does not itself choose a representative pad; polling does that. Mouse down also counts as title interaction for audio startup, but mouse movement/clicks do not navigate menus or configure bindings. Fullscreen is toggled immediately by the bound keyboard action; browser denial is silently ignored. Mute is applied from the bound action once per newly pressed edge in `tick()`.
 
-Sources: [`js/core.js`](../../js/core.js) (`ACTIONS`, `DEFAULT_BINDS`, `Input`, `inputUpdate`, `padListen`, `padTokens`, `padName`, `toggleFullscreen`); [`js/game.js`](../../js/game.js) (`goConfig`, `cfgRows`, `updateConfig`, `drawConfig`, `tick`). See the [input flow](../flows/controls.md).
+Sources: [`src/core.ts`](../../src/core.ts) (`ACTIONS`, `DEFAULT_BINDS`, `Input`, `inputUpdate`, `padListen`, `padTokens`, `padName`, `toggleFullscreen`); [`src/game.ts`](../../src/game.ts) (`goConfig`, `cfgRows`, `updateConfig`, `drawConfig`, `tick`). See the [input flow](../flows/controls.md).
 

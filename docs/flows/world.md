@@ -1,6 +1,6 @@
 # Stage loading, traversal, checkpoints, and boss doors
 
-`js/game.js` drives this flow using level and collision primitives from [`levels.js`](../../js/levels.js). Campaign selection and game-over routing are described in [campaign flow](campaign.md); spawn dispatch is in [entity flow](enemies.md), and the fight is in [boss flow](bosses.md).
+`src/game.ts` drives this flow using level and collision primitives from [`levels.js`](../../src/levels.ts). Campaign selection and game-over routing are described in [campaign flow](campaign.md); spawn dispatch is in [entity flow](enemies.md), and the fight is in [boss flow](bosses.md).
 
 ## Entering and traversing a stage
 

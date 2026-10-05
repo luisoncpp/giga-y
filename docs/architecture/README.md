@@ -25,7 +25,7 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `boss-registry.js` | Authoritative constructors, display names, sprites/themes and portrait/reveal offsets |
 | `game.js` | Screen/phase transitions, actor orchestration, UI/HUD, boot/frame loop |
 
-Sources are in [js](../../js/). Art precedes sprite construction, the boss base precedes subclasses, and boot runs last; load order is a runtime contract.
+Sources are TypeScript in [src](../../src/), compiled by `tsc` (`npm run build`) into the committed, generated [js](../../js/) that `index.html` loads; never edit `js/` by hand. Files are non-module scripts: TypeScript checks them as one shared global scope, matching the classic-script runtime, and must never gain `import`/`export`. Shared ambient types live in `src/types/*.d.ts` (`model.d.ts` owns `GameState`, `Level`, `Entity`). Class fields are declared with `declare` so ES2022 emit adds no initializers. `tools/stamp-versions.cjs` refreshes the `?v=` hashes in `index.html` after each build. Art precedes sprite construction, the boss base precedes subclasses, and boot runs last; load order is a runtime contract.
 
 ## Simulation and data ownership
 

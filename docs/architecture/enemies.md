@@ -1,6 +1,6 @@
 # Enemies and entities
 
-`js/enemies.js` owns the six regular enemy classes, enemy projectiles, platforms, pickups, short-lived effects, and map-marker spawning. `game.js` owns tick ordering and overlap resolution; `player.js` owns player-shot damage and the Cryo Shield interaction with ordinary enemy shots. See [the world architecture](world.md), [player combat](player-combat.md), [boss encounters](bosses.md), and [the spawn and cleanup flow](../flows/enemies.md).
+`src/enemies.ts` owns the six regular enemy classes, enemy projectiles, platforms, pickups, short-lived effects, and map-marker spawning. `game.js` owns tick ordering and overlap resolution; `player.js` owns player-shot damage and the Cryo Shield interaction with ordinary enemy shots. See [the world architecture](world.md), [player combat](player-combat.md), [boss encounters](bosses.md), and [the spawn and cleanup flow](../flows/enemies.md).
 
 ## Regular enemies
 
@@ -17,7 +17,7 @@ All regular enemies inherit `Enemy`: its body uses pixel coordinates; its positi
 
 Walker, Hopper, and Roller use `Enemy.physics`: gravity, solid-tile axis movement, and cleanup after falling below the logical screen plus 32 px. Drone moves directly in both axes and is not tile-blocked. Turret does not move. Icicle has its own falling collision. Regular enemies damage by body overlap in `game.js`; the player uses an inset body for enemy and shot overlaps. No regular enemy is armored against a particular player weapon.
 
-Player projectile metadata damage against a regular enemy is: Buster pellet 1, charge shot 1 = 2, charge shot 2 = 4, fireball 3, ground flame 2, Cryo orb 2, and Spark Seeker 2. These values come from `PSHOT_DEF` in [js/player.js](../../js/player.js); ordinary enemy `hurt` applies them directly.
+Player projectile metadata damage against a regular enemy is: Buster pellet 1, charge shot 1 = 2, charge shot 2 = 4, fireball 3, ground flame 2, Cryo orb 2, and Spark Seeker 2. These values come from `PSHOT_DEF` in [src/player.ts](../../src/player.ts); ordinary enemy `hurt` applies them directly.
 
 ## Enemy shots
 
@@ -31,7 +31,7 @@ Marker-backed `Platform` remains a 32×8 one-way support with horizontal or vert
 
 `Item` kinds are `hpS`, `hpB`, `wpS`, `wpB`, and `L`, mapped from `e`, `E`, `p`, `P`, and `L`. Small/large health allocate 2/8 units first to the unqueued HP deficit, then owned Health 1 and Health 2 tanks in order, each capped at current max HP; surplus is discarded. The heal queue restores one HP every third global tick without later refilling tanks. Weapon items allocate 3/10 units to the selected special, or with Buster selected to the first unlocked special with room, then overflow into an owned Ammo tank capped at 28. Only changed tank contents are saved. `L` adds one life up to 9. Map-placed items spawn at rest, then fall under gravity until supported by solid terrain; killed-enemy drops launch upward and expire after 420 ticks, flashing during their final 90 ticks.
 
-`js/inventory.js` owns the fifteen permanent pickup IDs, derived HP/armor/tank ownership, acquisition, fixed actors, and tank transfers. A stage may supply permanent metadata under `LEVEL_DATA[id].permanents`; `spawnPlayer` reconstructs actors on stage start and death retry, omitting saved IDs. Permanent actors have no gravity, timer, or drop identity and collect only during living normal/hurt traversal. Current stage maps do not yet define placements.
+`src/inventory.ts` owns the fifteen permanent pickup IDs, derived HP/armor/tank ownership, acquisition, fixed actors, and tank transfers. A stage may supply permanent metadata under `LEVEL_DATA[id].permanents`; `spawnPlayer` reconstructs actors on stage start and death retry, omitting saved IDs. Permanent actors have no gravity, timer, or drop identity and collect only during living normal/hurt traversal. Current stage maps do not yet define placements.
 
 Base `Enemy.kill` rolls once: small health 14%, small weapon 8%, large health 4%, large weapon 3%, one-up 1%, and no drop 70%. These are disjoint probability bands from one `Math.random()` draw. Dropped items are transient and are not tied to the source marker.
 

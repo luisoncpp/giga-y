@@ -1,6 +1,6 @@
 # Spawning, entities, drops, and cleanup
 
-Map parsing in [js/levels.js](../../js/levels.js) records non-tile map characters other than `@` (start) and `C` (checkpoint) as spawn records `{k, x, y, ent, seen, gone}`. `js/enemies.js` resolves markers and creates actors; [gameplay ordering](../../js/game.js) updates, collides, and filters them. Entity behavior and contracts are described in [the enemy architecture page](../architecture/enemies.md), with related [stage traversal](world.md), [player combat](player-combat.md), and [boss flow](bosses.md).
+Map parsing in [src/levels.ts](../../src/levels.ts) records non-tile map characters other than `@` (start) and `C` (checkpoint) as spawn records `{k, x, y, ent, seen, gone}`. `src/enemies.ts` resolves markers and creates actors; [gameplay ordering](../../src/game.ts) updates, collides, and filters them. Entity behavior and contracts are described in [the enemy architecture page](../architecture/enemies.md), with related [stage traversal](world.md), [player combat](player-combat.md), and [boss flow](bosses.md).
 
 ## Activation and retries
 
