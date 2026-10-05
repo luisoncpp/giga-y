@@ -1,0 +1,157 @@
+// Central shared contracts. Ambient declarations (no import/export): every name lives in the same
+// global scope as the classic scripts in src/*.ts. Classes declared in later files (Player, Boss,
+// PShot, EShot, Fx, ...) are referenced by name.
+
+type GameStateName =
+  'title' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config';
+type StagePhase = 'ready' | 'play' | 'boss' | 'victory';
+
+type Rect4 = [number, number, number, number];
+
+interface ViewTransform { s: number; ox: number; oy: number; }
+
+type ProgressField =
+  'intro' | 'mantis' | 'tortoise' | 'serpent' | 'raptor' | 'rhino' | 'manta' | 'hornet' | 'beetle' |
+  'fortress1' | 'fortress2' | 'final';
+type CollectibleId =
+  'heart-fire' | 'heart-ice' | 'heart-elec' | 'heart-wind' | 'heart-earth' | 'heart-water' | 'heart-nature' | 'heart-gravity' |
+  'armor-boots' | 'armor-arms' | 'armor-body' | 'armor-helmet' |
+  'tank-health-1' | 'tank-health-2' | 'tank-ammo';
+
+interface ProgressTanks { health1: number; health2: number; ammo: number; }
+/** Save data (localStorage 'novavanguard_save'), version 2. */
+type Progress = { version: 2; legacyFinal: boolean; collectibles: CollectibleId[]; tanks: ProgressTanks } & Record<ProgressField, boolean>;
+
+interface Box { x: number; y: number; w: number; h: number; }
+
+/** Bare entity shape shared by everything in G.ents / pshots / eshots / fx. */
+interface Entity extends Box {
+  dead?: boolean;
+  update?(): void;
+  draw?(): void;
+}
+
+/** Sprite made by mkSpr: canvas, flipped copy, anchor and silhouette cache. */
+interface Sprite {
+  c: HTMLCanvasElement; f: HTMLCanvasElement;
+  ax: number; ay: number; w: number; h: number;
+  sil: Record<string, HTMLCanvasElement>;
+}
+type Palette = Record<string, string | null | undefined>;
+interface Painter {
+  g: CanvasRenderingContext2D;
+  r(x: number, y: number, w: number, h: number, col: string): void;
+  px(x: number, y: number, col: string): void;
+  hl(x: number, y: number, n: number, col: string): void;
+  vl(x: number, y: number, n: number, col: string): void;
+  circ(cx: number, cy: number, r: number, col: string): void;
+  dith(x: number, y: number, w: number, h: number, col: string, ph?: number): void;
+  map(rows: string[], x: number, y: number, pal: Palette, flip?: boolean): void;
+}
+
+/** Input binding tables. */
+type InputDevice = 'keys' | 'pad';
+type ActionId =
+  'up' | 'down' | 'left' | 'right' | 'jump' | 'shoot' | 'dash' | 'prev' | 'next' | 'start' | 'mute' | 'full';
+interface ActionDef { id: ActionId; name: string; keysOnly?: boolean; }
+type BindTable = Record<string, (string | null)[]>;
+interface Binds { keys: BindTable; pad: BindTable; }
+interface InputListen {
+  dev: InputDevice; action: string; slot: number; t: number;
+  base: Record<number, { btn: boolean[]; ax: number[] }>;
+  done?: 'cancel' | 'clear' | 'bound';
+  from?: string | null;
+}
+interface InputSys {
+  binds: Binds; rev: Record<string, string>;
+  keyDown: Record<string, boolean>; keyHit: Record<string, boolean>;
+  listen: InputListen | null; pad: Gamepad | null; padSeen: boolean;
+  load(): void; save(): void; reindex(): void;
+  set(dev: InputDevice, action: string, slot: number, token: string | null): string | null;
+  reset(dev: InputDevice): void;
+  first(dev: InputDevice, action: string): string | null;
+}
+
+/** Config screen state (G.cfg). */
+interface ConfigState {
+  ret: GameStateName; tab: number; row: number; col: number; wait: boolean;
+  L: InputListen | null; msg: string; msgT: number;
+}
+
+interface Checkpoint { x: number; y: number; on?: boolean; }
+interface UpgradeBanner { id: CollectibleId; t: number; }
+
+// ---- Level / stage data ----
+interface LevelSpawn { k: string; x: number; y: number; ent: Entity | null; seen: boolean; gone: boolean; }
+interface LevelDoor { col: number; top: number; bot: number; h: number; state: string; }
+interface LevelGate { id: string; weapon: number; rect: Rect4; open: boolean; controls?: string; }
+interface LevelControl { id: string; weapon: number; rect: Rect4; controls: string; }
+interface LevelGimmick {
+  id: string; kind: string; rect?: Rect4; state: string; disabled: boolean;
+  delay?: number; direction?: number;
+  centerX0?: number; topY0?: number; centerX1?: number; topY1?: number; width?: number; height?: number;
+}
+interface LevelPermanent { id: CollectibleId; stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }
+interface StageCampaign {
+  category: string; clearField: ProgressField | null; rewardWeapon: number | null; nextStage: string | null;
+}
+
+/** Runtime level built by loadLevel() (levels.ts) and extended by installWorldMetadata() (world.ts). */
+interface Level {
+  id: string;
+  def: LevelDef;
+  theme: string;
+  th: ThemeData;
+  w: number; h: number;
+  t: Uint8Array;
+  canvas: HTMLCanvasElement;
+  spawns: LevelSpawn[];
+  checkpoints: Checkpoint[];
+  lava: [number, number][];
+  door: LevelDoor | null;
+  start: { x: number; y: number };
+  bossRoomX: number; bossRoomY: number;
+  gates: LevelGate[]; controls: LevelControl[]; gimmicks: LevelGimmick[]; permanents: LevelPermanent[];
+  disabledGimmicks: Set<string>; playAge: number;
+  worldPlatformsSpawned?: boolean;
+  weaponImpact: (shot: PShot, from: unknown, to: unknown) => unknown;
+}
+
+/** LEVEL_DATA entry (authored in levels.ts). */
+interface LevelDef {
+  name: string; theme: string; music: string; boss: string;
+  campaign: StageCampaign;
+  chunks: string[][];
+  bossRoomY?: number;
+  gates?: Omit<LevelGate, 'open'>[];
+  controls?: LevelControl[];
+  gimmicks?: Omit<LevelGimmick, 'state' | 'disabled'>[];
+  permanents?: Partial<LevelPermanent>[];
+}
+
+/** buildTheme() result (themes.ts); only the parts core/G needs are typed. */
+interface ThemeData { terrain: Record<string, any>; [k: string]: unknown; }
+
+/** The global game state `G`. Fields without an initializer in core.ts are set before first use by game.ts. */
+interface GameState {
+  state: GameStateName;
+  t: number; camx: number; camy: number;
+  level: Level; player: Player; boss: Boss | null;
+  ents: Entity[]; pshots: PShot[]; eshots: EShot[]; fx: Fx[];
+  lives: number; shake: number;
+  progress: Progress; saveWarning: number;
+
+  st: number;                       // frames in current state
+  phase: StagePhase; pt: number; vt: number; doorStage: number;
+  stageId: string; nextStage: string; checkpoint: Checkpoint | null;
+  bossDefeated: boolean; healQueue: number; flash: number;
+  energy: number[];                 // per-weapon ammo, indexed like WPN
+  upgradeBanner: UpgradeBanner | null;
+  wg: number;                       // weapon shown on the weapon-get screen
+  rewardDemo: PShot | null;
+  audioReady: boolean;
+  titleSel: number; goSel: number;
+  selCur: number; selectMenu: 'grid' | 'fortress'; fortressSel: number; selectMessage: string; selectMessageT: number;
+  pauseTab: number; pauseSel: number; pauseSelByTab: number[]; pauseMessage: string; pauseMessageT: number;
+  cfg: ConfigState;
+}

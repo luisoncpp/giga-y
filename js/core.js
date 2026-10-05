@@ -75,7 +75,7 @@ function normalizeProgress(raw) {
         p[k] = raw[k] === true;
     p.legacyFinal = raw.legacyFinal === true;
     const owned = new Set(Array.isArray(raw.collectibles)
-        ? raw.collectibles.filter(id => typeof id === 'string' && COLLECTIBLE_IDS.includes(id)) : []);
+        ? raw.collectibles.filter((id) => typeof id === 'string' && COLLECTIBLE_IDS.includes(id)) : []);
     p.collectibles = [...owned].sort();
     const healthCap = 28 + 2 * p.collectibles.filter(id => id.startsWith('heart-')).length;
     const tanks = hasProgressObject(raw.tanks) ? raw.tanks : {};
@@ -339,7 +339,7 @@ function padListen(pads) {
 function inputUpdate() {
     inPrev = inCur;
     inCur = {};
-    const kd = c => !!(Input.keyDown[c] || Input.keyHit[c]);
+    const kd = (c) => !!(Input.keyDown[c] || Input.keyHit[c]);
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     const tok = new Set();
     for (const p of pads) {
@@ -376,7 +376,7 @@ function inputUpdate() {
     }
     // menu navigation: bound actions plus fixed defaults (arrows/Enter/Esc, standard-pad d-pad/A/B/Start, left stick)
     // a fixed default only applies while that key/button is not bound to some action
-    const fk = c => kd(c) && !Input.rev['keys:' + c];
+    const fk = (c) => kd(c) && !Input.rev['keys:' + c];
     const fp = (t, b = t) => tok.has(t) && !Input.rev['pad:' + b];
     inCur.ui_up = !!(inCur.up || fk('ArrowUp') || fp('s12', 'b12') || fp('a1-'));
     inCur.ui_down = !!(inCur.down || fk('ArrowDown') || fp('s13', 'b13') || fp('a1+'));
@@ -389,9 +389,9 @@ function inputUpdate() {
     for (const k in Input.keyHit)
         delete Input.keyHit[k];
 }
-const btn = a => !!inCur[a];
-const btnp = a => !!inCur[a] && !inPrev[a];
-const btnr = a => !inCur[a] && !!inPrev[a];
+const btn = (a) => !!inCur[a];
+const btnp = (a) => !!inCur[a] && !inPrev[a];
+const btnr = (a) => !inCur[a] && !!inPrev[a];
 const anyHeld = () => Object.keys(inCur).some(k => inCur[k]);
 // ---------- binding names (5x7 font charset, <= 9 chars) ----------
 const KEY_NAMES = {
@@ -459,11 +459,11 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rndi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
-const sign = v => v < 0 ? -1 : v > 0 ? 1 : 0;
+const sign = (v) => v < 0 ? -1 : v > 0 ? 1 : 0;
 const approach = (v, t, s) => v < t ? Math.min(v + s, t) : Math.max(v - s, t);
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const cx = e => e.x + e.w / 2;
-const cy = e => e.y + e.h / 2;
+const cx = (e) => e.x + e.w / 2;
+const cy = (e) => e.y + e.h / 2;
 // ---------- Procedural pixel-art helpers ----------
 function makeCanvas(w, h) {
     const c = document.createElement('canvas');
@@ -608,9 +608,9 @@ function fontAtlas(col) {
     });
     return fontCache[col] = c;
 }
-const textWidth = s => s.length * 6 - 1;
-function text(str, x, y, col = '#fff', align = 'left', shadow = '#000') {
-    str = String(str).toUpperCase();
+const textWidth = (s) => s.length * 6 - 1;
+function text(str0, x, y, col = '#fff', align = 'left', shadow = '#000') {
+    let str = String(str0).toUpperCase();
     if (align === 'center')
         x -= textWidth(str) >> 1;
     else if (align === 'right')

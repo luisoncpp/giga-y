@@ -1,15 +1,15 @@
 'use strict';
 // ---------- Display: fixed logical resolution, integer-scaled blit ----------
 const W = 256, H = 224, TS = 16;
-const screenCv = document.getElementById('screen');
-const sctx = screenCv.getContext('2d');
+const screenCv = document.getElementById('screen') as HTMLCanvasElement;
+const sctx = screenCv.getContext('2d')!;
 const buf = document.createElement('canvas');
 buf.width = W; buf.height = H;
-const ctx = buf.getContext('2d');
+const ctx = buf.getContext('2d')!;
 ctx.imageSmoothingEnabled = false;
-let VIEW = { s: 1, ox: 0, oy: 0 };
+let VIEW: ViewTransform = { s: 1, ox: 0, oy: 0 };
 
-function resize() {
+function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   const cw = Math.floor(innerWidth * dpr), ch = Math.floor(innerHeight * dpr);
   screenCv.width = cw; screenCv.height = ch;
@@ -22,7 +22,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-function present() {
+function present(): void {
   sctx.imageSmoothingEnabled = false;
   sctx.fillStyle = '#000';
   sctx.fillRect(0, 0, screenCv.width, screenCv.height);
@@ -32,51 +32,51 @@ function present() {
 // ---------- Global game state ----------
 const G = {
   state: 'title', t: 0, camx: 0, camy: 0,
-  level: null, player: null, boss: null,
-  ents: [], pshots: [], eshots: [], fx: [],
+  level: null as unknown as Level, player: null as unknown as Player, boss: null,
+  ents: [] as Entity[], pshots: [] as PShot[], eshots: [] as EShot[], fx: [] as Fx[],
   lives: 3, shake: 0,
-  progress: null, saveWarning: 0,
-};
+  progress: null as unknown as Progress, saveWarning: 0,
+} as GameState;
 
 const SAVE_KEY = 'novavanguard_save';
 const PROGRESS_FIELDS = [
   'intro', 'mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle',
   'fortress1', 'fortress2', 'final',
-];
+] as const satisfies readonly ProgressField[];
 const COLLECTIBLE_IDS = [
   'heart-fire', 'heart-ice', 'heart-elec', 'heart-wind', 'heart-earth', 'heart-water', 'heart-nature', 'heart-gravity',
   'armor-boots', 'armor-arms', 'armor-body', 'armor-helmet',
   'tank-health-1', 'tank-health-2', 'tank-ammo',
-];
-const HEALTH_TANK_IDS = ['tank-health-1', 'tank-health-2'];
+] as const satisfies readonly CollectibleId[];
+const HEALTH_TANK_IDS = ['tank-health-1', 'tank-health-2'] as const;
 const AMMO_TANK_ID = 'tank-ammo';
-function defaultProgress() {
-  const p = { version: 2 };
+function defaultProgress(): Progress {
+  const p = { version: 2 } as Progress;
   for (const k of PROGRESS_FIELDS) p[k] = false;
   p.legacyFinal = false;
   p.collectibles = [];
   p.tanks = { health1: 0, health2: 0, ammo: 0 };
   return p;
 }
-function hasProgressObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
-function normalizeProgress(raw) {
+function hasProgressObject(v: unknown): v is Record<string, unknown> { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+function normalizeProgress(raw: unknown): Progress | null {
   if (!hasProgressObject(raw)) return null;
   const version = raw.version;
   if (version !== undefined && version !== 1 && version !== 2) return null;
   const p = defaultProgress();
   if (version === undefined || version === 1) {
-    for (const k of ['intro', 'mantis', 'tortoise', 'serpent']) p[k] = raw[k] === true;
+    for (const k of ['intro', 'mantis', 'tortoise', 'serpent'] as const) p[k] = raw[k] === true;
     p.legacyFinal = raw.final === true;
     return p;
   }
   for (const k of PROGRESS_FIELDS) p[k] = raw[k] === true;
   p.legacyFinal = raw.legacyFinal === true;
   const owned = new Set(Array.isArray(raw.collectibles)
-    ? raw.collectibles.filter(id => typeof id === 'string' && COLLECTIBLE_IDS.includes(id)) : []);
+    ? raw.collectibles.filter((id: unknown): id is CollectibleId => typeof id === 'string' && (COLLECTIBLE_IDS as readonly string[]).includes(id)) : []);
   p.collectibles = [...owned].sort();
   const healthCap = 28 + 2 * p.collectibles.filter(id => id.startsWith('heart-')).length;
-  const tanks = hasProgressObject(raw.tanks) ? raw.tanks : {};
-  const normalizeTank = (key, capacity, ownedId) => {
+  const tanks: Record<string, unknown> = hasProgressObject(raw.tanks) ? raw.tanks : {};
+  const normalizeTank = (key: string, capacity: number, ownedId: CollectibleId) => {
     if (!p.collectibles.includes(ownedId)) return 0;
     const n = tanks[key];
     if (typeof n !== 'number' || !Number.isFinite(n)) return 0;
@@ -87,22 +87,22 @@ function normalizeProgress(raw) {
     health2: normalizeTank('health2', healthCap, HEALTH_TANK_IDS[1]),
     ammo: normalizeTank('ammo', 28, AMMO_TANK_ID),
   };
-  const allMasters = ['mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle'].every(k => p[k]);
+  const allMasters = (['mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle'] as const).every(k => p[k]);
   if (!p.intro || !allMasters) p.fortress1 = p.fortress2 = p.final = false;
   if (!p.fortress1) p.fortress2 = p.final = false;
   if (!p.fortress2) p.final = false;
   return p;
 }
-function saveGame() {
+function saveGame(): boolean {
   const p = normalizeProgress(G.progress);
   if (!p) { G.saveWarning = 180; return false; }
   G.progress = p;
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(p)); G.saveWarning = 0; return true; }
   catch (e) { G.saveWarning = 180; return false; }
 }
-function loadGame() {
+function loadGame(): boolean {
   try {
-    const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
+    const raw = JSON.parse(localStorage.getItem(SAVE_KEY)!);
     const p = normalizeProgress(raw);
     if (!p) return false;
     G.progress = p;
@@ -111,22 +111,22 @@ function loadGame() {
   } catch (e) {}
   return false;
 }
-function hasSave() {
-  try { return normalizeProgress(JSON.parse(localStorage.getItem(SAVE_KEY))) !== null; } catch (e) { return false; }
+function hasSave(): boolean {
+  try { return normalizeProgress(JSON.parse(localStorage.getItem(SAVE_KEY)!)) !== null; } catch (e) { return false; }
 }
 G.progress = defaultProgress();
 
 // ---------- Input: rebindable keyboard + gamepad ----------
 // Each action has SLOTS bindings per device. Keyboard bindings are KeyboardEvent.code values;
 // gamepad bindings are tokens: 'b<i>' button, 'a<i>+'/'a<i>-' axis direction, 'h<i>u|r|d|l' hat-switch axis.
-const ACTIONS = [
+const ACTIONS: ActionDef[] = [
   { id: 'up', name: 'UP' }, { id: 'down', name: 'DOWN' }, { id: 'left', name: 'LEFT' }, { id: 'right', name: 'RIGHT' },
   { id: 'jump', name: 'JUMP' }, { id: 'shoot', name: 'SHOOT' }, { id: 'dash', name: 'DASH' },
   { id: 'prev', name: 'WEAPON -' }, { id: 'next', name: 'WEAPON +' }, { id: 'start', name: 'PAUSE' },
   { id: 'mute', name: 'MUTE' }, { id: 'full', name: 'FULLSCRN', keysOnly: true },
 ];
 const SLOTS = 3;
-const DEFAULT_BINDS = {
+const DEFAULT_BINDS: Binds = {
   keys: {
     up: ['ArrowUp', 'KeyW', null], down: ['ArrowDown', 'KeyS', null], left: ['ArrowLeft', 'KeyA', null], right: ['ArrowRight', 'KeyD', null],
     jump: ['KeyZ', 'KeyJ', 'Space'], shoot: ['KeyX', 'KeyK', null], dash: ['KeyC', 'KeyL', 'ShiftLeft'],
@@ -138,42 +138,42 @@ const DEFAULT_BINDS = {
     prev: ['b4', 'b6', null], next: ['b5', 'b7', null], start: ['b9', 'b8', null], mute: [null, null, null],
   },
 };
-const Input = {
-  binds: null, rev: {}, keyDown: {}, keyHit: {}, listen: null, pad: null, padSeen: false,
-  load() {
+const Input: InputSys = {
+  binds: null as unknown as Binds, rev: {}, keyDown: {}, keyHit: {}, listen: null, pad: null, padSeen: false,
+  load(): void {
     const b = JSON.parse(JSON.stringify(DEFAULT_BINDS));
     try {
-      const s = JSON.parse(localStorage.getItem('novavanguard_input'));
-      for (const dev of ['keys', 'pad']) if (s && s[dev]) for (const a in b[dev]) {
+      const s = JSON.parse(localStorage.getItem('novavanguard_input')!);
+      for (const dev of ['keys', 'pad'] as const) if (s && s[dev]) for (const a in b[dev]) {
         const v = s[dev][a];
         if (Array.isArray(v)) b[dev][a] = Array.from({ length: SLOTS }, (_, i) => typeof v[i] === 'string' ? v[i] : null);
       }
     } catch (e) {}
     this.binds = b; this.reindex();
   },
-  save() { try { localStorage.setItem('novavanguard_input', JSON.stringify(this.binds)); } catch (e) {} },
-  reindex() {
+  save(): void { try { localStorage.setItem('novavanguard_input', JSON.stringify(this.binds)); } catch (e) {} },
+  reindex(): void {
     this.rev = {};
-    for (const dev of ['keys', 'pad']) for (const a in this.binds[dev]) for (const t of this.binds[dev][a]) if (t) this.rev[dev + ':' + t] = a;
+    for (const dev of ['keys', 'pad'] as const) for (const a in this.binds[dev]) for (const t of this.binds[dev][a]) if (t) this.rev[dev + ':' + t] = a;
   },
   // assign token to (action, slot), removing it from wherever else it was bound; returns the action it was taken from
-  set(dev, action, slot, token) {
+  set(dev: InputDevice, action: string, slot: number, token: string | null): string | null {
     const B = this.binds[dev];
-    let from = null;
+    let from: string | null = null;
     if (token) for (const a in B) B[a].forEach((t, i) => { if (t === token && !(a === action && i === slot)) { B[a][i] = null; if (a !== action) from = a; } });
     B[action][slot] = token;
     this.reindex(); this.save();
     return from;
   },
-  reset(dev) { this.binds[dev] = JSON.parse(JSON.stringify(DEFAULT_BINDS[dev])); this.reindex(); this.save(); },
-  first(dev, action) { return this.binds[dev][action].find(t => t) || null; },
+  reset(dev: InputDevice): void { this.binds[dev] = JSON.parse(JSON.stringify(DEFAULT_BINDS[dev])); this.reindex(); this.save(); },
+  first(dev: InputDevice, action: string): string | null { return this.binds[dev][action].find(t => t) || null; },
 };
 Input.load();
 
-let inCur = {}, inPrev = {};
+let inCur: Record<string, boolean> = {}, inPrev: Record<string, boolean> = {};
 let anyKeyHit = false;
-const FIXED_KEYS = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1, NumpadEnter: 1, Space: 1, Escape: 1, Backspace: 1, Delete: 1, Tab: 1 };
-function toggleFullscreen() {
+const FIXED_KEYS: Record<string, number> = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1, NumpadEnter: 1, Space: 1, Escape: 1, Backspace: 1, Delete: 1, Tab: 1 };
+function toggleFullscreen(): void {
   if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
   else document.exitFullscreen && document.exitFullscreen();
 }
@@ -204,11 +204,11 @@ window.addEventListener('gamepadconnected', () => { Input.padSeen = true; });
 
 // hat-switch axes report one of 8 values in [-1, 1] (step 2/7), and > 1 when centred
 const HAT_DIRS = ['u', 'ur', 'r', 'dr', 'd', 'dl', 'l', 'ul'];
-function hatDir(v) {
+function hatDir(v: number): string | null {
   const i = Math.round((v + 1) * 3.5);
   return i >= 0 && i < 8 && Math.abs(v - (i / 3.5 - 1)) < 0.08 ? HAT_DIRS[i] : null;
 }
-function padTokens(p, out) {
+function padTokens(p: Gamepad, out: Set<string>): boolean {
   let any = false;
   p.buttons.forEach((b, i) => {
     if (b.pressed || b.value > 0.5) { out.add('b' + i); if (p.mapping === 'standard') out.add('s' + i); any = true; }
@@ -223,13 +223,13 @@ function padTokens(p, out) {
   return any;
 }
 // capture the next fresh button / axis movement while the config screen is listening for a pad binding
-function padListen(pads) {
-  const L = Input.listen;
+function padListen(pads: readonly (Gamepad | null)[]): void {
+  const L = Input.listen!;
   if (++L.t > 60 * 6) { Input.listen = null; L.done = 'cancel'; return; }
   for (const p of pads) {
     if (!p || !p.connected) continue;
     const B = L.base[p.index] || (L.base[p.index] = { btn: p.buttons.map(b => b.pressed || b.value > 0.5), ax: p.axes.slice() });
-    let tok = null;
+    let tok: string | null = null;
     p.buttons.forEach((b, i) => {
       const pr = b.pressed || b.value > 0.5;
       if (!pr) B.btn[i] = false; else if (!B.btn[i] && !tok) tok = 'b' + i;
@@ -244,11 +244,11 @@ function padListen(pads) {
   }
 }
 
-function inputUpdate() {
+function inputUpdate(): void {
   inPrev = inCur; inCur = {};
-  const kd = c => !!(Input.keyDown[c] || Input.keyHit[c]);
+  const kd = (c: string) => !!(Input.keyDown[c] || Input.keyHit[c]);
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const tok = new Set();
+  const tok = new Set<string>();
   for (const p of pads) {
     if (!p || !p.connected) continue;
     Input.padSeen = true;
@@ -261,7 +261,7 @@ function inputUpdate() {
     for (const k in Input.keyHit) delete Input.keyHit[k];
     return;
   }
-  const padOn = {};
+  const padOn: Record<string, boolean> = {};
   for (const a of ACTIONS) {
     for (const k of Input.binds.keys[a.id]) if (k && kd(k)) inCur[a.id] = true;
     const pb = Input.binds.pad[a.id];
@@ -269,8 +269,8 @@ function inputUpdate() {
   }
   // menu navigation: bound actions plus fixed defaults (arrows/Enter/Esc, standard-pad d-pad/A/B/Start, left stick)
   // a fixed default only applies while that key/button is not bound to some action
-  const fk = c => kd(c) && !Input.rev['keys:' + c];
-  const fp = (t, b = t) => tok.has(t) && !Input.rev['pad:' + b];
+  const fk = (c: string) => kd(c) && !Input.rev['keys:' + c];
+  const fp = (t: string, b = t) => tok.has(t) && !Input.rev['pad:' + b];
   inCur.ui_up = !!(inCur.up || fk('ArrowUp') || fp('s12', 'b12') || fp('a1-'));
   inCur.ui_down = !!(inCur.down || fk('ArrowDown') || fp('s13', 'b13') || fp('a1+'));
   inCur.ui_left = !!(inCur.left || fk('ArrowLeft') || fp('s14', 'b14') || fp('a0-'));
@@ -281,13 +281,13 @@ function inputUpdate() {
   inCur.pause = !!(inCur.start || fk('Escape'));
   for (const k in Input.keyHit) delete Input.keyHit[k];
 }
-const btn = a => !!inCur[a];
-const btnp = a => !!inCur[a] && !inPrev[a];
-const btnr = a => !inCur[a] && !!inPrev[a];
-const anyHeld = () => Object.keys(inCur).some(k => inCur[k]);
+const btn = (a: string) => !!inCur[a];
+const btnp = (a: string) => !!inCur[a] && !inPrev[a];
+const btnr = (a: string) => !inCur[a] && !!inPrev[a];
+const anyHeld = (): boolean => Object.keys(inCur).some(k => inCur[k]);
 
 // ---------- binding names (5x7 font charset, <= 9 chars) ----------
-const KEY_NAMES = {
+const KEY_NAMES: Record<string, string> = {
   ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'NUM ENTER',
   ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
   MetaLeft: 'L-META', MetaRight: 'R-META', Tab: 'TAB', CapsLock: 'CAPS', Escape: 'ESC', Backspace: 'BACKSPACE', Delete: 'DELETE',
@@ -296,7 +296,7 @@ const KEY_NAMES = {
   BracketLeft: 'L-BRACKET', BracketRight: 'R-BRACKET', Backslash: 'BACKSLASH', IntlBackslash: '<>',
   NumpadAdd: 'NUM +', NumpadSubtract: 'NUM -', NumpadMultiply: 'NUM *', NumpadDivide: 'NUM /', NumpadDecimal: 'NUM .',
 };
-function keyName(c) {
+function keyName(c: string | null): string {
   if (!c) return '---';
   if (KEY_NAMES[c]) return KEY_NAMES[c];
   if (c.startsWith('Key')) return c.slice(3);
@@ -304,7 +304,7 @@ function keyName(c) {
   if (c.startsWith('Numpad')) return 'NUM ' + c.slice(6).toUpperCase();
   return c.toUpperCase().slice(0, 9);
 }
-function padStyle(p) {
+function padStyle(p: Gamepad | null): 'xbox' | 'ps' | 'nin' | 'generic' {
   if (!p || p.mapping !== 'standard') return p ? 'generic' : 'xbox';
   const id = p.id.toLowerCase();
   if (/xbox|xinput|045e/.test(id)) return 'xbox';
@@ -312,12 +312,12 @@ function padStyle(p) {
   if (/057e|nintendo|pro controller|joy-con/.test(id)) return 'nin';
   return 'xbox';
 }
-const PAD_NAMES = {
+const PAD_NAMES: Record<string, string[]> = {
   xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L-STICK', 'R-STICK', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'GUIDE'],
   ps: ['CROSS', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'PS'],
   nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'L-STICK', 'R-STICK', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'HOME'],
 };
-function padName(t) {
+function padName(t: string | null): string {
   if (!t) return '---';
   const st = padStyle(Input.pad), std = st !== 'generic';
   let m;
@@ -326,39 +326,39 @@ function padName(t) {
     if (std && +m[1] < 4) return (+m[1] < 2 ? 'LS ' : 'RS ') + (+m[1] % 2 ? (m[2] === '-' ? 'UP' : 'DOWN') : (m[2] === '-' ? 'LEFT' : 'RIGHT'));
     return 'AXIS ' + m[1] + m[2];
   }
-  if ((m = /^h(\d+)([urdl])$/.exec(t))) return 'HAT ' + { u: 'UP', r: 'RIGHT', d: 'DOWN', l: 'LEFT' }[m[2]];
+  if ((m = /^h(\d+)([urdl])$/.exec(t))) return 'HAT ' + ({ u: 'UP', r: 'RIGHT', d: 'DOWN', l: 'LEFT' } as Record<string, string>)[m[2]];
   return t.toUpperCase().slice(0, 9);
 }
 // short label for an action's first binding on the device the player is using
-const usingPad = () => !!Input.pad;
-function bindLabel(action, pad = usingPad()) {
+const usingPad = (): boolean => !!Input.pad;
+function bindLabel(action: string, pad = usingPad()): string {
   return pad ? padName(Input.first('pad', action)) : keyName(Input.first('keys', action));
 }
 
 // ---------- Math utils ----------
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const lerp = (a, b, t) => a + (b - a) * t;
-const rnd = (a, b) => a + Math.random() * (b - a);
-const rndi = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
-const sign = v => v < 0 ? -1 : v > 0 ? 1 : 0;
-const approach = (v, t, s) => v < t ? Math.min(v + s, t) : Math.max(v - s, t);
-const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const cx = e => e.x + e.w / 2;
-const cy = e => e.y + e.h / 2;
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
+const rndi = (a: number, b: number): number => Math.floor(a + Math.random() * (b - a + 1));
+const sign = (v: number): number => v < 0 ? -1 : v > 0 ? 1 : 0;
+const approach = (v: number, t: number, s: number): number => v < t ? Math.min(v + s, t) : Math.max(v - s, t);
+const overlap = (a: Box, b: Box): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const cx = (e: Box): number => e.x + e.w / 2;
+const cy = (e: Box): number => e.y + e.h / 2;
 
 // ---------- Procedural pixel-art helpers ----------
-function makeCanvas(w, h) {
+function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   return c;
 }
 
 // Painter: rects, pixel runs, circles, dithers, pixel maps. Optional auto-outline pass.
-function paint(w, h, fn, ol = '#0c0a14') {
-  const c = makeCanvas(w, h), g = c.getContext('2d');
-  const p = {
+function paint(w: number, h: number, fn: (p: Painter) => void, ol: string | null = '#0c0a14'): HTMLCanvasElement {
+  const c = makeCanvas(w, h), g = c.getContext('2d')!;
+  const p: Painter = {
     g,
     r(x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); },
     px(x, y, col) { g.fillStyle = col; g.fillRect(x, y, 1, 1); },
@@ -394,8 +394,8 @@ function paint(w, h, fn, ol = '#0c0a14') {
   return c;
 }
 
-function outline(c, col) {
-  const g = c.getContext('2d');
+function outline(c: HTMLCanvasElement, col: string): void {
+  const g = c.getContext('2d')!;
   const w = c.width, h = c.height;
   const id = g.getImageData(0, 0, w, h), d = id.data;
   const src = new Uint8Array(w * h);
@@ -411,23 +411,23 @@ function outline(c, col) {
   g.putImageData(id, 0, 0);
 }
 
-function flipCanvas(c) {
-  const f = makeCanvas(c.width, c.height), g = f.getContext('2d');
+function flipCanvas(c: HTMLCanvasElement): HTMLCanvasElement {
+  const f = makeCanvas(c.width, c.height), g = f.getContext('2d')!;
   g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
   return f;
 }
-function silhouette(c, col) {
-  const s = makeCanvas(c.width, c.height), g = s.getContext('2d');
+function silhouette(c: HTMLCanvasElement, col: string): HTMLCanvasElement {
+  const s = makeCanvas(c.width, c.height), g = s.getContext('2d')!;
   g.drawImage(c, 0, 0);
   g.globalCompositeOperation = 'source-atop';
   g.fillStyle = col; g.fillRect(0, 0, c.width, c.height);
   return s;
 }
 // sprite = canvas + flipped copy + anchor point (ax, ay)
-function mkSpr(c, ax, ay) {
+function mkSpr(c: HTMLCanvasElement, ax?: number, ay?: number): Sprite {
   return { c, f: flipCanvas(c), ax: ax === undefined ? c.width >> 1 : ax, ay: ay === undefined ? c.height : ay, w: c.width, h: c.height, sil: {} };
 }
-function drawSpr(s, x, y, flip, flash) {
+function drawSpr(s: Sprite | null | undefined, x: number, y: number, flip?: boolean | number, flash?: string | null | false): void {
   if (!s) return;
   let img = flip ? s.f : s.c;
   if (flash) {
@@ -439,10 +439,10 @@ function drawSpr(s, x, y, flip, flash) {
   ctx.drawImage(img, Math.round(x - ax), Math.round(y - s.ay));
 }
 // world-space draw
-function drawW(s, x, y, flip, flash) { drawSpr(s, x - G.camx, y - G.camy, flip, flash); }
+function drawW(s: Sprite | null | undefined, x: number, y: number, flip?: boolean | number, flash?: string | null | false): void { drawSpr(s, x - G.camx, y - G.camy, flip, flash); }
 
 // ---------- Bitmap font (5x7) ----------
-const GLYPHS = {
+const GLYPHS: Record<string, number[]> = {
   A: [14,17,17,31,17,17,17], B: [30,17,17,30,17,17,30], C: [14,17,16,16,16,17,14], D: [30,17,17,17,17,17,30],
   E: [31,16,16,30,16,16,31], F: [31,16,16,30,16,16,16], G: [14,17,16,23,17,17,15], H: [17,17,17,31,17,17,17],
   I: [14,4,4,4,4,4,14], J: [7,2,2,2,2,18,12], K: [17,18,20,24,20,18,17], L: [16,16,16,16,16,16,31],
@@ -460,12 +460,12 @@ const GLYPHS = {
   '&': [12,18,20,8,21,18,13], '#': [10,31,10,10,31,10,0],
 };
 const GLYPH_KEYS = Object.keys(GLYPHS);
-const GLYPH_IDX = {};
+const GLYPH_IDX: Record<string, number> = {};
 GLYPH_KEYS.forEach((k, i) => GLYPH_IDX[k] = i);
-const fontCache = {};
-function fontAtlas(col) {
+const fontCache: Record<string, HTMLCanvasElement> = {};
+function fontAtlas(col: string): HTMLCanvasElement {
   if (fontCache[col]) return fontCache[col];
-  const c = makeCanvas(GLYPH_KEYS.length * 6, 7), g = c.getContext('2d');
+  const c = makeCanvas(GLYPH_KEYS.length * 6, 7), g = c.getContext('2d')!;
   g.fillStyle = col;
   GLYPH_KEYS.forEach((k, i) => {
     const rows = GLYPHS[k];
@@ -473,13 +473,13 @@ function fontAtlas(col) {
   });
   return fontCache[col] = c;
 }
-const textWidth = s => s.length * 6 - 1;
-function text(str, x, y, col = '#fff', align = 'left', shadow = '#000') {
-  str = String(str).toUpperCase();
+const textWidth = (s: string): number => s.length * 6 - 1;
+function text(str0: string | number, x: number, y: number, col = '#fff', align = 'left', shadow: string | null | false = '#000'): void {
+  let str = String(str0).toUpperCase();
   if (align === 'center') x -= textWidth(str) >> 1;
   else if (align === 'right') x -= textWidth(str);
   x = Math.round(x); y = Math.round(y);
-  const pass = (atlas, ox, oy) => {
+  const pass = (atlas: HTMLCanvasElement, ox: number, oy: number) => {
     for (let i = 0; i < str.length; i++) {
       const gi = GLYPH_IDX[str[i]];
       if (gi === undefined) continue;
@@ -491,7 +491,7 @@ function text(str, x, y, col = '#fff', align = 'left', shadow = '#000') {
 }
 
 // Dithered vertical gradient bands (SNES-style limited palette sky)
-function bandFill(g, cols, y0, y1, w) {
+function bandFill(g: CanvasRenderingContext2D, cols: string[], y0: number, y1: number, w: number): void {
   const n = cols.length, bh = (y1 - y0) / n;
   for (let i = 0; i < n; i++) {
     const a = Math.floor(y0 + i * bh), b = Math.floor(y0 + (i + 1) * bh);
