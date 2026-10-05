@@ -7,7 +7,7 @@
 | ID | Display name | Theme / music | Boss key | Chunks |
 | --- | --- | --- | --- | ---: |
 | `intro` | HIGHWAY RUINS | `city` / `intro` | `goliath` | 20 |
-| `fire` | MAGMA FOUNDRY | `fire` / `fire` | `mantis` | 7 |
+| `fire` | MAGMA FOUNDRY | `fire` / `fire` | `mantis` | 20 |
 | `ice` | GLACIER BASE | `ice` / `ice` | `tortoise` | 7 |
 | `elec` | STORM REACTOR | `elec` / `elec` | `serpent` | 7 |
 | `final` | ZENITH CITADEL | `fortress` / `final` | `zenith` | 8 |
@@ -15,6 +15,8 @@
 Highway Ruins uses twenty distinct authored 16×14 screens (320 tiles), with its two checkpoint markers at96/208, shutter304, and boss315. `authoredScreen()` applies local terrain rectangles and fixed markers to a floor11 recovery road; it does not choose encounters or generate repeated sections. Three-tile road gaps, short rises and optional upper shelves follow the [stage manifest](../plans/campaign-redesign/stages/01-highway-ruins.md). The screen15 metadata lift has center3688, top160→64 and a32×8 support; its upper arrival shelf has top96 with recovery floor176 below. No permanent pickups or weapon reward belong to intro.
 
 Each `LEVEL_DATA` entry ends its chunks array with the shared `BOSS_ROOM` chunk (the listed counts include it). `flat(width, row10)` creates a 14-row segment with three solid floor rows, a configurable row above, and empty rows elsewhere. `DOOR_APPROACH` makes the corridor chunk used before the shared `BOSS_ROOM`. Chunks concatenate horizontally; each chunk width is the maximum row string length, and shorter or missing rows are padded with `.`. Rows are 14 tiles high, each tile is 16 px.
+
+Foundry also uses twenty 16×14 authored screens (the two canonical carrier chambers share terrain, with separate route IDs and anchors), checkpoints96/208 and the shared304 shutter/315 boss room. Two32×8 carriers travel right128px from center1096/3144, top160, with shared240-tick routes and60-tick retry grace. Each arrival continues into three dry enemy-free tiles of the next screen. Main floor11 passes beneath the sealed optional Heart floor6 and Arms floor8 vaults; one-layer floor8 approaches permit full base48px jumps. Cryo gate162,rows4–5 and Gravity gate232,rows6–7 are the only vault entrances/exits. Roofs, floors and rear walls remain solid. The Drone uses239,row5 because238,row5 is the Arms roof/rear corner: a spawn marker there would replace solid terrain. See [Foundry specification and acceptance](../plans/campaign-redesign/stages/02-magma-foundry.md).
 
 ## Map alphabet and loading
 
@@ -46,7 +48,7 @@ Terrain is drawn into one full-level canvas at load time. Theme terrain function
 
 `tileAt2(L, tx, ty)` treats columns beyond either horizontal map edge as solid, while rows above or below the map return empty. `solidAt` tests one world pixel; `boxTouches` visits every overlapped tile, excluding the far box edge by 0.01 px. `moveX` and `moveY` apply an axis displacement, test the leading tile edge, and snap the actor against the first encountered solid tile. There is no slope or fractional terrain collision. Ground contact samples near the actor’s left and right feet; `groundType` prefers ice when either sampled support tile is ice.
 
-Player shots call the level-owned `G.level.weaponImpact(shot, fromRect, toRect)` before their ordinary terrain rule. The handler checks swept projectile contacts in distance order. A matching closed gate clears every gate cell once and returns `stop`; a wrong closed gate returns `deflect`. A matching nonsolid control disables its referenced gimmick and returns `pass` only after later barriers have been considered; a wrong or already-disabled control returns `none`. Gravity field rectangles include `circle: true`, center, and radius fields for nearest-point circle contact. Current `LEVEL_DATA` does not install gate/control records yet.
+Player shots call the level-owned `G.level.weaponImpact(shot, fromRect, toRect)` before their ordinary terrain rule. The handler checks swept projectile contacts in distance order. A matching closed gate clears every gate cell once and returns `stop`; a wrong closed gate returns `deflect`. A matching nonsolid control disables its referenced gimmick and returns `pass` only after later barriers have been considered; a wrong or already-disabled control returns `none`. Gravity field rectangles include `circle: true`, center, and radius fields for nearest-point circle contact. Foundry installs two gates; nonsolid controller placements belong to later stages.
 
 `world.js` owns each loaded level's `playAge`, gate/control state, timed gimmick state, and metadata platforms. The clock advances once during living normal/hurt traversal and freezes during arrival/automatic states and other phases. Gimmick state is derived from age, grace, delay, and cycle; drawing reads it without advancing time. Fans add a collision-resolved horizontal step after ordinary movement. Conveyors add one step only while the feet touch their support top, static ground supports them, and the support is not ice. Piston, steam, and thorn rectangles call `Player.damage(3, sourceX)` after player movement and add no solid geometry. Metadata platforms update before Nova, persist offscreen, and carry riders by both axis deltas.
 
@@ -70,5 +72,3 @@ A disabled metadata platform freezes its current position and zeroes both deltas
 - Horizontal boundaries are hard walls, while vertical out-of-range tile queries are empty; the player’s separate fall check supplies the lower-bound death behavior.
 - The terrain canvas is static after load. Door and gate collision tiles open dynamically; their animated drawings remain separate from that canvas.
 - Stage checkpoints and lives are session state, not persisted save data. See [lessons learned](../lessons-learned/README.md).
-
-

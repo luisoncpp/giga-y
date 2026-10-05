@@ -411,17 +411,38 @@ const LEVEL_DATA = {
   fire: {
     name: 'MAGMA FOUNDRY', theme: 'fire', music: 'fire', boss: 'mantis',
     campaign: { category: 'master', clearField: 'mantis', rewardWeapon: 1, nextStage: null },
+    gates: [
+      { id: 'heart-fire-gate', weapon: 2, rect: [162, 4, 1, 2], style: 'frozen-valve' },
+      { id: 'armor-arms-gate', weapon: 8, rect: [232, 6, 1, 2], style: 'magnet' },
+    ],
+    permanents: [
+      { id: 'heart-fire', kind: 'heart', col: 166, floorRow: 6, gateId: 'heart-fire-gate', clueRect: [162, 4, 1, 2] },
+      { id: 'armor-arms', kind: 'arms', col: 236, floorRow: 8, gateId: 'armor-arms-gate', clueRect: [232, 6, 1, 2] },
+    ],
+    gimmicks: [
+      { id: 'foundry-carrier-1', kind: 'platform', centerX0: 1096, topY0: 160, centerX1: 1224, topY1: 160, width: 32, height: 8 },
+      { id: 'foundry-carrier-2', kind: 'platform', centerX0: 3144, topY0: 160, centerX1: 3272, topY1: 160, width: 32, height: 8 },
+    ],
     chunks: [
-      flat(20, '..@...........w.....'),
-      ['', '', '', '', '', '.............f', '', '', '..........##', '..........##..==..##',
-        '...h......##......##', '######....##......##..##', '######~~~~##~~~~~~##~~##', '######~~~~##~~~~~~##~~##'],
-      ['########################', '########################', 'vvvvvvvvvvvvvvvvvvvvvvvv', '', '', '', '', '', '........t', '......#####',
-        '..r...#####.....r....w..', '########################', '########################', '########################'],
-      ['', '', '', '', '', '', '..............f', '.............E', '.............==', '........==........==',
-        '.C..................e', '#####..............#####', '#####~~~~~~~~~~~~~~#####', '#####~~~~~~~~~~~~~~#####'],
-      ['', '', '...................P', '..........#...##########', '..........#...##########', '..........#...##########', '..........#...##########', '......f...#...##########', '..........#...##########', '..........#...##########',
-        '....w.....#...##########', '###########...##########', '###########~~~##########', '###########~~~##########'],
-      DOOR_APPROACH('.......h', '....h'),
+      authoredScreen([[6, 12, 4, 2, '~']], [[2, 10, '@'], [13, 10, 'w']]), // 1: protected furnace below road
+      authoredScreen([[6, 11, 4, 1, '.'], [6, 12, 4, 2, '~']], [[14, 10, 'e']]), // 2: first four-tile lava jump
+      authoredScreen([[4, 9, 3, 2, '#'], [7, 7, 4, 4, '#']], [[9, 6, 'h']]), // 3: loading steps
+      authoredScreen([[10, 9, 4, 2, '#']], [[12, 8, 't'], [4, 10, 'e']]), // 4: dry shelf encounter
+      authoredScreen([[5, 11, 8, 1, '.'], [5, 12, 8, 2, '~']], []), // 5: carrier route
+      authoredScreen([[6, 11, 4, 1, '.'], [6, 12, 4, 2, '~']], [[13, 5, 'f']]), // 6: dry Drone landing
+      authoredScreen([], [[0, 10, 'C'], [3, 10, 'E'], [12, 10, 'w']]), // 7: recovery sanctuary
+      authoredScreen([[3, 9, 4, 2, '#']], [[12, 10, 'r']]), // 8: raised refuge
+      authoredScreen([[3, 7, 10, 1, '=']], [[11, 10, 'w'], [4, 10, 'p']]), // 9: cooling duct
+      authoredScreen([[10, 8, 3, 1, '='], [13, 7, 3, 1, '=']], []), // 10: floating heart approach
+      authoredScreen([[0, 6, 10, 1, '='], [2, 3, 8, 1, '#'], [9, 4, 1, 2, '#']], [[13, 10, 'h']]), // 11: sealed heart vault over free lower road
+      authoredScreen([[10, 9, 4, 2, '#']], [[3, 10, 'P'], [12, 8, 't']]), // 12: turret before carrier
+      authoredScreen([[5, 11, 8, 1, '.'], [5, 12, 8, 2, '~']], []), // 13: second carrier
+      authoredScreen([], [[0, 10, 'C'], [3, 10, 'e'], [12, 10, 'w']]), // 14: sanctuary
+      authoredScreen([[4, 8, 11, 1, '='], [8, 5, 7, 1, '#'], [14, 6, 1, 2, '#']], [[15, 5, 'f']]), // 15: sealed arms vault; Drone outside back-wall corner
+      authoredScreen([[5, 11, 4, 1, '.'], [5, 12, 4, 2, '~']], []), // 16: independent dry arrival
+      authoredScreen([[4, 11, 4, 1, '.'], [4, 12, 4, 2, '~'], [10, 9, 4, 2, '#']], [[12, 8, 'h'], [3, 10, 'e']]), // 17: gap before dry fight
+      authoredScreen([[2, 9, 3, 2, '#']], [[6, 10, 'r'], [13, 10, 'w']]), // 18: last grounded encounter
+      authoredScreen([], [[6, 10, 'E'], [10, 10, 'P']]), // 19: preparation
       BOSS_ROOM,
     ],
   },
@@ -578,6 +599,7 @@ function loadLevel(id) {
     if (v === T_SPIKED) g.drawImage(th.tiles.spikeD, tx * 16, ty * 16);
   }
   if (id === 'intro') paintHighwayDetails(g, L);
+  if (id === 'fire') paintFoundryDetails(g, L);
   return L;
 }
 
@@ -601,6 +623,29 @@ function paintHighwayDetails(g, L) {
   for (const x of [3667, 3708]) {
     g.fillStyle = '#374650'; g.fillRect(x, 64, 2, 106);
     for (let y = 68; y < 168; y += 12) { g.fillStyle = '#b89c70'; g.fillRect(x, y, 2, 3); }
+  }
+}
+
+function paintFoundryDetails(g, L) {
+  // Lava lips outline the dry support, never draw a bridge over lethal cells.
+  for (let x = 1; x < 304; x++) {
+    if (!isSolidT(tileAt2(L, x, 11))) continue;
+    for (const dir of [-1, 1]) if (tileAt2(L, x + dir, 12) === T_LAVA && tileAt2(L, x + dir, 11) === T_EMPTY) {
+      g.fillStyle = '#ffc078'; g.fillRect(x * 16 + (dir < 0 ? 0 : 12), 176, 4, 2);
+      g.fillStyle = '#712b24'; g.fillRect(x * 16 + (dir < 0 ? 0 : 14), 178, 2, 12);
+    }
+  }
+  const art = foundrySprites();
+  g.drawImage(art.coolant.c, 160 * 16 + 2, 67); g.drawImage(art.coil.c, 230 * 16 + 1, 99);
+  // Rear guide lines tie the persistent carriers to both endpoint pads.
+    for (const start of [1096, 3144]) {
+      g.fillStyle = '#522d2c'; g.fillRect(start - 16, 167, 160, 2);
+      for (let x = start; x <= start + 128; x += 16) { g.fillStyle = '#a96542'; g.fillRect(x, 168, 1, 3); }
+      for (const x of [start - 12, start + 140]) {
+        g.fillStyle = '#382b32'; g.fillRect(x - 3, 155, 6, 8);
+        g.fillStyle = '#ffca78'; g.fillRect(x - 1, 156, 2, 3);
+        g.fillStyle = '#a96542'; g.fillRect(x - 4, 163, 8, 2);
+      }
   }
 }
 

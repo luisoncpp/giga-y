@@ -15,6 +15,7 @@ These observations describe implementation constraints, not a speculative backlo
 - **World interactions follow contact order.** A nonsolid controller may pass a shot, but processing must continue to any later blocking gate. Gate cells have exclusive owners and clear atomically; opened/disabled map state survives retry, while fresh entry resets it.
 - **Collision spies need isolated fixtures.** Replacing shared classic-script helpers in one VM can hide later failures. World checks use fresh contexts and actual movement/rider fixtures alongside narrow spies.
 - **Jump duration belongs to route validation.** A one-tick jump press creates a rising edge but releasing immediately cuts upward velocity. Scripted routes must hold jump through the intended ascent and exercise actual collision; checking input edges alone does not prove a gap or shelf is reachable.
+- **Spawn markers replace terrain cells.** A manifest enemy placed on a secret roof or rear wall erases that enclosure tile. Preserve the canonical sealed box and relocate the conflicting encounter into open air; Foundry’s Drone uses239,row5 because238,row5 belongs to the Arms vault.
 - **No verification framework is configured.** Use proportional syntax/browser/link checks; unconfigured lint/test commands would be misleading.
 
 Feature pages place specific constraints beside the owning behavior: [feature inventory](../live/features.md).

@@ -1,6 +1,6 @@
 # Magma Foundry — stage and Cinder Mantis specification
 
-Status: proposed behavior approved for future implementation, not an implementation claim. Return to the [campaign plan](../README.md).
+Status: implemented; semantic/real-input checks and real Canvas review passed. Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [upgrades and tanks](../gameplay/player-upgrades-and-tanks.md), and [campaign saving](../gameplay/campaign-and-saving.md). Specific geometry, gates, and boss timelines below supplement those contracts.
 
@@ -12,7 +12,7 @@ Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons an
 | Theme / music / boss music | `fire` / `fire` / `boss` |
 | Boss / reward | `mantis` / CINDER MANTIS; clear unlocks Blaze Arc |
 | Difficulty | Medium; lava spacing and telegraphed pressure, playable first with Buster |
-| Size / baseline |320×14 tiles, twenty16-tile screens; current152, target2.105× |
+| Size / baseline |320×14 tiles, twenty16-tile screens; implemented320; previous152, expansion2.105× |
 | Permanent IDs | `heart-fire`, `armor-arms` |
 
 Screen numbers are one-based; rows and tile columns zero-based. Local column `c` maps to `16*(screen-1)+c`. Default support is floor11, top y176, filled below through row13. Start is global2,row10. Grounded spawn markers and supplies use support row minus1; Drones use row5. Every traversal screen's first/last two columns join at floor11 unless an optional upper seam is expressly listed. Main-route step rises are at most two tiles, gaps at most four, and landings at least four tiles. No dash, weapon, or armor upgrade is compulsory. Never combine ceiling spikes with the required jumps.
@@ -37,7 +37,7 @@ Keep existing Walker, Hopper, Turret, Roller, and Drone stats and activation ran
 | 12 /176–191 | Main floor11; Turret c12 on floor9 terrace c10–13. Large ammo c3,row10; heart route returns before this encounter. |
 | 13 /192–207 | Second horizontal carrier c4 across lava c5–12, dry endpoint pads; no turret can fire into its waiting pad. |
 | 14 /208–223 | Checkpoint c0,row10, safe c0–2; small health c3,row10; Walker c12. Dry floor throughout. |
-| 15 /224–239 | Main floor11; optional one-layer floor8 shelf228–231 reaches Gravity-gated arms cache236. Its underside leaves32px lower clearance. Drone c14,row5 remains on the lower route. |
+| 15 /224–239 | Main floor11; optional one-layer floor8 shelf228–231 reaches Gravity-gated arms cache236. Its underside leaves32px lower clearance. Drone c15,row5 (global239) remains on the lower route, outside the sealed rear wall238. |
 | 16 /240–255 | Four-tile lava gap c5–8 with dry c0–4 launch and c9–15 arrival. No enemies over the gap; keep both joins floor11. |
 | 17 /256–271 | Second four-tile lava gap c4–7; dry launch c0–3 and arrival c8–15. Floor9 terrace c10–13 above dry recovery; Hopper c12 on r9; small health c3,row10. |
 | 18 /272–287 | Dry floor11; refuge c2–4 at floor9, Roller c6 and Walker c13. Fight from stable ground before advancing. |
@@ -86,10 +86,21 @@ Low HP changes ordinary idle and adds the second crescent; warning lengths never
 
 Traversal checkpoints96/208,row10 have three safe tiles, then door304 establishes the pre-door checkpoint x`304*16-40`,y176. Normal death restores health/Buster, retaining ammo, collected map items and active checkpoint state. Game-over Continue sets lives2, loads fresh terrain and supply markers, clears session checkpoint, and fills ammo. Permanent hearts/armor remain collected across either path and future revisits; acquisition is saved immediately and cannot be repeated for extra health.
 
-Future acceptance: complete the main route with base movement/Buster and no permanent pickups; verify both carrier waits, all four-tile lava jumps, Cryo orbit and launch gate hits, Hive boss weakness, Gravity orb and field latch hits, blocked attempts without the required weapons, both secret returns, retry after opening a gate, save/reload after acquisition, and both health-band boss timelines. Supplies may remain unused or be exhausted on retries; do not silently refill them on normal death.
+Acceptance scope: complete the main route with base movement/Buster and no permanent pickups; verify both carrier waits, all four-tile lava jumps, Cryo orbit and launch gate hits, Hive boss weakness, Gravity orb and field latch hits, blocked attempts without the required weapons, both secret returns, retry after opening a gate, save/reload after acquisition, and both health-band boss timelines. Supplies may remain unused or be exhausted on retries; do not silently refill them on normal death.
 
 Also verify uninterrupted world platform phase after camera reentry,60-tick retry grace before the first45-tick wait, base traversal past both closed vaults, preservation of opened gates on normal death, arms maximum-charge4 damage, and weakness cancellation before an unreleased crescent/leap shot while already emitted shots survive. Attempt entry into each closed vault by base jump, wall kick and dash-wall kick from its right side, roof and underside; none may enter the chamber. Verify the arms rear wall238 remains sealed even though its outer surface is reachable from the main floor. Both collected secrets must return through their named opened gate.
 
 Walk on floor11 beneath floating approach154–156 and228–231 while both gates are closed, without jumping onto them; verify32px or greater clearance throughout. Separately verify the optional48px base jumps onto the first shelves and their16px upward connections.
 
 Generate coolant clues, magnetic coil, platform endpoint lamps, lava edge highlights, and four Mantis warning poses using JavaScript art. Add a cooling-duct phrase to fire music and a furnace reprise near screen17; preserve looping and boss/clear transitions. Owning sources: [levels](../../../../js/levels.js), [entities/platforms](../../../../js/enemies.js), [Mantis](../../../../js/bosses.js), [weapons](../../../../js/player.js), [campaign](../../../../js/game.js), and [audio](../../../../js/audio.js).
+
+
+## Implementation acceptance
+
+`tools/check-foundry.cjs` completes the entire main route with actual enemies, baseline28HP/Buster, real held keys/ticks and two actual carrier board/ride/dismount sequences. It reaches the shutter with28HP, runs the normal entry/pose/fill, defeats Mantis with7HP, then observes Blaze Arc reward and selection. Route and encounter each record seed2026. No route position/health/invulnerability override, dash, permanent pickup, death or retry is used. A separate enemy-isolated whole route establishes geometry alone. The two authored carrier chambers intentionally share the canonical terrain; their metadata IDs, anchors and stage contexts differ.
+
+Focused section fixtures explicitly position Nova at the safe optional approach pads, then use real base48px shelf jumps,16px Heart rises, Cryo orbit/Gravity orb gate contacts, ordinary acquisition and front-gate returns. They verify a single save, maxHP/Arms charge thresholds, actual death/CP retry with open-gate preservation, saved reload/revisit suppression, and GameOver/Continue reconstruction while keeping earned equipment. Separate projectile fixtures test launched Cryo and the40px Gravity field. Positioned roof/rear/underside fixtures attempt jumps and dash/wall interactions against real collision and cannot bypass the closed fronts. Main-route movement establishes continuous lower-road clearance under closed vaults.
+
+Exact boss fixtures cover HP28/14/13, four bag seeds, initial/recovery idle boundaries, separate hop/leap warnings, two hop landings, slash24 rush and wall/end86, crescent24/42/end58, arc gravity/flame split, leap launch/shots/landing, equal Cryo/Hive4 damage/30 stun/invulnerability, cancellation before pending releases and survival of emitted shots. The86-tick slash end test explicitly suppresses wall physics; a separate actual-physics test checks wall recovery. Arms maximum charge deals4 to the boss.
+
+The Drone relocation from screen15 c14 to c15 preserves the canonical Arms roof/back corner at238,row5; enemy markers replace their terrain cell. Its spawned body clears that wall. Rear rails, endpoint lamps, lava lips, coolant and magnetic clues are cosmetic. [The real Canvas inspector](../../../../tools/foundry-visuals.html) checks four distinct warning poses, exact mirrors,46×46/22,46 anchors and silent read-only drawing, with both vault scenes. Coordinator browser inspection passed with no errors. Existing presentation fire music already provides the contrasting cooling phrase and furnace reprise; it is retained, with actual listening unverified. These bounded scripts establish the recorded route and encounter, not every random bag order or manual/controller play style.

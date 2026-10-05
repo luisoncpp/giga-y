@@ -12,7 +12,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | World mechanics | Complete shared mechanics and assets; authored placements follow stage plans |
 | Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
 | 01 Highway Ruins | Complete authored map, encounter and full baseline run |
-| 02 Magma Foundry | Pending |
+| 02 Magma Foundry | Complete authored map, secrets, encounter and full baseline run |
 | 03 Glacier Base | Pending |
 | 04 Storm Reactor | Pending |
 | 05 Sky Turbine | Pending |
@@ -86,3 +86,13 @@ Implemented twenty distinct 16x14 authored screens, the exact road gaps/steps/en
 Checks: expanded-map structure/references and all core suites passed. `check-highway.cjs` completed a seeded2026 whole run using actual input, enemies, baseline28HP/Buster, door/entry/fill, boss defeat, victory and selection with8HP remaining, zero deaths, no dash or upgrades and no movement/HP overrides. Three additional arena-only seeds cleared. Focused fixtures passed all four attacks at28/14/13HP, bag boundaries, lift boarding/both waits/return/dismount, checkpoint and boss-room retries, GameOver/Continue fresh reload, and both Icicles triggered then destroyed by falling-phase Buster hits. Section fixtures explicitly position Nova before testing real movement.
 
 Real-Canvas tell checks passed distinct poses, exact mirrors, stable anchors and draw purity/silence; visual review covered all four tells, flashes, road edges and lift. Five-map browser smoke passed without errors. Baseline hanging Icicles on flat floor cannot be shot before triggering; tested falling-phase destruction preserves their existing placement and behavior. Real controller feel/listening remain integration limits.
+
+Committed as `c1ac334`.
+
+### 02 Magma Foundry
+
+Implemented twenty authored screens, two deterministic horizontal carriers, dry lava approaches, coolant/coil clues and sealed Cryo/Gravity vaults for the Heart and Arms. The screen15 Drone moves from238 to239 because its original marker would replace the vault's required rear roof corner. The two carrier chambers intentionally share their specified local geometry. Mantis uses nonrepeating attack bags, four generated warnings and the exact hop/slash/crescent/leap timelines. The existing contrasting fire arrangement is retained.
+
+Checks: shared campaign/upgrades/weapons/world/presentation suites and expanded-stage checks passed. `check-foundry.cjs` completes the actual-enemy seeded2026 baseline28HP/Buster route with no dash, upgrades, deaths or movement/HP overrides, then the normal entry/fill, Mantis defeat with7HP remaining, Blaze reward and selection. Enemy-isolated traversal independently checks all four-tile jumps and both carrier rides. Focused fixtures pass real-input optional ascents, wrong/correct gate hits, collection/save/front return/retry/reload suppression, sealed roof/rear/underside attempts, GameOver/Continue, four bag seeds, exact28/14/13HP attack boundaries and both weaknesses' cancellation while emitted shots survive.
+
+Real Canvas checks passed distinct warning poses, mirrors,46x46/22,46 anchors and silent read-only drawing. Visual review covered all four tells/flash variants, coolant/coil/carrier art and both vault scenes. Five-map browser smoke passed without errors. Section and projectile fixtures explicitly set their starting positions; real controller feel and subjective listening remain integration limits. The upgrade regression fixture now selects the Heart by its permanent ID because carrier actors precede pickups.

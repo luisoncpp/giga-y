@@ -564,3 +564,18 @@ function highwaySprites() {
   }, null), 0, 0);
   return SPR.highway = { rail: rail(false), brokenRail: rail(true), edge };
 }
+
+function foundrySprites() {
+  if (SPR.foundry) return SPR.foundry;
+  const coolant = mkSpr(paint(26, 24, p => {
+    p.r(2, 3, 4, 21, '#223548'); p.r(2, 3, 22, 4, '#223548'); p.hl(3, 3, 20, '#b5e3eb'); p.vl(3, 4, 19, '#7fb5d5');
+    p.r(9, 1, 8, 8, '#1a3244'); p.hl(11, 4, 4, '#ebfaff'); p.vl(13, 2, 6, '#ebfaff'); p.px(11, 2, '#bde8fc'); p.px(15, 6, '#bde8fc');
+    p.hl(8, 14, 13, '#81bfda'); p.hl(15, 13, 6, '#d3f6ff'); p.px(22, 15, '#d3f6ff');
+  }, null), 0, 0);
+  const coil = mkSpr(paint(26, 24, p => {
+    p.r(3, 1, 4, 18, '#2a253c'); p.r(19, 1, 4, 18, '#2a253c'); p.hl(3, 18, 20, '#78608d');
+    for (const y of [3, 7, 11, 15]) { p.hl(2, y, 6, '#c394ec'); p.hl(18, y, 6, '#c394ec'); }
+    p.hl(9, 9, 8, '#ead4fb'); p.vl(13, 5, 8, '#ead4fb'); p.px(10, 6, '#ead4fb'); p.px(16, 12, '#ead4fb');
+  }, null), 0, 0);
+  return SPR.foundry = { coolant, coil };
+}

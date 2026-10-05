@@ -223,18 +223,18 @@ function mantisSprites() {
   const M = rampOf('#d33828',0.34,1.7), Md = rampOf('#6e202c',0.4,1.5), O = rampOf('#f59332',0.4,1.6);
   const B = rampOf('#ffd563',0.35,1.65), J = rampOf('#34415b',0.4,1.5);
   const art = (pose) => mkSpr(selout(paint(46,46,p => {
-    const air = pose === 'hop';
+    const air = pose === 'hop' || pose === 'warnHop' || pose === 'warnLeap';
     const limb = (pts,R) => { for(let i=1;i<pts.length;i++) blob(p,SH.cap(...pts[i-1],...pts[i],1.5),R,{flat:true,dith:0}); };
     const blade = (far) => {
       const dx = far ? -5 : 0, R = far ? Md : M;
-      const pts = pose === 'slash' ? [[23,19],[30,21],[36,18]] : pose === 'throw' ? [[23,19],[29,12],[32,7]] : [[23,19],[30,16],[32,26]];
+      const pts = pose === 'slash' || pose === 'warnSlash' ? [[23,19],[30,21],[36,18]] : pose === 'throw' || pose === 'warnCrescent' ? [[23,19],[29,12],[32,7]] : [[23,19],[30,16],[32,26]];
       limb(pts.map(([x,y])=>[x+dx,y]),R);
-      const edge = pose === 'slash' ? [[33,18],[43,12],[45,13],[42,19],[36,22]] : pose === 'throw' ? [[32,7],[39,2],[40,4],[36,12],[32,14]] : [[32,23],[39,19],[40,21],[35,33],[31,34]];
+      const edge = pose === 'slash' || pose === 'warnSlash' ? [[33,18],[43,12],[45,13],[42,19],[36,22]] : pose === 'throw' || pose === 'warnCrescent' ? [[32,7],[39,2],[40,4],[36,12],[32,14]] : [[32,23],[39,19],[40,21],[35,33],[31,34]];
       armorPlate(p,edge.map(([x,y])=>[x+dx,y]),far ? O : B);
     };
     limb(air ? [[19,30],[15,34],[10,36]] : [[19,30],[12,37],[10,43]],Md);
     limb(air ? [[22,30],[27,33],[30,36]] : [[22,30],[25,37],[24,43]],Md);
-    if(pose !== 'throw') blade(true);
+    if(pose !== 'throw' && pose !== 'warnCrescent') blade(true);
     armorPlate(p,[[2,25],[9,19],[19,21],[23,27],[18,33],[6,32],[1,28]],Md);
     armorPlate(p,[[3,22],[10,16],[22,17],[20,23],[8,26]],O);
     p.hl(8,20,10,B[3]); p.hl(7,23,9,Md[1]);
@@ -252,42 +252,53 @@ function mantisSprites() {
     p.hl(29,9,4,pose === 'hurt' ? '#ffffff' : '#91ff64'); p.px(32,9,'#ffffff');
     armorPlate(p,[[31,12],[38,13],[35,16],[30,15]],M); p.hl(34,14,3,J[0]);
     blade(false);
+    if (pose === 'warnHop') { p.hl(9, 39, 10, '#ffe6ac'); p.hl(28, 39, 10, '#ffe6ac'); p.r(18, 32, 7, 3, '#ff8b4f'); }
+    if (pose === 'warnSlash') { p.hl(33, 12, 10, '#fff1bb'); p.hl(36, 13, 8, '#fa9756'); p.hl(34, 15, 7, '#ffda79'); }
+    if (pose === 'warnCrescent') { p.circ(34, 6, 6, '#833b36'); p.circ(34, 6, 4, '#ffbc61'); p.circ(35, 5, 2, '#fff6c7'); p.hl(26, 20, 8, '#fff1bb'); }
+    if (pose === 'warnLeap') { p.r(15, 30, 15, 3, '#632c31'); p.hl(14, 32, 18, '#ffe6ac'); p.hl(5, 37, 6, '#ffaf65'); p.hl(36, 37, 7, '#ffaf65'); }
   },null)),22,46);
-  return SPR.boss.mantis = { idle:art('idle'),hop:art('hop'),slash:art('slash'),throw:art('throw'),hurt:art('hurt') };
+  return SPR.boss.mantis = { idle:art('idle'),hop:art('hop'),slash:art('slash'),throw:art('throw'),hurt:art('hurt'),warnHop:art('warnHop'),warnSlash:art('warnSlash'),warnCrescent:art('warnCrescent'),warnLeap:art('warnLeap') };
 }
 
 class Mantis extends Boss {
-  constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; }
+  constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; this.initialIdle = true; this.warningT = 0; this.warningAttack = null; }
+  recover() { this.vx = 0; this.hops = 0; this.warningAttack = null; this.warningT = 0; this.cool = this.hp < 14 ? 18 : 34; this.setAI('idle'); }
+  onWeak() { this.stun = 30; this.initialIdle = false; this.recover(); }
+  chooseAttack() {
+    const attack = nextBossAttack(this, ['hop', 'slash', 'crescent', 'leap']);
+    this.initialIdle = false; this.hops = 0;
+    if (attack === 'hop' || attack === 'leap') { this.warningAttack = attack; this.warningT = 0; this.setAI('warning'); }
+    else this.setAI(attack);
+  }
   fight() {
-    const P = G.player, R = ROOM();
+    const R = ROOM();
     switch (this.ai) {
       case 'idle':
-        this.vx = 0; this.facePlayer();
-        if (++this.aiT > this.cool) {
-          const r = Math.random();
-          this.setAI(r < 0.25 ? 'hop' : r < 0.5 ? 'slash' : r < 0.78 ? 'crescent' : 'leap');
-          this.hops = 0; this.cool = this.hp < 14 ? 18 : 34;
-        }
+        this.vx = 0; this.facePlayer(); this.cool = this.initialIdle ? 50 : this.hp < 14 ? 18 : 34;
+        if (++this.aiT >= this.cool) this.chooseAttack();
+        break;
+      case 'warning':
+        this.vx = 0;
+        if (++this.warningT === 24) { const attack = this.warningAttack; this.warningAttack = null; this.setAI(attack); }
         break;
       case 'hop':
-        if (this.onGround && this.aiT > 2) {
-          if (this.hops >= 2) { this.setAI('idle'); break; }
-          this.facePlayer(); this.vy = -4.2; this.vx = this.face * 1.9; this.hops++;
-        }
-        this.aiT++;
-        break;
+        if (this.onGround) { this.facePlayer(); this.vy = -4.2; this.vx = this.face * 1.9; this.hops++; }
+        this.aiT++; this.physics();
+        if (this.onGround && this.hops === 2) this.recover();
+        return;
       case 'slash':
-        if (this.aiT < 18) { this.vx = 0; if (this.aiT === 0) this.facePlayer(); }
-        else { if (this.aiT === 18) SFX('slash'); this.vx = this.face * 4.4; if (this.aiT % 3 === 0) spawnFx('dust', cx(this) - this.face * 8, this.y + this.h - 2); }
-        if (++this.aiT > 80 || (this.aiT > 20 && this.atWall())) this.setAI('idle');
-        break;
+        if (this.aiT < 24) { this.vx = 0; if (this.aiT === 0) this.facePlayer(); }
+        else { if (this.aiT === 24) SFX('slash'); this.vx = this.face * 4.4; if (this.aiT % 3 === 0) spawnFx('dust', cx(this) - this.face * 8, this.y + this.h - 2); }
+        this.aiT++; this.physics();
+        if (this.aiT >= 86 || (this.aiT > 24 && (this.hitWall || this.atWall()))) this.recover();
+        return;
       case 'crescent':
         this.vx = 0;
-        if (this.aiT === 16 || (this.hp < 14 && this.aiT === 34)) {
+        if (this.aiT === 24 || (this.hp < 14 && this.aiT === 42)) {
           G.eshots.push(new EShot('fire', cx(this) + this.face * 12, this.y + 4, this.face * 2.6, -3.4, { w: 10, h: 10, dmg: 3, upd: fireArc }));
           SFX('fire');
         }
-        if (++this.aiT > 50) this.setAI('idle');
+        if (++this.aiT >= 58) this.recover();
         break;
       case 'leap':
         if (this.aiT === 0) {
@@ -296,24 +307,27 @@ class Mantis extends Boss {
         }
         if (!this.onGround && (this.aiT === 18 || this.aiT === 28 || this.aiT === 38)) {
           const [vx, vy] = aimAt(cx(this), cy(this), 3);
-          G.eshots.push(new EShot('fire', cx(this), cy(this), vx, vy, { w: 10, h: 10, dmg: 3 }));
-          SFX('fire');
+          G.eshots.push(new EShot('fire', cx(this), cy(this), vx, vy, { w: 10, h: 10, dmg: 3 })); SFX('fire');
         }
-        this.aiT++;
-        if (this.onGround && this.aiT > 5) { this.vx = 0; this.setAI('idle'); }
-        break;
+        this.aiT++; this.physics();
+        if (this.onGround && this.aiT > 5) this.recover();
+        return;
     }
     this.physics();
   }
   draw() {
     let s = this.S.idle;
     if (this.stun > 0) s = this.S.hurt;
+    else if (this.ai === 'warning') s = this.S[this.warningAttack === 'hop' ? 'warnHop' : 'warnLeap'];
+    else if (this.ai === 'slash' && this.aiT < 24) s = this.S.warnSlash;
+    else if (this.ai === 'crescent' && this.aiT < 24) s = this.S.warnCrescent;
     else if (!this.onGround) s = this.ai === 'leap' ? this.S.throw : this.S.hop;
-    else if (this.ai === 'slash') s = this.aiT < 18 && (this.aiT & 2) ? this.S.idle : this.S.slash;
-    else if (this.ai === 'crescent' && this.aiT < 20) s = this.S.throw;
+    else if (this.ai === 'slash') s = this.S.slash;
+    else if (this.ai === 'crescent' && this.aiT < 28) s = this.S.throw;
     drawW(s, cx(this), this.y + this.h + 1, this.face < 0, this.fl());
   }
 }
+
 function fireArc(s) {
   s.vy += 0.18; s.x += s.vx; s.y += s.vy;
   if (s.y + s.h >= ROOM().floor) {

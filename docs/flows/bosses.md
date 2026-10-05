@@ -20,3 +20,7 @@ The door crossing is the encounter checkpoint; the boss-room map has a fixed flo
 ## Highway Goliath warning and recovery
 
 Initial fight idle lasts50 ticks. Goliath selects one entry from its shuffled four-attack bag, locks facing and stops movement for24 warning ticks. `warningT` counts that preparation separately; `aiT` remains zero until the active state begins. Cannon aims again at each12/34 volley; jump acquires its52-tick target on active0. Landing or an active end returns to idle44 (26 below14HP), without shortening warnings or adding shots. Death follows the shared100-tick sequence; Highway victory records only intro progress and returns to the eight-master grid.
+
+## Foundry Mantis preparation and interruption
+
+Hop and leap use a stationary24-tick `warningT` before active `aiT=0`. Slash and crescent instead keep one combined clock: rush/first arc at24, second low-HP arc42, ends86/58 respectively. Landing after two hops or the leap returns to idle34 (18 below14HP); the initial wait remains50. A Cryo or Hive hit clears the pending warning, hops and active clock, gives30-tick stun/invulnerability, and resumes ordinary idle afterward. Already emitted shots keep running. Foundry clear saves Mantis progress, presents Blaze Arc, then returns to selection.

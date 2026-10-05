@@ -27,3 +27,7 @@ At death timer 170, the stage loop removes one life. With lives remaining, `spaw
 - Checkpoint activation is based only on crossing the marker’s x coordinate; it is not a proximity radius or explicit interaction.
 - A retry reuses the loaded map, so per-map checkpoint activation and persistent spawn/item flags are not generally reconstructed. A new stage entry reloads map data.
 - The shutter’s visual height and collision array are coordinated by the stage flow, while static terrain and its rendering are owned by `levels.js`.
+
+## Foundry optional paths
+
+The lower road remains usable beneath both closed vaults. A full base jump reaches each one-layer48px-high approach; the Heart continues through two16px rises. Cryo orbit/launch opens the Heart front; Gravity orb/radius40 field opens the Arms front. Nova collects and saves the permanent during ordinary overlap, then returns left through the same opened gate. No chamber edge drops through its floor or rear wall. Retry retains the opened gate, removes the owned pickup and restarts carriers with safe grace. A fresh visit reloads closed gates while suppressing owned pickups; permanent ownership never creates a second acquisition.

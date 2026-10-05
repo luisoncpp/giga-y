@@ -125,7 +125,7 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   const game = createGame();
   game.run("G.stageId='fire'; G.level=loadLevel('fire'); G.level.permanents=[{...UPGRADE_DATA['heart-fire'],clueRect:[165,4,1,2]}]; spawnPlayer(false)");
   assert.equal(game.run('G.ents.filter(e=>e.permanent).length'), 1);
-  game.run("G.phase='play'; G.player.state='normal'; G.ents[0].collect(G.player); spawnPlayer(false)");
+  game.run("G.phase='play'; G.player.state='normal'; G.ents.find(e=>e.permanent&&e.id==='heart-fire').collect(G.player); spawnPlayer(false)");
   assert.equal(game.run("G.ents.some(e=>e.permanent && e.id==='heart-fire')"), false);
   game.run("G.player.charge=40; G.player.charging=true; G.state='play'; G.phase='play'; inCur={pause:true}; inPrev={}; updatePlay() ");
   assert.equal(game.run("G.state==='pause' && G.player.charge===0 && !G.player.charging"), true);
