@@ -1,15 +1,15 @@
 'use strict';
 // ---------- Game states, HUD, stage flow, main loop ----------
-const stageHasMap = id => !!(LEVEL_DATA[id] && Array.isArray(LEVEL_DATA[id].chunks));
+const stageHasMap = (id: string) => !!(LEVEL_DATA[id] && Array.isArray(LEVEL_DATA[id].chunks));
 const availableMasterStages = () => Object.keys(LEVEL_DATA).filter(id =>
   LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master' && stageHasMap(id));
 const masterClearFields = () => Object.keys(LEVEL_DATA).filter(id =>
-  LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master').map(id => LEVEL_DATA[id].campaign.clearField);
+  LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master').map(id => LEVEL_DATA[id].campaign.clearField!);
 const allMastersCleared = () => masterClearFields().every(field => G.progress[field]);
-const availableMastersCleared = () => availableMasterStages().every(id => G.progress[LEVEL_DATA[id].campaign.clearField]);
+const availableMastersCleared = () => availableMasterStages().every(id => G.progress[LEVEL_DATA[id].campaign.clearField!]);
 const fortressContentAvailable = () => stageHasMap('fortress1');
 const allBeaten = () => fortressContentAvailable() ? allMastersCleared() : availableMastersCleared();
-const isStageUnlocked = id => {
+const isStageUnlocked = (id: string) => {
   const def = LEVEL_DATA[id], meta = def && def.campaign;
   if (!meta) return false;
   if (meta.category === 'intro') return true;
@@ -19,11 +19,11 @@ const isStageUnlocked = id => {
   if (id === 'final') return !!G.progress.fortress2 || (!!meta.compatibilityFinal && !fortressContentAvailable() && availableMastersCleared());
   return false;
 };
-const STAGES = ['fire', 'ice', 'elec', 'wind', null, 'earth', 'water', 'nature', 'gravity'].map(id => id
-  ? { stage: id, key: LEVEL_DATA[id].campaign.clearField, boss: LEVEL_DATA[id].boss }
+const STAGES: StageSlot[] = ['fire', 'ice', 'elec', 'wind', null, 'earth', 'water', 'nature', 'gravity'].map(id => id
+  ? { stage: id, key: LEVEL_DATA[id].campaign.clearField!, boss: LEVEL_DATA[id].boss }
   : { fortress: true });
 const FORTRESS_STAGES = ['fortress1', 'fortress2', 'final'];
-const canLaunchStage = id => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
+const canLaunchStage = (id: string) => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
 const fortressCenterUnlocked = () => allMastersCleared() || (!fortressContentAvailable() && isStageUnlocked('final'));
 const STORY = [
   'YEAR 2247.', '', 'THE ORBITAL AI ZENITH HAS SEIZED', "CONTROL OF THE CITY'S ROBOTS.", '',
@@ -34,34 +34,34 @@ const ENDING = [
   '...AND WONDERS WHAT COMES NEXT.', '', '', '', 'NOVA VANGUARD', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
 ];
 // ---------- helpers ----------
-function textTo(g, str, x, y, col) {
+function textTo(g: CanvasRenderingContext2D, str: string, x: number, y: number, col: string) {
   const a = fontAtlas(col);
   for (let i = 0; i < str.length; i++) { const gi = GLYPH_IDX[str[i]]; if (gi !== undefined) g.drawImage(a, gi * 6, 0, 5, 7, x + i * 6, y, 5, 7); }
 }
-function bigText(str, scale, bands) {
+function bigText(str: string, scale: number, bands: string[]) {
   const w = textWidth(str) * scale, h = 7 * scale;
-  const c = makeCanvas(w + 4, h + 4), g = c.getContext('2d');
+  const c = makeCanvas(w + 4, h + 4), g = c.getContext('2d')!;
   const tmp = makeCanvas(textWidth(str), 7);
-  textTo(tmp.getContext('2d'), str, 0, 0, '#ffffff');
+  textTo(tmp.getContext('2d')!, str, 0, 0, '#ffffff');
   g.drawImage(tmp, 0, 0, tmp.width, 7, 2, 2, w, h);
   g.globalCompositeOperation = 'source-atop';
   bandFill(g, bands, 2, h + 2, w + 4);
   g.globalCompositeOperation = 'source-over';
   outline(c, '#200a30'); return c;
 }
-function drawScaled(s, x, y, k, flip, flash) {
+function drawScaled(s: Sprite, x: number, y: number, k: number, flip?: boolean, flash?: string | null) {
   let img = flip ? s.f : s.c;
   if (flash) { const key = flash + (flip ? 'f' : 'n'); if (!s.sil[key]) s.sil[key] = silhouette(img, flash); img = s.sil[key]; }
   const ax = flip ? s.w - s.ax : s.ax;
   ctx.drawImage(img, Math.round(x - ax * k), Math.round(y - s.ay * k), s.w * k, s.h * k);
 }
-function panel(x, y, w, h) {
+function panel(x: number, y: number, w: number, h: number) {
   ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
   ctx.fillStyle = '#1a1438'; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = '#5a4ca0'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
   ctx.fillStyle = '#0c0820'; ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
 }
-const STARS = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.2, 1.4) }));
+const STARS: StarPoint[] = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.2, 1.4) }));
 function starfield(speed = 1, col = '#8078c0') {
   ctx.fillStyle = '#06040e'; ctx.fillRect(0, 0, W, H);
   for (const s of STARS) {
@@ -69,7 +69,7 @@ function starfield(speed = 1, col = '#8078c0') {
     ctx.fillStyle = s.s > 1 ? '#ffffff' : col; ctx.fillRect(Math.round(x), Math.round(s.y), s.s > 1 ? 2 : 1, 1);
   }
 }
-function drawBar(x, y, val, max, c1, c2, icon) {
+function drawBar(x: number, y: number, val: number, max: number, c1: string, c2: string, icon: Sprite | null | undefined) {
   const h = max * 2 + 2;
   ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, 10, h + 2);
   ctx.fillStyle = '#2a2a40'; ctx.fillRect(x, y, 8, h);
@@ -83,10 +83,10 @@ function drawBar(x, y, val, max, c1, c2, icon) {
   ctx.fillStyle = '#6a6a8a'; ctx.fillRect(x - 2, y + h + 2, 12, 1);
   if (icon) drawSpr(icon, x + 4, y + h + 7);
 }
-function weaponIcon(i) { return SPR.wicon[i] || SPR.wicon[0]; }
+function weaponIcon(i: number) { return SPR.wicon[i] || SPR.wicon[0]; }
 
 // ---------- title logo ----------
-let LOGO1, LOGO2;
+let LOGO1: HTMLCanvasElement, LOGO2: HTMLCanvasElement;
 function buildLogo() {
   LOGO1 = bigText('NOVA', 5, ['#ffffff', '#c8fff0', '#70f0d0', '#30c8a8', '#18a088', '#0c7060', '#084840']);
   LOGO2 = bigText('VANGUARD', 2, ['#fff8c0', '#ffd060', '#ff9030', '#e05818']);
@@ -95,15 +95,15 @@ function buildLogo() {
 // ---------- flow ----------
 function goTitle() { G.state = 'title'; G.st = 0; G.titleSel = 0; if (AudioSys.ac) Music.play('title'); }
 function goSelect() { G.state = 'select'; G.st = 0; G.rewardDemo = null; G.selectMenu = 'grid'; Music.play('select'); G.selCur = Number.isInteger(G.selCur) ? clamp(G.selCur, 0, 8) : 0; }
-function goStageIntro(id) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; Music.stop(); SFX('start'); }
-function startStage(id) {
+function goStageIntro(id: string) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; Music.stop(); SFX('start'); }
+function startStage(id: string) {
   G.stageId = id; G.level = loadLevel(id); G.checkpoint = null;
   G.upgradeBanner = null;
   G.energy = Array(WPN.length).fill(28);
   G.state = 'play';
   spawnPlayer(true);
 }
-function spawnPlayer(fresh) {
+function spawnPlayer(fresh: boolean) {
   const L = G.level;
   L.door = L.door && Object.assign(L.door, { h: 48, state: 'closed' });
   if (L.door) setDoorTiles(T_DOOR);
@@ -112,7 +112,8 @@ function spawnPlayer(fresh) {
   resetSpawns();
   resetWorldClock();
   spawnWorldPlatforms(L);
-  spawnPermanentActors(L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || []));
+  // TODO(types): LevelDef.permanents is Partial<LevelPermanent>[]; spawnPermanentActors takes (string | UpgradeRecord)[].
+  spawnPermanentActors((L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || [])) as (string | UpgradeRecord)[]);
   const sp = G.checkpoint || L.start;
   G.phase = 'ready'; G.pt = 0; G.doorStage = 0;
   G.camx = clamp(Math.round(sp.x - W / 2), 0, camMaxX());
@@ -132,7 +133,7 @@ function finishStage() {
   const id = G.stageId;
   const meta = LEVEL_DATA[id].campaign;
   Charge.stop();
-  G.progress[meta.clearField] = true;
+  G.progress[meta.clearField!] = true;
   if (meta.compatibilityFinal && !fortressContentAvailable()) {
     G.progress.final = false;
     G.progress.legacyFinal = true;
@@ -154,7 +155,7 @@ function finishStage() {
 }
 
 // ---------- weather / ambience ----------
-const WX = Array.from({ length: 48 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.4, 1.4), p: rnd(0, 6.28) }));
+const WX: WeatherPoint[] = Array.from({ length: 48 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.4, 1.4), p: rnd(0, 6.28) }));
 function drawWeather() {
   const th = G.level.theme;
   for (const p of WX) {
@@ -192,8 +193,8 @@ function updatePlay() {
   advanceWorldClock(P);
   doorUpdate();
   if (G.phase === 'play') updateSpawns();
-  for (const e of G.ents) if (e.platform && !e.dead) e.update();
-  for (const e of G.ents) if (!e.platform && !e.dead) e.update();
+  for (const e of G.ents) if (e.platform && !e.dead) e.update!();
+  for (const e of G.ents) if (!e.platform && !e.dead) e.update!();
   P.update();
   updateWorldHazards(P);
   updateHelmetDetector(P);
@@ -208,8 +209,8 @@ function updatePlay() {
     for (const e of G.ents) {
       if (e.dead) continue;
       if (e.permanent && (P.state !== 'normal' && P.state !== 'hurt')) continue;
-      if (e.item && overlap(P, e)) { e.collect(P); continue; }
-      if (e.enemy && !(e.boss && e.state !== 'fight') && overlap(hb, e)) P.damage(e.dmg, cx(e));
+      if (e.item && overlap(P, e)) { e.collect!(P); continue; }
+      if (e.enemy && !(e.boss && e.state !== 'fight') && overlap(hb, e)) P.damage(e.dmg!, cx(e));
     }
     for (const s of G.eshots) if (!s.dead && overlap(hb, s)) { P.damage(s.dmg, cx(s)); if (!s.big && !s.pierce) s.dead = true; }
   }
@@ -235,30 +236,30 @@ function updatePlay() {
     if (P.state === 'normal' || P.state === 'hurt') G.camy = Math.round(clamp(P.y + P.h - 176, 0, camMaxY()));
     const doorFloor = d && (d.bot + 1) * 16;
     const atDoorRun = d && P.y + P.h >= d.top * 16 && P.y < (d.bot + 1) * 16;
-    const atDoorFloor = d && Math.abs(P.y + P.h - doorFloor) <= 2;
+    const atDoorFloor = d && Math.abs(P.y + P.h - doorFloor!) <= 2;
     if (d && d.state === 'closed' && P.state === 'normal' && P.x + P.w >= d.col * 16 - 1 && P.x < (d.col + 1) * 16 && P.onGround && atDoorRun && atDoorFloor) {
       G.phase = 'door'; d.state = 'opening'; SFX('door'); P.state = 'frozen'; P.stopCharge(); P.vx = 0;
-      G.checkpoint = { x: d.col * 16 - 40, y: doorFloor };
+      G.checkpoint = { x: d.col * 16 - 40, y: doorFloor! };
       for (const s of G.pshots) s.dead = true;
     }
   } else if (G.phase === 'door') {
-    if (G.doorStage === 0 && d.state === 'open') { G.doorStage = 1; P.state = 'auto'; }
+    if (G.doorStage === 0 && d!.state === 'open') { G.doorStage = 1; P.state = 'auto'; }
     if (G.doorStage >= 1) {
       G.camx = Math.round(approach(G.camx, L.bossRoomX, 2.5));
       G.camy = Math.round(approach(G.camy, L.bossRoomY, 2.5));
     }
-    if (G.doorStage === 1 && P.x > d.col * 16 + 22) { P.state = 'frozen'; P.vx = 0; d.state = 'closing'; setDoorTiles(T_DOOR); SFX('door'); G.doorStage = 2; }
-    if (G.doorStage === 2 && d.state === 'closed' && G.camx === L.bossRoomX && G.camy === L.bossRoomY) {
+    if (G.doorStage === 1 && P.x > d!.col * 16 + 22) { P.state = 'frozen'; P.vx = 0; d!.state = 'closing'; setDoorTiles(T_DOOR); SFX('door'); G.doorStage = 2; }
+    if (G.doorStage === 2 && d!.state === 'closed' && G.camx === L.bossRoomX && G.camy === L.bossRoomY) {
       for (const e of G.ents) if (!e.boss) e.dead = true;
       const sp = L.spawns.find(s => s.k === 'B');
       G.boss = new BOSS_TYPES[L.def.boss](sp ? sp.x : L.bossRoomX + 180);
-      G.ents.push(G.boss);
-      if (G.boss.segs) G.ents.push(...G.boss.segs);
+      G.ents.push(G.boss!);
+      if (G.boss!.segs) G.ents.push(...G.boss!.segs!);
       G.phase = 'bossintro';
       Music.play(L.id === 'final' ? 'finalboss' : 'boss');
     }
   } else if (G.phase === 'bossintro') {
-    const B = G.boss;
+    const B = G.boss!;
     if (B.state === 'ready') {
       if (G.t % 2 === 0) { B.hp++; SFX('bosshp'); }
       if (B.hp >= B.maxhp) { B.hp = B.maxhp; B.start(); P.state = 'normal'; G.phase = 'boss'; }
@@ -289,8 +290,8 @@ function drawWorld() {
   drawLevelTiles();
   drawWorldMechanics();
   for (const cp of L.checkpoints) drawW(SPR.checkpoint[cp.on ? 1 : 0], cp.x, cp.y);
-  for (const e of G.ents) if (e.platform) e.draw();
-  for (const e of G.ents) if (!e.platform && !e.boss) e.draw();
+  for (const e of G.ents) if (e.platform) e.draw!();
+  for (const e of G.ents) if (!e.platform && !e.boss) e.draw!();
   if (G.boss && !G.boss.dead) G.boss.draw();
   P.draw();
   for (const s of G.pshots) s.draw();
@@ -332,14 +333,14 @@ function drawPlay() {
 }
 
 // ---------- PAUSE ----------
-const PAUSE_EQUIPMENT = [
+const PAUSE_EQUIPMENT: PauseRow[] = [
   { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH' }, { id: 'armor-arms', label: 'ARMS', help: 'FASTER CHARGE' },
   { id: 'armor-body', label: 'BODY', help: 'DAMAGE -25%' }, { id: 'armor-helmet', label: 'HELMET', help: 'FIND SECRETS' },
   { tank: 'health1', label: 'HEALTH 1' }, { tank: 'health2', label: 'HEALTH 2' }, { tank: 'ammo', label: 'AMMO' },
 ];
 const PAUSE_TABS = ['WEAPONS', 'EQUIPMENT/TANKS', 'SYSTEM'];
-function pauseRows(tab = G.pauseTab || 0) {
-  if (tab === 0) return WPN.map((w, i) => hasWeapon(i) ? { weapon: i } : null).filter(Boolean);
+function pauseRows(tab = G.pauseTab || 0): PauseRow[] {
+  if (tab === 0) return WPN.map((w, i) => hasWeapon(i) ? { weapon: i } : null).filter(Boolean) as PauseRow[];
   if (tab === 1) return PAUSE_EQUIPMENT;
   return [{ cfg: true }, ...(G.progress.intro && G.stageId !== 'intro' ? [{ exit: true }] : [])];
 }
@@ -370,7 +371,7 @@ function updatePause() {
     G.pauseMessage = result.message; G.pauseMessageT = 90;
     SFX(result.amount ? 'tank' : 'ting'); return;
   }
-  G.pauseMessage = hasCollectible(row.id) ? row.help : 'NOT FOUND'; G.pauseMessageT = 90; SFX('ting');
+  G.pauseMessage = hasCollectible(row.id!) ? row.help! : 'NOT FOUND'; G.pauseMessageT = 90; SFX('ting');
 }
 function drawPause() {
   drawWorld(); drawHUD();
@@ -387,10 +388,10 @@ function drawPause() {
       else for (let k = 0; k < 28; k++) { ctx.fillStyle = k < G.energy[w] ? HERO_PALS[w][1] : '#2a2a40'; ctx.fillRect(126 + k * 2, y + 8, 1, 4); }
     } else if (row.id) {
       drawSpr(equipmentSprite(UPGRADE_DATA[row.id].kind, hasCollectible(row.id)), 32, y + 10);
-      text(row.label, 42, y, selected ? '#ffffff' : '#9890c0');
+      text(row.label!, 42, y, selected ? '#ffffff' : '#9890c0');
       text(hasCollectible(row.id) ? 'FOUND' : 'NOT FOUND', 112, y, hasCollectible(row.id) ? '#80f0d0' : '#706a90');
     } else if (row.tank) {
-      text(row.label, 42, y, selected ? '#ffffff' : '#9890c0');
+      text(row.label!, 42, y, selected ? '#ffffff' : '#9890c0');
       const key = row.tank, id = key === 'health1' ? 'tank-health-1' : key === 'health2' ? 'tank-health-2' : 'tank-ammo';
       const cap = key === 'ammo' ? 28 : G.player.maxhp, amount = G.progress.tanks[key];
       drawSpr(equipmentSprite(key === 'ammo' ? 'ammoTank' : 'healthTank', hasCollectible(id), amount, cap), 32, y + 12);
@@ -399,7 +400,7 @@ function drawPause() {
   });
   if (G.pauseTab === 1) {
     text('HEARTS ' + heartCount() + '/8  HP ' + G.player.hp + '/' + G.player.maxhp, 128, 184, '#9890c0', 'center');
-    const row = rows[G.pauseSel] || {}, help = G.pauseMessage || (row.help && hasCollectible(row.id) ? row.help : '');
+    const row: PauseRow = rows[G.pauseSel] || {}, help = G.pauseMessage || (row.help && hasCollectible(row.id!) ? row.help : '');
     text(help, 128, 200, G.pauseMessage ? '#ffe070' : '#9890c0', 'center');
   } else if (G.pauseTab === 0) {
     const row = rows[G.pauseSel]; text(row ? (row.weapon ? 'ENERGY ' + G.energy[row.weapon] : 'NOVA BUSTER FREE') : '', 128, 200, '#9890c0', 'center');
@@ -434,7 +435,7 @@ function updateTitle() {
 const titleOpts = () => hasSave() ? ['NEW GAME', 'CONTINUE', 'CONFIG'] : ['NEW GAME', 'CONFIG'];
 // two-line controls summary built from the current bindings of the device in use
 function controlsHelp() {
-  const pad = usingPad(), L = a => bindLabel(a, pad);
+  const pad = usingPad(), L = (a: string) => bindLabel(a, pad);
   const kb = Input.binds[pad ? 'pad' : 'keys'];
   const arrows = pad ? kb.left[0] === 'b14' && kb.right[0] === 'b15' : kb.left[0] === 'ArrowLeft' && kb.right[0] === 'ArrowRight';
   const move = arrows ? (pad ? 'D-PAD' : 'ARROWS') : L('left') + '/' + L('right');
@@ -470,8 +471,8 @@ function drawStory() {
 }
 
 // ---------- STAGE SELECT ----------
-const SEL_POS = [[44, 24], [128, 24], [212, 24], [44, 80], [128, 80], [212, 80], [44, 136], [128, 136], [212, 136]];
-function selectFeedback(message) { G.selectMessage = message; G.selectMessageT = 60; SFX('ting'); }
+const SEL_POS: [number, number][] = [[44, 24], [128, 24], [212, 24], [44, 80], [128, 80], [212, 80], [44, 136], [128, 136], [212, 136]];
+function selectFeedback(message: string) { G.selectMessage = message; G.selectMessageT = 60; SFX('ting'); }
 function updateSelect() {
   G.st++;
   if (G.selectMessageT > 0 && --G.selectMessageT === 0) G.selectMessage = '';
@@ -488,7 +489,7 @@ function updateSelect() {
     if (!fortressCenterUnlocked()) { selectFeedback('CLEAR ALL 8 MASTERS'); return; }
     G.selectMenu = 'fortress'; G.fortressSel = clamp(G.fortressSel || 0, 0, 2); G.selectMessage = ''; SFX('select'); return;
   }
-  const id = STAGES[c].stage;
+  const id = STAGES[c].stage!;
   if (!isStageUnlocked(id)) { selectFeedback('CLEAR INTRO FIRST'); return; }
   if (!canLaunchStage(id)) { selectFeedback('MISSION UNAVAILABLE'); return; }
   goStageIntro(id);
@@ -507,29 +508,29 @@ function updateFortressSelect() {
   if (!canLaunchStage(id)) { selectFeedback('MISSION UNAVAILABLE'); return; }
   goStageIntro(id);
 }
-function drawFortressEmblem(x, y, unlocked) {
+function drawFortressEmblem(x: number, y: number, unlocked: boolean) {
   ctx.fillStyle = unlocked ? '#8d7ab0' : '#4c4863'; ctx.fillRect(x - 18, y + 19, 36, 25);
   ctx.fillRect(x - 22, y + 7, 12, 37); ctx.fillRect(x + 10, y + 7, 12, 37);
   ctx.fillRect(x - 5, y + 2, 10, 42); ctx.fillStyle = '#17142a'; ctx.fillRect(x - 4, y + 30, 8, 14);
   for (const X of [-17, 15]) { ctx.fillStyle = '#d4c5e2'; ctx.fillRect(x + X, y + 13, 2, 3); }
   if (!unlocked) text(masterClearFields().filter(f => G.progress[f]).length + '/8', x, y + 25, '#fff0c0', 'center');
 }
-function drawPortrait(i, x, y) {
+function drawPortrait(i: number, x: number, y: number) {
   const entry = STAGES[i], selected = G.selCur === i, fx = x - 26, fy = y - 2;
   // Exactly 52px; bottom row ends at186, leaving footer188 clear.
   ctx.fillStyle = selected ? '#ffe070' : '#77708f'; ctx.fillRect(fx, fy, 52, 52);
   ctx.fillStyle = '#131426'; ctx.fillRect(fx + 1, fy + 1, 50, 50);
   if (entry.fortress) { drawFortressEmblem(x, y, fortressCenterUnlocked()); return; }
-  const display = BOSS_DISPLAY[entry.boss], beaten = !!G.progress[entry.key];
+  const display = BOSS_DISPLAY[entry.boss!], beaten = !!G.progress[entry.key!];
   ctx.fillStyle = THEMES[display.theme].sky[1]; ctx.fillRect(x - 24, y, 48, 48);
   ctx.save(); ctx.beginPath(); ctx.rect(x - 24, y, 48, 48); ctx.clip();
-  drawSpr(bossSprite(entry.boss), x, y + display.portraitY, true, beaten ? '#5a5a70' : null);
+  drawSpr(bossSprite(entry.boss!), x, y + display.portraitY, true, beaten ? '#5a5a70' : null);
   ctx.restore(); if (beaten) text('CLEAR', x, y + 20, '#ffe070', 'center');
 }
 function drawFortressSelect() {
   text('FORTRESS MISSIONS', 128, 22, '#ffe070', 'center');
   FORTRESS_STAGES.forEach((id, i) => {
-    const y = 64 + i * 40, unlocked = isStageUnlocked(id), cleared = id === 'final' && !fortressContentAvailable() ? G.progress.legacyFinal : G.progress[LEVEL_DATA[id].campaign.clearField];
+    const y = 64 + i * 40, unlocked = isStageUnlocked(id), cleared = id === 'final' && !fortressContentAvailable() ? G.progress.legacyFinal : G.progress[LEVEL_DATA[id].campaign.clearField!];
     const name = ['RAMPARTS', 'CORE WORKS', 'ZENITH CITADEL'][i];
     text((G.fortressSel === i ? '> ' : '') + name, 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
     text(cleared ? 'CLEAR' : !unlocked ? 'LOCKED' : canLaunchStage(id) ? 'READY' : 'UNAVAILABLE', 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
@@ -542,9 +543,9 @@ function drawSelect() {
   text('STAGE SELECT', 128, 10, '#ffe070', 'center');
   for (let i = 0; i < 9; i++) drawPortrait(i, ...SEL_POS[i]);
   const entry = STAGES[G.selCur];
-  const name = entry.fortress ? 'FORTRESS' : BOSS_DISPLAY[entry.boss].name;
+  const name = entry.fortress ? 'FORTRESS' : BOSS_DISPLAY[entry.boss!].name;
   const status = entry.fortress ? fortressCenterUnlocked() ? 'ENTER FORTRESS' : 'CLEAR ALL 8 MASTERS'
-    : LEVEL_DATA[entry.stage].name + (G.progress[entry.key] ? ' / CLEAR' : '');
+    : LEVEL_DATA[entry.stage!].name + (G.progress[entry.key!] ? ' / CLEAR' : '');
   text(name, 128, 188, '#ffffff', 'center');
   text(G.selectMessage || status, 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
   text('LIVES ' + G.lives + '   CLEARS ' + masterClearFields().filter(f => G.progress[f]).length + '/8', 128, 216, '#b1a4cd', 'center');
@@ -570,7 +571,7 @@ function drawStageIntro() {
     const nm = display.name;
     const shown = nm.slice(0, Math.max(0, Math.floor((G.st - 45) / 3)));
     const parts = shown.split(' ');
-    parts.forEach((p, i) => text(p, 150, bandY + 30 + i * 12, '#ffffff'));
+    parts.forEach((p: string, i: number) => text(p, 150, bandY + 30 + i * 12, '#ffffff'));
   } else {
     drawScaled(SPR.hero[0].idle, 70, bandY + 84, 2);
     if (G.st > 40) text('MISSION START', 150, bandY + 36, '#ffffff');
@@ -583,7 +584,7 @@ function updateWeaponGet() {
   G.st++;
   const def = WPN[G.wg];
   if (def && G.st > 90 && (G.st - 91) % 40 === 0) {
-    G.rewardDemo = new PShot(def.demo, 116, 108, 1, { id: -1, weapon: def.index, hitSet: new Set() });
+    G.rewardDemo = new PShot(def.demo as PShotKind, 116, 108, 1, { id: -1, weapon: def.index, hitSet: new Set() });
     G.rewardDemo.demoAge = 0;
     G.rewardDemo.until = G.st + 38;
     SFX(def.sound);
@@ -591,7 +592,7 @@ function updateWeaponGet() {
   if (G.rewardDemo) { updateWeaponDemo(G.rewardDemo); if (G.st > G.rewardDemo.until || G.rewardDemo.x > W + G.rewardDemo.w) G.rewardDemo = null; }
   if (G.st > 90 && btnp('ui_ok')) goSelect();
 }
-function updateWeaponDemo(shot) {
+function updateWeaponDemo(shot: PShot) {
   // Local visual simulation only: never calls PShot.update, world interaction or damage.
   shot.demoAge++; shot.t++;
   if (shot.kind === 'gale') { shot.vx = shot.demoAge < 14 ? 4 : -4; shot.x += shot.vx; return; }
@@ -659,12 +660,12 @@ function drawEnding() {
 }
 
 // ---------- CONFIG (keyboard / gamepad remapping) ----------
-function goConfig(ret) {
+function goConfig(ret: GameStateName) {
   G.cfg = { ret, tab: usingPad() ? 1 : 0, row: 1, col: 0, wait: true, L: null, msg: '', msgT: 0 };
   G.state = 'config'; SFX('select');
 }
-const cfgDev = () => G.cfg.tab ? 'pad' : 'keys';
-function cfgRows() {
+const cfgDev = (): InputDevice => G.cfg.tab ? 'pad' : 'keys';
+function cfgRows(): ConfigRow[] {
   const acts = ACTIONS.filter(a => !(G.cfg.tab && a.keysOnly));
   return [{ tabs: true }, ...acts.map(a => ({ a })), { reset: true }, { back: true }];
 }
@@ -673,7 +674,7 @@ function updateConfig() {
   if (c.msgT > 0) c.msgT--;
   if (c.L) {
     if (Input.listen) return; // still waiting for a key / button
-    const d = c.L.done, from = c.L.from && ACTIONS.find(a => a.id === c.L.from); c.L = null; c.wait = true;
+    const d = c.L.done, from = c.L.from && ACTIONS.find(a => a.id === c.L!.from); c.L = null; c.wait = true;
     c.msg = d === 'bound' ? (from ? 'BOUND - REMOVED FROM ' + from.name : 'BOUND') : d === 'clear' ? 'CLEARED' : 'CANCELLED'; c.msgT = from ? 110 : 50;
     SFX(d === 'cancel' ? 'ting' : 'select');
     return;
@@ -734,11 +735,11 @@ function drawConfig() {
   }
   const fy = 199;
   if (c.L) {
-    text((c.tab ? 'PRESS A BUTTON FOR ' : 'PRESS A KEY FOR ') + rows[c.row].a.name, 128, fy, '#ffe070', 'center');
+    text((c.tab ? 'PRESS A BUTTON FOR ' : 'PRESS A KEY FOR ') + rows[c.row].a!.name, 128, fy, '#ffe070', 'center');
     text('ESC CANCEL   DEL CLEAR' + (c.tab ? '   ' + Math.ceil((361 - c.L.t) / 60) : ''), 128, fy + 10, '#9890c0', 'center');
   } else if (c.msgT > 0) text(c.msg, 128, fy + 5, '#50ff98', 'center');
   else if (c.tab) {
-    const n = a => padName(Input.first('pad', a));
+    const n = (a: string) => padName(Input.first('pad', a));
     text(n('jump') + ' BIND   ' + n('shoot') + ' CLEAR   ' + n('dash') + ' BACK', 128, fy, '#9890c0', 'center');
     text(n('prev') + '/' + n('next') + ' SWITCH TAB', 128, fy + 10, '#6a6090', 'center');
   } else {
@@ -748,7 +749,7 @@ function drawConfig() {
 }
 
 // ---------- main loop ----------
-const STATES = {
+const STATES: Record<GameStateName, StateHandlers> = {
   title: [updateTitle, drawTitle], story: [updateStory, drawStory], select: [updateSelect, drawSelect],
   stageintro: [updateStageIntro, drawStageIntro], play: [updatePlay, drawPlay], pause: [updatePause, drawPause],
   weaponget: [updateWeaponGet, drawWeaponGet], gameover: [updateGameOver, drawGameOver], ending: [updateEnding, drawEnding],
@@ -762,7 +763,7 @@ function tick() {
   STATES[G.state][0]();
 }
 let acc = 0, last = performance.now();
-function frame(now) {
+function frame(now: number) {
   acc += Math.min(100, now - last); last = now;
   const step = 1000 / 60;
   let n = 0;

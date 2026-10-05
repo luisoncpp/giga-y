@@ -4,7 +4,7 @@
 
 type GameStateName =
   'title' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config';
-type StagePhase = 'ready' | 'play' | 'boss' | 'victory' | 'door';
+type StagePhase = 'ready' | 'play' | 'boss' | 'victory' | 'door' | 'bossintro';
 
 type Rect4 = [number, number, number, number];
 

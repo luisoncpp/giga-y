@@ -1,13 +1,13 @@
 'use strict';
 // ---------- Game states, HUD, stage flow, main loop ----------
-const stageHasMap = id => !!(LEVEL_DATA[id] && Array.isArray(LEVEL_DATA[id].chunks));
+const stageHasMap = (id) => !!(LEVEL_DATA[id] && Array.isArray(LEVEL_DATA[id].chunks));
 const availableMasterStages = () => Object.keys(LEVEL_DATA).filter(id => LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master' && stageHasMap(id));
 const masterClearFields = () => Object.keys(LEVEL_DATA).filter(id => LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master').map(id => LEVEL_DATA[id].campaign.clearField);
 const allMastersCleared = () => masterClearFields().every(field => G.progress[field]);
 const availableMastersCleared = () => availableMasterStages().every(id => G.progress[LEVEL_DATA[id].campaign.clearField]);
 const fortressContentAvailable = () => stageHasMap('fortress1');
 const allBeaten = () => fortressContentAvailable() ? allMastersCleared() : availableMastersCleared();
-const isStageUnlocked = id => {
+const isStageUnlocked = (id) => {
     const def = LEVEL_DATA[id], meta = def && def.campaign;
     if (!meta)
         return false;
@@ -27,7 +27,7 @@ const STAGES = ['fire', 'ice', 'elec', 'wind', null, 'earth', 'water', 'nature',
     ? { stage: id, key: LEVEL_DATA[id].campaign.clearField, boss: LEVEL_DATA[id].boss }
     : { fortress: true });
 const FORTRESS_STAGES = ['fortress1', 'fortress2', 'final'];
-const canLaunchStage = id => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
+const canLaunchStage = (id) => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
 const fortressCenterUnlocked = () => allMastersCleared() || (!fortressContentAvailable() && isStageUnlocked('final'));
 const STORY = [
     'YEAR 2247.', '', 'THE ORBITAL AI ZENITH HAS SEIZED', "CONTROL OF THE CITY'S ROBOTS.", '',
@@ -150,7 +150,8 @@ function spawnPlayer(fresh) {
     resetSpawns();
     resetWorldClock();
     spawnWorldPlatforms(L);
-    spawnPermanentActors(L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || []));
+    // TODO(types): LevelDef.permanents is Partial<LevelPermanent>[]; spawnPermanentActors takes (string | UpgradeRecord)[].
+    spawnPermanentActors((L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || [])));
     const sp = G.checkpoint || L.start;
     G.phase = 'ready';
     G.pt = 0;
@@ -685,7 +686,7 @@ function updateTitle() {
 const titleOpts = () => hasSave() ? ['NEW GAME', 'CONTINUE', 'CONFIG'] : ['NEW GAME', 'CONFIG'];
 // two-line controls summary built from the current bindings of the device in use
 function controlsHelp() {
-    const pad = usingPad(), L = a => bindLabel(a, pad);
+    const pad = usingPad(), L = (a) => bindLabel(a, pad);
     const kb = Input.binds[pad ? 'pad' : 'keys'];
     const arrows = pad ? kb.left[0] === 'b14' && kb.right[0] === 'b15' : kb.left[0] === 'ArrowLeft' && kb.right[0] === 'ArrowRight';
     const move = arrows ? (pad ? 'D-PAD' : 'ARROWS') : L('left') + '/' + L('right');
@@ -1188,7 +1189,7 @@ function drawConfig() {
     else if (c.msgT > 0)
         text(c.msg, 128, fy + 5, '#50ff98', 'center');
     else if (c.tab) {
-        const n = a => padName(Input.first('pad', a));
+        const n = (a) => padName(Input.first('pad', a));
         text(n('jump') + ' BIND   ' + n('shoot') + ' CLEAR   ' + n('dash') + ' BACK', 128, fy, '#9890c0', 'center');
         text(n('prev') + '/' + n('next') + ' SWITCH TAB', 128, fy + 10, '#6a6090', 'center');
     }
