@@ -1,23 +1,23 @@
 'use strict';
 // Display and constructor registration are one contract; later stage scripts extend entries here.
-const BOSS_TYPES = Object.create(null), BOSS_DISPLAY = Object.create(null);
-function registerBoss(key, definition) {
-  BOSS_DISPLAY[key] = { ...BOSS_DISPLAY[key], ...definition };
+const BOSS_TYPES: Record<string, BossCtor> = Object.create(null), BOSS_DISPLAY: Record<string, BossDisplay> = Object.create(null);
+function registerBoss(key: string, definition: BossDefinition) {
+  BOSS_DISPLAY[key] = { ...BOSS_DISPLAY[key], ...definition } as BossDisplay;
   if (typeof definition.ctor === 'function') BOSS_TYPES[key] = definition.ctor;
   return BOSS_DISPLAY[key];
 }
-const bossSprite = key => BOSS_DISPLAY[key].sprite();
-const BOSS_PORTRAIT_CACHE = Object.create(null);
-function masterPortrait(key) {
+const bossSprite = (key: string) => BOSS_DISPLAY[key].sprite();
+const BOSS_PORTRAIT_CACHE: Record<string, Sprite> = Object.create(null);
+function masterPortrait(key: string) {
   if (BOSS_PORTRAIT_CACHE[key]) return BOSS_PORTRAIT_CACHE[key];
-  const forms = {
+  const forms: Record<string, number[][]> = {
     raptor: [[5, 16], [13, 5], [27, 7], [34, 20], [23, 26], [12, 31]],
     rhino: [[3, 13], [10, 6], [25, 6], [34, 14], [31, 31], [6, 31]],
     manta: [[0, 8], [16, 15], [19, 4], [22, 15], [38, 8], [31, 29], [8, 29]],
     hornet: [[9, 6], [29, 6], [34, 17], [19, 33], [4, 17]],
     beetle: [[5, 12], [11, 4], [27, 4], [33, 12], [32, 29], [19, 35], [6, 29]],
   };
-  const colors = { raptor: '#77bacb', rhino: '#b9945b', manta: '#479faf', hornet: '#70a54d', beetle: '#9672bf' };
+  const colors: Record<string, string> = { raptor: '#77bacb', rhino: '#b9945b', manta: '#479faf', hornet: '#70a54d', beetle: '#9672bf' };
   return BOSS_PORTRAIT_CACHE[key] = mkSpr(paint(40, 40, p => {
     blob(p, SH.poly(forms[key]), rampOf(colors[key]), { flat: true });
     armorPlate(p, [[7, 15], [15, 11], [29, 15], [25, 25], [12, 25]], ['#1b2234', '#728899', '#c9dbe5']);

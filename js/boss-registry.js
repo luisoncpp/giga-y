@@ -7,7 +7,7 @@ function registerBoss(key, definition) {
         BOSS_TYPES[key] = definition.ctor;
     return BOSS_DISPLAY[key];
 }
-const bossSprite = key => BOSS_DISPLAY[key].sprite();
+const bossSprite = (key) => BOSS_DISPLAY[key].sprite();
 const BOSS_PORTRAIT_CACHE = Object.create(null);
 function masterPortrait(key) {
     if (BOSS_PORTRAIT_CACHE[key])

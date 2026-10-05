@@ -1,0 +1,43 @@
+// Ambient types for bosses.ts / bosses2.ts / boss-registry.ts (no import/export: shared global scope).
+
+/** ROOM(): boss-arena bounds in world coordinates. */
+interface BossRoom { l: number; r: number; mid: number; floor: number; top: number; }
+
+// Per-boss sprite bags (SPR.boss.<key>), built lazily by the *Sprites() functions.
+interface GoliathSprites {
+  idle: Sprite; walk0: Sprite; walk1: Sprite; shoot: Sprite; crouch: Sprite;
+  warnWalk: Sprite; warnCannon: Sprite; warnMissile: Sprite; warnJump: Sprite;
+}
+interface MantisSprites {
+  idle: Sprite; hop: Sprite; slash: Sprite; throw: Sprite; hurt: Sprite;
+  warnHop: Sprite; warnSlash: Sprite; warnCrescent: Sprite; warnLeap: Sprite;
+}
+interface TortoiseSprites {
+  idle: Sprite; walk: Sprite; shoot: Sprite; stomp: Sprite; shell0: Sprite; shell1: Sprite;
+  warnSpikes: Sprite; warnSpinOpen: Sprite; warnSpin: Sprite; warnStomp: Sprite;
+}
+interface SerpentSprites { head: Sprite; open: Sprite; seg: Sprite; tail: Sprite; }
+interface ZenithSprites { idle: Sprite; cast: Sprite; dash: Sprite; float: Sprite; hurt: Sprite; }
+/** SPR.boss: filled lazily; each key exists once its *Sprites() function has run. */
+interface BossSpriteCatalog {
+  goliath?: GoliathSprites; mantis?: MantisSprites; tortoise?: TortoiseSprites;
+  serpent?: SerpentSprites; zenith?: ZenithSprites;
+}
+
+/** Every concrete boss is constructed with the spawn x only. */
+type BossCtor = new (x: number) => Boss;
+
+/** BOSS_DISPLAY entry (boss-registry.ts); ctor is also mirrored into BOSS_TYPES. */
+interface BossDisplay {
+  ctor?: BossCtor; name: string; theme: string;
+  // sprite/portraitY are absent on the warden/architect stubs; the roster UI only reads them for launchable bosses.
+  sprite: () => Sprite;
+  reveal: boolean; portraitY: number; introY: number;
+}
+/** registerBoss() argument: definitions merge into the existing entry, so any field may be partial. */
+type BossDefinition = Partial<BossDisplay>;
+
+/** shape of the opts the Zenith orb shots carry in EShot.o (orbitOrb). */
+interface OrbitOrbOpts extends EShotOpts { boss: Boss; a: number; launch: number; }
+/** opts of the Glacier Tortoise falling icicles (fallingIcicle / drawFallingIcicle). */
+interface IcicleOpts extends EShotOpts { delay: number; markX: number; }

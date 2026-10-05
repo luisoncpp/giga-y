@@ -154,7 +154,7 @@ function goliathSprites() {
         return SPR.boss.goliath;
     const Y = rampOf('#d8a020', 0.34, 1.65), GR = rampOf('#8c9bb4', 0.34, 1.6), GD = rampOf('#46526d', 0.4, 1.5);
     const art = (o) => mkSpr(selout(paint(54, 50, p => {
-        const c = o.crouch ? 4 : 0, lb = o.brace ? 4 : o.walk > 0 ? 3 : 0, lf = o.brace ? 2 : o.walk < 0 ? 3 : 0;
+        const c = o.crouch ? 4 : 0, lb = o.brace ? 4 : (o.walk ?? 0) > 0 ? 3 : 0, lf = o.brace ? 2 : (o.walk ?? 0) < 0 ? 3 : 0;
         const plate = (pts, R) => armorPlate(p, pts.map(([x, y]) => [x, y + c]), R);
         // Offset far leg and backpack establish a right-facing silhouette.
         blob(p, SH.cap(20, 29 + c, 17 - lb, 38 - lb, 3), GD, { flat: true, dith: 0 });
@@ -303,7 +303,7 @@ class Goliath extends Boss {
     draw() {
         let s = this.S.idle;
         if (this.ai === 'warning')
-            s = this.S['warn' + this.attack[0].toUpperCase() + this.attack.slice(1)];
+            s = this.S[('warn' + this.attack[0].toUpperCase() + this.attack.slice(1))];
         else if (!this.onGround)
             s = this.S.crouch;
         else if (this.ai === 'walk')

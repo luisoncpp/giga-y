@@ -137,7 +137,7 @@ interface GameState {
   state: GameStateName;
   t: number; camx: number; camy: number;
   level: Level; player: Player; boss: Boss | null;
-  ents: Entity[]; pshots: PShot[]; eshots: EShot[]; fx: (Fx | DeathOrb)[];
+  ents: Entity[]; pshots: PShot[]; eshots: EShot[]; fx: (Fx | DeathOrb | AfterImage)[];
   lives: number; shake: number;
   progress: Progress; saveWarning: number;
 

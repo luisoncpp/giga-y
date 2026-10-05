@@ -78,7 +78,6 @@ interface SpriteCatalog {
   weaponImpact: Record<number, Sprite[]>;
   highway?: { rail: Sprite; brokenRail: Sprite; edge: Sprite };
   foundry?: { coolant: Sprite; coil: Sprite };
-  // Assigned and filled by bosses.ts / bosses2.ts (per-boss sprite bags of mixed shape); consumers narrow locally.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  boss: Record<string, any>;
+  // Assigned by bosses.ts; per-boss bags are filled lazily by bosses.ts / bosses2.ts.
+  boss: BossSpriteCatalog;
 }

@@ -1,26 +1,40 @@
 'use strict';
 // ---------- Boss base + Goliath (intro), Cinder Mantis (fire), Glacier Tortoise (ice) ----------
-const ROOM = () => { const x = G.level.bossRoomX, y = G.level.bossRoomY || 0; return { l: x + 16, r: x + 240, mid: x + 128, floor: y + 176, top: y + 32 }; };
+const ROOM = (): BossRoom => { const x = G.level.bossRoomX, y = G.level.bossRoomY || 0; return { l: x + 16, r: x + 240, mid: x + 128, floor: y + 176, top: y + 32 }; };
 SPR.boss = {};
-const BOSS_WEAKNESS_LOOPS = Object.freeze({
+const BOSS_WEAKNESS_LOOPS: Readonly<Record<string, readonly number[]>> = Object.freeze({
   mantis: [2, 7], tortoise: [7, 3], serpent: [1, 5], raptor: [3, 8],
   manta: [4, 2], rhino: [6, 1], hornet: [8, 4], beetle: [5, 6],
 });
-function setBossWeaknesses(boss, key) {
+function setBossWeaknesses(boss: Boss, key: string) {
   boss.bossKey = key;
   boss.weaknesses = (BOSS_WEAKNESS_LOOPS[key] || []).slice();
   boss.weak = boss.weaknesses[0] ?? -1;
 }
 
-class Boss {
-  constructor(x, w, h, name) {
+abstract class Boss {
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare vx: number; declare vy: number;
+  declare boss: boolean; declare enemy: boolean; declare dead?: boolean;
+  declare hp: number; declare maxhp: number; declare state: string; declare t: number; declare inv: number; declare flash: number;
+  declare face: number; declare dmg: number; declare weak: number; declare weaknesses: number[]; declare name: string;
+  declare ai: string; declare aiT: number; declare stun: number; declare cool: number; declare onGround: boolean; declare intangible: boolean;
+  declare hitWall?: boolean; declare bossKey?: string; declare attackBag?: string[]; declare lastAttack?: string;
+  // Optional subclass hooks / extras read by the base class and by game.ts.
+  declare bolts?: number[]; declare segs?: SerpentSeg[];
+  guard?(s: PShot): boolean;
+  dmgMod?(s: PShot, d: number): number;
+  onDie?(): void;
+  abstract fight(): void;
+  abstract draw(): void;
+  constructor(x: number, w: number, h: number, name: string) {
     this.boss = true; this.enemy = true; this.w = w; this.h = h;
     this.x = x - w / 2; this.y = G.camy - h - 16;
     this.hp = 0; this.maxhp = 28; this.state = 'enter'; this.t = 0; this.inv = 0; this.flash = 0;
     this.face = -1; this.dmg = 4; this.weak = -1; this.weaknesses = []; this.vx = 0; this.vy = 0; this.name = name;
     this.ai = 'idle'; this.aiT = 0; this.stun = 0; this.cool = 50; this.onGround = false; this.intangible = true;
   }
-  hurt(s) {
+  hurt(s: PShot): boolean | 'deflect' {
     if (this.state === 'dying') return false;
     if (this.state !== 'fight' || this.inv > 0) return 'deflect';
     if (this.guard && this.guard(s)) return 'deflect';
@@ -41,7 +55,7 @@ class Boss {
     if (this.onDie) this.onDie();
   }
   facePlayer() { this.face = cx(G.player) < cx(this) ? -1 : 1; }
-  setAI(n) { this.ai = n; this.aiT = 0; }
+  setAI(n: string) { this.ai = n; this.aiT = 0; }
   atWall() { const R = ROOM(); return (this.vx < 0 && this.x <= R.l + 1) || (this.vx > 0 && this.x + this.w >= R.r - 1); }
   physics() {
     this.vy = Math.min(this.vy + GRAV, 7);
@@ -85,12 +99,12 @@ class Boss {
 }
 
 // ===== GOLIATH MK-II : heavy walker mech =====
-function goliathSprites() {
+function goliathSprites(): GoliathSprites {
   if (SPR.boss.goliath) return SPR.boss.goliath;
   const Y = rampOf('#d8a020', 0.34, 1.65), GR = rampOf('#8c9bb4', 0.34, 1.6), GD = rampOf('#46526d', 0.4, 1.5);
-  const art = (o) => mkSpr(selout(paint(54, 50, p => {
-    const c = o.crouch ? 4 : 0, lb = o.brace ? 4 : o.walk > 0 ? 3 : 0, lf = o.brace ? 2 : o.walk < 0 ? 3 : 0;
-    const plate = (pts, R) => armorPlate(p, pts.map(([x, y]) => [x, y + c]), R);
+  const art = (o: { crouch?: number; brace?: number; walk?: number; shoot?: number; warn?: string }) => mkSpr(selout(paint(54, 50, p => {
+    const c = o.crouch ? 4 : 0, lb = o.brace ? 4 : (o.walk ?? 0) > 0 ? 3 : 0, lf = o.brace ? 2 : (o.walk ?? 0) < 0 ? 3 : 0;
+    const plate = (pts: number[][], R: string[]) => armorPlate(p, pts.map(([x, y]) => [x, y + c]), R);
     // Offset far leg and backpack establish a right-facing silhouette.
     blob(p, SH.cap(20, 29 + c, 17 - lb, 38 - lb, 3), GD, { flat: true, dith: 0 });
     armorPlate(p, [[13-lb,36-lb],[21-lb,36-lb],[24-lb,46-lb],[9-lb,46-lb],[9-lb,43-lb]], GD);
@@ -128,7 +142,7 @@ function goliathSprites() {
 }
 
 // Every attack appears once per bag; adjacent bags cannot repeat at their seam.
-function nextBossAttack(boss, choices) {
+function nextBossAttack(boss: Boss, choices: string[]): string {
   if (!boss.attackBag || !boss.attackBag.length) {
     boss.attackBag = choices.slice();
     for (let i = boss.attackBag.length - 1; i > 0; i--) {
@@ -136,11 +150,12 @@ function nextBossAttack(boss, choices) {
     }
     if (boss.attackBag[0] === boss.lastAttack) [boss.attackBag[0], boss.attackBag[1]] = [boss.attackBag[1], boss.attackBag[0]];
   }
-  return boss.lastAttack = boss.attackBag.shift();
+  return boss.lastAttack = boss.attackBag.shift()!;
 }
 class Goliath extends Boss {
-  constructor(x) { super(x, 34, 40, 'GOLIATH MK-II'); this.S = goliathSprites(); this.initialIdle = true; this.warningT = 0; }
-  warn(attack) { this.attack = attack; this.warningT = 0; this.vx = 0; this.setAI('warning'); }
+  declare S: GoliathSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string;
+  constructor(x: number) { super(x, 34, 40, 'GOLIATH MK-II'); this.S = goliathSprites(); this.initialIdle = true; this.warningT = 0; }
+  warn(attack: string) { this.attack = attack; this.warningT = 0; this.vx = 0; this.setAI('warning'); }
   recover() { this.vx = 0; this.cool = this.hp < 14 ? 26 : 44; this.setAI('idle'); }
   cannonVolley() {
     const mx = cx(this) + this.face * 24, my = this.y + 22;
@@ -191,7 +206,7 @@ class Goliath extends Boss {
   }
   draw() {
     let s = this.S.idle;
-    if (this.ai === 'warning') s = this.S['warn' + this.attack[0].toUpperCase() + this.attack.slice(1)];
+    if (this.ai === 'warning') s = this.S[('warn' + this.attack[0].toUpperCase() + this.attack.slice(1)) as keyof GoliathSprites];
     else if (!this.onGround) s = this.S.crouch;
     else if (this.ai === 'walk') s = (this.aiT >> 3) & 1 ? this.S.walk0 : this.S.walk1;
     else if (this.ai === 'cannon' && ((this.aiT >= 12 && this.aiT < 17) || (this.aiT >= 34 && this.aiT < 39))) s = this.S.shoot;
@@ -199,7 +214,7 @@ class Goliath extends Boss {
   }
 }
 
-function homingMissile(s) {
+function homingMissile(s: EShot) {
   if (s.t < 22) { s.vy += 0.12; }
   else {
     const P = G.player, a = Math.atan2(cy(P) - cy(s), cx(P) - cx(s));
@@ -212,23 +227,23 @@ function homingMissile(s) {
   s.x += s.vx; s.y += s.vy;
   if (solidAt(cx(s), cy(s)) && s.t > 10) { s.dead = true; spawnFx('boom', cx(s), cy(s)); }
 }
-function groundWave(s) {
+function groundWave(s: EShot) {
   s.x += s.vx;
   if (solidAt(s.vx > 0 ? s.x + s.w : s.x, s.y + 4)) { s.dead = true; spawnFx('hit', cx(s), cy(s)); }
 }
 
 // ===== CINDER MANTIS : fire stage =====
-function mantisSprites() {
+function mantisSprites(): MantisSprites {
   if (SPR.boss.mantis) return SPR.boss.mantis;
   const M = rampOf('#d33828',0.34,1.7), Md = rampOf('#6e202c',0.4,1.5), O = rampOf('#f59332',0.4,1.6);
   const B = rampOf('#ffd563',0.35,1.65), J = rampOf('#34415b',0.4,1.5);
-  const art = (pose) => mkSpr(selout(paint(46,46,p => {
+  const art = (pose: string) => mkSpr(selout(paint(46,46,p => {
     const air = pose === 'hop' || pose === 'warnHop' || pose === 'warnLeap';
-    const limb = (pts,R) => { for(let i=1;i<pts.length;i++) blob(p,SH.cap(...pts[i-1],...pts[i],1.5),R,{flat:true,dith:0}); };
-    const blade = (far) => {
+    const limb = (pts: [number, number][], R: string[]) => { for(let i=1;i<pts.length;i++) blob(p,SH.cap(...pts[i-1],...pts[i],1.5),R,{flat:true,dith:0}); };
+    const blade = (far: boolean) => {
       const dx = far ? -5 : 0, R = far ? Md : M;
-      const pts = pose === 'slash' || pose === 'warnSlash' ? [[23,19],[30,21],[36,18]] : pose === 'throw' || pose === 'warnCrescent' ? [[23,19],[29,12],[32,7]] : [[23,19],[30,16],[32,26]];
-      limb(pts.map(([x,y])=>[x+dx,y]),R);
+      const pts: [number, number][] = pose === 'slash' || pose === 'warnSlash' ? [[23,19],[30,21],[36,18]] : pose === 'throw' || pose === 'warnCrescent' ? [[23,19],[29,12],[32,7]] : [[23,19],[30,16],[32,26]];
+      limb(pts.map(([x,y]): [number, number] => [x+dx,y]),R);
       const edge = pose === 'slash' || pose === 'warnSlash' ? [[33,18],[43,12],[45,13],[42,19],[36,22]] : pose === 'throw' || pose === 'warnCrescent' ? [[32,7],[39,2],[40,4],[36,12],[32,14]] : [[32,23],[39,19],[40,21],[35,33],[31,34]];
       armorPlate(p,edge.map(([x,y])=>[x+dx,y]),far ? O : B);
     };
@@ -261,9 +276,10 @@ function mantisSprites() {
 }
 
 class Mantis extends Boss {
-  constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; this.initialIdle = true; this.warningT = 0; this.warningAttack = null; }
+  declare S: MantisSprites; declare hops: number; declare initialIdle: boolean; declare warningT: number; declare warningAttack: string | null;
+  constructor(x: number) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; this.initialIdle = true; this.warningT = 0; this.warningAttack = null; }
   recover() { this.vx = 0; this.hops = 0; this.warningAttack = null; this.warningT = 0; this.cool = this.hp < 14 ? 18 : 34; this.setAI('idle'); }
-  onWeak() { this.stun = 30; this.initialIdle = false; this.recover(); }
+  override onWeak() { this.stun = 30; this.initialIdle = false; this.recover(); }
   chooseAttack() {
     const attack = nextBossAttack(this, ['hop', 'slash', 'crescent', 'leap']);
     this.initialIdle = false; this.hops = 0;
@@ -279,7 +295,7 @@ class Mantis extends Boss {
         break;
       case 'warning':
         this.vx = 0;
-        if (++this.warningT === 24) { const attack = this.warningAttack; this.warningAttack = null; this.setAI(attack); }
+        if (++this.warningT === 24) { const attack = this.warningAttack; this.warningAttack = null; this.setAI(attack!); }
         break;
       case 'hop':
         if (this.onGround) { this.facePlayer(); this.vy = -4.2; this.vx = this.face * 1.9; this.hops++; }
@@ -328,7 +344,7 @@ class Mantis extends Boss {
   }
 }
 
-function fireArc(s) {
+function fireArc(s: EShot) {
   s.vy += 0.18; s.x += s.vx; s.y += s.vy;
   if (s.y + s.h >= ROOM().floor) {
     s.dead = true; SFX('fire');
@@ -337,10 +353,10 @@ function fireArc(s) {
 }
 
 // ===== GLACIER TORTOISE : ice stage =====
-function tortoiseSprites() {
+function tortoiseSprites(): TortoiseSprites {
   if (SPR.boss.tortoise) return SPR.boss.tortoise;
   const S = rampOf('#98d5ef',0.36,1.55), B = rampOf('#426dba',0.34,1.65), Bd = rampOf('#25375d',0.4,1.5), C = rampOf('#d0f5ff',0.4,1.4);
-  const art = (pose) => mkSpr(selout(paint(54,44,p => {
+  const art = (pose: string) => mkSpr(selout(paint(54,44,p => {
     const shellPose = pose === 'shell0' || pose === 'shell1' || pose === 'warnSpin';
     const shell = shellPose ? [[7,26],[15,21],[34,21],[44,27],[44,36],[38,41],[12,41],[6,36]] : [[3,29],[7,19],[15,12],[30,10],[39,17],[44,30]];
     if(!shellPose) {
@@ -386,16 +402,18 @@ function tortoiseSprites() {
 }
 
 class Tortoise extends Boss {
-  constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S=tortoiseSprites(); this.bounces=0; this.shell=false; this.landed=false; this.initialIdle=true; this.warningT=0; this.stompLane=null; }
-  guard() { return this.shell; }
-  setShell(on) { if(on===this.shell)return;this.shell=on;if(on){this.y+=8;this.h=20;}else{this.y-=8;this.h=28;} }
+  declare S: TortoiseSprites; declare bounces: number; declare shell: boolean; declare landed: boolean; declare initialIdle: boolean;
+  declare warningT: number; declare stompLane: Box | null;
+  constructor(x: number) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S=tortoiseSprites(); this.bounces=0; this.shell=false; this.landed=false; this.initialIdle=true; this.warningT=0; this.stompLane=null; }
+  override guard() { return this.shell; }
+  setShell(on: boolean) { if(on===this.shell)return;this.shell=on;if(on){this.y+=8;this.h=20;}else{this.y-=8;this.h=28;} }
   recover() { this.vx=0;this.setShell(false);this.warningT=0;this.landed=false;this.stompLane=null;this.cool=this.hp<14?22:40;this.setAI('idle'); }
-  onWeak() { this.stun=30;this.initialIdle=false;this.recover(); }
+  override onWeak() { this.stun=30;this.initialIdle=false;this.recover(); }
   chooseAttack() { const attack=nextBossAttack(this,['spikes','spin','stomp']);this.initialIdle=false;this.bounces=0;this.landed=false;this.stompLane=null;this.warningT=0;this.setAI(attack==='stomp'?'warning':attack); }
   markStomp() {
     const R=ROOM(),px=cx(G.player),left=px>=R.mid;
     this.stompLane={x:left?R.l:R.r-40,y:R.floor,w:40,h:1};
-    const lane=this.stompLane,xs=[],wanted=this.hp<14?5:4;
+    const lane=this.stompLane,xs: number[]=[],wanted=this.hp<14?5:4;
     const candidates=[px,R.l+rnd(10,70),R.mid+rnd(-30,30),R.r-rnd(10,70)];
     if(this.hp<14)candidates.push(px+(rndi(0,1)?32:-32));
     candidates.push(R.l+12,R.l+52,R.mid,R.r-52,R.r-12);
@@ -445,15 +463,15 @@ class Tortoise extends Boss {
     if(this.stompLane){ctx.fillStyle='#8eefff';const x=this.stompLane.x-G.camx, y=ROOM().floor-3-G.camy;ctx.fillRect(x,y,40,1);ctx.fillRect(x,y-4,2,4);ctx.fillRect(x+38,y-4,2,4);}
   }
 }
-function drawFallingIcicle(s) {
+function drawFallingIcicle(s: EShot) {
   drawW(SPR.icicle,cx(s),s.y);
-  if(s.t>=s.o.delay)return;
-  const x=s.o.markX-G.camx;
+  if(s.t>=(s.o as IcicleOpts).delay)return;
+  const x=(s.o as IcicleOpts).markX-G.camx;
   ctx.fillStyle='#638bb8';ctx.fillRect(x-6,ROOM().floor-2-G.camy,12,2);
   ctx.fillStyle='#e8fbff';ctx.fillRect(x-1,ROOM().floor-6-G.camy,2,3);
 }
-function fallingIcicle(s) {
-  if (s.t < s.o.delay) { s.x += (s.t & 2) ? 0.5 : -0.5; return; }
+function fallingIcicle(s: EShot) {
+  if (s.t < (s.o as IcicleOpts).delay) { s.x += (s.t & 2) ? 0.5 : -0.5; return; }
   s.vy = Math.min(s.vy + 0.3, 6); s.y += s.vy;
   if (s.y + s.h >= ROOM().floor) { s.dead = true; spawnFx('hit', cx(s), s.y + s.h); SFX('ice'); }
 }

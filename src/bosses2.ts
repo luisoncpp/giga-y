@@ -2,10 +2,10 @@
 // ---------- Volt Serpent (elec) + Overlord Zenith (final, two phases) ----------
 
 // ===== VOLT SERPENT : segmented flying serpent; only the head is vulnerable =====
-function serpentSprites() {
+function serpentSprites(): SerpentSprites {
   if (SPR.boss.serpent) return SPR.boss.serpent;
   const B = rampOf('#3864b9',0.34,1.65), Bd = rampOf('#243553',0.4,1.5), Y = rampOf('#ffe04c',0.38,1.6), E = '#66fff0';
-  const head = (open) => mkSpr(selout(paint(36,30,p => {
+  const head = (open: boolean) => mkSpr(selout(paint(36,30,p => {
     armorPlate(p,[[5,10],[4,2],[8,5],[9,0],[13,8]],Y);
     armorPlate(p,[[14,8],[16,0],[18,3],[18,7],[22,10]],Y);
     armorPlate(p,open ? [[14,20],[24,22],[33,24],[31,28],[17,26]] : [[14,18],[31,18],[33,22],[26,24],[14,22]],Bd);
@@ -36,13 +36,19 @@ function serpentSprites() {
 }
 
 class SerpentSeg {
-  constructor(b, i) { this.enemy = true; this.noHome = true; this.w = 12; this.h = 12; this.b = b; this.i = i; this.dmg = 3; this.x = b.x; this.y = b.y; this.dead = false; }
+  declare x: number; declare y: number; declare w: number; declare h: number;
+  declare enemy: boolean; declare noHome: boolean; declare b: Serpent; declare i: number; declare dmg: number; declare dead: boolean;
+  constructor(b: Serpent, i: number) { this.enemy = true; this.noHome = true; this.w = 12; this.h = 12; this.b = b; this.i = i; this.dmg = 3; this.x = b.x; this.y = b.y; this.dead = false; }
   hurt() { return this.b.state === 'fight' ? 'deflect' : false; }
   update() {}
   draw() {}
 }
+// Narrows the optional Boss.segs/bolts (declared on the base for game.ts and onWeak) to always-present on Serpent.
+interface Serpent { segs: SerpentSeg[]; bolts: number[]; }
 class Serpent extends Boss {
-  constructor(x) {
+  declare S: SerpentSprites; declare ph: number; declare hist: [number, number][];
+  declare dvx: number; declare dvy: number;
+  constructor(x: number) {
     super(x, 22, 18, 'VOLT SERPENT'); setBossWeaknesses(this, 'serpent'); this.S = serpentSprites();
     const R = ROOM();
     this.x = R.r + 30; this.y = R.top - 12; this.ph = 0; this.hist = [];
@@ -51,20 +57,20 @@ class Serpent extends Boss {
     for (let i = 0; i < 9; i++) this.segs.push(new SerpentSeg(this, i));
     this.bolts = [];
   }
-  physics() {}
-  onDie() { for (const s of this.segs) { s.dead = true; spawnFx('boom', cx(s), cy(s)); } }
-  enter() {
+  override physics() {}
+  override onDie() { for (const s of this.segs) { s.dead = true; spawnFx('boom', cx(s), cy(s)); } }
+  override enter() {
     const R = ROOM();
     this.moveTo(R.mid + 50, R.top + 48, 0.035);
     if (this.t > 110) { this.state = 'pose'; this.aiT = 0; SFX('thunder'); G.flash = 6; }
   }
-  moveTo(tx, ty, k) {
+  moveTo(tx: number, ty: number, k: number) {
     const nx = lerp(cx(this), tx, k), ny = lerp(cy(this), ty, k);
     this.vx = nx - cx(this); this.vy = ny - cy(this);
     this.x += this.vx; this.y += this.vy;
     if (Math.abs(this.vx) > 0.2) this.face = sign(this.vx);
   }
-  update() {
+  override update() {
     super.update();
     const h0 = this.hist[0];
     if (!h0 || Math.hypot(h0[0] - cx(this), h0[1] - cy(this)) > 1) this.hist.unshift([cx(this), cy(this)]);
@@ -142,7 +148,7 @@ class Serpent extends Boss {
     }
   }
 }
-function drawBolt(s) {
+function drawBolt(s: EShot) {
   const x0 = Math.round(cx(s) - G.camx), y0 = Math.round(s.y - G.camy), y1 = y0 + s.h;
   let x = x0;
   for (let y = y0; y < y1; y += 6) {
@@ -155,10 +161,10 @@ function drawBolt(s) {
 }
 
 // ===== OVERLORD ZENITH : final boss =====
-function zenithSprites() {
+function zenithSprites(): ZenithSprites {
   if (SPR.boss.zenith) return SPR.boss.zenith;
   const A = rampOf('#7348be',0.32,1.7), Ad = rampOf('#352649',0.38,1.5), Gd = rampOf('#edc15b',0.35,1.6), C = rampOf('#b53051',0.34,1.5);
-  const art = (pose) => mkSpr(selout(paint(46,56,p => {
+  const art = (pose: string) => mkSpr(selout(paint(46,56,p => {
     const flow = pose === 'float' || pose === 'dash';
     armorPlate(p,[[13,16],[22,18],[18,32],[17,48],[flow?5:8,52],[flow?0:4,44],[7,30]],C);
     armorPlate(p,[[11,22],[13,35],[flow?2:6,47],[9,48],[16,32]],rampOf('#661d3c',0.4,1.5));
@@ -191,7 +197,7 @@ function zenithSprites() {
     armorPlate(p,[[23,12],[29,12],[30,14],[27,17],[23,16]],Gd);
     p.hl(27,14,3,Ad[0]);
     // Near shoulder overlaps the torso instead of forming a frontal pair.
-    const arm = pose === 'cast' ? [[17,20],[26,23],[38,22]] : pose === 'dash' ? [[17,20],[23,27],[34,29]] : [[17,20],[16,28],[19,34]];
+    const arm: [number, number][] = pose === 'cast' ? [[17,20],[26,23],[38,22]] : pose === 'dash' ? [[17,20],[23,27],[34,29]] : [[17,20],[16,28],[19,34]];
     for(let i=1;i<arm.length;i++) blob(p,SH.cap(...arm[i-1],...arm[i],2.6),A,{flat:true,dith:0});
     armorPlate(p,[[12,17],[14,10],[18,14],[22,18],[21,23],[15,24],[11,21]],Gd);
     p.hl(14,18,5,Gd[4]);
@@ -203,16 +209,17 @@ function zenithSprites() {
 }
 
 class Zenith extends Boss {
-  constructor(x) { super(x, 20, 42, 'OVERLORD ZENITH'); this.S = zenithSprites(); this.phase = 1; this.vis = true; this.orbs = []; }
-  dmgMod(s, d) { return s.weapon > 0 ? 2 : d; }
-  onWeak() {}
-  enter() {
+  declare S: ZenithSprites; declare phase: number; declare vis: boolean | number; declare orbs: unknown[]; declare side: number;
+  constructor(x: number) { super(x, 20, 42, 'OVERLORD ZENITH'); this.S = zenithSprites(); this.phase = 1; this.vis = true; this.orbs = []; }
+  override dmgMod(s: PShot, d: number) { return s.weapon > 0 ? 2 : d; }
+  override onWeak() {}
+  override enter() {
     const R = ROOM();
     this.y = R.floor - this.h; this.vis = this.t > 40 || ((this.t >> 1) & 1) === 0 && this.t > 10;
     if (this.t === 10) SFX('warpin');
     if (this.t > 50) { this.vis = true; this.state = 'pose'; this.aiT = 0; this.onGround = true; }
   }
-  onZero() {
+  override onZero() {
     if (this.phase === 1) {
       this.phase = 2; this.state = 'transform'; this.aiT = 0; this.intangible = true;
       G.eshots = []; G.flash = 10; SFX('bigexplode'); this.vx = 0; this.vy = 0;
@@ -220,11 +227,11 @@ class Zenith extends Boss {
     }
     this.die();
   }
-  physics() {
+  override physics() {
     if (this.phase === 2) { this.x += this.vx; this.y += this.vy; const R = ROOM(); this.x = clamp(this.x, R.l + 2, R.r - this.w - 2); this.y = clamp(this.y, R.top + 2, R.floor - this.h); return; }
     super.physics();
   }
-  update() {
+  override update() {
     if (this.state === 'transform') {
       this.t++; this.aiT++;
       if (this.aiT % 8 === 0) spawnFx('boom', this.x + rnd(0, this.w), this.y + rnd(0, this.h));
@@ -239,7 +246,7 @@ class Zenith extends Boss {
     if (this.phase === 1) this.fight1(P, R); else this.fight2(P, R);
     this.physics();
   }
-  fight1(P, R) {
+  fight1(P: Player, R: BossRoom) {
     switch (this.ai) {
       case 'idle':
         this.vx = 0; this.facePlayer();
@@ -282,7 +289,7 @@ class Zenith extends Boss {
         break;
     }
   }
-  fight2(P, R) {
+  fight2(P: Player, R: BossRoom) {
     switch (this.ai) {
       case 'idle': case 'float': {
         const tx = R.mid + Math.sin(this.t * 0.02) * 80, ty = R.top + 38 + Math.sin(this.t * 0.05) * 16;
@@ -354,22 +361,23 @@ class Zenith extends Boss {
   }
 }
 class AfterImage {
-  constructor(s, x, y, flip) { this.s = s; this.x = x; this.y = y; this.flip = flip; this.t = 0; this.dead = false; }
+  declare s: Sprite; declare x: number; declare y: number; declare flip: boolean; declare t: number; declare dead: boolean;
+  constructor(s: Sprite, x: number, y: number, flip: boolean) { this.s = s; this.x = x; this.y = y; this.flip = flip; this.t = 0; this.dead = false; }
   update() { if (++this.t > 10) this.dead = true; }
   draw() { if (this.t & 1) return; ctx.globalAlpha = 0.5 - this.t * 0.04; drawW(this.s, this.x, this.y, this.flip, '#c060ff'); ctx.globalAlpha = 1; }
 }
-function orbitOrb(s) {
-  const b = s.o.boss;
-  if (s.t < s.o.launch) {
-    s.o.a += 0.1;
-    s.x = cx(b) + Math.cos(s.o.a) * 26 - 4; s.y = cy(b) + Math.sin(s.o.a) * 26 - 4;
+function orbitOrb(s: EShot) {
+  const o = s.o as OrbitOrbOpts, b = o.boss;
+  if (s.t < o.launch) {
+    o.a += 0.1;
+    s.x = cx(b) + Math.cos(o.a) * 26 - 4; s.y = cy(b) + Math.sin(o.a) * 26 - 4;
     if (b.dead || b.state !== 'fight') s.dead = true;
   } else {
-    if (s.t === s.o.launch) { [s.vx, s.vy] = aimAt(cx(s), cy(s), 3); SFX('eshot'); }
+    if (s.t === o.launch) { [s.vx, s.vy] = aimAt(cx(s), cy(s), 3); SFX('eshot'); }
     s.x += s.vx; s.y += s.vy;
   }
 }
-function drawLaser(s) {
+function drawLaser(s: EShot) {
   const x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy), f = G.t & 2;
   const shrink = s.life < 8 ? (8 - s.life) >> 1 : 0;
   ctx.fillStyle = '#801040'; ctx.fillRect(x, y - 2 + shrink, s.w, s.h + 4 - shrink * 2);

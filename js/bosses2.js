@@ -539,16 +539,16 @@ class AfterImage {
         return; ctx.globalAlpha = 0.5 - this.t * 0.04; drawW(this.s, this.x, this.y, this.flip, '#c060ff'); ctx.globalAlpha = 1; }
 }
 function orbitOrb(s) {
-    const b = s.o.boss;
-    if (s.t < s.o.launch) {
-        s.o.a += 0.1;
-        s.x = cx(b) + Math.cos(s.o.a) * 26 - 4;
-        s.y = cy(b) + Math.sin(s.o.a) * 26 - 4;
+    const o = s.o, b = o.boss;
+    if (s.t < o.launch) {
+        o.a += 0.1;
+        s.x = cx(b) + Math.cos(o.a) * 26 - 4;
+        s.y = cy(b) + Math.sin(o.a) * 26 - 4;
         if (b.dead || b.state !== 'fight')
             s.dead = true;
     }
     else {
-        if (s.t === s.o.launch) {
+        if (s.t === o.launch) {
             [s.vx, s.vy] = aimAt(cx(s), cy(s), 3);
             SFX('eshot');
         }
