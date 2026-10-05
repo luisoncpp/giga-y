@@ -30,7 +30,7 @@ There is no configured lint, package test runner, or CI command. The standalone 
 ## Stage, art, and music content
 
 - Edit maps/themes in `js/levels.js`, character maps in `js/art.js`, sprite construction in `js/sprites.js` and boss files, or synth/song definitions in `js/audio.js`.
-- Verify map markers, spawn dispatch, collision/hazards, boss-room access, and checkpoint recovery for stage changes. `node tools/check-highway.cjs` and `node tools/check-foundry.cjs` include seeded complete runs using real input, baseline health/Buster, actual enemies and the normal door/boss/reward lifecycle.
+- Verify map markers, spawn dispatch, collision/hazards, boss-room access, and checkpoint recovery for stage changes. `node tools/check-highway.cjs`, `node tools/check-foundry.cjs` and `node tools/check-glacier.cjs` include seeded complete runs using real input, baseline health/Buster, actual enemies and the normal door/boss/reward lifecycle. Successful completion checks establish playability; separately review the stage's mechanical and exploration challenges.
 - Visually inspect poses, anchors, palettes, terrain edges, and backgrounds for art changes; listen to loops/transitions for audio changes.
 - Add sanity checks that prevent broken references or inaccessible progression; avoid per-value duplication tests. `tools/stage-harness.cjs` drives real runtime input with bounded scripts for stage checks. Its optional ordinary-enemy isolation preserves terrain and machinery but does not establish combat completion.
 - Update docs for changed mechanics/contracts and use the stage/art/audio feature pages to locate the owning definitions.

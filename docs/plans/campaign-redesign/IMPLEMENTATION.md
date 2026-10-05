@@ -4,6 +4,8 @@ The campaign redesign is being implemented in dependency order, with one active 
 
 The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 
+User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Foundry are functional checkpoints with design acceptance reopened. Glacier is being closed as a functional checkpoint before revising the route/secret templates. Further stage expansion follows the revised design direction.
+
 | Plan | Status |
 | --- | --- |
 | Campaign and saving | Foundation complete; new map/menu integration follows later plans |
@@ -13,7 +15,7 @@ The pre-existing working tree was preserved in baseline commit `2e63a0b`.
 | Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
 | 01 Highway Ruins | Complete authored map, encounter and full baseline run |
 | 02 Magma Foundry | Complete authored map, secrets, encounter and full baseline run |
-| 03 Glacier Base | Pending |
+| 03 Glacier Base | Verified functional checkpoint; design rework required |
 | 04 Storm Reactor | Pending |
 | 05 Sky Turbine | Pending |
 | 06 Seismic Quarry | Pending |
@@ -96,3 +98,13 @@ Implemented twenty authored screens, two deterministic horizontal carriers, dry 
 Checks: shared campaign/upgrades/weapons/world/presentation suites and expanded-stage checks passed. `check-foundry.cjs` completes the actual-enemy seeded2026 baseline28HP/Buster route with no dash, upgrades, deaths or movement/HP overrides, then the normal entry/fill, Mantis defeat with7HP remaining, Blaze reward and selection. Enemy-isolated traversal independently checks all four-tile jumps and both carrier rides. Focused fixtures pass real-input optional ascents, wrong/correct gate hits, collection/save/front return/retry/reload suppression, sealed roof/rear/underside attempts, GameOver/Continue, four bag seeds, exact28/14/13HP attack boundaries and both weaknesses' cancellation while emitted shots survive.
 
 Real Canvas checks passed distinct warning poses, mirrors,46x46/22,46 anchors and silent read-only drawing. Visual review covered all four tells/flash variants, coolant/coil/carrier art and both vault scenes. Five-map browser smoke passed without errors. Section and projectile fixtures explicitly set their starting positions; real controller feel and subjective listening remain integration limits. The upgrade regression fixture now selects the Heart by its permanent ID because carrier actors precede pickups.
+
+Committed as `3d6d2c6`.
+
+### 03 Glacier Base functional checkpoint
+
+Sol implemented the original twenty-screen Glacier brief, carrier, tank tunnel/shaft, Blaze Heart vault and Tortoise attack bags, warning art and safe stomp lane. Luna closed the interrupted validation and current-behavior documentation without changing production geometry or boss stats. User feedback reopened level-design acceptance before further stage expansion.
+
+`check-glacier.cjs` passes the real-input actual-enemy baseline28HP/Buster main route at28HP on reaching the shutter, then normal boss entry/fill, Tortoise clear at22HP, Cryo reward and selection. Section fixtures pass the main145-to149 jump avoiding the tank, actual tunnel collection/both exits/save/retry suppression, Heart ascent/Blaze gate/front return/persistence, and all four Icicles triggered by jump then destroyed with falling-phase Buster without damage. Boss fixtures cover28/14/13HP boundaries, four bag seeds, three spin bounces/30 guaranteed recovery, immediate real-landing marks,40px safe lanes including width/jitter at both arena edges, delays24+i*8, both weaknesses/guards/cancellation and preserved delayed shots.
+
+Stage/world/weapon regression checks, changed-script syntax and five-map real-browser smoke passed. Browser errors: none. Tank/Heart geometry and clues were visually reviewed; individual Tortoise pose/pixel inspection and subjective listening remain pending. Functional validation does not approve the repeated route/secret design; follow [the rework direction](DESIGN-REWORK.md).

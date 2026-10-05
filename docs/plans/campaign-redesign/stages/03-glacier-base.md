@@ -1,6 +1,6 @@
 # Glacier Base — stage and Glacier Tortoise specification
 
-Status: proposed behavior approved for future implementation; gameplay remains unimplemented by this document. Return to the [campaign plan](../README.md).
+Status: a functional implementation checkpoint exists, but its level design is pending user-directed rework. The original brief below is retained for traceability; completed functional checks do not establish level-design acceptance. See current behavior in [world architecture](../../../architecture/world.md), [boss architecture](../../../architecture/bosses.md), and the [Glacier check](../../../../tools/check-glacier.cjs). Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [upgrades and refillable tanks](../gameplay/player-upgrades-and-tanks.md), and [campaign saving](../gameplay/campaign-and-saving.md). This stage owns its exact secret geometry and boss timelines.
 
@@ -44,7 +44,7 @@ Every traversal screen starts/ends with two normal floor11 tiles except the expl
 | 19 /288–303 | Enemy-free normal floor11; large health c6,row10 and large ammo c10,row10; no final slippery launch into shutter. |
 | 20 /304–319 | Shared arena: door304 rows8–10, boss315,row10, ordinary solid floor11 and fixed ceiling. Arena has no ice tiles. |
 
-Acts are snowy approach1–4, refrigeration5–8, supply/heart exploration9–12, combined machinery13–16, and grounded preparation17–20. Icicle shelters are waiting locations, not promises that all projectiles collide with scenery. The player can destroy hanging Icicles with Buster before entering their triggers.
+Acts are snowy approach1–4, refrigeration5–8, supply/heart exploration9–12, combined machinery13–16, and grounded preparation17–20. Icicle shelters are waiting locations, not promises that all projectiles collide with scenery. Baseline Buster on flat floor11 cannot reach the hanging row3 Icicles before their triggers. The implemented checks trigger them, then destroy them during their falling phase.
 
 ## Platform and tunnel construction
 

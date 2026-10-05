@@ -8,7 +8,7 @@
 | --- | --- | --- | --- | ---: |
 | `intro` | HIGHWAY RUINS | `city` / `intro` | `goliath` | 20 |
 | `fire` | MAGMA FOUNDRY | `fire` / `fire` | `mantis` | 20 |
-| `ice` | GLACIER BASE | `ice` / `ice` | `tortoise` | 7 |
+| `ice` | GLACIER BASE | `ice` / `ice` | `tortoise` | 20 |
 | `elec` | STORM REACTOR | `elec` / `elec` | `serpent` | 7 |
 | `final` | ZENITH CITADEL | `fortress` / `final` | `zenith` | 8 |
 
@@ -17,6 +17,8 @@ Highway Ruins uses twenty distinct authored 16×14 screens (320 tiles), with its
 Each `LEVEL_DATA` entry ends its chunks array with the shared `BOSS_ROOM` chunk (the listed counts include it). `flat(width, row10)` creates a 14-row segment with three solid floor rows, a configurable row above, and empty rows elsewhere. `DOOR_APPROACH` makes the corridor chunk used before the shared `BOSS_ROOM`. Chunks concatenate horizontally; each chunk width is the maximum row string length, and shorter or missing rows are padded with `.`. Rows are 14 tiles high, each tile is 16 px.
 
 Foundry also uses twenty 16×14 authored screens (the two canonical carrier chambers share terrain, with separate route IDs and anchors), checkpoints96/208 and the shared304 shutter/315 boss room. Two32×8 carriers travel right128px from center1096/3144, top160, with shared240-tick routes and60-tick retry grace. Each arrival continues into three dry enemy-free tiles of the next screen. Main floor11 passes beneath the sealed optional Heart floor6 and Arms floor8 vaults; one-layer floor8 approaches permit full base48px jumps. Cryo gate162,rows4–5 and Gravity gate232,rows6–7 are the only vault entrances/exits. Roofs, floors and rear walls remain solid. The Drone uses239,row5 because238,row5 is the Arms roof/rear corner: a spawn marker there would replace solid terrain. See [Foundry specification and acceptance](../plans/campaign-redesign/stages/02-magma-foundry.md).
+
+Glacier Base currently has nineteen authored traversal screens plus the shared boss room (20 chunks). Its tank approach includes an upper floor9 run at global columns142–145, an open shaft146–148 and a one-layer floor8 shelf149–155 above the floor11 tunnel. The optional Heart uses a Blaze gate at181, rows4–5; the route beneath it remains on floor11. A shared-clock 32×8 carrier crosses screen13. The two pairs of hanging Icicles at screen5 and15 trigger within28px and can be destroyed by Buster while falling. These are implementation facts; the current map design is pending rework against the [Glacier specification](../plans/campaign-redesign/stages/03-glacier-base.md).
 
 ## Map alphabet and loading
 

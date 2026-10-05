@@ -449,17 +449,32 @@ const LEVEL_DATA = {
   ice: {
     name: 'GLACIER BASE', theme: 'ice', music: 'ice', boss: 'tortoise',
     campaign: { category: 'master', clearField: 'tortoise', rewardWeapon: 2, nextStage: null },
+    gates: [{ id: 'heart-ice-gate', weapon: 1, rect: [181, 4, 1, 2], style: 'frozen-valve' }],
+    permanents: [
+      { id: 'heart-ice', kind: 'heart', col: 185, floorRow: 6, gateId: 'heart-ice-gate', clueRect: [181, 4, 1, 2] },
+      { id: 'tank-health-1', kind: 'healthTank', col: 150, floorRow: 11, clueRect: [146, 9, 1, 2] },
+    ],
+    gimmicks: [{ id: 'glacier-carrier', kind: 'platform', centerX0: 3144, topY0: 160, centerX1: 3272, topY1: 160, width: 32, height: 8 }],
     chunks: [
-      flat(20, '..@..........w......'),
-      ['', '', '', '', '', '', '', '..........f', '', '.............iiii',
-        '......h.......##', 'iiiiiiiiii....##.....iii', '##########....##.....###', '##########....##.....###'],
-      ['########################', '########################', '########################', '...I.....I.....I....I...', '', '', '', '', '...........t', '..........###',
-        '....h.....###......h....', '########################', '########################', '########################'],
-      ['', '', '', '', '', '................f', '', '..........f..E', '............iii', '.......iii.......iii',
-        '..C', 'iiiiii..............iiii', '######..............####', '######..............####'],
-      ['', '', '......................L', '.............###########', '.............###########', '.............###########', '.............###########', '........f....###########', '.............###########', '.............###########',
-        '....h........###########', '########################', '########################', '########################'],
-      DOOR_APPROACH('.......f', '...h......w'),
+      authoredScreen([[9, 11, 4, 1, 'i']], [[2, 10, '@'], [13, 10, 'w']]), // 1: first stopping pad
+      authoredScreen([[2, 11, 7, 1, 'i']], [[12, 10, 'h']]), // 2: normal combat pad
+      authoredScreen([[6, 11, 3, 3, '.']], []), // 3: dry three-tile road break
+      authoredScreen([[4, 9, 3, 2, '#'], [4, 9, 3, 1, 'i'], [7, 7, 5, 4, '#'], [7, 7, 5, 1, 'i']], [[12, 5, 'f'], [3, 10, 'e']]), // 4: ice loading shelves
+      authoredScreen([], [[5, 3, 'I'], [12, 3, 'I']]), // 5: safe pads outside triggers
+      authoredScreen([[3, 6, 10, 1, '#'], [10, 9, 4, 2, '#']], [[12, 8, 't']]), // 6: refrigeration ceiling
+      authoredScreen([[8, 11, 6, 1, 'i']], [[0, 10, 'C'], [3, 10, 'E']]), // 7: sanctuary
+      authoredScreen([[4, 11, 8, 1, 'i'], [2, 9, 4, 2, '#']], [[13, 10, 'r']]), // 8: normal refuge
+      authoredScreen([[4, 9, 3, 2, '#'], [7, 7, 4, 4, '#'], [14, 9, 2, 2, '#']], [[12, 10, 'w']]), // 9: raised supply seam
+      authoredScreen([[0, 9, 2, 2, '#'], [5, 8, 7, 1, '=']], []), // 10: shaft146..148 and32px tank tunnel
+      authoredScreen([[11, 8, 3, 1, '='], [14, 7, 2, 1, '=']], [[4, 10, 'p']]), // 11: floating heart approach
+      authoredScreen([[0, 7, 1, 1, '='], [1, 6, 12, 1, '='], [5, 3, 8, 1, '#'], [12, 4, 1, 2, '#']], [[13, 10, 'h']]), // 12: sealed heart/recovery road
+      authoredScreen([[5, 11, 8, 3, '.']], []), // 13: world-clock carrier
+      authoredScreen([], [[0, 10, 'C'], [3, 10, 'e'], [12, 10, 'w']]), // 14: sanctuary
+      authoredScreen([[2, 11, 2, 1, 'i']], [[5, 3, 'I'], [12, 3, 'I']]), // 15: sheltered Icicle approach
+      authoredScreen([[6, 11, 3, 3, '.'], [12, 9, 4, 2, '#']], [[14, 8, 't']]), // 16: stable gap launch
+      authoredScreen([[4, 9, 4, 2, '#'], [4, 9, 4, 1, 'i'], [8, 7, 4, 4, '#'], [8, 7, 4, 1, 'i']], [[12, 5, 'f'], [3, 10, 'p']]), // 17: ice steps above recovery
+      authoredScreen([[9, 9, 3, 2, '#']], [[5, 10, 'h'], [13, 10, 'r']]), // 18: dry split encounters
+      authoredScreen([], [[6, 10, 'E'], [10, 10, 'P']]), // 19: dry preparation
       BOSS_ROOM,
     ],
   },
@@ -600,6 +615,7 @@ function loadLevel(id) {
   }
   if (id === 'intro') paintHighwayDetails(g, L);
   if (id === 'fire') paintFoundryDetails(g, L);
+  if (id === 'ice') paintGlacierDetails(g, L);
   return L;
 }
 
@@ -647,6 +663,24 @@ function paintFoundryDetails(g, L) {
         g.fillStyle = '#a96542'; g.fillRect(x - 4, 163, 8, 2);
       }
   }
+}
+
+function paintGlacierDetails(g, L) {
+  // Bright seams label slippery support without repainting its entire surface.
+  for (let y = 0; y < 14; y++) for (let x = 1; x < 319; x++) {
+    if (tileAt2(L, x, y) !== T_ICE) continue;
+    for (const dir of [-1, 1]) if (tileAt2(L, x + dir, y) !== T_ICE) {
+      g.fillStyle = '#ffffff'; g.fillRect(x * 16 + (dir < 0 ? 0 : 14), y * 16, 2, 3);
+      g.fillStyle = '#2c719d'; g.fillRect(x * 16 + (dir < 0 ? 0 : 15), y * 16 + 3, 1, 5);
+    }
+  }
+  // The supply cable enters the open shaft, then follows the tunnel ceiling.
+  g.fillStyle = '#344b69'; g.fillRect(142 * 16, 139, 65, 2); g.fillRect(146 * 16 + 1, 140, 2, 23); g.fillRect(146 * 16 + 1, 162, 66, 2);
+  g.fillStyle = '#c8faff'; for (const x of [146 * 16 + 2, 149 * 16 + 4]) g.fillRect(x, 160, 3, 2);
+  g.fillStyle = '#3b6b93'; g.fillRect(177 * 16 + 3, 69, 30, 4); g.fillRect(177 * 16 + 3, 69, 4, 23);
+  g.fillStyle = '#d2f8ff'; g.fillRect(177 * 16 + 4, 70, 27, 1); g.fillRect(177 * 16 + 4, 71, 1, 19);
+  g.drawImage(SPR.wicon[1].c, 178 * 16 + 3, 78);
+  for (const x of [3132, 3284]) { g.fillStyle = '#344b69';g.fillRect(x - 3, 155, 6, 10);g.fillStyle = '#c8faff';g.fillRect(x - 1, 156, 2, 3); }
 }
 
 function tileAt2(L, tx, ty) {

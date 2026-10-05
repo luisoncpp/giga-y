@@ -341,10 +341,10 @@ function tortoiseSprites() {
   if (SPR.boss.tortoise) return SPR.boss.tortoise;
   const S = rampOf('#98d5ef',0.36,1.55), B = rampOf('#426dba',0.34,1.65), Bd = rampOf('#25375d',0.4,1.5), C = rampOf('#d0f5ff',0.4,1.4);
   const art = (pose) => mkSpr(selout(paint(54,44,p => {
-    const shellPose = pose === 'shell0' || pose === 'shell1';
+    const shellPose = pose === 'shell0' || pose === 'shell1' || pose === 'warnSpin';
     const shell = shellPose ? [[7,26],[15,21],[34,21],[44,27],[44,36],[38,41],[12,41],[6,36]] : [[3,29],[7,19],[15,12],[30,10],[39,17],[44,30]];
     if(!shellPose) {
-      const lift = pose === 'stomp' ? 2 : 0, lw = pose === 'walk' ? 2 : 0;
+      const lift = pose === 'stomp' ? 2 : pose === 'warnStomp' ? -3 : 0, lw = pose === 'walk' ? 2 : 0;
       armorPlate(p,[[13+lw,31],[20+lw,31],[21+lw,41],[12+lw,41]],Bd);
       armorPlate(p,[[33-lw,31],[39-lw,31],[41-lw,40],[32-lw,40]],Bd);
       armorPlate(p,[[0,29],[8,27],[9,32],[3,32]],B);
@@ -352,7 +352,9 @@ function tortoiseSprites() {
       armorPlate(p,[[43,19-lift],[48,17-lift],[52,19-lift],[53,22-lift],[45,22-lift]],S);
       p.hl(47,21-lift,5,OL); p.hl(48,21-lift,3,'#ff6058'); p.px(50,21-lift,'#fff0c0');
       p.hl(46,26-lift,7,OL);
-      if(pose === 'shoot') { p.r(47,25-lift,6,4,OL); p.hl(48,27-lift,4,'#68f4ff'); }
+      if(pose === 'shoot' || pose === 'warnSpikes') { p.r(47,25-lift,6,4,OL); p.hl(48,27-lift,4,'#68f4ff'); }
+      if(pose === 'warnSpikes') { p.hl(48,23-lift,5,'#ffffff'); p.r(50,29-lift,3,2,'#4baaff'); }
+      if(pose === 'warnSpinOpen') { p.hl(6,34,35,'#60dfff'); p.hl(13,14,8,'#ffffff'); }
     }
     armorPlate(p,shell,S);
     // Large interlocking plates replace the soft, mottled shell shading.
@@ -361,6 +363,7 @@ function tortoiseSprites() {
       armorPlate(p,[[12+f,25],[23+f,23],[28+f,29],[22+f,36],[11+f,33]],B);
       armorPlate(p,[[30+f,25],[39,28],[40,34],[31+f,38],[25+f,32]],S);
       armorPlate(p,[[11,37],[39,37],[38,41],[12,41]],Bd);
+      if(pose === 'warnSpin') { p.hl(13,24,23,'#ffffff'); p.hl(8,33,8,'#60dfff'); p.hl(34,33,8,'#60dfff'); }
       return;
     }
     armorPlate(p,[[8,20],[16,14],[22,17],[20,26],[10,28]],S);
@@ -377,70 +380,77 @@ function tortoiseSprites() {
       p.hl(x+1,35,5,S[3]); p.hl(x,40,9,Bd[1]);
       for(const dx of [3,6,9]) p.hl(x+dx,41,2,C[4]);
     }
+    if(pose === 'warnStomp') { p.r(10,38,9,3,Bd[0]);p.r(32,38,9,3,Bd[0]);p.hl(7,42,15,'#b6faff');p.hl(30,42,15,'#b6faff'); }
   },null)),26,43);
-  return SPR.boss.tortoise = { idle:art('idle'),walk:art('walk'),shoot:art('shoot'),stomp:art('stomp'),shell0:art('shell0'),shell1:art('shell1') };
+  return SPR.boss.tortoise = { idle:art('idle'),walk:art('walk'),shoot:art('shoot'),stomp:art('stomp'),shell0:art('shell0'),shell1:art('shell1'),warnSpikes:art('warnSpikes'),warnSpinOpen:art('warnSpinOpen'),warnSpin:art('warnSpin'),warnStomp:art('warnStomp') };
 }
 
 class Tortoise extends Boss {
-  constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S = tortoiseSprites(); this.bounces = 0; this.shell = false; this.landed = false; }
+  constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S=tortoiseSprites(); this.bounces=0; this.shell=false; this.landed=false; this.initialIdle=true; this.warningT=0; this.stompLane=null; }
   guard() { return this.shell; }
-  setShell(on) {
-    if (on === this.shell) return;
-    this.shell = on;
-    if (on) { this.y += 8; this.h = 20; } else { this.y -= 8; this.h = 28; }
+  setShell(on) { if(on===this.shell)return;this.shell=on;if(on){this.y+=8;this.h=20;}else{this.y-=8;this.h=28;} }
+  recover() { this.vx=0;this.setShell(false);this.warningT=0;this.landed=false;this.stompLane=null;this.cool=this.hp<14?22:40;this.setAI('idle'); }
+  onWeak() { this.stun=30;this.initialIdle=false;this.recover(); }
+  chooseAttack() { const attack=nextBossAttack(this,['spikes','spin','stomp']);this.initialIdle=false;this.bounces=0;this.landed=false;this.stompLane=null;this.warningT=0;this.setAI(attack==='stomp'?'warning':attack); }
+  markStomp() {
+    const R=ROOM(),px=cx(G.player),left=px>=R.mid;
+    this.stompLane={x:left?R.l:R.r-40,y:R.floor,w:40,h:1};
+    const lane=this.stompLane,xs=[],wanted=this.hp<14?5:4;
+    const candidates=[px,R.l+rnd(10,70),R.mid+rnd(-30,30),R.r-rnd(10,70)];
+    if(this.hp<14)candidates.push(px+(rndi(0,1)?32:-32));
+    candidates.push(R.l+12,R.l+52,R.mid,R.r-52,R.r-12);
+    for(const candidate of candidates){
+      const x=clamp(Math.round(candidate),R.l+6,R.r-6);
+      // Four-pixel half-width plus delayed jitter fits outside the full safe lane.
+      if((x+6>lane.x&&x-6<lane.x+40)||xs.some(old=>Math.abs(old-x)<12))continue;
+      xs.push(x);if(xs.length===wanted)break;
+    }
+    xs.forEach((x,i)=>G.eshots.push(new EShot('icicle',x,R.top+8,0,0,{w:8,h:16,dmg:3,big:true,delay:24+i*8,markX:x,upd:fallingIcicle,drw:drawFallingIcicle})));
   }
   fight() {
-    const P = G.player, R = ROOM();
-    switch (this.ai) {
-      case 'idle':
-        this.vx = 0; this.facePlayer();
-        if (++this.aiT > this.cool) {
-          const r = Math.random();
-          this.setAI(r < 0.36 ? 'spikes' : r < 0.7 ? 'spin' : 'stomp');
-          this.cool = this.hp < 14 ? 22 : 40; this.bounces = 0; this.landed = false;
-        }
-        break;
+    switch(this.ai){
+      case 'idle': this.vx=0;this.facePlayer();this.cool=this.initialIdle?50:this.hp<14?22:40;if(++this.aiT>=this.cool)this.chooseAttack();break;
       case 'spikes':
-        if (this.aiT === 14 || this.aiT === 34 || this.aiT === 54) {
-          const oy = [-2, 10, -14][Math.floor(this.aiT / 20)];
-          G.eshots.push(new EShot('spike', cx(this) + this.face * 24, this.y + 12 + oy, this.face * 3.1, 0, { w: 10, h: 6, dmg: 3 }));
-          SFX('ice');
-        }
-        if (++this.aiT > 72) this.setAI('idle');
-        break;
+        if([24,44,64].includes(this.aiT)){const oy=[-2,10,-14][(this.aiT-24)/20];G.eshots.push(new EShot('spike',cx(this)+this.face*24,this.y+12+oy,this.face*3.1,0,{w:10,h:6,dmg:3}));SFX('ice');}
+        if(++this.aiT>=82)this.recover();break;
       case 'spin':
-        if (this.aiT < 20) { this.vx = 0; if (this.aiT === 6) this.setShell(true); }
+        if(this.aiT<24){this.vx=0;if(this.aiT===6)this.setShell(true);}
         else {
-          if (this.aiT === 20) { this.facePlayer(); SFX('dash'); }
-          this.vx = this.face * (this.hp < 14 ? 4.2 : 3.5);
-          if (this.hitWall || this.atWall()) {
-            this.face = -this.face; this.bounces++; SFX('stomp'); G.shake = 3;
-            if (this.bounces >= 3) { this.vx = 0; this.setShell(false); this.setAI('idle'); }
+          if(this.aiT===24){this.facePlayer();SFX('dash');}
+          this.vx=this.face*(this.hp<14?4.2:3.5);
+          if(this.hitWall||this.atWall()){
+            this.face=-this.face;this.bounces++;SFX('stomp');G.shake=3;
+            if(this.bounces===3){this.vx=0;this.setShell(false);this.setAI('recovery');this.physics();return;}
           }
         }
-        this.aiT++;
-        break;
+        this.aiT++;break;
+      case 'recovery': this.vx=0;if(++this.aiT>=30)this.recover();break;
+      case 'warning': this.vx=0;if(++this.warningT===24)this.setAI('stomp');break;
       case 'stomp':
-        if (this.aiT === 0) { this.vy = -6.2; this.vx = 0; }
-        this.aiT++;
-        if (this.onGround && this.aiT > 5 && !this.landed) {
-          this.landed = true; SFX('stomp'); G.shake = 10;
-          const xs = [cx(P), R.l + rnd(10, 70), R.mid + rnd(-30, 30), R.r - rnd(10, 70)];
-          if (this.hp < 14) xs.push(cx(P) + rndi(0, 1) * 64 - 32);
-          xs.forEach((x, i) => G.eshots.push(new EShot('icicle', x, R.top + 8, 0, 0, { w: 8, h: 16, dmg: 3, big: true, delay: 10 + i * 8, upd: fallingIcicle })));
-        }
-        if (this.aiT > 80) this.setAI('idle');
-        break;
+        if(this.aiT===0){this.vy=-6.2;this.vx=0;}
+        this.aiT++;this.physics();
+        if(this.onGround&&this.aiT>5&&!this.landed){this.landed=true;SFX('stomp');G.shake=10;this.markStomp();}
+        if(this.aiT>=80)this.recover();return;
     }
     this.physics();
   }
   draw() {
-    let s = this.S.idle;
-    if (this.shell) s = (this.t >> 2) & 1 ? this.S.shell0 : this.S.shell1;
-    else if (!this.onGround) s = this.S.stomp;
-    else if (this.ai === 'spikes' && this.aiT % 20 > 10) s = this.S.shoot;
-    drawW(s, cx(this), this.y + this.h + (this.shell ? 2 : 1), this.face < 0, this.fl());
+    let s=this.S.idle;
+    if(this.ai==='warning')s=this.S.warnStomp;
+    else if(this.ai==='spin'&&this.aiT<24)s=this.shell?this.S.warnSpin:this.S.warnSpinOpen;
+    else if(this.shell)s=(this.t>>2)&1?this.S.shell0:this.S.shell1;
+    else if(!this.onGround)s=this.S.stomp;
+    else if(this.ai==='spikes')s=this.aiT<24?this.S.warnSpikes:this.S.shoot;
+    drawW(s,cx(this),this.y+this.h+(this.shell?2:1),this.face<0,this.fl());
+    if(this.stompLane){ctx.fillStyle='#8eefff';const x=this.stompLane.x-G.camx;ctx.fillRect(x,173,40,1);ctx.fillRect(x,169,2,4);ctx.fillRect(x+38,169,2,4);}
   }
+}
+function drawFallingIcicle(s) {
+  drawW(SPR.icicle,cx(s),s.y);
+  if(s.t>=s.o.delay)return;
+  const x=s.o.markX-G.camx;
+  ctx.fillStyle='#638bb8';ctx.fillRect(x-6,ROOM().floor-2,12,2);
+  ctx.fillStyle='#e8fbff';ctx.fillRect(x-1,ROOM().floor-6,2,3);
 }
 function fallingIcicle(s) {
   if (s.t < s.o.delay) { s.x += (s.t & 2) ? 0.5 : -0.5; return; }

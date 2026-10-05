@@ -2,6 +2,8 @@
 
 **Status: implementation in progress.** This package specifies the twelve-stage campaign. [The implementation ledger](IMPLEMENTATION.md) records delivered plans, commits, checks and remaining work. Current behavior is documented in [architecture](../../architecture/README.md) and [flows](../../flows/README.md); specifications alone do not establish that a feature is playable.
 
+The user's level-design feedback supersedes the repeated route/secret templates in the original manifests. Follow the [design rework direction](DESIGN-REWORK.md) before implementing further stages; existing playable checkpoints still require that review.
+
 ## Reading order
 
 Read the gameplay contracts before an individual stage. Each stage owns its route, placement, secrets, encounter, and acceptance scenarios; shared rules belong to the six gameplay specifications.

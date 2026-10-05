@@ -31,3 +31,7 @@ At death timer 170, the stage loop removes one life. With lives remaining, `spaw
 ## Foundry optional paths
 
 The lower road remains usable beneath both closed vaults. A full base jump reaches each one-layer48px-high approach; the Heart continues through two16px rises. Cryo orbit/launch opens the Heart front; Gravity orb/radius40 field opens the Arms front. Nova collects and saves the permanent during ordinary overlap, then returns left through the same opened gate. No chamber edge drops through its floor or rear wall. Retry retains the opened gate, removes the owned pickup and restarts carriers with safe grace. A fresh visit reloads closed gates while suppressing owned pickups; permanent ownership never creates a second acquisition.
+
+## Glacier optional paths and Icicles
+
+Glacier's upper approach crosses floor9 columns142–145, then a full base jump reaches shelf149–155 over the32px floor11 tunnel. The tank sits in that lower route; Nova can leave through the shaft or continue to the dry floor11 exit at156. The Heart is above the floor11 main road behind its Blaze gate, so the main route remains traversable without Blaze. Hanging Icicles at screens5 and15 wait until Nova is within28px, then fall; they can be triggered with a jump and hit by Buster during the falling window. The [Glacier check](../../tools/check-glacier.cjs) exercises these paths from explicit section starting positions.

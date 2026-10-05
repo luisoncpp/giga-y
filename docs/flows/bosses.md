@@ -24,3 +24,7 @@ Initial fight idle lasts50 ticks. Goliath selects one entry from its shuffled fo
 ## Foundry Mantis preparation and interruption
 
 Hop and leap use a stationary24-tick `warningT` before active `aiT=0`. Slash and crescent instead keep one combined clock: rush/first arc at24, second low-HP arc42, ends86/58 respectively. Landing after two hops or the leap returns to idle34 (18 below14HP); the initial wait remains50. A Cryo or Hive hit clears the pending warning, hops and active clock, gives30-tick stun/invulnerability, and resumes ordinary idle afterward. Already emitted shots keep running. Foundry clear saves Mantis progress, presents Blaze Arc, then returns to selection.
+
+## Glacier Tortoise landing and weakness
+
+Stomp warning holds Tortoise stationary for24 ticks, followed by the jump. On its actual landing, four icicles are marked above the arena with release delays24+i*8 ticks; below14 HP a fifth mark is added near Nova. The marked positions leave a full40px floor lane clear, including the icicles' horizontal jitter. Hive Needle and Spark Seeker damage Tortoise only while its shell is open; either accepted weakness hit cancels the current tell and stuns it for30 ticks. Spin has a24-tick preparation, three wall bounces, and a30-tick unshelled recovery before the ordinary idle resumes.
