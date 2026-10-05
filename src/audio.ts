@@ -1,6 +1,6 @@
 'use strict';
 // ---------- WebAudio synth: SFX + chiptune sequencer with SNES-style echo ----------
-const AudioSys = {
+const AudioSys: AudioSysT = {
   ac: null, master: null, musicBus: null, sfxBus: null, waves: {}, noiseBuf: null, muted: false,
   init() {
     if (this.ac) { if (this.ac.state === 'suspended') this.ac.resume(); return; }
@@ -37,13 +37,13 @@ const AudioSys = {
   },
 };
 
-function mkOsc(type, t) {
-  const ac = AudioSys.ac, o = ac.createOscillator();
-  if (AudioSys.waves[type]) o.setPeriodicWave(AudioSys.waves[type]); else o.type = type;
+function mkOsc(type: string, t?: number) {
+  const ac = AudioSys.ac!, o = ac.createOscillator();
+  if (AudioSys.waves[type]) o.setPeriodicWave(AudioSys.waves[type]); else o.type = type as OscillatorType;
   return o;
 }
 // one-shot tone with pitch sweep
-function tone(type, f0, f1, dur, vol, delay = 0, bus) {
+function tone(type: string, f0: number, f1: number, dur: number, vol: number, delay = 0, bus?: AudioNode) {
   const ac = AudioSys.ac; if (!ac) return;
   const t = ac.currentTime + delay;
   const o = mkOsc(type), g = ac.createGain();
@@ -51,10 +51,10 @@ function tone(type, f0, f1, dur, vol, delay = 0, bus) {
   if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g).connect(bus || AudioSys.sfxBus);
+  o.connect(g).connect(bus || AudioSys.sfxBus!);
   o.start(t); o.stop(t + dur + 0.05);
 }
-function noise(dur, vol, ftype = 'lowpass', f0 = 3000, f1, delay = 0, q = 1, bus) {
+function noise(dur: number, vol: number, ftype: BiquadFilterType = 'lowpass', f0 = 3000, f1?: number, delay = 0, q = 1, bus?: AudioNode) {
   const ac = AudioSys.ac; if (!ac) return;
   const t = ac.currentTime + delay;
   const s = ac.createBufferSource(); s.buffer = AudioSys.noiseBuf;
@@ -65,11 +65,11 @@ function noise(dur, vol, ftype = 'lowpass', f0 = 3000, f1, delay = 0, q = 1, bus
   const g = ac.createGain();
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f).connect(g).connect(bus || AudioSys.sfxBus);
+  s.connect(f).connect(g).connect(bus || AudioSys.sfxBus!);
   s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
 }
 
-const SFX_DEFS = {
+const SFX_DEFS: Record<string, () => void> = {
   shoot() { tone('p0.25', 1500, 600, 0.07, 0.22); },
   shot1() { tone('sawtooth', 900, 200, 0.18, 0.2); noise(0.12, 0.2, 'bandpass', 2000, 600); },
   shot2() { tone('sawtooth', 1400, 90, 0.35, 0.25); noise(0.3, 0.35, 'lowpass', 4000, 300); tone('p0.5', 300, 60, 0.3, 0.2); },
@@ -118,10 +118,10 @@ const SFX_DEFS = {
   weapon() { tone('p0.5', 600, 1200, 0.08, 0.12); },
   start() { [392, 523, 659, 784].forEach((f, i) => tone('p0.25', f, f, 0.12, 0.15, i * 0.06)); },
 };
-function SFX(n) { if (AudioSys.ac && SFX_DEFS[n]) SFX_DEFS[n](); }
+function SFX(n: string) { if (AudioSys.ac && SFX_DEFS[n]) SFX_DEFS[n](); }
 
 // charge hum (continuous)
-const Charge = {
+const Charge: ChargeT = {
   nodes: null,
   start() {
     const ac = AudioSys.ac; if (!ac || this.nodes) return;
@@ -133,13 +133,13 @@ const Charge = {
     lg.gain.setValueAtTime(0, t + 1.0); lg.gain.linearRampToValueAtTime(120, t + 1.2);
     lfo.connect(lg).connect(o.frequency);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.06, t + 0.3);
-    o.connect(g).connect(AudioSys.sfxBus);
+    o.connect(g).connect(AudioSys.sfxBus!);
     o.start(t); lfo.start(t);
     this.nodes = { o, g, lfo };
   },
   stop() {
     if (!this.nodes) return;
-    const ac = AudioSys.ac, t = ac.currentTime, n = this.nodes;
+    const ac = AudioSys.ac!, t = ac.currentTime, n = this.nodes;
     n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t);
     n.g.gain.linearRampToValueAtTime(0, t + 0.03);
     n.o.stop(t + 0.05); n.lfo.stop(t + 0.05);
@@ -151,11 +151,11 @@ const Charge = {
 // chords: one per bar (16 steps). lead: bars split by '|', tokens note[:steps] (default 2), 'r' = rest.
 // bass: 16-char rhythm per bar: r=root o=octave f=fifth t=third '-'=hold '.'=rest
 // drums: 16-char per bar: k=kick s=snare h=hat x=kick+hat c=crash
-const NOTE_IDX = { c: 0, 'c#': 1, d: 2, 'd#': 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, a: 9, 'a#': 10, b: 11 };
-const midiOf = n => { const m = /^([a-g]#?)(\d)$/.exec(n); return m ? NOTE_IDX[m[1]] + 12 * (+m[2] + 1) : null; };
-const freqOf = m => 440 * Math.pow(2, (m - 69) / 12);
-function parseChord(s) {
-  const m = /^([A-G]#?)(m|5|dim)?/.exec(s);
+const NOTE_IDX: Record<string, number> = { c: 0, 'c#': 1, d: 2, 'd#': 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, a: 9, 'a#': 10, b: 11 };
+const midiOf = (n: string) => { const m = /^([a-g]#?)(\d)$/.exec(n); return m ? NOTE_IDX[m[1]] + 12 * (+m[2] + 1) : null; };
+const freqOf = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+function parseChord(s: string): ChordInfo {
+  const m = /^([A-G]#?)(m|5|dim)?/.exec(s)!;
   const root = NOTE_IDX[m[1].toLowerCase()];
   const q = m[2] || '';
   const third = q === 'm' || q === 'dim' ? 3 : q === '5' ? 7 : 4;
@@ -163,7 +163,7 @@ function parseChord(s) {
   return { root, third, fifth };
 }
 
-const SONGS = {
+const SONGS: Record<string, SongDef> = {
   title: { bpm: 118, chords: 'Em C D B Em C D B', bass: 'r-o-r-o-r-o-r-o-', drums: 'k...s...k.k.s...', arp: 1,
     lead: 'b4:4 e5:4 g5:4 b5:4|c6:6 b5:2 g5:4 e5:4|d5:4 f#5:4 a5:4 d6:4|d#6:8 b5:4 f#5:4|e6:6 d6:2 b5:4 g5:4|a5:4 g5:2 e5:2 c5:4 e5:4|f#5:4 a5:4 d6:4 c6:4|b5:16' },
   select: { bpm: 132, chords: 'Am F C G', bass: 'r.ror.ror.ror.ro', drums: 'k.h.s.h.k.h.s.hh', arp: 1,
@@ -192,10 +192,10 @@ const SONGS = {
     lead: 'e5:4 c5:4 a4:8|f5:4 d5:4 a4:8|g#4:8 e4:8' },
 };
 
-function compileSong(s) {
+function compileSong(s: SongDef): CompiledSong {
   const chords = s.chords.split(/\s+/).map(parseChord);
   const bars = chords.length, len = bars * 16;
-  const lead = new Array(len).fill(null);
+  const lead: (SongNote | null)[] = new Array(len).fill(null);
   const leadBars = s.lead.split('|');
   for (let b = 0; b < bars; b++) {
     const toks = leadBars[b % leadBars.length].trim().split(/\s+/);
@@ -204,11 +204,11 @@ function compileSong(s) {
       if (!tk || st >= 16) continue;
       const [n, d] = tk.split(':');
       const dur = Math.min(d ? +d : 2, 16 - st);
-      if (n !== 'r') lead[b * 16 + st] = { m: midiOf(n), d: dur };
+      if (n !== 'r') lead[b * 16 + st] = { m: midiOf(n)!, d: dur };
       st += dur;
     }
   }
-  const bass = new Array(len).fill(null), arp = new Array(len).fill(null), drums = new Array(len).fill(null);
+  const bass: (SongNote | null)[] = new Array(len).fill(null), arp: (SongNote | null)[] = new Array(len).fill(null), drums: (string | null)[] = new Array(len).fill(null);
   for (let b = 0; b < bars; b++) {
     const c = chords[b], base = 36 + c.root; // C2 base
     const pat = s.bass;
@@ -233,9 +233,9 @@ function compileSong(s) {
   return { len, lead, bass, arp, drums, step: 60 / s.bpm / 4, loop: s.loop !== false };
 }
 
-const Music = {
+const Music: MusicT = {
   name: null, song: null, pos: 0, next: 0, timer: null, bus: null, pending: null,
-  play(name) {
+  play(name: string) {
     if (!AudioSys.ac) { this.pending = name; return; }
     if (this.name === name) return;
     this.stop();
@@ -243,7 +243,7 @@ const Music = {
     if (!def._c) def._c = compileSong(def);
     this.song = def._c; this.name = name; this.pos = 0;
     const ac = AudioSys.ac;
-    this.bus = ac.createGain(); this.bus.gain.value = 1; this.bus.connect(AudioSys.musicBus);
+    this.bus = ac.createGain(); this.bus.gain.value = 1; this.bus.connect(AudioSys.musicBus!);
     this.bassLp = ac.createBiquadFilter(); this.bassLp.type = 'lowpass'; this.bassLp.frequency.value = 900;
     this.bassLp.connect(this.bus);
     this.next = ac.currentTime + 0.06;
@@ -255,14 +255,14 @@ const Music = {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     if (this.bus) {
-      const t = AudioSys.ac.currentTime, b = this.bus;
+      const t = AudioSys.ac!.currentTime, b = this.bus;
       b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.08);
       setTimeout(() => b.disconnect(), 200);
     }
     this.bus = null; this.name = null; this.song = null;
   },
-  note(type, m, t, dur, vol, dest, vib) {
-    const ac = AudioSys.ac, o = mkOsc(type), g = ac.createGain();
+  note(type: string, m: number, t: number, dur: number, vol: number, dest: AudioNode, vib?: boolean) {
+    const ac = AudioSys.ac!, o = mkOsc(type), g = ac.createGain();
     const f = freqOf(m);
     o.frequency.setValueAtTime(f, t);
     if (vib && dur > 0.25) {
@@ -278,15 +278,15 @@ const Music = {
     o.connect(g).connect(dest);
     o.start(t); o.stop(t + dur + 0.02);
   },
-  drum(ch, t) {
-    const ac = AudioSys.ac, bus = this.bus;
-    const hit = (type, f0, f1, dur, vol) => {
+  drum(ch: string, t: number) {
+    const ac = AudioSys.ac!, bus = this.bus!;
+    const hit = (type: OscillatorType, f0: number, f1: number, dur: number, vol: number) => {
       const o = ac.createOscillator(), g = ac.createGain();
       o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
       g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.02);
     };
-    const nz = (ft, f, dur, vol) => {
+    const nz = (ft: BiquadFilterType, f: number, dur: number, vol: number) => {
       const s = ac.createBufferSource(); s.buffer = AudioSys.noiseBuf;
       const fl = ac.createBiquadFilter(); fl.type = ft; fl.frequency.value = f;
       const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
@@ -298,19 +298,19 @@ const Music = {
     if (ch === 'c') nz('highpass', 4000, 0.6, 0.18);
   },
   tick() {
-    const ac = AudioSys.ac, s = this.song;
+    const ac = AudioSys.ac!, s = this.song;
     if (!s) return;
     while (this.next < ac.currentTime + 0.12) {
       const i = this.pos, t = this.next, st = s.step;
-      const L = s.lead[i]; if (L) this.note('p0.25', L.m, t, L.d * st * 0.95, 0.15, this.bus, true);
-      const B = s.bass[i]; if (B) this.note('p0.5', B.m, t, B.d * st * 0.9, 0.2, this.bassLp);
-      const A = s.arp[i]; if (A) this.note('p0.125', A.m, t, st * 0.8, 0.035, this.bus);
+      const L = s.lead[i]; if (L) this.note('p0.25', L.m, t, L.d * st * 0.95, 0.15, this.bus!, true);
+      const B = s.bass[i]; if (B) this.note('p0.5', B.m, t, B.d * st * 0.9, 0.2, this.bassLp!);
+      const A = s.arp[i]; if (A) this.note('p0.125', A.m, t, st * 0.8, 0.035, this.bus!);
       const D = s.drums[i]; if (D) this.drum(D, t);
       this.next += st;
       this.pos++;
       if (this.pos >= s.len) {
         if (s.loop) this.pos = 0;
-        else { const b = this.bus; this.song = null; clearInterval(this.timer); this.timer = null; this.name = null; setTimeout(() => b && b.disconnect(), 3000); this.bus = null; return; }
+        else { const b = this.bus; this.song = null; clearInterval(this.timer!); this.timer = null; this.name = null; setTimeout(() => b && b.disconnect(), 3000); this.bus = null; return; }
       }
     }
   },

@@ -1,6 +1,6 @@
 'use strict';
 // Generated world fixtures. All animation reads loaded-map age; drawing never updates records.
-const WORLD_GATE_STYLES = {
+const WORLD_GATE_STYLES: Record<string, [string, string]> = {
   coolant: ['#246280', '#a8faff'], 'frozen-valve': ['#456eaa', '#e0f8ff'],
   magnet: ['#654487', '#e4bcff'], leaf: ['#487e52', '#d5f298'],
   sediment: ['#867347', '#d2efcf'], drain: ['#80613b', '#ffd793'],
@@ -8,9 +8,9 @@ const WORLD_GATE_STYLES = {
   mesh: ['#566c44', '#d5ff9b'], vent: ['#536b78', '#ace6d9'],
 };
 const WORLD_GATE_DEFAULTS = ['vent', 'thorn', 'frozen-valve', 'socket', 'leaf', 'drain', 'sediment', 'mesh', 'magnet'];
-const WORLD_ART_CACHE = Object.create(null);
-function worldGateSprite(record) {
-  const style = WORLD_GATE_STYLES[record.style] ? record.style : WORLD_GATE_DEFAULTS[record.weapon];
+const WORLD_ART_CACHE: Record<string, Sprite> = Object.create(null);
+function worldGateSprite(record: WorldGateRecord): Sprite {
+  const style = WORLD_GATE_STYLES[record.style!] ? record.style! : WORLD_GATE_DEFAULTS[record.weapon];
   const w = record.rect[2] * 16, h = record.rect[3] * 16, key = `${style}:${record.weapon}:${w}:${h}:${!!record.open}`;
   if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   const [base, light] = WORLD_GATE_STYLES[style];
@@ -41,7 +41,7 @@ function worldGateSprite(record) {
   }, null);
   return WORLD_ART_CACHE[key] = mkSpr(c, 0, 0);
 }
-function worldControlSprite(record, disabled) {
+function worldControlSprite(record: LevelControl, disabled: boolean): Sprite {
   const key = `control:${record.weapon}:${disabled}`;
   if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   return WORLD_ART_CACHE[key] = mkSpr(paint(18, 18, p => {
@@ -53,7 +53,7 @@ function worldControlSprite(record, disabled) {
     else { p.px(8, 1, '#ffffff'); p.px(9, 17, color); }
   }, null), 9, 9);
 }
-function worldArrow(x, y, direction) {
+function worldArrow(x: number, y: number, direction: WorldArrowDir) {
   const dx = Math.sign(direction.x), dy = Math.sign(direction.y); if (!dx && !dy) return;
   ctx.fillStyle = direction.color || '#c6f7ff';
   for (let t = -2; t <= 2; t++) ctx.fillRect(Math.round(x + dx * t), Math.round(y + dy * t), 1, 1);
@@ -62,7 +62,7 @@ function worldArrow(x, y, direction) {
     ctx.fillRect(Math.round(px), Math.round(py), 1, 1);
   }
 }
-function worldOutline(rect, color) {
+function worldOutline(rect: Rect4, color: string) {
   const [x, y, w, h] = rect; ctx.fillStyle = '#11182a';
   ctx.fillRect(x - 1, y - 1, w + 2, 1); ctx.fillRect(x - 1, y + h, w + 2, 1);
   ctx.fillRect(x - 1, y, 1, h); ctx.fillRect(x + w, y, 1, h);
@@ -71,7 +71,8 @@ function worldOutline(rect, color) {
   for (let i = 0; i < h; i += 4) { ctx.fillRect(x, y + i, 1, Math.min(2, h - i)); ctx.fillRect(x + w - 1, y + i, 1, Math.min(2, h - i)); }
   for (const X of [x, x + w - 3]) for (const Y of [y, y + h - 3]) ctx.fillRect(X, Y, 3, 3);
 }
-function worldGimmickSprite(g, age) {
+function worldGimmickSprite(gimmick: LevelGimmick, age: number): Sprite {
+  const g = gimmick as WorldGimmick;
   const state = worldGimmickState(g, age), [,,w,h] = g.rect;
   const frame = g.kind === 'conveyor' && state === 'active' ? Math.floor(age / 2) % 8 : state === 'active' || state === 'warning' ? (Math.floor(age / 6) & 3) : 0;
   const key = `${g.kind}:${w}:${h}:${g.direction || 0}:${state}:${frame}`;
@@ -107,8 +108,9 @@ function worldGimmickSprite(g, age) {
   }, null);
   return WORLD_ART_CACHE[key] = mkSpr(c, 0, 0);
 }
-function drawWorldGimmick(g, age) {
-  const state = worldGimmickState(g, age), rect = [Math.round(g.rect[0] - G.camx), Math.round(g.rect[1] - G.camy), g.rect[2], g.rect[3]];
+function drawWorldGimmick(gimmick: LevelGimmick, age: number) {
+  const g = gimmick as WorldGimmick;
+  const state = worldGimmickState(g, age), rect: Rect4 = [Math.round(g.rect[0] - G.camx), Math.round(g.rect[1] - G.camy), g.rect[2], g.rect[3]];
   const [x, y, w, h] = rect;
   drawSpr(worldGimmickSprite(g, age), x, y);
   if (state === 'warning' || (state === 'active' && g.kind !== 'conveyor')) worldOutline(rect, g.kind === 'fan' ? '#9aeeef' : state === 'warning' ? '#ffc968' : '#ffe9c0');
@@ -116,7 +118,7 @@ function drawWorldGimmick(g, age) {
     for (let X = x + 16; X < x + w - 2; X += 24) worldArrow(X, y + (g.kind === 'conveyor' ? 3 : h / 2), { x: g.direction, y: 0 });
   }
 }
-function worldPlatformSprite(disabled) {
+function worldPlatformSprite(disabled: boolean): Sprite {
   const key = 'platform:' + disabled; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   return WORLD_ART_CACHE[key] = mkSpr(paint(32, 8, p => {
     p.r(0, 0, 32, 8, '#101a2b'); p.hl(1, 0, 30, '#d0e9e7'); p.r(1, 2, 30, 4, '#647e8d'); p.hl(3, 6, 26, '#344254');
@@ -124,8 +126,8 @@ function worldPlatformSprite(disabled) {
     p.hl(10, 3, 12, '#283f54');
   }, null), 16, 0);
 }
-function drawWorldPlatform(actor) {
-  const g = actor.meta, age = G.level.playAge, state = worldGimmickState(g, age);
+function drawWorldPlatform(actor: { x: number; y: number; meta: LevelGimmick }) {
+  const g = actor.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age);
   drawW(worldPlatformSprite(g.disabled), actor.x + 16, actor.y);
   if (state === 'dwell0' || state === 'dwell1') {
     const next = state === 'dwell0' ? 1 : -1;
@@ -140,7 +142,7 @@ function drawWorldMechanics() {
     if (g.kind !== 'platform') { drawWorldGimmick(g, L.playAge); continue; }
     const state = worldGimmickState(g, L.playAge);
     for (const endpoint of [0, 1]) {
-      const x = Math.round(g['centerX' + endpoint] - G.camx), y = Math.round(g['topY' + endpoint] - G.camy);
+      const x = Math.round((g as WorldGimmick)[('centerX' + endpoint) as 'centerX0'] - G.camx), y = Math.round((g as WorldGimmick)[('topY' + endpoint) as 'topY0'] - G.camy);
       ctx.fillStyle = '#28384d'; ctx.fillRect(x - 18, y + 7, 36, 2);
       ctx.fillStyle = state === 'dwell' + endpoint ? '#fff09c' : g.disabled ? '#738091' : '#77b5bf'; ctx.fillRect(x - 2, y + 8, 4, 2);
     }

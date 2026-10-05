@@ -199,8 +199,8 @@ const Charge = {
 // bass: 16-char rhythm per bar: r=root o=octave f=fifth t=third '-'=hold '.'=rest
 // drums: 16-char per bar: k=kick s=snare h=hat x=kick+hat c=crash
 const NOTE_IDX = { c: 0, 'c#': 1, d: 2, 'd#': 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, a: 9, 'a#': 10, b: 11 };
-const midiOf = n => { const m = /^([a-g]#?)(\d)$/.exec(n); return m ? NOTE_IDX[m[1]] + 12 * (+m[2] + 1) : null; };
-const freqOf = m => 440 * Math.pow(2, (m - 69) / 12);
+const midiOf = (n) => { const m = /^([a-g]#?)(\d)$/.exec(n); return m ? NOTE_IDX[m[1]] + 12 * (+m[2] + 1) : null; };
+const freqOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
 function parseChord(s) {
     const m = /^([A-G]#?)(m|5|dim)?/.exec(s);
     const root = NOTE_IDX[m[1].toLowerCase()];

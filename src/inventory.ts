@@ -1,6 +1,6 @@
 'use strict';
 // Permanent content contract shared by pickups, Player abilities and the world loader.
-const UPGRADE_DATA = {
+const UPGRADE_DATA: Record<CollectibleId, UpgradeItem> = {
   'heart-fire': { stage: 'fire', kind: 'heart', col: 9, floorRow: 25 },
   'heart-ice': { stage: 'ice', kind: 'heart', col: 185, floorRow: 6 },
   'heart-elec': { stage: 'elec', kind: 'heart', col: 171, floorRow: 6, clueRect: [158, 4, 1, 2] },
@@ -17,26 +17,26 @@ const UPGRADE_DATA = {
   'tank-health-2': { stage: 'water', kind: 'healthTank', col: 72, floorRow: 9, clueRect: [66, 10, 1, 2] },
   'tank-ammo': { stage: 'gravity', kind: 'ammoTank', col: 248, floorRow: 9 },
 };
-for (const [id, item] of Object.entries(UPGRADE_DATA)) {
+for (const [id, item] of Object.entries(UPGRADE_DATA) as [CollectibleId, UpgradeItem][]) {
   item.id = id;
   if (!item.clueRect) item.clueRect = [item.col, item.floorRow - 2, 1, 2];
   if (id !== 'heart-fire' && id !== 'armor-arms' && id !== 'heart-elec' && id !== 'tank-health-1' && id !== 'tank-health-2') item.gateId = id + '-gate';
 }
 const HEART_IDS = COLLECTIBLE_IDS.filter(id => id.startsWith('heart-'));
-const ARMOR_IDS = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];
-const ownsCollectible = (progress, id) => !!progress && Array.isArray(progress.collectibles) && progress.collectibles.includes(id);
-const hasCollectible = id => ownsCollectible(G.progress, id);
-const heartCount = progress => HEART_IDS.reduce((n, id) => n + Number(ownsCollectible(progress || G.progress, id)), 0);
-const getMaxHP = progress => 28 + heartCount(progress) * 2;
+const ARMOR_IDS: CollectibleId[] = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];
+const ownsCollectible = (progress: Progress | null | undefined, id: CollectibleId) => !!progress && Array.isArray(progress.collectibles) && progress.collectibles.includes(id);
+const hasCollectible = (id: CollectibleId) => ownsCollectible(G.progress, id);
+const heartCount = (progress?: Progress | null) => HEART_IDS.reduce((n, id) => n + Number(ownsCollectible(progress || G.progress, id)), 0);
+const getMaxHP = (progress?: Progress | null) => 28 + heartCount(progress) * 2;
 const maxPlayerHp = () => getMaxHP(G.progress);
 const healthTankCapacity = () => maxPlayerHp();
-const tankId = kind => kind === 'health1' ? HEALTH_TANK_IDS[0] : kind === 'health2' ? HEALTH_TANK_IDS[1] : kind === 'ammo' ? AMMO_TANK_ID : null;
-const tankOwned = kind => { const id = tankId(kind); return id ? hasCollectible(id) : false; };
-function markSaveIfTankChanged(before) {
+const tankId = (kind: TankKind) => kind === 'health1' ? HEALTH_TANK_IDS[0] : kind === 'health2' ? HEALTH_TANK_IDS[1] : kind === 'ammo' ? AMMO_TANK_ID : null;
+const tankOwned = (kind: TankKind) => { const id = tankId(kind); return id ? hasCollectible(id) : false; };
+function markSaveIfTankChanged(before: ProgressTanks) {
   const t = G.progress.tanks;
   if (before.health1 !== t.health1 || before.health2 !== t.health2 || before.ammo !== t.ammo) saveGame();
 }
-function allocateHealthPickup(quantity) {
+function allocateHealthPickup(quantity: number): HealthPickupResult {
   const P = G.player;
   if (!P) return { queued: 0, health1: 0, health2: 0, discarded: Math.max(0, Math.floor(quantity)) };
   const q = Math.max(0, Math.floor(quantity));
@@ -45,7 +45,7 @@ function allocateHealthPickup(quantity) {
   G.healQueue = queued + reserved;
   let spare = q - reserved, stored1 = 0, stored2 = 0;
   const before = { ...G.progress.tanks };
-  for (const key of ['health1', 'health2']) {
+  for (const key of ['health1', 'health2'] as const) {
     if (!spare || !tankOwned(key)) continue;
     const add = Math.min(spare, healthTankCapacity() - G.progress.tanks[key]);
     G.progress.tanks[key] += add; spare -= add;
@@ -54,7 +54,7 @@ function allocateHealthPickup(quantity) {
   markSaveIfTankChanged(before);
   return { queued: reserved, health1: stored1, health2: stored2, discarded: spare };
 }
-function allocateAmmoPickup(quantity) {
+function allocateAmmoPickup(quantity: number): AmmoPickupResult {
   const P = G.player;
   if (!P) return { weapon: 0, ammoTank: 0, discarded: Math.max(0, Math.floor(quantity)) };
   let spare = Math.max(0, Math.floor(quantity));
@@ -74,7 +74,7 @@ function allocateAmmoPickup(quantity) {
   markSaveIfTankChanged(before);
   return { weapon: weaponAmount, ammoTank: tankAmount, discarded: spare };
 }
-function useTank(kind) {
+function useTank(kind: TankKind): TankUseResult {
   if (!tankId(kind)) return { amount: 0, message: 'NOT FOUND' };
   if (!G.player) return { amount: 0, message: 'NOT FOUND' };
   if (!tankOwned(kind)) return { amount: 0, message: 'NOT FOUND' };
@@ -96,10 +96,10 @@ function useTank(kind) {
   tanks.ammo -= amount; G.energy[weapon] += amount; saveGame();
   return { amount, message: 'AMMO +' + amount };
 }
-function collectPermanent(id) {
+function collectPermanent(id: CollectibleId) {
   const P = G.player;
   if (!P) return false;
-  const actor = G.ents.find(e => e.permanent && e.id === id);
+  const actor = (G.ents as PermanentPickup[]).find(e => e.permanent && e.id === id);
   if (!UPGRADE_DATA[id] || UPGRADE_DATA[id].stage !== G.stageId || hasCollectible(id) || P.state === 'dead') return false;
   G.progress.collectibles = [...G.progress.collectibles, id].sort();
   if (id.startsWith('heart-')) {
@@ -107,32 +107,34 @@ function collectPermanent(id) {
     P.maxhp = maxPlayerHp();
     P.hp = Math.min(P.maxhp, P.hp + (P.maxhp - oldMax));
   }
-  for (const entity of G.ents) if (entity.permanent && entity.id === id) entity.dead = true;
+  for (const entity of G.ents as PermanentPickup[]) if (entity.permanent && entity.id === id) entity.dead = true;
   if (actor) actor.dead = true;
   if (P.helmetTarget === id) { P.helmetTarget = null; P.helmetOutline = 0; }
   G.upgradeBanner = { id, t: 90 };
   saveGame(); SFX(id.startsWith('tank-') ? 'tank' : 'upgrade');
   return true;
 }
-function spawnPermanent(id, col, floorRow, clueRect) {
+function spawnPermanent(id: CollectibleId, col?: number, floorRow?: number, clueRect?: Rect4) {
   if (!UPGRADE_DATA[id] || UPGRADE_DATA[id].stage !== G.stageId || hasCollectible(id)) return null;
-  const existing = G.ents.find(entity => entity.permanent && entity.id === id && !entity.dead);
+  const existing = (G.ents as PermanentPickup[]).find(entity => entity.permanent && entity.id === id && !entity.dead);
   if (existing) return existing;
   const item = UPGRADE_DATA[id];
   const x = col === undefined ? item.col : col, row = floorRow === undefined ? item.floorRow : floorRow;
-  const clue = clueRect || item.clueRect;
+  const clue = clueRect || item.clueRect!;
   const actor = new PermanentPickup(id, x * 16 + 8, row * 16, clue);
   G.ents.push(actor);
   return actor;
 }
-function spawnPermanentActors(records = []) {
+function spawnPermanentActors(records: (string | UpgradeRecord)[] = []) {
   for (const record of records) {
-    const item = typeof record === 'string' ? UPGRADE_DATA[record] : record;
+    const item = (typeof record === 'string' ? UPGRADE_DATA[record as CollectibleId] : record) as UpgradeRecord | undefined;
     if (item) spawnPermanent(item.id, item.col, item.floorRow, item.clueRect);
   }
 }
 class PermanentPickup {
-  constructor(id, anchorX, anchorY, clueRect) {
+  id: CollectibleId; kind: string; permanent: boolean; item: boolean;
+  x: number; y: number; w: number; h: number; anchorX: number; anchorY: number; clueRect: Rect4; dead: boolean;
+  constructor(id: CollectibleId, anchorX: number, anchorY: number, clueRect: Rect4) {
     this.id = id; this.kind = UPGRADE_DATA[id].kind; this.permanent = true; this.item = true;
     const armor = id.startsWith('armor-'), tank = id.startsWith('tank-');
     this.x = anchorX - (armor ? 10 : 6);
@@ -142,7 +144,7 @@ class PermanentPickup {
     this.anchorX = anchorX; this.anchorY = anchorY; this.clueRect = clueRect; this.dead = false;
   }
   update() {}
-  collect(P) {
+  collect(P: Player) {
     if (G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt')) return;
     if (P === G.player) collectPermanent(this.id);
   }
@@ -150,7 +152,7 @@ class PermanentPickup {
     drawW(SPR.permanent[this.kind], this.anchorX, this.anchorY);
   }
 }
-function updateHelmetDetector(P) {
+function updateHelmetDetector(P: Player) {
   if (!hasCollectible('armor-helmet') || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt')) {
     if (P.helmetOutline > 0 && G.phase !== 'play') P.helmetOutline = 0;
     return;
@@ -159,16 +161,16 @@ function updateHelmetDetector(P) {
   if (P.helmetOutline > 0) P.helmetOutline--;
   if (P.helmetT < 60) return;
   P.helmetT = 0;
-  const candidates = G.ents.filter(actor => actor.permanent && !hasCollectible(actor.id))
+  const candidates = (G.ents as PermanentPickup[]).filter(actor => actor.permanent && !hasCollectible(actor.id))
     .map(actor => ({ item: actor, d: (actor.anchorX - cx(P)) ** 2 + (actor.anchorY - (P.y + P.h / 2)) ** 2 }))
     .filter(v => v.d <= 96 * 96).sort((a, b) => a.d - b.d || a.item.id.localeCompare(b.item.id));
   P.helmetTarget = candidates[0] ? candidates[0].item.id : null;
   P.helmetOutline = P.helmetTarget ? 30 : 0;
   if (P.helmetTarget) SFX('ting');
 }
-function drawHelmetDetector(P) {
+function drawHelmetDetector(P: Player) {
   if (!hasCollectible('armor-helmet') || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt')) return;
-  const item = G.ents.find(actor => actor.permanent && actor.id === P.helmetTarget);
+  const item = (G.ents as PermanentPickup[]).find(actor => actor.permanent && actor.id === P.helmetTarget);
   if (item && P.helmetOutline > 0) {
     const [x, y, w, h] = item.clueRect;
     ctx.strokeStyle = '#fff080'; ctx.lineWidth = 1;

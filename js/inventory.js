@@ -27,13 +27,13 @@ for (const [id, item] of Object.entries(UPGRADE_DATA)) {
 const HEART_IDS = COLLECTIBLE_IDS.filter(id => id.startsWith('heart-'));
 const ARMOR_IDS = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];
 const ownsCollectible = (progress, id) => !!progress && Array.isArray(progress.collectibles) && progress.collectibles.includes(id);
-const hasCollectible = id => ownsCollectible(G.progress, id);
-const heartCount = progress => HEART_IDS.reduce((n, id) => n + Number(ownsCollectible(progress || G.progress, id)), 0);
-const getMaxHP = progress => 28 + heartCount(progress) * 2;
+const hasCollectible = (id) => ownsCollectible(G.progress, id);
+const heartCount = (progress) => HEART_IDS.reduce((n, id) => n + Number(ownsCollectible(progress || G.progress, id)), 0);
+const getMaxHP = (progress) => 28 + heartCount(progress) * 2;
 const maxPlayerHp = () => getMaxHP(G.progress);
 const healthTankCapacity = () => maxPlayerHp();
-const tankId = kind => kind === 'health1' ? HEALTH_TANK_IDS[0] : kind === 'health2' ? HEALTH_TANK_IDS[1] : kind === 'ammo' ? AMMO_TANK_ID : null;
-const tankOwned = kind => { const id = tankId(kind); return id ? hasCollectible(id) : false; };
+const tankId = (kind) => kind === 'health1' ? HEALTH_TANK_IDS[0] : kind === 'health2' ? HEALTH_TANK_IDS[1] : kind === 'ammo' ? AMMO_TANK_ID : null;
+const tankOwned = (kind) => { const id = tankId(kind); return id ? hasCollectible(id) : false; };
 function markSaveIfTankChanged(before) {
     const t = G.progress.tanks;
     if (before.health1 !== t.health1 || before.health2 !== t.health2 || before.ammo !== t.ammo)
@@ -165,12 +165,24 @@ function spawnPermanent(id, col, floorRow, clueRect) {
 }
 function spawnPermanentActors(records = []) {
     for (const record of records) {
-        const item = typeof record === 'string' ? UPGRADE_DATA[record] : record;
+        const item = (typeof record === 'string' ? UPGRADE_DATA[record] : record);
         if (item)
             spawnPermanent(item.id, item.col, item.floorRow, item.clueRect);
     }
 }
 class PermanentPickup {
+    id;
+    kind;
+    permanent;
+    item;
+    x;
+    y;
+    w;
+    h;
+    anchorX;
+    anchorY;
+    clueRect;
+    dead;
     constructor(id, anchorX, anchorY, clueRect) {
         this.id = id;
         this.kind = UPGRADE_DATA[id].kind;

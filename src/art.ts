@@ -5,7 +5,7 @@
 // v/V glow (orange) | j/J joint suit | others are defined per sprite family.
 
 // ===== HERO parts (facing right) =====
-const HERO_ART = {
+const HERO_ART: Record<string, string[]> = {
   head: [
     '.....ooo.......',
     '....oVg4ooo....',
@@ -133,16 +133,16 @@ const HERO_ART = {
 
 // Parts per pose: [part, x, y, flags]; flags: 'b' back limb (darker), 'f' front arm (swapped for buster), 'x' mirrored.
 // Canvas is 36x36, feet rest on row 35, body centre x=18.
-function heroUpper(dy, hx = 0, tx = 0, farArm, nearArm) {
+function heroUpper(dy: number, hx = 0, tx = 0, farArm?: HeroPart, nearArm?: HeroPart): HeroUpper {
   return {
     far: farArm || ['arm', 15 + tx, 14 + dy, 'b'],
     rest: [['torso', 11 + tx, 14 + dy], ['head', 11 + hx, 3 + dy], nearArm || ['arm', 13 + tx, 15 + dy, 'f']],
   };
 }
-function heroPose(legsFar, legsNear, up) {
-  return [...legsFar.map(l => [l[0], l[1], l[2], 'b' + (l[3] || '')]), up.far, ...legsNear, ...up.rest];
+function heroPose(legsFar: HeroPart[], legsNear: HeroPart[], up: HeroUpper): HeroPart[] {
+  return [...legsFar.map((l): HeroPart => [l[0], l[1], l[2], 'b' + (l[3] || '')]), up.far, ...legsNear, ...up.rest];
 }
-const HERO_LAYOUT = {
+const HERO_LAYOUT: Record<string, HeroPart[]> = {
   idle: heroPose([['thV', 10, 23], ['boot', 7, 28]], [['thV', 19, 23], ['boot', 17, 28]], heroUpper(0)),
   run0: heroPose([['thF', 8, 24, 'x'], ['bootT', 3, 27]], [['thF', 19, 24], ['boot', 21, 28]], heroUpper(0)),
   run1: heroPose([['thV', 11, 22], ['bootT', 8, 25]], [['thV', 17, 22], ['boot', 15, 28]], heroUpper(-1)),
@@ -161,7 +161,7 @@ HERO_LAYOUT.blink = HERO_LAYOUT.idle;
 
 // Silver plates change each owned part's silhouette and construction, independently of weapon color.
 // Maps share the parent part's origin; mirrored limbs mirror their equipment as well.
-const HERO_EQUIPMENT_ART = {
+const HERO_EQUIPMENT_ART: Record<string, string[]> = {
   helmet: ['.....ooo.......', '....ocdo.......', '...occdcooo....', '..ocbbbbbcco...', '.ocbo....obco..', '.obo......obo..'],
   body: ['...oooooo...', '..ocddddco..', '.ocbbbbbbco.', '.ocboooobco.', '..obcGcbco..', '...obcbo....', '...obbo.....'],
   arm: ['..oooo.', '.ocddco', 'ocbbcco', 'obaaabo', '.......', '.......', '.ooooo.', 'ocddcco', 'obbbcbo', '.obbbo.', '.......', '.......', '.......'],
@@ -173,7 +173,7 @@ const HERO_EQUIPMENT_ART = {
 };
 
 // ===== ENEMY parts (facing right). Keys: 1-5 theme ramp, a-d metal, k/K dark, r/R/w eye glow =====
-const ENEMY_ART = {
+const ENEMY_ART: Record<string, string[]> = {
   wBody: [
     '....oooooo......',
     '...o5d4433oo....',

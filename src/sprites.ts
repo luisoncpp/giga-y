@@ -1,6 +1,6 @@
 'use strict';
 // ---------- Sprite generation: pixel-map parts (hero, enemies) + shaded shapes (bosses, shots, items, FX) ----------
-function shade(hex, f) {
+function shade(hex: string, f: number) {
   const n = parseInt(hex.slice(1), 16);
   let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   if (f < 1) { r *= f; g *= f; b *= f; }
@@ -8,13 +8,13 @@ function shade(hex, f) {
   return '#' + [r, g, b].map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
 }
 // 5-step ramp from a base colour: keys 1 (darkest) .. 5 (highlight)
-const ramp5 = (c, lo = 0.36, hi = 1.75) => ({ 1: shade(c, lo), 2: shade(c, (lo + 1) / 2 + 0.06), 3: c, 4: shade(c, (hi + 1) / 2), 5: shade(c, hi) });
+const ramp5 = (c: string, lo = 0.36, hi = 1.75) => ({ 1: shade(c, lo), 2: shade(c, (lo + 1) / 2 + 0.06), 3: c, 4: shade(c, (hi + 1) / 2), 5: shade(c, hi) });
 // Selective outline: outline pixels that sit inside the silhouette take a dark tint of their neighbours
-function selout(c, ol = '#0e0c1a', k = 0.42) {
-  const g = c.getContext('2d'), w = c.width, h = c.height;
+function selout(c: HTMLCanvasElement, ol = '#0e0c1a', k = 0.42) {
+  const g = c.getContext('2d')!, w = c.width, h = c.height;
   const id = g.getImageData(0, 0, w, h), d = id.data;
   const or = parseInt(ol.slice(1, 3), 16), og = parseInt(ol.slice(3, 5), 16), ob = parseInt(ol.slice(5, 7), 16);
-  const isOl = i => d[i * 4 + 3] && d[i * 4] === or && d[i * 4 + 1] === og && d[i * 4 + 2] === ob;
+  const isOl = (i: number) => d[i * 4 + 3] && d[i * 4] === or && d[i * 4 + 1] === og && d[i * 4 + 2] === ob;
   const out = new Uint8ClampedArray(d);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x;
@@ -48,9 +48,9 @@ const HERO_PALS = [
 const VISOR = '#ff8a1c';
 
 const OL = '#0e0c1a';
-function heroPal(M, back, mood) {
+function heroPal(M: string[], back?: boolean, mood?: string | null) {
   const R = ramp5(M[0], 0.34, 1.9);
-  const P = {
+  const P: Record<string, string> = {
     o: OL, 1: R[1], 2: M[2], 3: M[0], 4: M[1], 5: R[5],
     a: '#5a6282', b: '#98a2c0', c: '#d6deee', d: '#ffffff',
     k: '#0a0e1e', K: '#26324e', v: VISOR, V: '#ffd27a', g: '#ff7a18', G: '#ffe08a',
@@ -62,7 +62,7 @@ function heroPal(M, back, mood) {
   if (mood === 'hurt') Object.assign(P, { v: '#ffffff', V: '#ffffff', k: '#3a4468', w: '#ffffff' });
   return P;
 }
-function composeHero(p, M, layout, shoot, mood, mask = 0) {
+function composeHero(p: Painter, M: string[], layout: HeroPart[], shoot: boolean, mood: string | null, mask = 0) {
   const pals = { f: heroPal(M, false, mood), b: heroPal(M, true, mood) };
   for (const [part, x, y, fl = ''] of layout) {
     let name = part;
@@ -74,15 +74,15 @@ function composeHero(p, M, layout, shoot, mood, mask = 0) {
   }
 }
 
-const SPR = {};
+const SPR = {} as SpriteCatalog;
 const playerArmorMask = () => ARMOR_IDS.reduce((mask, id, bit) => mask | (hasCollectible(id) ? 1 << bit : 0), 0);
-const EQUIPMENT_ICONS = {
+const EQUIPMENT_ICONS: Record<string, string[]> = {
   boots: ['............', '............', '..oooo......', '..occco.....', '..obVco.....', '..obVco.....', '..obccooo...', '..obccccco..', '..ooooooo...', '............', '............', '............'],
   arms: ['............', '............', '............', '.ooooooo....', '.occccccoo..', '.obbbccccko.', '.oaaabbbbko.', '..oooooooo..', '............', '............', '............', '............'],
   body: ['............', '...oooooo...', '..occcccco..', '.ocbbbbbbco.', '.oboocooobo.', '..obcVcbbo..', '..obcccbo...', '...obcbo....', '...obbo.....', '....oo......', '............', '............'],
   helmet: ['............', '.....oo.....', '....ocdo....', '..ooccccoo..', '.occcccccco.', '.ocboooobco.', '.obowwwwobo.', '..oboooobo..', '...oooooo...', '............', '............', '............'],
 };
-function equipmentSprite(kind, owned = true, amount = 0, capacity = 28) {
+function equipmentSprite(kind: string, owned = true, amount = 0, capacity = 28) {
   const tank = kind === 'healthTank' || kind === 'ammoTank';
   // Nonzero partial tanks never appear empty or full; these are content levels, not ownership colors.
   const fill = !amount ? 0 : amount >= capacity ? 8 : clamp(Math.ceil(amount / capacity * 8), 1, 7);
@@ -129,11 +129,11 @@ function buildEquipmentSprites() {
     }
   }, null), 27, 16));
 }
-function heroSprites(palette, mask = playerArmorMask()) {
+function heroSprites(palette: number, mask = playerArmorMask()) {
   const key = palette + ':' + (mask & 15);
   if (SPR.heroCache[key]) return SPR.heroCache[key];
   const M = HERO_PALS[palette] || HERO_PALS[0];
-    const set = {};
+    const set: Record<string, Sprite> = {};
     for (const k in HERO_LAYOUT) {
       const mood = k === 'blink' ? 'blink' : k === 'hurt' ? 'hurt' : null;
       set[k] = mkSpr(selout(paint(36, 36, p => composeHero(p, M, HERO_LAYOUT[k], false, mood, mask), null)), 18, 35);
@@ -153,7 +153,7 @@ function heroSprites(palette, mask = playerArmorMask()) {
       [27, 20, 16, 8].forEach((y, bit) => { if (mask & 1 << bit) { p.hl(2, y, 6, '#d6deee'); p.hl(3, y + 1, 4, '#ffffff'); } });
     }, null), 5, 35);
     // materialising: squashed copy of the idle frame
-    const squash = (k) => { const c = makeCanvas(36, 36), g = c.getContext('2d'); const h = Math.round(36 * k); g.drawImage(set.idle.c, 0, 0, 36, 36, 0, 36 - h, 36, h); return mkSpr(c, 18, 35); };
+    const squash = (k: number) => { const c = makeCanvas(36, 36), g = c.getContext('2d')!; const h = Math.round(36 * k); g.drawImage(set.idle.c, 0, 0, 36, 36, 0, 36 - h, 36, h); return mkSpr(c, 18, 35); };
     set.tp0 = squash(0.42);
     set.tp1 = squash(0.72);
     SPR.heroCache[key] = set;
@@ -162,7 +162,7 @@ function heroSprites(palette, mask = playerArmorMask()) {
 function buildSprites() {
   SPR.heroCache = Object.create(null);
   // Compatibility palette access stays lazy, including menu and reward callers.
-  SPR.hero = HERO_PALS.map((_, palette) => null);
+  SPR.hero = HERO_PALS.map((_, palette) => null) as unknown as Record<string, Sprite>[];
   HERO_PALS.forEach((_, palette) => Object.defineProperty(SPR.hero, palette, { get: () => heroSprites(palette) }));
   buildEquipmentSprites();
   const head = selout(paint(11, 9, p => p.map(HERO_ART.headS, 0, 0, heroPal(HERO_PALS[0])), null));
@@ -232,7 +232,7 @@ function buildSprites() {
   }, null), 7, 5);
 
   // ---- items ----
-  const capsule = (w, h, col) => mkSpr(selout(paint(w + 2, h + 2, p => {
+  const capsule = (w: number, h: number, col: string) => mkSpr(selout(paint(w + 2, h + 2, p => {
     const R = rampOf(col, 0.4, 1.6), Wt = ['#6a7090', '#a8b0c8', '#dfe6f2', '#f4f8ff', '#ffffff'];
     const pill = SH.rect(1, 1, w, h, h / 2), half = 1 + Math.floor(w / 2);
     blob(p, pill, R, { gloss: '#ffffff' });
@@ -252,8 +252,8 @@ function buildSprites() {
   }, null)), 6, 31));
 
   // ---- FX ----
-  const bumpy = (cx, cy, r, amp, seed) => (x, y) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) <= r + Math.sin(a * 5 + seed) * amp + Math.sin(a * 3 - seed * 2) * amp * 0.6; };
-  const cut = (p, sh) => { p.g.globalCompositeOperation = 'destination-out'; tint(p, sh, () => '#000'); p.g.globalCompositeOperation = 'source-over'; };
+  const bumpy = (cx: number, cy: number, r: number, amp: number, seed: number) => (x: number, y: number) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) <= r + Math.sin(a * 5 + seed) * amp + Math.sin(a * 3 - seed * 2) * amp * 0.6; };
+  const cut = (p: Painter, sh: ShapeFn) => { p.g.globalCompositeOperation = 'destination-out'; tint(p, sh, () => '#000'); p.g.globalCompositeOperation = 'source-over'; };
   SPR.boom = [0, 1, 2, 3, 4].map(i => mkSpr(paint(30, 30, p => {
     const c = 15;
     if (i === 0) { tint(p, SH.ell(c, c, 5, 5), () => '#ffe070'); tint(p, SH.ell(c, c, 3.5, 3.5), () => '#ffffff'); }
@@ -272,7 +272,7 @@ function buildSprites() {
   }, null), 15, 15));
   SPR.hit = [0, 1, 2].map(i => mkSpr(paint(15, 15, p => {
     const r = 2.5 + i * 2.2, C = i === 2 ? '#ffb040' : '#ffffff';
-    const star = (rr, rot) => SH.poly(Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4 + rot, d = k & 1 ? rr * 0.35 : rr; return [7.5 + Math.cos(a) * d, 7.5 + Math.sin(a) * d]; }));
+    const star = (rr: number, rot: number) => SH.poly(Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4 + rot, d = k & 1 ? rr * 0.35 : rr; return [7.5 + Math.cos(a) * d, 7.5 + Math.sin(a) * d]; }));
     tint(p, star(r + 1, i * 0.4), () => i === 2 ? '#ff7020' : '#ffe070');
     tint(p, star(r, i * 0.4), () => C);
     if (i < 2) tint(p, SH.ell(7.5, 7.5, 1.6, 1.6), () => '#ffffff');
@@ -302,7 +302,7 @@ function buildSprites() {
 
 // Projectile art metadata is shared by gameplay shots and screen-local reward demonstrations.
 function buildWeaponSprites() {
-  const framePair = (w, h, fn, ax = w / 2, ay = h / 2) => [0, 1].map(f => mkSpr(paint(w, h, p => fn(p, f), null), ax, ay));
+  const framePair = (w: number, h: number, fn: (p: Painter, f: number) => void, ax = w / 2, ay = h / 2) => [0, 1].map(f => mkSpr(paint(w, h, p => fn(p, f), null), ax, ay));
   const GALE = ['#183743', '#437e89', '#83e6ee', '#dcffff', '#ffffff'];
   const QUAKE = ['#362413', '#93632a', '#dca43d', '#ffdc88', '#fff5ca'];
   const TIDAL = ['#103145', '#216e88', '#43c9d4', '#b5faff', '#ffffff'];
@@ -347,9 +347,9 @@ function buildWeaponSprites() {
     p.hl(35, 40, 11, GRAVITY[2]); p.vl(40, 35, 11, GRAVITY[2]); p.r(39, 39, 3, 3, GRAVITY[4]);
   }, 40, 40);
   SPR.projectile = {};
-  const legacy = { pellet: [SPR.pellet], charge1: SPR.charge1, charge2: SPR.charge2, fireball: SPR.fireball, flame: SPR.flame, ice: [SPR.iceOrb], spark: SPR.spark };
+  const legacy: Record<string, Sprite[]> = { pellet: [SPR.pellet], charge1: SPR.charge1, charge2: SPR.charge2, fireball: SPR.fireball, flame: SPR.flame, ice: [SPR.iceOrb], spark: SPR.spark };
   for (const [kind, frames] of Object.entries(legacy)) SPR.projectile[kind] = { frames, bottom: kind === 'flame', flip: ['pellet', 'charge1', 'charge2', 'fireball'].includes(kind) };
-  for (const kind of ['gale', 'quakePod', 'quakeWave', 'tidal', 'hive', 'gravityOrb', 'gravityField']) SPR.projectile[kind] = { frames: SPR[kind], bottom: kind === 'quakeWave', flip: kind !== 'gravityField', localAge: true };
+  for (const kind of ['gale', 'quakePod', 'quakeWave', 'tidal', 'hive', 'gravityOrb', 'gravityField']) SPR.projectile[kind] = { frames: SPR[kind as 'gale'], bottom: kind === 'quakeWave', flip: kind !== 'gravityField', localAge: true };
   SPR.weaponImpact = {};
   [GALE, QUAKE, TIDAL, HIVE, GRAVITY].forEach((ramp, i) => {
     SPR.weaponImpact[i + 4] = framePair(22, 22, (p, f) => {
@@ -374,29 +374,29 @@ function buildWeaponSprites() {
 }
 
 // ---------- Enemy sprites (themed palette) ----------
-const ENEMY_PALS = {
+const ENEMY_PALS: Record<string, EnemyPalDef> = {
   city: { m: '#5870b0', a: '#ff3040' },
   fire: { m: '#8c8478', a: '#ffcc00' },
   ice: { m: '#d8e4f0', a: '#2080ff' },
   elec: { m: '#50606c', a: '#ffe040' },
   fortress: { m: '#7040a0', a: '#40ff90' },
 };
-function enemyPal(E, back) {
+function enemyPal(E: EnemyPalDef, back?: boolean) {
   const R = ramp5(E.m, 0.34, 1.6), A = E.a;
-  const P = { o: OL, ...R, a: '#4a5068', b: '#8a92aa', c: '#c6ccda', d: '#f2f5fa', k: '#0c0c16', K: '#20243a', r: A, R: shade(A, 1.55), w: '#ffffff' };
+  const P: Record<string, string> = { o: OL, ...R, a: '#4a5068', b: '#8a92aa', c: '#c6ccda', d: '#f2f5fa', k: '#0c0c16', K: '#20243a', r: A, R: shade(A, 1.55), w: '#ffffff' };
   if (back) Object.assign(P, { 5: R[4], 4: R[3], 3: R[2], 2: R[1], 1: shade(R[1], 0.6), d: '#c6ccda', c: '#8a92aa', b: '#5c6480', a: '#353a50' });
   return P;
 }
-const transpose = m => m[0].split('').map((_, i) => m.map(r => r[i]).join(''));
-const mirror = m => m.map(r => r.split('').reverse().join(''));
-const SPIKE = { n: ['.o.', 'odo', 'oco'], s: ['oao', 'obo', '.o.'], ne: ['.oo', 'odo', 'oo.'], se: ['oo.', 'obo', '.oo'] };
+const transpose = (m: string[]) => m[0].split('').map((_, i) => m.map(r => r[i]).join(''));
+const mirror = (m: string[]) => m.map(r => r.split('').reverse().join(''));
+const SPIKE: Record<string, string[]> = { n: ['.o.', 'odo', 'oco'], s: ['oao', 'obo', '.o.'], ne: ['.oo', 'odo', 'oo.'], se: ['oo.', 'obo', '.oo'] };
 SPIKE.w = transpose(SPIKE.n); SPIKE.e = mirror(SPIKE.w); SPIKE.nw = mirror(SPIKE.ne); SPIKE.sw = mirror(SPIKE.se);
-function enemySprites(theme) {
+function enemySprites(theme: string): EnemySpriteSet {
   if (SPR.enemyCache[theme]) return SPR.enemyCache[theme];
   const E = ENEMY_PALS[theme] || ENEMY_PALS.city;
   const P = enemyPal(E), Pb = enemyPal(E, true), A = ENEMY_ART;
-  const S = {};
-  const spr = (w, h, ax, ay, fn) => mkSpr(selout(paint(w, h, fn, null)), ax, ay);
+  const S: EnemySpriteSet = {};
+  const spr = (w: number, h: number, ax: number, ay: number, fn: (p: Painter) => void) => mkSpr(selout(paint(w, h, fn, null)), ax, ay);
   S.walker = [0, 1, 2].map(f => spr(24, 24, 11, 23, p => {
     p.map(A.wLeg, 8 + (f === 1 ? 2 : 0), 17 - (f === 1 ? 2 : 0), Pb);
     p.map(A.antenna, 6, 1, P);
@@ -436,7 +436,7 @@ function enemySprites(theme) {
     p.map(A.hEye, 11, bt - 4, P);
   }));
   S.roller = [0, 1].map(f => spr(19, 19, 9, 17, p => {
-    const sp = f ? [['ne', 14, 2], ['nw', 2, 2], ['se', 14, 14], ['sw', 2, 14]] : [['n', 8, 0], ['s', 8, 16], ['w', 0, 8], ['e', 16, 8]];
+    const sp: [string, number, number][] = f ? [['ne', 14, 2], ['nw', 2, 2], ['se', 14, 14], ['sw', 2, 14]] : [['n', 8, 0], ['s', 8, 16], ['w', 0, 8], ['e', 16, 8]];
     for (const [k, x, y] of sp) p.map(SPIKE[k], x, y, P);
     p.map(A.rBall, 3, 3, P);
   }));
@@ -456,18 +456,18 @@ function enemySprites(theme) {
 // Shapes are predicates in canvas coords; blob() fills one with a 5-step ramp lit from the top-left,
 // with rim light/shadow, ordered dithering between tones and a 1px outline.
 const SH = {
-  ell: (cx, cy, rx, ry, a = 0) => { const c = Math.cos(a), s = Math.sin(a); return (x, y) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = dx * c + dy * s, v = -dx * s + dy * c; return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1; }; },
-  rect: (x0, y0, w, h, r = 0) => (x, y) => {
+  ell: (cx: number, cy: number, rx: number, ry: number, a = 0): ShapeFn => { const c = Math.cos(a), s = Math.sin(a); return (x: number, y: number) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, u = dx * c + dy * s, v = -dx * s + dy * c; return (u * u) / (rx * rx) + (v * v) / (ry * ry) <= 1; }; },
+  rect: (x0: number, y0: number, w: number, h: number, r = 0): ShapeFn => (x, y) => {
     if (x < x0 || y < y0 || x >= x0 + w || y >= y0 + h) return false;
     const qx = Math.max(x0 + r - x - 0.5, x + 0.5 - (x0 + w - r), 0), qy = Math.max(y0 + r - y - 0.5, y + 0.5 - (y0 + h - r), 0);
     return qx * qx + qy * qy <= r * r + 0.2;
   },
-  cap: (x1, y1, x2, y2, r, r2 = r) => (x, y) => {
+  cap: (x1: number, y1: number, x2: number, y2: number, r: number, r2 = r): ShapeFn => (x, y) => {
     const px = x + 0.5 - x1, py = y + 0.5 - y1, dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1;
     const t = clamp((px * dx + py * dy) / L, 0, 1), ex = px - t * dx, ey = py - t * dy, rr = r + (r2 - r) * t;
     return ex * ex + ey * ey <= rr * rr;
   },
-  poly: (pts) => (x, y) => {
+  poly: (pts: number[][]): ShapeFn => (x, y) => {
     const X = x + 0.5, Y = y + 0.5; let ins = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
       const [xi, yi] = pts[i], [xj, yj] = pts[j];
@@ -475,19 +475,19 @@ const SH = {
     }
     return ins;
   },
-  or: (...f) => (x, y) => f.some(g => g(x, y)),
-  and: (...f) => (x, y) => f.every(g => g(x, y)),
-  not: f => (x, y) => !f(x, y),
+  or: (...f: ShapeFn[]): ShapeFn => (x, y) => f.some(g => g(x, y)),
+  and: (...f: ShapeFn[]): ShapeFn => (x, y) => f.every(g => g(x, y)),
+  not: (f: ShapeFn): ShapeFn => (x, y) => !f(x, y),
 };
 const BAYER = [[0, 2], [3, 1]];
 // R: [darkest, dark, base, light, highlight]; o: { ol: outline colour|null, flat: no gradient, gloss: specular spot }
-function blob(p, shape, R, o = {}) {
+function blob(p: Painter, shape: ShapeFn, R: string[], o: BlobOpts = {}) {
   const W = p.g.canvas.width, Hh = p.g.canvas.height, g = p.g;
   let x0 = W, y0 = Hh, x1 = -1, y1 = -1;
   const m = new Uint8Array(W * Hh);
   for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (shape(x, y)) { m[y * W + x] = 1; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   if (x1 < 0) return;
-  const at = (x, y) => x >= 0 && y >= 0 && x < W && y < Hh && m[y * W + x] === 1;
+  const at = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < Hh && m[y * W + x] === 1;
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1, ol = o.ol === undefined ? OL : o.ol;
   for (let y = Math.max(0, y0 - 1); y <= Math.min(Hh - 1, y1 + 1); y++) for (let x = Math.max(0, x0 - 1); x <= Math.min(W - 1, x1 + 1); x++) {
     if (!at(x, y)) {
@@ -507,18 +507,18 @@ function blob(p, shape, R, o = {}) {
     if (at(gx, gy)) { g.fillStyle = o.gloss; g.fillRect(gx, gy, 2, 1); g.fillRect(gx, gy + 1, 1, 1); }
   }
 }
-const rampOf = (c, lo = 0.34, hi = 1.7) => { const r = ramp5(c, lo, hi); return [r[1], r[2], r[3], r[4], r[5]]; };
+const rampOf = (c: string, lo = 0.34, hi = 1.7) => { const r = ramp5(c, lo, hi); return [r[1], r[2], r[3], r[4], r[5]]; };
 // Angular armor with clean color clusters, shared by the character redesigns.
-function armorPlate(p, points, colors) {
+function armorPlate(p: Painter, points: number[][], colors: string[]) {
   blob(p, SH.poly(points), colors, { flat: true, dith: 0 });
 }
 // paint over pixels inside a shape: fn(x, y) -> colour | null
-function tint(p, shape, fn) {
+function tint(p: Painter, shape: ShapeFn, fn: (x: number, y: number) => string | null | undefined) {
   const W = p.g.canvas.width, Hh = p.g.canvas.height;
   for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (shape(x, y)) { const c = fn(x, y); if (c) p.px(x, y, c); }
 }
 // concentric glow ellipses (outer -> inner); inner layers drift forward by `lead` px; ol === null skips the dark rim
-function glow(p, cx, cy, rx, ry, cols, lead = 0, ol = undefined) {
+function glow(p: Painter, cx: number, cy: number, rx: number, ry: number, cols: string[], lead = 0, ol?: string | null) {
   const n = cols.length, first = ol === null ? 1 : 0;
   for (let i = first; i < n; i++) {
     const k = i / Math.max(1, n - 1), f = SH.ell(cx + lead * i, cy - (i ? 0.3 : 0), Math.max(0.7, rx * (1 - k * 0.78)), Math.max(0.7, ry * (1 - k * 0.78)));
@@ -526,7 +526,7 @@ function glow(p, cx, cy, rx, ry, cols, lead = 0, ol = undefined) {
   }
 }
 // layered flame tongue standing on `base`
-function flame(p, cx, base, w, h, cols, f = 0) {
+function flame(p: Painter, cx: number, base: number, w: number, h: number, cols: string[], f = 0) {
   const n = cols.length;
   for (let i = 0; i < n; i++) {
     const k = 1 - i / n, ww = w * k + 0.6, hh = h * (0.35 + 0.65 * k), lean = (f ? 1 : -1) * (1 - k) * 1.5;
@@ -535,7 +535,7 @@ function flame(p, cx, base, w, h, cols, f = 0) {
   }
 }
 // jagged lightning ray from (x0,y0) to (x1,y1)
-function zap(p, x0, y0, x1, y1, Y) {
+function zap(p: Painter, x0: number, y0: number, x1: number, y1: number, Y: string[]) {
   const n = 5;
   let px = x0, py = y0;
   for (let i = 1; i <= n; i++) {
@@ -550,7 +550,7 @@ function zap(p, x0, y0, x1, y1, Y) {
 // Highway rear hardware and fractured road lips; no collision is generated.
 function highwaySprites() {
   if (SPR.highway) return SPR.highway;
-  const rail = broken => mkSpr(paint(32, 20, p => {
+  const rail = (broken: boolean) => mkSpr(paint(32, 20, p => {
     for (const x of [3, 26]) { p.r(x, 4, 3, 16, '#202c39'); p.vl(x, 4, 14, '#71808b'); }
     if (broken) {
       p.hl(1, 4, 11, '#b9a489'); p.hl(20, 9, 11, '#b9a489'); p.hl(11, 5, 3, '#b9a489'); p.hl(18, 8, 3, '#b9a489');

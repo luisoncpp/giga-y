@@ -22,7 +22,7 @@ function selout(c, ol = '#0e0c1a', k = 0.42) {
     const g = c.getContext('2d'), w = c.width, h = c.height;
     const id = g.getImageData(0, 0, w, h), d = id.data;
     const or = parseInt(ol.slice(1, 3), 16), og = parseInt(ol.slice(3, 5), 16), ob = parseInt(ol.slice(5, 7), 16);
-    const isOl = i => d[i * 4 + 3] && d[i * 4] === or && d[i * 4 + 1] === og && d[i * 4 + 2] === ob;
+    const isOl = (i) => d[i * 4 + 3] && d[i * 4] === or && d[i * 4 + 1] === og && d[i * 4 + 2] === ob;
     const out = new Uint8ClampedArray(d);
     for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
@@ -500,8 +500,8 @@ function enemyPal(E, back) {
         Object.assign(P, { 5: R[4], 4: R[3], 3: R[2], 2: R[1], 1: shade(R[1], 0.6), d: '#c6ccda', c: '#8a92aa', b: '#5c6480', a: '#353a50' });
     return P;
 }
-const transpose = m => m[0].split('').map((_, i) => m.map(r => r[i]).join(''));
-const mirror = m => m.map(r => r.split('').reverse().join(''));
+const transpose = (m) => m[0].split('').map((_, i) => m.map(r => r[i]).join(''));
+const mirror = (m) => m.map(r => r.split('').reverse().join(''));
 const SPIKE = { n: ['.o.', 'odo', 'oco'], s: ['oao', 'obo', '.o.'], ne: ['.oo', 'odo', 'oo.'], se: ['oo.', 'obo', '.oo'] };
 SPIKE.w = transpose(SPIKE.n);
 SPIKE.e = mirror(SPIKE.w);
@@ -624,7 +624,7 @@ const SH = {
     },
     or: (...f) => (x, y) => f.some(g => g(x, y)),
     and: (...f) => (x, y) => f.every(g => g(x, y)),
-    not: f => (x, y) => !f(x, y),
+    not: (f) => (x, y) => !f(x, y),
 };
 const BAYER = [[0, 2], [3, 1]];
 // R: [darkest, dark, base, light, highlight]; o: { ol: outline colour|null, flat: no gradient, gloss: specular spot }
@@ -692,7 +692,7 @@ function tint(p, shape, fn) {
             }
 }
 // concentric glow ellipses (outer -> inner); inner layers drift forward by `lead` px; ol === null skips the dark rim
-function glow(p, cx, cy, rx, ry, cols, lead = 0, ol = undefined) {
+function glow(p, cx, cy, rx, ry, cols, lead = 0, ol) {
     const n = cols.length, first = ol === null ? 1 : 0;
     for (let i = first; i < n; i++) {
         const k = i / Math.max(1, n - 1), f = SH.ell(cx + lead * i, cy - (i ? 0.3 : 0), Math.max(0.7, rx * (1 - k * 0.78)), Math.max(0.7, ry * (1 - k * 0.78)));
@@ -725,7 +725,7 @@ function zap(p, x0, y0, x1, y1, Y) {
 function highwaySprites() {
     if (SPR.highway)
         return SPR.highway;
-    const rail = broken => mkSpr(paint(32, 20, p => {
+    const rail = (broken) => mkSpr(paint(32, 20, p => {
         for (const x of [3, 26]) {
             p.r(x, 4, 3, 16, '#202c39');
             p.vl(x, 4, 14, '#71808b');

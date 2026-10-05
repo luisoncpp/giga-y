@@ -130,7 +130,8 @@ function worldOutline(rect, color) {
         for (const Y of [y, y + h - 3])
             ctx.fillRect(X, Y, 3, 3);
 }
-function worldGimmickSprite(g, age) {
+function worldGimmickSprite(gimmick, age) {
+    const g = gimmick;
     const state = worldGimmickState(g, age), [, , w, h] = g.rect;
     const frame = g.kind === 'conveyor' && state === 'active' ? Math.floor(age / 2) % 8 : state === 'active' || state === 'warning' ? (Math.floor(age / 6) & 3) : 0;
     const key = `${g.kind}:${w}:${h}:${g.direction || 0}:${state}:${frame}`;
@@ -217,7 +218,8 @@ function worldGimmickSprite(g, age) {
     }, null);
     return WORLD_ART_CACHE[key] = mkSpr(c, 0, 0);
 }
-function drawWorldGimmick(g, age) {
+function drawWorldGimmick(gimmick, age) {
+    const g = gimmick;
     const state = worldGimmickState(g, age), rect = [Math.round(g.rect[0] - G.camx), Math.round(g.rect[1] - G.camy), g.rect[2], g.rect[3]];
     const [x, y, w, h] = rect;
     drawSpr(worldGimmickSprite(g, age), x, y);
@@ -267,7 +269,7 @@ function drawWorldMechanics() {
         }
         const state = worldGimmickState(g, L.playAge);
         for (const endpoint of [0, 1]) {
-            const x = Math.round(g['centerX' + endpoint] - G.camx), y = Math.round(g['topY' + endpoint] - G.camy);
+            const x = Math.round(g[('centerX' + endpoint)] - G.camx), y = Math.round(g[('topY' + endpoint)] - G.camy);
             ctx.fillStyle = '#28384d';
             ctx.fillRect(x - 18, y + 7, 36, 2);
             ctx.fillStyle = state === 'dwell' + endpoint ? '#fff09c' : g.disabled ? '#738091' : '#77b5bf';

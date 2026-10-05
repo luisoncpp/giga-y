@@ -138,7 +138,7 @@ function heroUpper(dy, hx = 0, tx = 0, farArm, nearArm) {
     };
 }
 function heroPose(legsFar, legsNear, up) {
-    return [...legsFar.map(l => [l[0], l[1], l[2], 'b' + (l[3] || '')]), up.far, ...legsNear, ...up.rest];
+    return [...legsFar.map((l) => [l[0], l[1], l[2], 'b' + (l[3] || '')]), up.far, ...legsNear, ...up.rest];
 }
 const HERO_LAYOUT = {
     idle: heroPose([['thV', 10, 23], ['boot', 7, 28]], [['thV', 19, 23], ['boot', 17, 28]], heroUpper(0)),
