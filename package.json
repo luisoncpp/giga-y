@@ -1,0 +1,14 @@
+{
+  "name": "nova-vanguard",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Nova Vanguard browser action platformer",
+  "scripts": {
+    "build": "tsc && node tools/stamp-versions.cjs",
+    "watch": "tsc -w",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

@@ -2,31 +2,44 @@
 // Display and constructor registration are one contract; later stage scripts extend entries here.
 const BOSS_TYPES = Object.create(null), BOSS_DISPLAY = Object.create(null);
 function registerBoss(key, definition) {
-  BOSS_DISPLAY[key] = { ...BOSS_DISPLAY[key], ...definition };
-  if (typeof definition.ctor === 'function') BOSS_TYPES[key] = definition.ctor;
-  return BOSS_DISPLAY[key];
+    BOSS_DISPLAY[key] = { ...BOSS_DISPLAY[key], ...definition };
+    if (typeof definition.ctor === 'function')
+        BOSS_TYPES[key] = definition.ctor;
+    return BOSS_DISPLAY[key];
 }
 const bossSprite = key => BOSS_DISPLAY[key].sprite();
 const BOSS_PORTRAIT_CACHE = Object.create(null);
 function masterPortrait(key) {
-  if (BOSS_PORTRAIT_CACHE[key]) return BOSS_PORTRAIT_CACHE[key];
-  const forms = {
-    raptor: [[5, 16], [13, 5], [27, 7], [34, 20], [23, 26], [12, 31]],
-    rhino: [[3, 13], [10, 6], [25, 6], [34, 14], [31, 31], [6, 31]],
-    manta: [[0, 8], [16, 15], [19, 4], [22, 15], [38, 8], [31, 29], [8, 29]],
-    hornet: [[9, 6], [29, 6], [34, 17], [19, 33], [4, 17]],
-    beetle: [[5, 12], [11, 4], [27, 4], [33, 12], [32, 29], [19, 35], [6, 29]],
-  };
-  const colors = { raptor: '#77bacb', rhino: '#b9945b', manta: '#479faf', hornet: '#70a54d', beetle: '#9672bf' };
-  return BOSS_PORTRAIT_CACHE[key] = mkSpr(paint(40, 40, p => {
-    blob(p, SH.poly(forms[key]), rampOf(colors[key]), { flat: true });
-    armorPlate(p, [[7, 15], [15, 11], [29, 15], [25, 25], [12, 25]], ['#1b2234', '#728899', '#c9dbe5']);
-    p.r(9, 17, 23, 5, '#132035'); p.r(12, 18, 6, 2, '#ffcc78'); p.r(24, 18, 6, 2, '#ffcc78');
-    if (key === 'raptor') armorPlate(p, [[22, 22], [38, 21], [30, 28], [21, 28]], ['#514232', '#c1a466', '#fff0be']);
-    if (key === 'rhino') armorPlate(p, [[19, 14], [24, 0], [28, 14]], ['#514232', '#c6bd9c', '#fff0be']);
-    if (key === 'hornet') { p.vl(11, 0, 9, '#cee9a8'); p.vl(27, 0, 9, '#cee9a8'); p.hl(12, 27, 14, '#232b3d'); }
-    if (key === 'beetle') { p.vl(19, 0, 12, '#e0c9f8'); p.hl(14, 2, 11, '#e0c9f8'); }
-  }, null), 20, 40);
+    if (BOSS_PORTRAIT_CACHE[key])
+        return BOSS_PORTRAIT_CACHE[key];
+    const forms = {
+        raptor: [[5, 16], [13, 5], [27, 7], [34, 20], [23, 26], [12, 31]],
+        rhino: [[3, 13], [10, 6], [25, 6], [34, 14], [31, 31], [6, 31]],
+        manta: [[0, 8], [16, 15], [19, 4], [22, 15], [38, 8], [31, 29], [8, 29]],
+        hornet: [[9, 6], [29, 6], [34, 17], [19, 33], [4, 17]],
+        beetle: [[5, 12], [11, 4], [27, 4], [33, 12], [32, 29], [19, 35], [6, 29]],
+    };
+    const colors = { raptor: '#77bacb', rhino: '#b9945b', manta: '#479faf', hornet: '#70a54d', beetle: '#9672bf' };
+    return BOSS_PORTRAIT_CACHE[key] = mkSpr(paint(40, 40, p => {
+        blob(p, SH.poly(forms[key]), rampOf(colors[key]), { flat: true });
+        armorPlate(p, [[7, 15], [15, 11], [29, 15], [25, 25], [12, 25]], ['#1b2234', '#728899', '#c9dbe5']);
+        p.r(9, 17, 23, 5, '#132035');
+        p.r(12, 18, 6, 2, '#ffcc78');
+        p.r(24, 18, 6, 2, '#ffcc78');
+        if (key === 'raptor')
+            armorPlate(p, [[22, 22], [38, 21], [30, 28], [21, 28]], ['#514232', '#c1a466', '#fff0be']);
+        if (key === 'rhino')
+            armorPlate(p, [[19, 14], [24, 0], [28, 14]], ['#514232', '#c6bd9c', '#fff0be']);
+        if (key === 'hornet') {
+            p.vl(11, 0, 9, '#cee9a8');
+            p.vl(27, 0, 9, '#cee9a8');
+            p.hl(12, 27, 14, '#232b3d');
+        }
+        if (key === 'beetle') {
+            p.vl(19, 0, 12, '#e0c9f8');
+            p.hl(14, 2, 11, '#e0c9f8');
+        }
+    }, null), 20, 40);
 }
 registerBoss('goliath', { ctor: Goliath, name: 'GOLIATH MK-II', theme: 'city', sprite: () => goliathSprites().idle, reveal: false, portraitY: 48, introY: 86 });
 registerBoss('mantis', { ctor: Mantis, name: 'CINDER MANTIS', theme: 'fire', sprite: () => mantisSprites().idle, reveal: true, portraitY: 48, introY: 86 });
@@ -34,7 +47,7 @@ registerBoss('tortoise', { ctor: Tortoise, name: 'GLACIER TORTOISE', theme: 'ice
 registerBoss('serpent', { ctor: Serpent, name: 'VOLT SERPENT', theme: 'elec', sprite: () => serpentSprites().open, reveal: true, portraitY: 28, introY: 62 });
 registerBoss('zenith', { ctor: Zenith, name: 'OVERLORD ZENITH', theme: 'fortress', sprite: () => zenithSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 for (const [key, name, theme] of [['raptor', 'GALE RAPTOR', 'wind'], ['rhino', 'SEISMIC RHINO', 'earth'], ['manta', 'TIDAL MANTA', 'water'], ['hornet', 'VERDANT HORNET', 'nature'], ['beetle', 'GRAVITON BEETLE', 'gravity']]) {
-  registerBoss(key, { name, theme, sprite: () => masterPortrait(key), reveal: true, portraitY: 44, introY: 76 });
+    registerBoss(key, { name, theme, sprite: () => masterPortrait(key), reveal: true, portraitY: 44, introY: 76 });
 }
 registerBoss('warden', { name: 'AEGIS WARDEN', theme: 'fortress', reveal: true, introY: 86 });
 registerBoss('architect', { name: 'NULL ARCHITECT', theme: 'fortress', reveal: true, introY: 86 });
