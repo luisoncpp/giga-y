@@ -183,6 +183,7 @@ class Enemy {
     facePlayer() { this.face = cx(G.player) < cx(this) ? -1 : 1; }
     distP() { return Math.abs(cx(G.player) - cx(this)); }
     physics() {
+        this.physicsTick = G.t;
         this.vy = Math.min(this.vy + GRAV, MAXFALL);
         if (moveX(this, this.vx)) {
             this.hitWall = true;
@@ -384,6 +385,7 @@ class Item {
     }
     update() {
         this.t++;
+        this.physicsTick = G.t;
         this.vy = Math.min(this.vy + 0.2, 4);
         if (moveY(this, this.vy))
             this.vy = 0;

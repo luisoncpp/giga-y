@@ -274,6 +274,7 @@ function updatePlay() {
     for (const e of G.ents)
         if (!e.platform && !e.dead)
             e.update();
+    updateWorldActors();
     P.update();
     updateWorldHazards(P);
     updateHelmetDetector(P);

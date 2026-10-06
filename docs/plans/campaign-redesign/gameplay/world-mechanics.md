@@ -1,5 +1,7 @@
 # Map construction, gates and world mechanics
 
+> **Rework note (2026-10-05):** Weapon gates (`T_GATE`) and nonsolid weapon controls are **superseded** and will be removed; see the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md). The *Dynamic weapon gates* section, the Gate/Control metadata rows, gate clue rectangles and gate acceptance checks below are retained for history only. Coordinates, clock and checkpoints remain valid. The *Gimmick contracts* (piston, steam, thorn, fan, conveyor, platform) are superseded by the [hazards rework](hazards-rework.md).
+
 **Status: proposed implementation specification.** [Current world architecture](../../../architecture/world.md), [levels.js](../../../../js/levels.js), [player.js](../../../../js/player.js) and [enemies.js](../../../../js/enemies.js) supply the existing map/collision/platform contracts. New metadata and actors below are proposals; preserve horizontal camera and classic-script ownership.
 
 ## Coordinates, extent and seams

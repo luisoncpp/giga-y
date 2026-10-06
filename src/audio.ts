@@ -111,6 +111,8 @@ const SFX_DEFS: Record<string, () => void> = {
   thunder() { noise(0.9, 0.5, 'lowpass', 3000, 80); tone('sawtooth', 90, 40, 0.6, 0.2); },
   laser() { tone('sawtooth', 1800, 1500, 0.5, 0.14); tone('p0.125', 900, 880, 0.5, 0.1); },
   stomp() { tone('sine', 140, 30, 0.35, 0.5); noise(0.3, 0.3, 'lowpass', 900, 80); },
+  slam() { tone('sine', 120, 28, 0.32, 0.5); noise(0.24, 0.35, 'lowpass', 1600, 90); tone('square', 900, 700, 0.05, 0.06, 0.01); },
+  steam() { noise(0.5, 0.14, 'highpass', 2400, 5200); noise(0.35, 0.08, 'bandpass', 900, 2600, 0.05); },
   slash() { noise(0.15, 0.3, 'highpass', 1500, 6000, 0, 2); },
   warpin() { tone('p0.25', 1800, 250, 0.25, 0.14); },
   warpout() { tone('p0.25', 250, 2000, 0.35, 0.14); },

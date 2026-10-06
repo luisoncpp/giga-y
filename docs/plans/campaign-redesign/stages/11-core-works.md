@@ -1,5 +1,9 @@
 # Core Works
 
+> **Rework note (2026-10-05):** Fortress stages may reuse earlier materials (ice blocks, magnetic crates, reinforced blocks) as optional shortcuts only; no weapon gates. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is a remix of pulse blocks, thin ice and gravity wells; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 Status: implementation-ready proposal; proposed systems and content below are not current gameplay.
 
 ## Identity and challenge

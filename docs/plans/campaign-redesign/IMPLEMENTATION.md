@@ -9,9 +9,9 @@ User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Fo
 | Plan | Status |
 | --- | --- |
 | Campaign and saving | Foundation complete; new map/menu integration follows later plans |
-| Player upgrades and tanks | Complete shared implementation and assets; placements follow individual stage plans |
+| Player upgrades and tanks | Complete shared implementation and assets; Arms/Body/Helmet redesign decided in [the rework](gameplay/obstacles-and-upgrades-rework.md); placements follow individual stage plans |
 | Weapons and weaknesses | Complete shared implementation, assets and semantic checks; new bosses follow stage plans |
-| World mechanics | Complete shared mechanics and assets; authored placements follow stage plans |
+| World mechanics | Complete shared mechanics and assets; weapon gates/controls to be removed and replaced by materials ([rework](gameplay/obstacles-and-upgrades-rework.md)); authored placements follow stage plans |
 | Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
 | 01 Highway Ruins | Functional checkpoint complete; level design review reopened |
 | 02 Magma Foundry | Vertical slice remade with a new layout and ungated secrets; traversal/secret/recovery checks pass; design direction approved by the user |
@@ -26,6 +26,8 @@ User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Fo
 | 11 Core Works | Pending |
 | 12 Zenith Citadel | Pending |
 | Integration and validation | Pending |
+| Hazards rework | Steps 1–2 implemented for the Foundry (push-out, crushers, steam updrafts, 0.8 belts); Foundry re-verified. Later steps not implemented; see [the hazards rework](gameplay/hazards-rework.md) |
+| Weapon obstacles and upgrades rework | Design decided, not implemented; remove gates/controls, add materials, revise Arms/Body/Helmet. See [the rework](gameplay/obstacles-and-upgrades-rework.md) |
 
 ## Verification
 

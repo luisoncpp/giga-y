@@ -48,29 +48,38 @@ const HERO_PALS = [
 const VISOR = '#ff8a1c';
 
 const OL = '#0e0c1a';
-function heroPal(M: string[], back?: boolean, mood?: string | null) {
+const SILVER = ['#3a4060', '#5a6282', '#98a2c0', '#d6deee', '#ffffff'];
+const SILVER_BACK = ['#2a2e48', '#454c68', '#6c7494', '#98a2c0', '#c4ccde'];
+function heroPal(M: string[], back?: boolean, mood?: string | null, plated = false) {
   const R = ramp5(M[0], 0.34, 1.9);
   const P: Record<string, string> = {
-    o: OL, 1: R[1], 2: M[2], 3: M[0], 4: M[1], 5: R[5],
+    o: OL, 1: R[1], 2: M[2], 3: M[0], 4: M[1], 5: R[5], H: R[5], L: M[1], M: M[0],
     a: '#5a6282', b: '#98a2c0', c: '#d6deee', d: '#ffffff',
-    k: '#0a0e1e', K: '#26324e', v: VISOR, V: '#ffd27a', g: '#ff7a18', G: '#ffe08a',
+    k: '#0a0e1e', K: '#26324e', v: VISOR, V: '#ffd27a', g: '#ff7a18', G: '#ffe08a', r: '#a8380c',
     j: '#262840', J: '#44476a',
-    s: '#ffd5ab', t: '#be805c', w: '#50e8f0',
+    s: '#ffd5ab', t: '#be805c', w: '#50e8f0', e: '#ffffff', i: '#2a9cf0',
   };
-  if (back) Object.assign(P, { 5: M[1], 4: M[0], 3: M[2], 2: R[1], 1: shade(M[2], 0.45), d: '#c4ccde', c: '#98a2c0', b: '#6c7494', a: '#454c68', J: '#34365a', j: '#1c1e32' });
-  if (mood === 'blink') Object.assign(P, { v: '#6a3010', V: '#8a4418', w: '#604238' });
-  if (mood === 'hurt') Object.assign(P, { v: '#ffffff', V: '#ffffff', k: '#3a4468', w: '#ffffff' });
+  if (back) Object.assign(P, { 5: M[1], 4: M[0], 3: M[2], 2: R[1], 1: shade(M[2], 0.45), H: M[1], L: M[0], M: M[2], d: '#c4ccde', c: '#98a2c0', b: '#6c7494', a: '#454c68', J: '#34365a', j: '#1c1e32' });
+  // Owned armor: silver plates keep the weapon-colored shadow edges, and white trim takes the weapon ramp.
+  if (plated) {
+    const S = back ? SILVER_BACK : SILVER;
+    Object.assign(P, { a: P[2], b: P[3], c: P[4], d: P[5] });
+    Object.assign(P, { 5: S[4], 4: S[3], 3: S[2], '+': OL, '=': S[3], '-': S[2], '*': VISOR, '!': '#ffd27a' });
+  } else Object.assign(P, { '*': P[4], '!': P[5] });
+  if (mood === 'blink') Object.assign(P, { e: P.s, i: P.t });
+  if (mood === 'hurt') Object.assign(P, { v: '#ffffff', V: '#ffffff' });
   return P;
 }
+// Armor bit that plates each part (playerArmorMask): Boots=1, Arms=2, Body=4, Helmet=8.
+const heroRegion = (part: string) => part.startsWith('leg') ? 1 : part.startsWith('arm') || part === 'buster' ? 2
+  : part === 'torso' ? 4 : part.startsWith('head') ? 8 : 0;
 function composeHero(p: Painter, M: string[], layout: HeroPart[], shoot: boolean, mood: string | null, mask = 0) {
-  const pals = { f: heroPal(M, false, mood), b: heroPal(M, true, mood) };
+  const pals: Record<string, Record<string, string>> = {};
   for (const [part, x, y, fl = ''] of layout) {
-    let name = part;
-    if (shoot && fl.includes('f')) name = 'buster';
-    p.map(HERO_ART[name], x, y, fl.includes('b') ? pals.b : pals.f, fl.includes('x'));
-    const equipment = name === 'head' && mask & 8 ? 'helmet' : name === 'torso' && mask & 4 ? 'body'
-      : name.startsWith('boot') && mask & 1 ? name : ['arm', 'armUp', 'buster', 'reach'].includes(name) && mask & 2 ? name : null;
-    if (equipment) p.map(HERO_EQUIPMENT_ART[equipment], x, y, fl.includes('b') ? pals.b : pals.f, fl.includes('x'));
+    if (fl.includes(shoot ? 'n' : 's')) continue;
+    const back = fl.includes('b'), plated = (mask & heroRegion(part)) !== 0;
+    const pal = pals[back + ':' + plated] ||= heroPal(M, back, mood, plated);
+    p.map(HERO_ART[part], x, y, pal, fl.includes('x'));
   }
 }
 

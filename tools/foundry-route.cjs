@@ -19,10 +19,17 @@ function driver(s, combat = false) {
     advance(s, buttons, 1);
     if (process.env.FOUNDRY_TRACE && s.game.run('G.player.hp') < hp) console.log('damage', JSON.stringify(state()), s.game.run("G.ents.filter(e=>e.enemy&&!e.dead).map(e=>e.constructor.name+'@'+Math.round(cx(e))+','+Math.round(cy(e))).join(' ')"));
   }
+  // While a combat run stands and waits, it turns toward the nearest enemy in its shot line.
+  const nearest = '(()=>{const P=G.player;let best=null;for(const e of G.ents)if(e.enemy&&!e.dead&&Math.abs(cy(e)-cy(P))<16&&Math.abs(cx(e)-cx(P))<120&&(!best||Math.abs(cx(e)-cx(P))<Math.abs(cx(best)-cx(P))))best=e;return best?sign(cx(best)-cx(P)):0;})()';
+  function guard(buttons) {
+    if (!combat || buttons.includes('left') || buttons.includes('right')) return buttons;
+    const face = s.game.run(nearest);
+    return face && face !== s.game.run('G.player.face') ? [...buttons, face < 0 ? 'left' : 'right'] : buttons;
+  }
   function wait(test, label, limit = 480, buttons = []) {
     for (let i = 0; i < limit; i++) {
       if (s.game.run(test)) return;
-      step(buttons);
+      step(guard(buttons));
     }
     throw Error(label + ': ' + JSON.stringify(state()));
   }
@@ -76,9 +83,11 @@ function driver(s, combat = false) {
     throw Error(`no landing at ${label}: ${JSON.stringify(state())}`);
   }
   function phase(id) { return `(()=>{const g=G.level.gimmicks.find(g=>g.id==='${id}');return G.level.playAge-worldGraceAge(g);})()`; }
-  function rest(id, buttons = []) {
-    wait(`(()=>{const g=G.level.gimmicks.find(g=>g.id==='${id}');const a=G.level.playAge-worldGraceAge(g);return g.disabled||a>=0&&a%180>=90&&a%180<94;})()`, 'safe rest ' + id, 480, buttons);
-  }
+  const gimmickState = id => `worldGimmickState(G.level.gimmicks.find(g=>g.id==='${id}'),G.level.playAge)`;
+  // Vents: cross from the start of the off phase (off and warning are both safe).
+  function ventOff(id) { wait(`${gimmickState(id)}==='off'`, 'vent off ' + id, 480); }
+  // Presses: set off while the head is down; Nova meets its side and passes under as it rises.
+  function pressDown(id) { wait(`${gimmickState(id)}==='hold'`, 'press down ' + id, 480); }
   function dwell0(id) { wait(`(${phase(id)})>=0&&(${phase(id)})%240===0`, id + ' dwell0', 480); }
   function rideHorizontal(id, approach, exit) {
     go(approach);
@@ -111,7 +120,7 @@ function driver(s, combat = false) {
     for (let i = 0; i < 80 && !state().ground; i++) step([exitDirection]);
     landFeet(top, label);
   }
-  return { s, step, state, wait, go, landFeet, hop, dashJump, rest, dwell0, rideHorizontal, rideLift, climbWall, clear, actions };
+  return { s, step, state, wait, go, landFeet, hop, dashJump, ventOff, pressDown, dwell0, rideHorizontal, rideLift, climbWall, clear, actions };
 }
 
 function mainRoute(options = {}) {
@@ -128,7 +137,7 @@ function mainRoute(options = {}) {
   assert.equal(s.game.run('G.checkpoint&&G.checkpoint.x'), 856);
 
   // Ladle Floor
-  d.go(1000); d.rest('foundry-steam-lesson'); d.go(1080);
+  d.go(1000); d.ventOff('foundry-steam-lesson'); d.go(1080);
   d.go(1168); d.hop('right', 400, 'first lava hop');
   d.rideHorizontal('foundry-ladle-carrier-1', 1300, 1500);
   d.rideHorizontal('foundry-ladle-carrier-2', 1505, 1720);
@@ -137,12 +146,12 @@ function mainRoute(options = {}) {
 
   // Press Line
   d.go(1838); d.hop('right', 368, 'press line step');
-  d.go(1900); d.rest('foundry-press-1'); d.go(1972);
-  d.go(2010); d.rest('foundry-press-2', ['right']); d.go(2080);
+  d.go(1900); d.pressDown('foundry-press-1'); d.go(1972);
+  d.pressDown('foundry-press-2'); d.go(2080);
   d.go(2104); d.hop('right', 336, 'refuge block');
   d.go(2200); d.wait('G.player.onGround&&G.player.y+26===368', 'belt two landing', 60, ['right']);
-  d.go(2234); d.rest('foundry-press-3', ['right']); d.go(2312);
-  d.rest('foundry-press-4', ['right']); d.go(2392);
+  d.pressDown('foundry-press-3'); d.go(2312);
+  d.pressDown('foundry-press-4'); d.go(2392);
   d.go(2700); d.wait('G.player.onGround', 'hall floor', 60, ['right']); d.landFeet(400, 'hall floor');
 
   // Furnace Hall lifts
@@ -155,12 +164,13 @@ function mainRoute(options = {}) {
 
   // Slag Bridge
   d.go(3184); d.hop('right', 176, 'gorge gap 1');
-  d.go(3392); d.rest('foundry-bridge-steam'); d.go(3520);
+  d.go(3392); d.ventOff('foundry-bridge-steam'); d.go(3520);
   d.go(3616); d.hop('right', 176, 'gorge gap 2');
-  d.go(3708); d.hop('right', 144, 'turret block'); d.clear(3720, 3820, 'bridge turret'); d.hop('right', 128, 'turret perch');
+  d.go(3708); d.hop('right', 144, 'turret block'); d.clear(3720, 3820, 'bridge turret');
+  d.go(3736); d.go(3750, 'left'); d.hop('right', 128, 'turret perch'); // launch window for the 16px perch
   d.rideHorizontal('foundry-gorge-carrier', 3860, 4010);
-  d.go(4044); d.rest('foundry-gantry-press-1'); d.go(4110);
-  d.go(4124); d.rest('foundry-gantry-press-2'); d.go(4196);
+  d.go(4044); d.pressDown('foundry-gantry-press-1'); d.go(4110);
+  d.go(4124); d.pressDown('foundry-gantry-press-2'); d.go(4196);
   d.go(4242); d.hop('right', 176, 'gorge gap 4');
   d.go(4380); d.clear(4380, 4460, 'last walker'); d.go(4446); d.hop('right', 144, 'last rise');
   d.go(4848); for (let i = 0; i < 40 && s.game.run("G.phase!=='door'"); i++) d.step(['right']);

@@ -1,5 +1,9 @@
 # Highway Ruins — stage and Goliath specification
 
+> **Rework note (2026-10-05):** Highway has no weapon gate; it should introduce the base-kit **cracked block** (charged Buster) from the material catalog when it is reworked. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is crumbling road slabs, plus ride/dropper platforms; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 Status: implemented in the current working tree; root browser acceptance and commit are tracked in the implementation ledger. Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and boss weaknesses](../gameplay/weapons-and-weaknesses.md), [campaign and saving](../gameplay/campaign-and-saving.md), and [implementation validation](../gameplay/implementation-and-validation.md). Stage-specific geometry and timings below are authoritative for this encounter.

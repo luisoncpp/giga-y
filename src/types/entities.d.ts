@@ -12,6 +12,11 @@ interface Entity {
   x0?: number; y0?: number; dx?: number; dy?: number;
   hurt?(s: PShot): boolean | 'deflect';
   state?: string | number;
+  /** Crusher head (world.ts): a solid moving block. meta is its gimmick record. */
+  crusher?: boolean; meta?: LevelGimmick;
+  /** G.t of the last tick this actor ran gravity/terrain physics; world forces move only those actors. */
+  physicsTick?: number; onGround?: boolean; vy?: number;
+  kill?(): void;
 }
 
 /** Shape of the SPR sprite table (sprites.ts / art.ts) for the keys used by player/enemies/world. */
@@ -61,5 +66,6 @@ interface WorldMetadata {
   permanents: LevelPermanent[];
 }
 type WorldContact =
-  { t: number; type: 'gate'; record: LevelGate } | { t: number; type: 'control'; record: LevelControl };
+  { t: number; type: 'gate'; record: LevelGate } | { t: number; type: 'control'; record: LevelControl } |
+  { t: number; type: 'solid'; record: LevelGimmick };
 interface UpgradeDataEntry { stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }

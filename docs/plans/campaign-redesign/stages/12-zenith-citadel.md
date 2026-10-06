@@ -1,5 +1,9 @@
 # Zenith Citadel
 
+> **Rework note (2026-10-05):** Fortress stages may reuse earlier materials as optional shortcuts only; no weapon gates. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is short combined sequences of earlier hazards; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 Status: implementation-ready redesign proposal, not an assertion about current maps or attack timing.
 
 ## Identity, final challenge and references

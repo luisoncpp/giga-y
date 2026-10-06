@@ -93,7 +93,7 @@ class Enemy {
   declare hp: number; declare enemy: boolean; declare dmg: number; declare flash: number; declare t: number;
   declare face: number; declare dead: boolean; declare onGround: boolean;
   declare S: ReturnType<typeof enemySprites>;
-  declare spawn?: LevelSpawn; declare hitWall?: boolean;
+  declare spawn?: LevelSpawn; declare hitWall?: boolean; declare physicsTick?: number;
   constructor(x: number, y: number, w: number, h: number, hp: number) {
     this.w = w; this.h = h; this.x = x - w / 2; this.y = y - h;
     this.hp = hp; this.enemy = true; this.dmg = 2; this.flash = 0; this.t = 0; this.face = -1;
@@ -118,6 +118,7 @@ class Enemy {
   facePlayer() { this.face = cx(G.player) < cx(this) ? -1 : 1; }
   distP() { return Math.abs(cx(G.player) - cx(this)); }
   physics() {
+    this.physicsTick = G.t;
     this.vy = Math.min(this.vy + GRAV, MAXFALL);
     if (moveX(this, this.vx)) { this.hitWall = true; } else this.hitWall = false;
     this.onGround = false;
@@ -261,7 +262,7 @@ class Platform {
 class Item {
   declare item: boolean; declare kind: ItemKind; declare drop: boolean;
   declare x: number; declare y: number; declare w: number; declare h: number;
-  declare vy: number; declare t: number; declare dead: boolean; declare spawn?: LevelSpawn;
+  declare vy: number; declare t: number; declare dead: boolean; declare spawn?: LevelSpawn; declare physicsTick?: number;
   constructor(kind: ItemKind, x: number, y: number, drop: boolean) {
     this.item = true; this.kind = kind; this.drop = drop;
     const s = kind === 'hpB' || kind === 'wpB' ? 12 : kind === 'L' ? 12 : 8;
@@ -269,7 +270,7 @@ class Item {
     this.vy = drop ? -2 : 0; this.t = 0; this.dead = false;
   }
   update() {
-    this.t++;
+    this.t++; this.physicsTick = G.t;
     this.vy = Math.min(this.vy + 0.2, 4);
     if (moveY(this, this.vy)) this.vy = 0;
     if (this.drop && this.t > 420) this.dead = true;

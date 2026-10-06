@@ -14,6 +14,7 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `music.js` | Eight-bar expansion tracks and traversal arrangements using the shared compiler |
 | `art.js` | Hero/enemy pixel maps and pose layouts |
 | `sprites.js` | Sprite generation, palettes, shaded-shape helpers |
+| `backdrop-art.js` | Stage backdrop ramps, cached back-wall modules and parallax painters ([art direction](art-direction.md)) |
 | `levels.js` | Themes, maps, loading/prerender, collision, doors |
 | `themes.js` | Five lazy expansion themes and fortress ice terrain |
 | `player.js` | Player movement/state/weapons/projectiles |
@@ -42,6 +43,7 @@ Sources are TypeScript in [src](../../src/), compiled by `tsc` (`npm run build`)
 - [Enemies and entities](enemies.md)
 - [Boss encounters](bosses.md)
 - [Graphics and display](graphics.md)
+- [Art direction](art-direction.md)
 - [Audio](audio.md)
 
 See [flows](../flows/README.md), [lessons](../lessons-learned/README.md), and [feature inventory](../live/features.md).

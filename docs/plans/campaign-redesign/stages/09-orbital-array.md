@@ -1,5 +1,9 @@
 # Orbital Array — Graviton Beetle
 
+> **Rework note (2026-10-05):** `heart-gravity` (Spark socket) and `tank-ammo` (Hive mesh) use gated sealed chambers. Candidates: loose magnetic crates the Gravity field pulls into a gap, and unpowered lifts Spark switches on. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is gravity wells and low-gravity bays; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 **Status: proposed implementation specification; no gameplay change is implemented by this document.** This is one of eight independently selectable master missions after Highway Ruins. The stage ID is `gravity`, the boss registry/progress key is `beetle`, and theme/music key is `gravity`. Clearing it grants **Gravity Anchor**. It has 320 columns and 14 rows, or twenty 16-tile screens: 304 traversal columns plus the 16-column arena. The horizontal camera remains 256×224 with `G.camy = 0`.
 
 Read [campaign and saving](../gameplay/campaign-and-saving.md), [player upgrades and tanks](../gameplay/player-upgrades-and-tanks.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [world mechanics](../gameplay/world-mechanics.md), and [presentation](../gameplay/interface-and-presentation.md) for shared interfaces. The [package index](../README.md) maps the full campaign. Current implementation owners are [levels](../../../../js/levels.js), [entities](../../../../js/enemies.js), [player](../../../../js/player.js), [boss base](../../../../js/bosses.js), [boss registry](../../../../js/bosses2.js), and [orchestration](../../../../js/game.js).

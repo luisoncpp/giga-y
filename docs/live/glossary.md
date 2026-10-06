@@ -14,6 +14,8 @@
 | Chunk | Text-map segment concatenated horizontally by `loadLevel`; the tallest chunk sets map height, with a 14-row minimum. |
 | Stage ID | Target registry: `intro`, eight master IDs, and `fortress1`/`fortress2`/`final`; only definitions with map chunks are launchable. |
 | Theme | `city`, `fire`, `ice`, `elec`, `fortress` styling. |
+| Backdrop | Non-colliding stage art behind terrain: sky, far/mid parallax strips and prerendered interior back walls; rules in [art direction](../architecture/art-direction.md). |
+| Ramp | Ordered 3–6 shade set (dark to highlight) for one material; art draws only from named ramps. |
 | Boss key | `goliath`, `mantis`, `tortoise`, `serpent`, `zenith` in `BOSS_TYPES`. |
 | Progress | Persisted clear flags; elemental boss flags unlock weapons. |
 | Weapon / `WPN` | Nine ordered slots: Nova Buster (0), Blaze Arc (1), Cryo Shield (2), Spark Seeker (3), Gale Cutter (4), Quake Driver (5), Tidal Burst (6), Hive Needle (7), Gravity Anchor (8). |
@@ -24,9 +26,11 @@
 | Entity | Actor in `G.ents`: enemies, platforms, items, bosses, serpent segments. |
 | Player/enemy shot | Projectile in `G.pshots`/`G.eshots`. |
 | World clock / `L.playAge` | Loaded-map traversal age; freezes outside living normal/hurt traversal and resets with safe grace on ordinary retry. |
-| Weapon gate / `T_GATE` | Metadata-owned solid passage; matching weapon clears its cells atomically for the loaded map. |
-| Control | Nonsolid weapon target that disables a linked gimmick without consuming the cast. |
-| World gimmick | Loaded fan, conveyor, piston, steam, thorn or platform record with deterministic state independent of camera visibility. |
+| Weapon gate / `T_GATE` | Metadata-owned solid passage; matching weapon clears its cells atomically for the loaded map. Scheduled for removal ([rework proposal](../plans/campaign-redesign/gameplay/obstacles-and-upgrades-rework.md)). |
+| Control | Nonsolid weapon target that disables a linked gimmick without consuming the cast. Scheduled for removal with gates. |
+| World gimmick | Loaded conveyor, crusher, force, platform (or legacy fan/thorn) record with deterministic state independent of camera visibility; see the [hazards rework](../plans/campaign-redesign/gameplay/hazards-rework.md). |
+| Mechanic / skin | A gimmick kind owns behavior; its `skin` (from the record or stage theme) owns only art and sound, e.g. crusher `forge`, force `steam`. |
+| Push-out | Damage hazards shove Nova out of their area every overlapping tick, even while invulnerable, so hits cannot be tanked. |
 | Checkpoint | Session respawn position acquired in traversal/boss-door entry. |
 | Spawn marker | Text-map character resolved to an entity or metadata. |
 | `dead` | Actor cleanup flag; distinct from player `state === 'dead'`. |

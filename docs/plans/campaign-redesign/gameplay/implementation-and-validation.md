@@ -1,5 +1,7 @@
 # Implementation sequence and acceptance matrix
 
+> **Rework note (2026-10-05):** Gate/control requirements, gate clue rectangles and gate checks in this page are superseded by the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md).
+
 **Status: proposed gameplay implementation specification and documentation review protocol.** This package delivers designs; it does not implement these mechanics or claim game playtests passed. Follow the existing [workflow](../../../WORKFLOW.md), [guidelines](../../../GUIDELINES.md) and [documentation update policy](../../../UPDATE.md).
 
 ## Baseline and boundaries

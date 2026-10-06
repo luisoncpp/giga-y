@@ -160,7 +160,7 @@ class Player {
 
     // movement & collision
     const wasGround = this.onGround;
-    const prevBottom = this.y + this.h;
+    const prevX = this.x, prevY = this.y, prevBottom = this.y + this.h;
     if (moveX(this, this.vx)) {
       if (this.dashT) this.dashT = 0;
       if (this.airDashT) this.airDashT = 0;
@@ -180,6 +180,8 @@ class Player {
         this.y = p.y - this.h; this.vy = 0; this.onGround = true; this.ride = p;
       }
     }
+    if (typeof resolveWorldSolids === 'function') resolveWorldSolids(this, prevX, prevY);
+    if ((this.state as PlayerState) === 'dead') return;
     if (this.onGround && !wasGround) {
       this.landT = 5; this.dashJump = false; this.kick = 0; this.airDashUsed = false; this.airDashT = 0; SFX('land');
     }

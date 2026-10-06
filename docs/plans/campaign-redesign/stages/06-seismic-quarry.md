@@ -1,5 +1,9 @@
 # Seismic Quarry — Seismic Rhino
 
+> **Rework note (2026-10-05):** `heart-earth` (Tidal sediment seal) and `armor-body` (Blaze slag seal) use gated sealed chambers. Candidates: cracked and reinforced blocks (charged Buster / Arms breaker / Quake), ice or water-jet freezing in a flooded pit. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is tremors that drop ceiling rocks and crumble marked ledges; pistons become solid crushers; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 **Status: proposed implementation specification; no gameplay change is implemented by this document.** This is one of eight independently selectable master missions after Highway Ruins. The stage ID is `earth`, the boss registry/progress key is `rhino`, and theme/music key is `earth`. Clearing it grants **Quake Driver**. It has 320 columns and 14 rows, or twenty 16-tile screens: 304 traversal columns plus the 16-column arena. The horizontal camera remains 256×224 with `G.camy = 0`.
 
 Read [campaign and saving](../gameplay/campaign-and-saving.md), [player upgrades and tanks](../gameplay/player-upgrades-and-tanks.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [world mechanics](../gameplay/world-mechanics.md), and [presentation](../gameplay/interface-and-presentation.md) for shared interfaces. The [package index](../README.md) maps the full campaign. Current implementation owners are [levels](../../../../js/levels.js), [entities](../../../../js/enemies.js), [player](../../../../js/player.js), [boss base](../../../../js/bosses.js), [boss registry](../../../../js/bosses2.js), and [orchestration](../../../../js/game.js).

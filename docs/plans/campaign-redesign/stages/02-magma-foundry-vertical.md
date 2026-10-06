@@ -1,5 +1,7 @@
 # Magma Foundry: vertical slice layout
 
+> **Hazards (2026-10-05, implemented):** the presses are solid `crusher`s (forge skin) and the vents scalding steam updrafts, per the [hazards rework](../gameplay/hazards-rework.md). Belts run at 0.8. The lesson vent column is now 96 px tall and the bridge vent 80 px, so Nova can float on them; the second press belt was split so the floor between presses 3 and 4 is a belt-free refuge. Route recordings were regenerated and all Foundry checks pass.
+
 Status: implemented in the working tree; actual-input route, branch and recovery checks pass. The user approved this as the campaign's level-design direction. This replaces the layouts in [the earlier rework](02-magma-foundry-rework.md) and the previous vertical proposal. Music (`fire`), theme/tiles/backgrounds, Cinder Mantis, the Blaze reward and permanent IDs `heart-fire`/`armor-arms` are unchanged.
 
 ## Design rules
@@ -18,18 +20,18 @@ The map is 320×28 tiles, carved from a solid mass in `foundryRects` ([levels.js
 | Roof Intake | 0–39 | Outdoor start. Walker, crate hop, harmless forward belt (teaches belts), Hopper, 32px vent step. |
 | Drop Shaft | 40–51 | Walk off the roof edge into the foundry. Two landings, then dry floor25. Drone. CP53. |
 | Heart cellar | 4–39 under the roof | Doorway in the shaft's west wall, visible only after landing. 96px lava slag pit: a walking jump falls short, a dash jump clears it. Heart col9. |
-| Ladle Floor | 52–115 | Steam lesson on dry floor, 48px lava hop, then a lava lake crossed by two chained horizontal carriers via island91–94; Drone over the second ride. CP112. |
-| Press Line | 116–167 | One crusher on plain floor, one over an opposing belt, refuge block133–136, then an alternating crusher pair over a second opposing belt. Hopper and Walker. |
+| Ladle Floor | 52–115 | Steam updraft lesson on dry floor (scalding nozzle, floatable column), 48px lava hop, then a lava lake crossed by two chained horizontal carriers via island91–94; Drone over the second ride. CP112. |
+| Press Line | 116–167 | One crusher on plain floor, one over an opposing belt, refuge block133–136, then an alternating crusher pair, each over its own opposing belt with plain floor between them. Hug a held press, pass under it as it rises. Hopper and Walker. |
 | Arms chimney | 134–135, rows9–16 | Opening in the Press Line ceiling above the refuge block, with a hood wall reaching down to y304. Wall-kick up the right wall to the hidden service room (rows4–8). Arms col129. |
 | Furnace Hall | 168–191 | Two chained vertical lifts (400→304, 304→208) with 8px transfer gaps; Drone during the first wait, Walker on the upper ledge. Dry floor below. |
-| Slag Bridge | 192–287 | Outdoor finale over a lava gorge. CP193, gap, forward belt carrying Nova through steam toward a gap, turret on a perch, carrier over an 8-tile gorge with a Drone, a press gantry with a Roller, gap, last rise. |
+| Slag Bridge | 192–287 | Outdoor finale over a lava gorge. CP193, gap, forward belt carrying Nova into a steam updraft (jump in to float over the nozzle) toward a gap, turret on a perch, carrier over an 8-tile gorge with a Drone, a press gantry with a Roller, gap, last rise. |
 | Approach | 288–303 | Supplies, then the shared `BOSS_ROOM` shutter at304 (floor11). |
 
 Rhythm: calm intro → wow drop → lessons (steam, lava, carriers) → checkpoint → crusher timing with belts → vertical lift climb → checkpoint → combined finale → rest → Mantis.
 
 ## Metadata
 
-`LEVEL_DATA.fire` has no `gates` or `controls`. Permanents: `heart-fire` col9/floorRow25, `armor-arms` col129/floorRow9, matching `UPGRADE_DATA` in [inventory.js](../../../../js/inventory.js). Gimmicks: four belts (roof +1, two opposing press belts −1, bridge +1), two steam vents, six pistons (four in the Press Line, two on the gantry), five platforms (two ladle carriers, two hall lifts, one gorge carrier). Delays chain the carriers and lifts so a punctual player can transfer immediately; missing a window only means waiting on a safe pad.
+`LEVEL_DATA.fire` has no `gates` or `controls`. Permanents: `heart-fire` col9/floorRow25, `armor-arms` col129/floorRow9, matching `UPGRADE_DATA` in [inventory.js](../../../../js/inventory.js). Gimmicks: five belts (roof +1, three opposing press belts −1, bridge +1), two scalding steam updrafts, six crushers (four in the Press Line, two on the gantry), five platforms (two ladle carriers, two hall lifts, one gorge carrier). Delays chain the carriers and lifts so a punctual player can transfer immediately; missing a window only means waiting on a safe pad.
 
 `paintFoundryBackWall()` paints a dark rear wall into interior air cells (`foundryInterior`) so rooms read as indoors; the screen-anchored sky stays visible outdoors.
 

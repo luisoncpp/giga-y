@@ -2,8 +2,26 @@
 // Map-owned gates, controls and traversal mechanics. This file loads after
 // levels/enemies; loadLevel is called only after the full classic-script stack.
 const T_GATE = 8;
-const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'piston', 'steam', 'thorn', 'platform']);
-const WORLD_GIMMICK_CYCLES = { fan: 150, piston: 180, steam: 180, thorn: 225 };
+const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform']);
+const WORLD_GIMMICK_CYCLES = { fan: 150, crusher: 180, force: 180, thorn: 225 };
+// A mechanic owns behavior; a skin owns only art and sound. Kinds listed here need
+// a skin, taken from the record or the stage theme (hazards-rework.md).
+const WORLD_SKINS = {
+    crusher: { fire: 'forge' },
+    force: { fire: 'steam' },
+};
+const CONVEYOR_SPEED = 0.8;
+// Raised heads leave standing room above them (the top is a platform) and below them.
+const CRUSHER_HEADROOM = 28, CRUSHER_HEAD = 20, CRUSHER_MIN_CLEARANCE = 28;
+const FORCE_GROUND = 1.0, FORCE_AIR = 1.4, FORCE_LIFT = 0.6, FORCE_RISE_CAP = -2.8;
+const HAZARD_PUSH = 4;
+function worldSkin(g, theme) {
+    const skins = WORLD_SKINS[g.kind];
+    if (!skins)
+        return g.skin;
+    const skin = g.skin || skins[theme];
+    return skin && Object.values(skins).includes(skin) ? skin : undefined;
+}
 function worldRect(rect, scale = 1) {
     return { x: rect[0] * scale, y: rect[1] * scale, w: rect[2] * scale, h: rect[3] * scale };
 }
@@ -84,6 +102,14 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
                 throw new Error('Invalid gimmick rectangle: ' + g.id);
             if (g.kind === 'fan' && g.direction !== -1 && g.direction !== 1)
                 throw new Error('Invalid fan direction: ' + g.id);
+            if (WORLD_SKINS[g.kind] && !worldSkin(g, def.theme))
+                throw new Error('Unknown ' + g.kind + ' skin: ' + g.id);
+            if (g.kind === 'crusher' && (!g.rect.every(Number.isInteger) || g.rect[2] < 16 ||
+                g.rect[3] < CRUSHER_HEADROOM + CRUSHER_HEAD + CRUSHER_MIN_CLEARANCE))
+                throw new Error('Invalid crusher column: ' + g.id);
+            if (g.kind === 'force' && (!Array.isArray(g.dir) || g.dir.length !== 2 || !g.dir.every(v => v === -1 || v === 0 || v === 1) ||
+                (!g.dir[0] && !g.dir[1])))
+                throw new Error('Invalid force direction: ' + g.id);
             if (g.kind === 'conveyor' && g.direction !== -1 && g.direction !== 1)
                 throw new Error('Invalid conveyor direction: ' + g.id);
         }
@@ -117,7 +143,7 @@ function installWorldMetadata(L, rows) {
     const m = validateWorldMetadata(L.id, L.def, rows, L.w, L.h, L.door ? L.door.col : L.w);
     L.gates = m.gates.map(g => ({ ...g, rect: g.rect.slice(), open: false }));
     L.controls = m.controls.map(c => ({ ...c, rect: c.rect.slice() }));
-    L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && g.rect.slice(), state: 'grace', disabled: false }));
+    L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && g.rect.slice(), skin: worldSkin(g, L.def.theme), state: 'grace', disabled: false }));
     L.permanents = m.permanents.map(p => ({ ...UPGRADE_DATA[p.id], ...p, clueRect: (p.clueRect || (p.gateId && L.gates.find(g => g.id === p.gateId)?.rect) || UPGRADE_DATA[p.id].clueRect).slice() }));
     L.disabledGimmicks = new Set();
     L.playAge = 0;
@@ -198,9 +224,17 @@ function worldWeaponImpact(L, shot, from, to) {
             if (t !== null)
                 contacts.push({ t, type: 'control', record: control });
         }
+    for (const e of G.ents)
+        if (e.crusher && !e.dead && e.meta && L.gimmicks.includes(e.meta)) {
+            const t = sweptRectTime(from, to, e, shot.kind === 'gravityField' ? 'circle' : 'box');
+            if (t !== null)
+                contacts.push({ t, type: 'solid', record: e.meta });
+        }
     contacts.sort((a, b) => a.t - b.t || (a.type === b.type ? a.record.id.localeCompare(b.record.id) : a.type === 'gate' ? -1 : 1));
     let passed = false;
     for (const hit of contacts) {
+        if (hit.type === 'solid')
+            return passed ? 'pass' : 'deflect';
         const record = hit.record;
         if (hit.type === 'gate') {
             if (record.weapon !== shot.weapon)
@@ -243,11 +277,16 @@ function worldGimmickState(g, age) {
         const cycle = elapsed % 240;
         return cycle < 45 ? 'dwell0' : cycle < 120 ? 'travel01' : cycle < 165 ? 'dwell1' : 'travel10';
     }
+    if (g.kind === 'force' && g.always)
+        return 'active';
     const cycle = elapsed % WORLD_GIMMICK_CYCLES[g.kind];
     if (g.kind === 'fan')
         return cycle < 30 ? 'off' : cycle < 60 ? 'warning' : 'active';
-    if (g.kind === 'piston' || g.kind === 'steam')
-        return cycle < 45 ? 'warning' : cycle < 90 ? 'active' : 'rest';
+    // Crusher: 45 tell, 8-tick slam, 30 hold, 60 slow rise, 37 rest.
+    if (g.kind === 'crusher')
+        return cycle < 45 ? 'warning' : cycle < 53 ? 'slam' : cycle < 83 ? 'hold' : cycle < 143 ? 'rise' : 'rest';
+    if (g.kind === 'force')
+        return cycle < 45 ? 'warning' : cycle < 120 ? 'active' : 'off';
     if (g.kind === 'thorn')
         return cycle < 45 ? 'warning' : cycle < 105 ? 'active' : 'rest';
     return 'inactive';
@@ -268,8 +307,10 @@ function resetWorldClock() {
         return;
     L.playAge = 0;
     L.worldPlatformsSpawned = false;
-    for (const g of L.gimmicks || [])
+    for (const g of L.gimmicks || []) {
         g.state = g.disabled ? 'disabled' : 'grace';
+        g.lastState = undefined;
+    }
 }
 function worldPlatformPosition(g, age) {
     const elapsed = age - worldGraceAge(g);
@@ -311,23 +352,182 @@ class WorldPlatform {
     draw() { if (typeof drawWorldPlatform === 'function')
         drawWorldPlatform(this); }
 }
+// Head travel: 0 while raised, `travel` while slammed. The slam accelerates; the rise is slow.
+function worldCrusherOffset(g, age) {
+    const travel = g.rect[3] - CRUSHER_HEADROOM - CRUSHER_HEAD, elapsed = age - worldGraceAge(g);
+    if (g.disabled || elapsed < 0)
+        return 0;
+    const t = elapsed % WORLD_GIMMICK_CYCLES.crusher;
+    if (t < 45)
+        return 0;
+    if (t < 53)
+        return travel * ((t - 44) / 8) ** 2;
+    if (t < 83)
+        return travel;
+    if (t < 143)
+        return travel * (1 - (t - 82) / 60);
+    return 0;
+}
+function worldCrusherBox(g, age) {
+    const r = g.rect;
+    return { x: r[0], y: r[1] + CRUSHER_HEADROOM + worldCrusherOffset(g, age), w: r[2], h: CRUSHER_HEAD };
+}
+// The head is a solid moving block: its top carries riders like a platform, and
+// resolveWorldSolids() owns its sides and underside.
+class WorldCrusher {
+    constructor(meta) {
+        Object.assign(this, { platform: true, crusher: true, dead: false, meta, dx: 0, dy: 0 });
+        Object.assign(this, worldCrusherBox(meta, G.level.playAge));
+    }
+    update() {
+        const box = worldCrusherBox(this.meta, G.level.playAge);
+        this.dx = 0;
+        this.dy = box.y - this.y;
+        this.y = box.y;
+    }
+    draw() { if (typeof drawWorldCrusher === 'function')
+        drawWorldCrusher(this); }
+}
 function spawnWorldPlatforms(L = G.level) {
     if (!L || L.worldPlatformsSpawned)
         return;
     L.worldPlatformsSpawned = true;
-    for (const g of L.gimmicks || [])
+    for (const g of L.gimmicks || []) {
         if (g.kind === 'platform')
             G.ents.push(new WorldPlatform(g));
+        if (g.kind === 'crusher')
+            G.ents.push(new WorldCrusher(g));
+    }
+}
+// Called by Player.update after movement. Sides block and the underside bonks. A
+// head that drives Nova into terrain kills when her center is under it; otherwise
+// she is shoved out sideways (and hurt if it was slamming).
+function resolveWorldSolids(P, prevX, prevY) {
+    for (const e of G.ents) {
+        if (!e.crusher || e.dead || P.ride === e || !overlap(P, e) || P.state === 'dead')
+            continue;
+        if (prevX + P.w <= e.x + 0.01) {
+            P.x = e.x - P.w;
+            P.dashT = 0;
+            P.airDashT = 0;
+            continue;
+        }
+        if (prevX >= e.x + e.w - 0.01) {
+            P.x = e.x + e.w;
+            P.dashT = 0;
+            P.airDashT = 0;
+            continue;
+        }
+        if (prevY + P.h <= e.y - (e.dy || 0) + 2) {
+            P.y = e.y - P.h;
+            P.vy = 0;
+            P.onGround = true;
+            P.ride = e;
+            continue;
+        }
+        const below = e.y + e.h;
+        if (!boxTouches(P.x, below, P.w, P.h, isSolidT)) {
+            P.y = below;
+            if (P.vy < 0)
+                P.vy = 0;
+            continue;
+        }
+        const center = cx(P);
+        if (center >= e.x && center <= e.x + e.w) {
+            P.die();
+            return;
+        }
+        const out = center < e.x + e.w / 2 ? e.x - P.w - P.x : e.x + e.w - P.x;
+        if (e.meta.state === 'slam')
+            P.damage(3, e.x + e.w / 2);
+        moveX(P, out);
+        if (overlap(P, e)) {
+            P.die();
+            return;
+        }
+    }
+}
+// Damage hazards push Nova out on every tick she overlaps them, including while
+// invulnerable, so a hit never buys a walk through.
+function worldPushOut(P, box) {
+    moveX(P, cx(P) < box.x + box.w / 2 ? -HAZARD_PUSH : HAZARD_PUSH);
+    P.dashT = 0;
+    P.airDashT = 0;
+}
+// A scalding force zone hurts only at its source: the bottom strip over the nozzle.
+function worldScaldBox(g) {
+    const r = g.rect;
+    return { x: r[0] + 2, y: r[1] + r[3] - 8, w: r[2] - 4, h: 8 };
 }
 function updateWorldHazards(P = G.player) {
     if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt'))
         return;
     for (const g of G.level.gimmicks || []) {
-        if (!['piston', 'steam', 'thorn'].includes(g.kind) || g.state !== 'active')
+        if (g.state !== 'active')
             continue;
-        const r = g.rect;
-        if (overlap(P, { x: r[0], y: r[1], w: r[2], h: r[3] }))
-            P.damage(3, r[0] + r[2] / 2);
+        const box = g.kind === 'thorn' ? worldRect(g.rect) : g.kind === 'force' && g.scald ? worldScaldBox(g) : null;
+        if (!box || !overlap(P, box))
+            continue;
+        P.damage(g.kind === 'thorn' ? 3 : 2, box.x + box.w / 2);
+        if (P.state !== 'dead')
+            worldPushOut(P, box);
+    }
+}
+function worldOnScreen(r) {
+    return r[0] + r[2] > G.camx - 16 && r[0] < G.camx + W + 16 && r[1] + r[3] > G.camy - 16 && r[1] < G.camy + H + 16;
+}
+// One-shot cues on state changes, then machine effects on other actors. Runs
+// after ordinary entities update and before the player.
+function updateWorldActors() {
+    const L = G.level;
+    if (!L)
+        return;
+    for (const g of L.gimmicks || []) {
+        const was = g.lastState;
+        g.lastState = g.state;
+        if (was === undefined || was === g.state || !g.rect || !worldOnScreen(g.rect))
+            continue;
+        if (g.kind === 'crusher' && g.state === 'hold') {
+            const r = g.rect, floor = r[1] + r[3];
+            SFX('slam');
+            G.shake = Math.max(G.shake, 5);
+            for (const x of [r[0] - 3, r[0] + r[2] + 3])
+                spawnFx('dust', x, floor - 3);
+            spawnFx('hit', r[0] + 4, floor - 2);
+            spawnFx('hit', r[0] + r[2] - 4, floor - 2);
+        }
+        if (g.kind === 'force' && g.state === 'active')
+            SFX('steam');
+    }
+    const heads = G.ents.filter(e => e.crusher && !e.dead && (e.meta.state === 'slam' || e.meta.state === 'hold'));
+    for (const e of G.ents) {
+        if (e.dead || e.boss || e.platform || e.permanent)
+            continue;
+        if (e.enemy && heads.some(head => overlap(head, e))) {
+            if (e.kill)
+                e.kill();
+            else
+                e.dead = true;
+            continue;
+        }
+        if (e.physicsTick !== G.t)
+            continue;
+        for (const g of L.gimmicks || []) {
+            if (g.state !== 'active' || !g.rect)
+                continue;
+            const r = g.rect;
+            if (g.kind === 'conveyor' && (e.onGround || e.item) && e.x + e.w > r[0] && e.x < r[0] + r[2] && Math.abs(e.y + e.h - r[1]) <= 1)
+                moveX(e, g.direction * CONVEYOR_SPEED);
+            if (g.kind === 'force' && overlap(e, worldRect(r))) {
+                if (g.dir[0])
+                    moveX(e, g.dir[0] * (e.onGround ? FORCE_GROUND : FORCE_AIR));
+                if (g.dir[1] < 0) {
+                    e.vy = Math.max((e.vy || 0) - FORCE_LIFT, FORCE_RISE_CAP);
+                    if (e.onGround)
+                        e.onGround = false;
+                }
+            }
+        }
     }
 }
 function moveWorldForce(P, dx) {
@@ -342,13 +542,28 @@ function applyWorldForces(P) {
     if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || P !== G.player || P.state !== 'normal')
         return;
     const L = G.level, active = (g, rect) => g.state === 'active' && overlap(P, rect);
-    let wind = 0;
+    let wind = 0, push = 0;
     for (const g of L.gimmicks || [])
         if (g.kind === 'fan' && active(g, worldRect(g.rect)))
             wind += g.direction * 0.6;
     wind = clamp(wind, -0.6, 0.6);
     if (wind)
         moveWorldForce(P, wind);
+    // Force zones push sideways and lift with a capped rise. Air dash ignores them.
+    for (const g of L.gimmicks || []) {
+        if (g.kind !== 'force' || P.airDashT > 0 || !active(g, worldRect(g.rect)))
+            continue;
+        push += g.dir[0] * (P.onGround ? FORCE_GROUND : FORCE_AIR);
+        if (g.dir[1] < 0 && P.vy > FORCE_RISE_CAP) {
+            P.vy = Math.max(P.vy - FORCE_LIFT, FORCE_RISE_CAP);
+            P.onGround = false;
+        }
+        if (g.dir[1] > 0)
+            P.vy = Math.min(P.vy + FORCE_LIFT / 2, MAXFALL);
+    }
+    push = clamp(push, -FORCE_AIR, FORCE_AIR);
+    if (push)
+        moveWorldForce(P, push);
     if (!P.onGround || P.platformRiddenThisTick || groundType(P) === T_ICE)
         return;
     const feet = P.y + P.h;
@@ -358,5 +573,5 @@ function applyWorldForces(P) {
         P.x + P.w > g.rect[0] && P.x < g.rect[0] + g.rect[2] &&
         Math.abs(feet - g.rect[1]) <= 1);
     if (belt)
-        moveWorldForce(P, belt.direction * 0.5);
+        moveWorldForce(P, belt.direction * CONVEYOR_SPEED);
 }

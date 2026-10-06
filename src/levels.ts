@@ -152,7 +152,7 @@ const THEMES: Record<string, ThemeDef> = {
     },
   },
   fire: {
-    sky: ['#140404', '#240808', '#3a0c0a', '#58120c', '#7a1c0e', '#a02c10', '#c84414'],
+    sky: FOUNDRY_SKY,
     spike: ['#8a4030', '#ffb040', '#2a0e08'],
     terrain: {
       wall: blockOf({ ch: 8, bw: 20, step: 7, base: '#3a2622', light: '#56403a', dark: '#2a1a16', mortar: '#140a08', speck1: '#48302a', speck2: '#2e1c18', tone: '#422a24', crack: '#ff5a18', crack2: '#ffb030', crackP: 0.14 }),
@@ -169,41 +169,9 @@ const THEMES: Record<string, ThemeDef> = {
         const t = Math.abs(ly - 7.5); return t < 2 ? '#ffb040' : t < 4 ? '#ff6020' : '#a02c10';
       },
     },
-    far(p, w, h, R) {
-      p.dith(0, h - 70, w, 30, '#6a1a0c');
-      for (let i = 0; i < 3; i++) {
-        const cx = 80 + i * 170 + Math.floor(R() * 40), top = 70 + Math.floor(R() * 30);
-        // smoke plume
-        for (let k = 0; k < 6; k++) bgEll(p, cx + k * 6 - 8 + R() * 6, top - 10 - k * 11, 9 + k * 3, 6 + k * 1.5, k < 2 ? '#3a1410' : '#2a0e0c', k < 3 ? 1 : 0.5);
-        for (let y = top; y < h; y++) {
-          const hw = 10 + (y - top) * 1.3;
-          p.hl(cx - hw, y, hw * 2, '#34100c'); p.hl(cx - hw, y, Math.min(hw, 3 + (y - top) * 0.4), '#44160e');
-        }
-        // lava streams down the slopes
-        for (const dir of [-1, 1]) {
-          let x = cx + dir * 4;
-          for (let y = top + 2; y < top + 60 && y < h; y++) { x += dir * (0.9 + R() * 0.8); p.px(Math.round(x), y, y < top + 25 ? '#ff7020' : '#c83010'); }
-        }
-        p.r(cx - 10, top, 20, 3, '#ff6020'); p.r(cx - 6, top - 2, 12, 2, '#ffa030'); p.hl(cx - 4, top - 2, 8, '#fff0a0');
-      }
-    },
-    mid(p, w, h, R) {
-      for (let x = 0; x < w;) {
-        const bw = 20 + Math.floor(R() * 30), bh = 40 + Math.floor(R() * 60), top = h - bh;
-        p.r(x, top, bw, bh, '#1c0806'); p.vl(x + bw - 1, top, bh, '#2a0c08');
-        if (R() < 0.6) { // chimney with a glowing rim and smoke
-          p.r(x + 4, top - 30, 8, 30, '#1c0806'); p.r(x + 3, top - 32, 10, 3, '#300c08'); p.hl(x + 4, top - 32, 8, '#ff6020');
-          for (let k = 0; k < 4; k++) bgEll(p, x + 8 + k * 3, top - 38 - k * 8, 4 + k * 2, 3 + k, '#2a0c0a', 0.5);
-        }
-        for (let wy = top + 14; wy < h - 10; wy += 9) for (let wx = x + 3; wx < x + bw - 4; wx += 6) if (R() < 0.25) p.r(wx, wy, 3, 2, R() < 0.3 ? '#ffb040' : '#c04010');
-        p.r(x, top + 10, bw, 2, '#3a1008');
-        x += bw + Math.floor(R() * 20);
-      }
-      // pipes
-      p.r(0, h - 60, w, 6, '#260a08'); p.hl(0, h - 60, w, '#3a120c');
-      for (let x = 0; x < w; x += 64) { p.r(x, h - 62, 4, 10, '#300c08'); p.px(x + 1, h - 61, '#ff6020'); }
-      p.dith(0, h - 14, w, 14, '#4a1008');
-    },
+    // Foundry skyline and plant structures live in backdrop-art.ts.
+    far: (p, w, h) => foundryFar(p, w, h),
+    mid: (p, w, h) => foundryMid(p, w, h),
   },
   ice: {
     sky: ['#1a3c88', '#2450a0', '#3068b8', '#4484cc', '#62a0dc', '#88bce8', '#b4d8f4', '#dcecfa'],
@@ -502,22 +470,24 @@ const LEVEL_DATA: Record<string, StageDef> = {
     ],
     gimmicks: [
       { id: 'foundry-roof-belt', kind: 'conveyor', rect: [256, 176, 192, 16], direction: 1, delay: 0 },
-      { id: 'foundry-steam-lesson', kind: 'steam', rect: [1024, 352, 32, 48], delay: 0 },
+      { id: 'foundry-steam-lesson', kind: 'force', dir: [0, -1], scald: true, rect: [1024, 304, 32, 96], delay: 0 },
       { id: 'foundry-ladle-carrier-1', kind: 'platform', centerX0: 1336, topY0: 400, centerX1: 1432, topY1: 400, width: 32, height: 8, delay: 0 },
       { id: 'foundry-ladle-carrier-2', kind: 'platform', centerX0: 1544, topY0: 400, centerX1: 1672, topY1: 400, width: 32, height: 8, delay: 120 },
-      { id: 'foundry-press-1', kind: 'piston', rect: [1920, 272, 32, 96], delay: 0 },
+      { id: 'foundry-press-1', kind: 'crusher', rect: [1920, 272, 32, 96], delay: 0 },
       { id: 'foundry-press-belt-1', kind: 'conveyor', rect: [1984, 368, 128, 16], direction: -1, delay: 0 },
-      { id: 'foundry-press-2', kind: 'piston', rect: [2032, 272, 32, 96], delay: 60 },
-      { id: 'foundry-press-belt-2', kind: 'conveyor', rect: [2192, 368, 192, 16], direction: -1, delay: 0 },
-      { id: 'foundry-press-3', kind: 'piston', rect: [2256, 272, 32, 96], delay: 120 },
-      { id: 'foundry-press-4', kind: 'piston', rect: [2336, 272, 32, 96], delay: 30 },
+      { id: 'foundry-press-2', kind: 'crusher', rect: [2032, 272, 32, 96], delay: 60 },
+      // Plain floor between presses 3 and 4 is the pair's refuge; belts feed only the press lanes.
+      { id: 'foundry-press-belt-2', kind: 'conveyor', rect: [2192, 368, 96, 16], direction: -1, delay: 0 },
+      { id: 'foundry-press-3', kind: 'crusher', rect: [2256, 272, 32, 96], delay: 120 },
+      { id: 'foundry-press-belt-3', kind: 'conveyor', rect: [2336, 368, 48, 16], direction: -1, delay: 0 },
+      { id: 'foundry-press-4', kind: 'crusher', rect: [2336, 272, 32, 96], delay: 30 },
       { id: 'foundry-hall-lift-1', kind: 'platform', centerX0: 2760, topY0: 400, centerX1: 2760, topY1: 304, width: 32, height: 8, delay: 0 },
       { id: 'foundry-hall-lift-2', kind: 'platform', centerX0: 2888, topY0: 304, centerX1: 2888, topY1: 208, width: 32, height: 8, delay: 120 },
       { id: 'foundry-bridge-belt', kind: 'conveyor', rect: [3408, 176, 192, 16], direction: 1, delay: 0 },
-      { id: 'foundry-bridge-steam', kind: 'steam', rect: [3472, 128, 32, 48], delay: 0 },
+      { id: 'foundry-bridge-steam', kind: 'force', dir: [0, -1], scald: true, rect: [3472, 96, 32, 80], delay: 0 },
       { id: 'foundry-gorge-carrier', kind: 'platform', centerX0: 3896, topY0: 176, centerX1: 3976, topY1: 176, width: 32, height: 8, delay: 0 },
-      { id: 'foundry-gantry-press-1', kind: 'piston', rect: [4064, 80, 32, 96], delay: 0 },
-      { id: 'foundry-gantry-press-2', kind: 'piston', rect: [4144, 80, 32, 96], delay: 90 },
+      { id: 'foundry-gantry-press-1', kind: 'crusher', rect: [4064, 80, 32, 96], delay: 0 },
+      { id: 'foundry-gantry-press-2', kind: 'crusher', rect: [4144, 80, 32, 96], delay: 90 },
     ],
     chunks: foundryVerticalChunks(),
   },
@@ -725,19 +695,58 @@ function paintHighwayDetails(g: CanvasRenderingContext2D, L: Level) {
 // wall so carved rooms read as indoors; outdoor roof/bridge keeps the sky.
 const foundryInterior = (col: number, row: number) => col < 192 && (row >= 13 || col >= 52);
 function paintFoundryBackWall(g: CanvasRenderingContext2D, L: Level) {
+  const art = foundryWallArt(), C = FOUNDRY_WALL;
+  const solid = (col: number, row: number) => isSolidT(tileAt2(L, col, row));
+  const dither = (x: number, y: number, w: number, h: number, col: string, step = 2) => {
+    g.fillStyle = col;
+    for (let j = 0; j < h; j++) for (let i = (j & 1) * (step >> 1); i < w; i += step) g.fillRect(x + i, y + j, 1, 1);
+  };
+  const air = (col: number, row: number) => tileAt2(L, col, row) === T_EMPTY && foundryInterior(col, row);
+  // Structural frame: columns every 12 tiles, beams every 6 rows; panels fill between and
+  // furnace ports/gauges keep the same rhythm instead of scattering at random.
   for (let row = 0; row < L.h; row++) for (let col = 0; col < 304; col++) {
-    if (tileAt2(L, col, row) !== T_EMPTY || !foundryInterior(col, row)) continue;
-    const x = col * 16, y = row * 16;
-    g.fillStyle = '#1e1418'; g.fillRect(x, y, 16, 16);
-    g.fillStyle = '#291b1f'; g.fillRect(x, y + 7, 16, 1); g.fillRect(x, y + 15, 16, 1);
-    g.fillRect(x + (row % 2 ? 3 : 11), y, 1, 7); g.fillRect(x + (row % 2 ? 11 : 3), y + 8, 1, 7);
-    if (col % 12 === 0) {
-      g.fillStyle = '#150e11'; g.fillRect(x + 4, y, 8, 16);
-      g.fillStyle = '#3a2826'; g.fillRect(x + 4, y, 1, 16);
-      if (row % 3 === 0) { g.fillStyle = '#5a3a30'; g.fillRect(x + 6, y + 6, 2, 2); }
+    if (!air(col, row)) continue;
+    const x = col * 16, y = row * 16, column = col % 12 === 0, bay = col % 12;
+    const ceiling = solid(col, row - 1) && solid(col, row - 2), floor = solid(col, row + 1);
+    g.drawImage(art.panels[foundryPanelVariant(col, row)], (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
+    if (row % 6 === 3 && !ceiling) g.drawImage(art.beam, x, y);
+    if (column) g.drawImage(art.lattice, x, y);
+    else if (ceiling) g.drawImage(art.pipes, x, y);
+    else if (bay === 6 && row % 6 === 1 && !floor) g.drawImage(art.grate, x, y);
+    else if ((bay === 3 || bay === 9) && row % 6 === 5 && !floor && hash2(col, row) < 0.5) g.drawImage(art.gauge, x + 4, y + 2);
+    if (floor) g.drawImage(art.skirt, x, y);
+    // terrain and columns cast a short dithered shadow down and to the right
+    if (solid(col, row - 1)) dither(x, y, 16, 3, C.k);
+    if (solid(col - 1, row)) dither(x, y, 2, 16, C.k);
+    if (bay === 1) dither(x, y, 1, 16, C.k);
+  }
+  // Lava lights the wall above it by remapping wall colours to warm counterparts
+  // (a palette swap, not alpha), in two tiers with dithered boundaries.
+  const PW = L.w * 16, tier = new Uint8Array(PW * L.h * 16), cells = new Set<number>();
+  for (const [col, row] of L.lava) {
+    if (tileAt2(L, col, row - 1) === T_LAVA) continue;
+    for (const dc of [-1, 0, 1]) for (let k = 1; k <= 3; k++) {
+      const c = col + dc, r = row - k;
+      if (!air(c, r)) break;
+      cells.add(r * L.w + c);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const d = row * 16 - (r * 16 + y) + (dc ? 12 : 0), ch = (x + y) & 1;
+        const t = d < 12 ? 2 : d < 20 ? (ch ? 2 : 1) : d < 32 ? 1 : d < 40 && ch ? 1 : 0;
+        const i = (r * 16 + y) * PW + c * 16 + x;
+        if (t > tier[i]) tier[i] = t;
+      }
     }
-    const r = hash2(col * 7 + 3, row * 13 + 5);
-    if (r < 0.05) { g.fillStyle = '#4a1c10'; g.fillRect(x + 5, y + 3, 6, 3); g.fillStyle = '#a0401a'; g.fillRect(x + 6, y + 4, 4, 1); }
+  }
+  const warm = [FOUNDRY_WALL_WARM1, FOUNDRY_WALL_WARM2].map(m => new Map(Object.entries(m).map(([k, v]) => [hexRGB((C as Record<string, string>)[k]), hexRGB(v)])));
+  for (const cell of cells) {
+    const c = cell % L.w, r = (cell - c) / L.w, img = g.getImageData(c * 16, r * 16, 16, 16), d = img.data;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const t = tier[(r * 16 + y) * PW + c * 16 + x];
+      if (!t) continue;
+      const o = (y * 16 + x) * 4, to = warm[t - 1].get((d[o] << 16) | (d[o + 1] << 8) | d[o + 2]);
+      if (to !== undefined) { d[o] = to >> 16; d[o + 1] = (to >> 8) & 255; d[o + 2] = to & 255; }
+    }
+    g.putImageData(img, c * 16, r * 16);
   }
 }
 
@@ -745,8 +754,8 @@ function paintFoundryDetails(g: CanvasRenderingContext2D, L: Level) {
   paintFoundryBackWall(g, L);
   paintFoundryShelves(g, L);
   for (const station of L.gimmicks) {
-    if (station.kind === 'piston') paintFoundryPress(g, L, station.rect!);
-    if (station.kind === 'steam') paintFoundrySteam(g, station.rect!);
+    if (station.kind === 'crusher') paintFoundryPress(g, L, station.rect!);
+    if (station.kind === 'force') paintFoundrySteam(g, station.rect!);
   }
   // Dry rehearsal and lava test share the same carrier markings.
   const art = foundrySprites();

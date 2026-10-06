@@ -1,5 +1,9 @@
 # Glacier Base — stage and Glacier Tortoise specification
 
+> **Rework note (2026-10-05):** `heart-ice` sits behind a Blaze `frozen-valve` gate (implemented in `src/levels.ts`). Remove the gate; candidates: an ice-block plug that Blaze melts in natural crevasse geometry (introduce a harmless ice block on the main route first), or base-kit access. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is thin ice that cracks under Nova, plus regrowing Icicles; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 Status: a functional implementation checkpoint exists, but its level design is pending user-directed rework. The original brief below is retained for traceability; completed functional checks do not establish level-design acceptance. See current behavior in [world architecture](../../../architecture/world.md), [boss architecture](../../../architecture/bosses.md), and the [Glacier check](../../../../tools/check-glacier.cjs). Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [upgrades and refillable tanks](../gameplay/player-upgrades-and-tanks.md), and [campaign saving](../gameplay/campaign-and-saving.md). This stage owns its exact secret geometry and boss timelines.

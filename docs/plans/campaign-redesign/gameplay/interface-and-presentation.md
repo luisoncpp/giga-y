@@ -1,5 +1,7 @@
 # Interface, generated graphics and audio
 
+> **Rework note (2026-10-05):** Gate styles, control symbols, `gate`/`valve` sounds and the Helmet detector presentation are superseded by material art/effects in the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md).
+
 **Status: proposed implementation specification.** Preserve the256x224 Canvas2D interface, integer scaling, uppercase5x7 font, keyboard/gamepad actions and generated assets. Current owners are [game.js](../../../../js/game.js), [sprites.js](../../../../js/sprites.js), [art.js](../../../../js/art.js), [audio.js](../../../../js/audio.js) and [levels.js](../../../../js/levels.js). No DOM menu framework, imported art, mouse/touch menu redesign or audio dependency is required.
 
 ## Stage selection

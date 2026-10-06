@@ -89,6 +89,12 @@ interface LevelControl { id: string; weapon: number; rect: Rect4; controls: stri
 interface LevelGimmick {
   id: string; kind: string; rect?: Rect4; state: string; disabled: boolean;
   delay?: number; direction?: number;
+  /** Look/sound only (world-art.ts); defaults from the stage theme. Never changes behavior. */
+  skin?: string;
+  /** force: push direction, each axis -1/0/1. scald: the nozzle strip damages and pushes out. always: no timed cycle. */
+  dir?: [number, number]; scald?: boolean; always?: boolean;
+  /** State seen by the last updateWorldActors() call; drives one-shot sounds and impact effects. */
+  lastState?: string;
   centerX0?: number; topY0?: number; centerX1?: number; topY1?: number; width?: number; height?: number;
 }
 interface LevelPermanent { id: CollectibleId; stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }

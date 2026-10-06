@@ -1,5 +1,7 @@
 # Player upgrades and refillable tanks
 
+> **Rework note (2026-10-05):** Superseded in part by the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md): Arms, Body and Helmet effects are decided to change (Ricochet Breaker third charge, halved damage with no knockback on 1-damage hits, Ram Crest ceiling breaking replacing the detector), and the registry's *Prerequisite* column is invalid because weapon gates are being removed. Hearts, Boots and tank rules stay.
+
 **Status: shared implementation and assets complete; stage placements pending.** [inventory.js](../../../../js/inventory.js) owns permanent items and tanks, [player.js](../../../../js/player.js) owns abilities, and [enemies.js](../../../../js/enemies.js) owns consumable pickups. [The implementation ledger](../IMPLEMENTATION.md) records validation and limitations. Individual stage plans install the placements below.
 
 ## Registry and acquisition

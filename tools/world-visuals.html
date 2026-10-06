@@ -23,11 +23,11 @@ function resetFixture(){run(`(()=>{
     gates:[{id:'fixture-gate',style:'vent',weapon:0,rect:[14,9,1,2]}],
     controls:[{id:'fixture-control',weapon:6,rect:[7,8,1,2],controls:'steam'}],
     gimmicks:[{id:'fan',kind:'fan',rect:[16,40,48,32],direction:1},{id:'belt',kind:'conveyor',rect:[16,176,64,8],direction:-1},
-      {id:'piston',kind:'piston',rect:[80,56,32,64]},{id:'steam',kind:'steam',rect:[128,56,32,64]},{id:'thorn',kind:'thorn',rect:[176,88,32,32]},
+      {id:'press',kind:'crusher',skin:'forge',rect:[80,80,32,96]},{id:'steam',kind:'force',skin:'steam',dir:[0,-1],scald:true,rect:[128,96,32,80]},{id:'thorn',kind:'thorn',rect:[176,88,32,32]},
       {id:'lift',kind:'platform',centerX0:48,topY0:136,centerX1:112,topY1:152,width:32,height:8}],permanents:[]};
   startStage('worldfixture');G.phase='play';G.player.state='normal';G.player.hp=G.player.maxhp;G.player.inv=0;G.camx=0;G.camy=0;spawnWorldPlatforms();
 })()`);render();}
-function setClock(age){run(`G.level.playAge=${age};for(const m of G.level.gimmicks)m.state=worldGimmickState(m,G.level.playAge);for(const e of G.ents)if(e.worldPlatform)e.update();`);render();}
+function setClock(age){run(`G.level.playAge=${age};for(const m of G.level.gimmicks)m.state=worldGimmickState(m,G.level.playAge);for(const e of G.ents)if(e.worldPlatform||e.crusher)e.update();`);render();}
 function fixtureStatus(){result.textContent=run(`JSON.stringify({age:G.level.playAge,state:G.state,gateOpen:G.level.gates[0].open,mechanics:G.level.gimmicks.map(g=>[g.id,g.state]),errors:validationErrors},null,2)`);}
 document.querySelector('#reset').onclick=()=>{resetFixture();fixtureStatus();};
 document.querySelector('#step').onclick=()=>{run('for(let i=0;i<20;i++){tick();}');render();fixtureStatus();};
@@ -47,11 +47,12 @@ function drawAtlas(){
   label('All9 symbols; nonsolid open mount / disabled strike',8,87);
   for(let i=0;i<9;i++){spr(run(`worldControlSprite({weapon:${i}},false)`),24+i*50,107);spr(run(`worldControlSprite({weapon:${i}},true)`),24+i*50,132);}
   label('grace0   | warn90   | active120| rest180 | disabled (actual state label)',8,155);
-  ['fan','conveyor','piston','steam','thorn'].forEach((kind,row)=>{
+  ['fan','conveyor','crusher','force','thorn'].forEach((kind,row)=>{
     const y=169+row*70;label(kind,2,y+10);
     [0,90,120,180,120].forEach((age,col)=>{
-      const rect=kind==='fan'?[0,0,48,32]:kind==='conveyor'?[0,0,48,8]:kind==='thorn'?[0,0,32,32]:[0,0,32,48];
-      const art=run(`(()=>{const m={kind:'${kind}',rect:${JSON.stringify(rect)},direction:1,disabled:${col===4}};ctx.clearRect(0,0,W,H);drawWorldGimmick(m,${age});return {canvas:buf,state:worldGimmickState(m,${age})};})()`);
+      const rect=kind==='fan'?[0,0,48,32]:kind==='conveyor'?[0,0,48,8]:kind==='thorn'?[0,0,32,32]:kind==='crusher'?[0,0,32,76]:[0,0,32,56];
+      // Crusher heads are actors; draw the head at this age alongside the shared tell.
+      const art=run(`(()=>{const m={kind:'${kind}',rect:${JSON.stringify(rect)},direction:1,dir:[0,-1],skin:'${kind}'==='crusher'?'forge':'steam',disabled:${col===4}};const keep=G.level.playAge;G.level.playAge=${age};ctx.clearRect(0,0,W,H);drawWorldGimmick(m,${age});if(m.kind==='crusher')drawWorldCrusher({...worldCrusherBox(m,${age}),meta:m});G.level.playAge=keep;return {canvas:buf,state:worldGimmickState(m,${age})};})()`);
       g.drawImage(art.canvas,0,0,rect[2]+1,rect[3]+1,80+col*78,y,rect[2]+1,rect[3]+1);label(art.state,80+col*78,y+60);
     });
   });
@@ -78,7 +79,7 @@ document.querySelector('#check').onclick=async()=>{const button=document.querySe
     a(!solidAt(120,140),'control nonsolid');a(worldWeaponImpact(L,{weapon:6},{x:100,y:140,w:20,h:12},{x:130,y:140,w:20,h:12})==='pass'&&L.disabledGimmicks.has('steam'),'controller disables steam');
     const lift=G.ents.find(e=>e.worldPlatform);L.playAge=130;lift.update();const xy=[lift.x,lift.y];disableWorldGimmick(L,'lift');L.playAge=230;lift.update();a(lift.x===xy[0]&&lift.y===xy[1]&&lift.dx===0&&lift.dy===0,'disabled platform must freeze');
     const ps=worldPlatformSprite(true);a(ps.w===32&&ps.h===8&&ps.ax===16&&ps.ay===0,'platform top anchor');
-    resetWorldClock();G.ents=[];spawnWorldPlatforms();const retry=G.ents[0];a(retry.x===32&&retry.y===136,'disabled retry reconstructs anchor0');
+    resetWorldClock();G.ents=[];spawnWorldPlatforms();const retry=G.ents.find(e=>e.worldPlatform);a(retry.x===32&&retry.y===136,'disabled retry reconstructs anchor0');
     const age=L.playAge;G.state='pause';for(let i=0;i<5;i++)tick();a(L.playAge===age,'pause clock');G.state='play';
   })()`);
   result.textContent='PASS10 gate caches/anchors/transparency; real collision opens both cells; nonsolid control; read-only draw; disabled platform freeze/retry; pause. Warning/active appearance and sound listening remain visual/manual.';

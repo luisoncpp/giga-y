@@ -1,5 +1,9 @@
 # Storm Reactor — stage and Volt Serpent specification
 
+> **Rework note (2026-10-05):** `heart-elec` needs Boots (an armor-ability secret, not a weapon door). Armor-gated secrets are allowed, so this can stay; candidate material for this stage: unpowered machines that Spark switches on. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is pulse (appearing) blocks and arc beams; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 Status: proposed behavior approved for future implementation, not current gameplay. Return to the [campaign plan](../README.md).
 
 Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [player upgrades](../gameplay/player-upgrades-and-tanks.md), and [campaign saving](../gameplay/campaign-and-saving.md). The heart's anti-bypass geometry and Serpent timings below are stage-specific requirements.

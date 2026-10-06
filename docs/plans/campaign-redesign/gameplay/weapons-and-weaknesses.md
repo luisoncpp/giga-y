@@ -1,5 +1,7 @@
 # Weapons, projectiles and two weakness loops
 
+> **Rework note (2026-10-05):** Gate and control interactions in this page (Gale leaf screens, Quake drain caps, Tidal sediment/valves, Hive mesh, Gravity latches, wrong-weapon gate deflection) are **superseded** by material reactions in the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md). Registry, costs, caps, projectile motion and both weakness loops stay as written.
+
 **Status: shared implementation and assets complete; new boss encounters follow stage plans.** Existing [player.js](../../../../js/player.js) owns WPN, firing, PShot and collision; [bosses.js](../../../../js/bosses.js) owns shared boss damage. Retain classic scripts and existing weapon slots; replace fixed four-element assumptions with registry iteration. Art and sound requirements also appear in [presentation](interface-and-presentation.md).
 
 ## Registry contract

@@ -1,5 +1,9 @@
 # Citadel Ramparts
 
+> **Rework note (2026-10-05):** Fortress tuning mentions Body armor; Body now halves damage and removes knockback from 1-damage hits; retune expected difficulty. Fortress stages may reuse earlier materials as optional shortcuts only. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
+>
+> **Hazards (2026-10-05):** signature hazard is a remix of crushers and gusts; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
 Status: implementation-ready proposal; this document does not describe implemented gameplay.
 
 ## Identity, progression and intended difficulty

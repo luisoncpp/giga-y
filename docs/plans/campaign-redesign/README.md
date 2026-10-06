@@ -16,6 +16,8 @@ Read the gameplay contracts before an individual stage. Each stage owns its rout
 | [World mechanics](gameplay/world-mechanics.md) | Coordinates, gates, platforms, deterministic hazards |
 | [Interface and presentation](gameplay/interface-and-presentation.md) | Menus, HUD, generated graphics and audio |
 | [Implementation and validation](gameplay/implementation-and-validation.md) | Ownership, dependencies, traceability, acceptance |
+| [Hazards rework](gameplay/hazards-rework.md) | Replaces piston/steam/thorn/fan behavior with distinct hazards (solid crushers, updrafts, crumbling floors, pulse blocks...) and one signature hazard per master. Overrides the pages above where they conflict |
+| [Obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md) | Removes weapon gates; material-based weapon obstacles; Arms/Body/Helmet review. Overrides the pages above where they conflict |
 
 ## Stage specifications
 
@@ -52,13 +54,15 @@ Citadel Ramparts -> Core Works -> Zenith Citadel -> Ending
 - Twelve playable stages: keep the intro, expand three masters to eight, replace the single finale with three fortress missions. Five new masters and two fortress bosses retain the original five encounter identities.
 - Intro/master maps320 tiles wide, twenty chunks each; fortress384 tiles wide, twenty-four chunks each. The original14-row manifests remain the baseline; the user's vertical-scrolling revision permits taller maps, starting with Foundry's28-row layout. Required start-to-door traversal exceeds twice current extent; secrets and arenas do not supply that length credit.
 - Eight optional+2HP hearts give28->44HP. Exactly four armor parts, two refillable health tanks and one refillable ammo tank are hidden across master stages.
-- Mix base-access discovery and weapon/Boots revisits. Every main route uses base movement and Buster; the fortress expects roughly36HP plus some optional equipment, with no equipment unlock requirement.
+- ~~Mix base-access discovery and weapon/Boots revisits.~~ Superseded 2026-10-05: no weapon-coded doors. Secrets use base-kit exploration, environmental material interactions or armor abilities; see the [obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md). Every main route uses base movement and Buster; the fortress expects roughly36HP plus some optional equipment, with no equipment unlock requirement.
 - Each master has two equal weaknesses arranged in two different eight-master loops. Together the loops preserve all three original matchups and share no neighboring pair.
 - Tanks start empty, store overflow pickups, transfer partially through pause, and retain contents across stages/death/saves. No automatic checkpoint/stage refill.
 - Ordinary death keeps the checkpoint; Game Over Continue restarts the entire stage. Existing saves keep earned original progress; the five new masters start uncleared. Old Zenith completion does not unlock the expanded fortress.
 - Two fortress bosses precede the retained two-phase Zenith. No master rematch gauntlet, swimming, vertical scrolling, inverted controls, external art or new dependencies.
 
 ## Placement registry
+
+> The *Access* column is out of date: weapon gates are being removed (see the [obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md)), so every gated entry needs new access during its stage redesign. Only `heart-fire` and `armor-arms` reflect the approved Foundry layout.
 
 Coordinates below are global tile columns and **supporting floor rows**. A pickup bottom anchor is `(col*16+8,floorRow*16)`; a text marker would be one row above support. Stage pages own entrance/gate/return geometry.
 
@@ -91,7 +95,9 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 | Tick | One60Hz simulation update; warning/active/recovery clocks never advance during draw |
 | Permanent | One of15saved pickup IDs; ownership suppresses all future actors |
 | Cast | One paid weapon action, including its transformed/returning states; supplies active-cap identity |
-| Gate | Weapon-specific dynamic solid passage barrier; distinct from the single boss shutter |
+| Gate | Weapon-specific dynamic solid passage barrier; distinct from the single boss shutter. Superseded: to be removed |
+| Hazard mechanic / skin | Mechanic owns a hazard's behavior, hitbox and timing; skin owns its per-theme art and sound and never changes behavior. See the [hazards rework](gameplay/hazards-rework.md) |
+| Material | World object whose reaction to weapons comes from what it is made of (ice, brambles, cracked block, rope); replaces gates |
 | Delay | Extra initial safe ticks after60-tick load/retry grace; not an immediately active modulo offset |
 | Clear | Saved completion flag; master clears derive weapon ownership, equipment does not unlock stages |
 

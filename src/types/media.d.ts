@@ -33,7 +33,6 @@ interface Window { webkitAudioContext?: typeof AudioContext; }
 // ---- art.ts ----
 /** [part name, x, y, flags?] — see HERO_LAYOUT in art.ts. */
 type HeroPart = [string, number, number, string?];
-interface HeroUpper { far: HeroPart; rest: HeroPart[]; }
 
 // ---- world-art.ts ----
 /** LevelGimmick after installWorldMetadata(): geometry fields are populated for the kinds that use them. */
