@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>Nova Vanguard — boss door inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}canvas{image-rendering:pixelated;display:block;margin:12px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Boss doors</h1><p>Real stage doors, closed and retracting, with Nova for scale. Isolated memory saves; no animation loop. Electric plant included as the reference.</p>
+<button id="render" disabled>Render</button><input id="tag" value="before" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="status">Loading…</pre>
+<canvas id="atlas" width="560" height="1050"></canvas><div id="scenes"></div><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),status=document.querySelector('#status'),atlas=document.querySelector('#atlas'),scenes=document.querySelector('#scenes');
+const run=code=>frame.contentWindow.eval(code),stages=['intro','fire','ice','final','elec'],heights=[48,31,16,0];
+function render(){try{
+  scenes.textContent='';const a=atlas.getContext('2d');a.imageSmoothingEnabled=false;a.fillStyle='#151421';a.fillRect(0,0,560,1050);a.font='12px monospace';
+  stages.forEach((id,i)=>{
+    run(`G.progress=defaultProgress();G.lives=3;startStage('${id}');G.t=24;G.camx=G.level.door.col*16-128;G.camy=G.level.bossRoomY;G.phase='play';G.player.state='normal';G.player.x=G.level.door.col*16-32;G.player.y=(G.level.door.bot+1)*16-G.player.h;G.player.face=1;G.ents=[];G.fx=[];`);
+    a.fillStyle='#eee';a.fillText(run('G.level.def.name'),4,i*210+16);
+    heights.forEach((h,j)=>{
+      run(`G.level.door.h=${h};drawWorld();`);
+      const buf=run('buf'),sy=run('G.level.door.top*16-G.camy');
+      a.drawImage(buf,120,sy-4,32,56,j*140+20,i*210+28,96,168);
+      a.fillStyle='#bcb4d0';a.fillText(String(h),j*140+20,i*210+208);
+    });
+    run('G.level.door.h=48;drawPlay();');
+    const c=document.createElement('canvas');c.width=512;c.height=448;c.dataset.stage=id;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(run('buf'),0,0,512,448);
+    const label=document.createElement('p');label.textContent=run('G.level.def.name');scenes.append(label,c);
+  });
+  status.textContent='Rendered five stage doors at four opening heights. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){status.textContent='FAIL '+e.stack;}}
+document.querySelector('#render').onclick=render;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['doors',atlas],...Array.from(scenes.querySelectorAll('canvas'),c=>['door-'+c.dataset.stage,c])]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}status.textContent+='\nSaved door captures ('+tag+').';}catch(e){status.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&doors=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);render();};})();
+</script>

@@ -30,9 +30,10 @@ function mainRoute(options = {}) {
   d.go(300); d.hop('right', 144, 'crate');
   d.go(400); d.wait('G.player.onGround&&G.player.y+26===208', 'pothole slab drops Nova', 90, ['right']);
   d.hop('right', 176, 'out of the pothole');
-  d.clear(480, 640, 'deck hopper'); d.go(640);
+  d.fight(480, 800, 'deck hopper and bomber'); d.go(640);
   d.go(812); d.hop('right', 176, 'open joint');
   d.go(980); d.wait('G.player.onGround&&G.player.y+26===368', 'give-way drop', 160, ['right']);
+  d.fight(1000, 1220, 'underpass shellguard');
   d.go(1230); d.landFeet(368, 'first checkpoint');
   assert.equal(s.game.run('G.checkpoint&&G.checkpoint.x'), 1224);
 
@@ -46,7 +47,7 @@ function mainRoute(options = {}) {
   d.go(1940); d.wait('G.player.onGround&&G.player.y+26===368', 'drop off ruin', 60, ['right']);
   d.go(1972); d.hop('right', 368, 'first sinkhole');
   d.go(2068); d.hop('right', 336, 'refuge');
-  d.clear(2100, 2330, 'Roller and drone');
+  d.fight(2100, 2330, 'Roller, drone and gnats', { approach: 0 });
   d.go(2150); d.wait('G.player.onGround&&G.player.y+26===368', 'off the refuge', 60, ['right']);
   walkAcross(d, 2450, 368, 'slab bridge');
   d.go(2476); d.landFeet(368, 'second checkpoint');
@@ -59,7 +60,7 @@ function mainRoute(options = {}) {
   d.hop('right', 176, 'deck');
 
   // Finale: rebar craters, gantry debris, turret perch, service slabs, combined crater
-  d.clear(2680, 2900, 'finale walker');
+  d.fight(2680, 2900, 'finale walker and crawler');
   d.go(2898); d.hop('right', 176, 'first rebar crater');
   walkAcross(d, 3150, 176, 'gantry debris');
   walkAcross(d, 3320, 176, 'slab crater');
@@ -74,6 +75,7 @@ function mainRoute(options = {}) {
   walkAcross(d, 4180, 176, 'gantry crater');
   d.clear(4180, 4400, 'last walker');
   d.go(4402); d.hop('right', 144, 'last rise');
+  d.go(4500); d.fight(4480, 4850, 'gate lancer');
   d.go(4848); for (let i = 0; i < 40 && s.game.run("G.phase!=='door'"); i++) d.step(['right']);
   assert.equal(s.game.run('G.phase'), 'door');
   assert.ok(s.game.run('G.lives') >= 3, 'no deaths on route');

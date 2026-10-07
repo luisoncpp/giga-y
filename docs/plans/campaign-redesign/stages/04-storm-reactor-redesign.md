@@ -493,6 +493,17 @@ Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. 
 
 Also check that interior back walls fill every carved interior so no room shows the sky, and that the storm sky shows only outdoors.
 
+## Expanded-roster encounters (2026-10-06)
+
+| Marker | Col, row | Encounter |
+| --- | --- | --- |
+| Bomber `b` | 42, 21 | Over the substation yard with the Roller; the corridor wall stops its patrol. |
+| Shellguard `s` | 168, 10 | On the roof beside the Hopper, west of the rolling bridge. |
+| Hive Carrier `H` | 282, 20 | Final approach hall, within jump-shot reach. |
+| Crawler `c` | 288, 24 | Final approach floor. |
+
+The combat main route clears each through `d.fight` in [tools/storm-route.cjs](../../../../tools/storm-route.cjs).
+
 ## Verification status
 
 `node tools/check-storm.cjs` runs the runtime contract checks and the real-input routes in `tools/storm-route.cjs`:

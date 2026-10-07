@@ -171,6 +171,10 @@ const result = game.run(`(() => {
   assert(turtle.hurt(new PShot('hive',100,100,1))==='deflect' && turtle.hp===28, 'closed Tortoise shell guards both weaknesses');
   const serpent = new Serpent(100); serpent.state='fight';
   assert(serpent.segs[0].hurt(new PShot('quakePod',100,100,1))==='deflect', 'Serpent segments reject all player weapons');
+  for (const weapon of [3,8]) { const raptor = new BOSS_TYPES.raptor(100); raptor.state='fight'; raptor.hp=28; raptor.setAI('fan');
+    assert(raptor.hurt(new PShot(WPN[weapon].demo,100,100,1))===true && raptor.hp===24 && raptor.stun===30 && raptor.inv===30 && raptor.ai==='idle', 'Gale Raptor weakness '+weapon+' deals four, stuns 30 and cancels its attack'); }
+  const raptorNonWeak = new BOSS_TYPES.raptor(100); raptorNonWeak.state='fight'; raptorNonWeak.hp=28; raptorNonWeak.hurt(new PShot('gale',100,100,1));
+  assert(raptorNonWeak.hp===27 && raptorNonWeak.stun===0 && raptorNonWeak.inv===12, 'Gale Raptor takes one from a non-weak special without stun');
   const ordinary = new Boss(100,20,20,'ordinary'); ordinary.state='fight'; ordinary.hp=28; setBossWeaknesses(ordinary,'mantis');
   ordinary.hurt(new PShot('gale',100,100,1));
   assert(ordinary.hp===27 && ordinary.inv===12, 'nonweak special deals one and uses ordinary invulnerability');

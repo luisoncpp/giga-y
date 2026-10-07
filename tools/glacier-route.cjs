@@ -23,7 +23,7 @@ function mainRoute(options = {}) {
   d.clear(400, 520, 'snowfield hopper');
   d.go(530); d.hop('right', 144, 'snow step');
   d.go(566); d.hop('right', 112, 'snow bank');
-  d.clear(700, 800, 'bank drone');
+  d.fight(560, 1000, 'bank drone and pond carrier', { approach: 712, min: 620, max: 720 });
   d.go(740); d.wait('G.player.onGround&&G.player.y+26===176', 'off the bank', 60, ['right']);
   d.go(812); d.wait('G.player.onGround&&G.player.y+26===208', 'pond ice gives way', 90, ['right']);
   d.go(856); d.hop('right', 176, 'out of the pond');
@@ -36,7 +36,18 @@ function mainRoute(options = {}) {
   // Ice caves: icicle galleries, ice hole, thin floor over the grotto, icy gallery
   d.clear(1100, 1300, 'cave walker');
   d.go(1440);
-  d.go(1512); d.hop('right', 288, 'ice hole');
+  d.go(1512);
+  // The cave drone wakes as Nova crosses the ice hole and hovers above the shot line over the thin ice:
+  // shoot it from the descent of the hop, while the muzzle passes its height.
+  d.step();
+  for (let i = 0, shot = 0; i < 120; i++) {
+    const p = d.state(), line = p.y + 8;
+    const fire = d.combat && !p.ground && shot < 2 && i % 2 === 0 && line >= 236 && line <= 256;
+    if (fire) shot++;
+    d.step(fire ? ['right', 'jump', 'shoot'] : ['right', 'jump']);
+    if (i > 3 && d.state().ground) break;
+  }
+  d.landFeet(288, 'ice hole');
   walkAcross(d, 1700, 288, 'thin cave floor');
   d.clear(1700, 1900, 'hall walker');
   d.go(2040); d.wait('G.player.onGround&&G.player.y+26===400', 'lake shore', 120, ['right']);
@@ -47,9 +58,10 @@ function mainRoute(options = {}) {
   d.rideHorizontal('glacier-lake-floe-1', 2290, 2490);
   walkAcross(d, 2700, 400, 'thin bridge');
   d.rideHorizontal('glacier-lake-floe-2', 2706, 2900);
-  d.clear(2950, 3100, 'shore walker');
+  d.fight(2950, 3200, 'shore walker and lancer', { approach: 3020, min: 2960 });
   d.go(3244); d.landFeet(400, 'third checkpoint');
   assert.equal(s.game.run('G.checkpoint.x'), 3240);
+  d.fight(3150, 3420, 'plant gnats', { approach: 0, min: 3230, max: 3270 });
 
   // Refrigeration plant climb
   d.go(3282); d.hop('right', 368, 'iced step');

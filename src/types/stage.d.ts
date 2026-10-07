@@ -40,6 +40,8 @@ type ThemeDef = {
   built?: boolean;
   tiles?: { spike: HTMLCanvasElement; spikeD: HTMLCanvasElement };
   skyC?: HTMLCanvasElement; farC?: HTMLCanvasElement; midC?: HTMLCanvasElement;
+  /** Optional detailed rear scenery, wrapped at 0.65 camera speed before terrain. */
+  nearC?: HTMLCanvasElement;
 };
 /** buildTheme() result: all lazily-built canvases are present. */
 type BuiltTheme = ThemeDef & {

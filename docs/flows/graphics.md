@@ -14,7 +14,7 @@ This page records when graphics are built and how a frame reaches the visible ca
 
 For play and pause, `drawWorld()` composes in this order:
 
-1. `drawBackground()` draws the sky and wrapping far/mid parallax canvases.
+1. `drawBackground()` draws the sky and wrapping far/mid parallax canvases (0.12/0.35 camera factors), then the optional `nearC` strip at 0.65. The Sky Turbine inspector supplies that third layer; current production themes do not.
 2. During specified electric-theme tick windows, a translucent screen flash is placed over that background.
 3. A temporary camera shake translation wraps the world layer: prerendered tiles and live lava/door, dynamic gates/controls and full machinery warnings, checkpoints, moving platforms, other entities, boss, player, player shots, enemy shots, effects, fake-wall terrain crops, and the helmet detector. Fake walls are visual-only; hidden-cell regions are included automatically, and optional pixel-space rectangles in `LevelDef.fakeWalls` can add more cover without changing collision.
 4. After restoring the translation, `drawWeather()` places theme particles over the whole world view. Ice snow, fire embers, electric rain, or fortress motes are selected by theme.

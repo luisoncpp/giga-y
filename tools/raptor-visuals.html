@@ -1,0 +1,41 @@
+<!doctype html><meta charset="utf-8"><title>Gale Raptor pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Gale Raptor</h1><p>All eleven poses and the blade sprites at 3x with the 30x28 hitbox outlined, plus the Sky Turbine arena at 2x. Isolated memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="raptor" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="912" height="700"></canvas><canvas id="arena" width="1024" height="1344"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#2b3f5c';g.fillRect(0,0,912,700);g.font='12px monospace';
+  const keys=['entry','hover0','hover1','warnFan','fanFire','intake','warnSwoop','swoop','landed','stun','death'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`raptorSprites().${key}`),x=(i%4)*228+6,y=Math.floor(i/4)*228+6;
+    if(s.w!==76||s.h!==72||s.ax!==38||s.ay!==65)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,76,72).data;
+    if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    hashes.push(Array.from(normal).join(','));
+    g.drawImage(s.c,x,y,228,216);
+    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+23*3+.5,y+37*3+.5,30*3-1,28*3-1);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+14);
+  });
+  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
+  [0,1,2].forEach(i=>{const s=run(`raptorSprites().blade[${i}]`);g.drawImage(s.c,684+i*70,640,48,24);});
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [['fan',20],['swoop',22],['gust',12],['gust-active',40],['fan-fire',8],['landed',0]].forEach(([name,t],i)=>{
+    run(`startStage('wind');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=${t*3};const f=new Raptor(ROOM().r-65);f.y=ROOM().floor-64-14;f.hp=28;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];
+      const kind='${name}';if(kind==='fan'){f.attack='fan';f.setAI('warning');f.warningT=${t};f.aimA=Math.atan2(cy(G.player)-cy(f),cx(G.player)-cx(f));}
+      if(kind==='swoop'){f.attack='swoop';f.dir=-1;f.stance='swoop';f.y=ROOM().floor-32-14;f.setAI('warning');f.warningT=${t};}
+      if(kind==='gust'){f.attack='gust';f.dir=-1;f.setAI('warning');f.warningT=${t};}
+      if(kind==='gust-active'){f.attack='gust';f.dir=-1;f.setAI('gust');f.aiT=${t};}
+      if(kind==='fan-fire'){f.attack='fan';f.aimA=Math.PI*0.8;f.setAI('fan');f.update();f.aiT=${t};}
+      if(kind==='landed'){f.stance='ground';f.y=ROOM().floor-28;f.recover();}
+      drawPlay();`);
+    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
+  });
+  result.textContent='PASS: eleven distinct poses at one 76x72 / (38,65) anchor, opaque pixels. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['raptor',atlas],['raptor-arena',arena]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/raptor-'+tag+'.png and arena capture.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&raptor=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+</script>

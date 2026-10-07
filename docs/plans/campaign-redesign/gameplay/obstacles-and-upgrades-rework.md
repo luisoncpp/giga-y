@@ -1,6 +1,6 @@
 # Weapon obstacles and upgrades rework
 
-**Status: design decided (2026-10-05). The cracked block is implemented (2026-10-05) as `materials: [{ id, kind: 'cracked', rect }]` with tile rectangles: a charged Buster `charge2` shot or any Quake Driver shot shatters it, other shots deflect with a chip spark; see [world architecture](../../../architecture/world.md). The ice block is implemented too (2026-10-06) as `kind: 'ice'`: Blaze Arc (fireball and floor flame) melts it, Quake Driver shatters it, other shots including the charged Buster deflect with a frost chip. Gates and controls are still in place and every other material is not implemented.** It supersedes the weapon gate/control model in [world mechanics](world-mechanics.md), the gate-opening behavior in [weapons and weaknesses](weapons-and-weaknesses.md), the Arms/Body/Helmet effects and access prerequisites in [player upgrades and tanks](player-upgrades-and-tanks.md), and every gated secret in the stage pages. Where those pages conflict with this one, this page wins; their banners point here. The decisions are recorded at the end.
+**Status: design decided (2026-10-05). Cracked and ice blocks are implemented as described below. On 2026-10-06, the armor gameplay was implemented: Arms has its 120-tick Ricochet Breaker and reinforced-block reaction, Body halves conventional damage and suppresses knockback on one-point reduced hits, and Helmet rams brittle blocks and shatters falling Icicles; its detector was removed. Gates/controls and the other proposed material families are still in place or not implemented.** It supersedes the weapon gate/control model in [world mechanics](world-mechanics.md), the gate-opening behavior in [weapons and weaknesses](weapons-and-weaknesses.md), the Arms/Body/Helmet effects and access prerequisites in [player upgrades and tanks](player-upgrades-and-tanks.md), and every gated secret in the stage pages. Where those pages conflict with this one, this page wins; their banners point here. The decisions are recorded at the end.
 
 Follows the approved [level design rework](../DESIGN-REWORK.md) and the [Foundry vertical slice](../stages/02-magma-foundry-vertical.md): main routes need only base movement and the Buster; secrets are found by exploring.
 
@@ -70,7 +70,7 @@ The armor parts and charge upgrade were specified and implemented by a previous 
 
 Arms, Body and Helmet are passive stat changes the player hardly notices. Good armor parts change how the player plays or where they can go, like Boots does.
 
-### Armor (decided 2026-10-05)
+### Armor (decided 2026-10-05; gameplay implemented 2026-10-06)
 
 The user delegated the Arms, Body and Helmet choices; these are the chosen designs.
 
@@ -96,23 +96,23 @@ With gates gone, every permanent item needs new access. Target mix across the ei
 
 The current placement registry's access column is invalid until each stage is redesigned.
 
-## 3. Things to change (implementation notes, not done)
+## 3. Remaining implementation notes
 
 Runtime, when implementation is authorized:
 
 - `src/world.ts`: remove gate/control validation, installation and `weaponImpact` gate/control handling; add a material-object system (tile or entity kinds, per-material reaction table, loaded-map removal state, temporary terrain with warning and safe expiry that never closes on Nova).
 - `src/levels.ts`: remove `T_GATE` from `isSolidT` and the gate tile value; remove Glacier's `heart-ice-gate` and the `gateId`/`clueRect` on `heart-ice`; redesign that Heart's access.
 - `src/world-art.ts`: remove the ten gate styles and nine control symbols; add material art (cracked, reinforced, ice, bramble, fire debris, frozen jet, coil, rope, bladder, crate, brittle ceiling).
-- `src/player.ts`: Arms third charge level at 120 ticks (breaker shot: reinforced-block breaking, one wall bounce, existing kill-piercing rule) and its charge visual/sound tier; Body halving rounded up plus no knockback on 1-damage hits; Helmet brittle-ceiling breaking during upward collision (speed cost per block, falling debris actor that damages enemies) and falling-object shattering; remove the Helmet detector.
+- Implemented in `src/player.ts`, `src/world.ts`, and `src/enemies.ts`: Arms' 120-tick breaker, Body's new damage/knockback response, Helmet ceiling ram and falling-object defense. Remaining: add `reinforced` and `brittle` materials to authored stage layouts where appropriate.
 - `src/inventory.ts`: drop `gateId`/`clueRect` from the permanent registry and the detector's clue data.
 - `src/types/*.d.ts`: remove `LevelGate`, `LevelControl` and gate/clue fields; add material types.
 - `src/audio.ts`: `gate`/`valve` effects become material effects (crack, melt, burn, freeze, cut, power-up).
 - Projectiles: remove gate-specific behavior (Gravity latch contact, Hive mesh pass-through, Quake drain caps, Tidal sediment/valve); add material reactions. Cryo enemy freeze is new.
-- Tools: `tools/check-world.cjs`, `tools/check-glacier.cjs`, `tools/check-vertical.cjs`, `tools/check-upgrades.cjs`, `tools/check-weapons.cjs` and `tools/world-visuals.html` test gates, controls, the detector or old Body rounding; rewrite them for materials and new armor rules.
+- Tools: update the existing `tools/check-upgrades.cjs`, `tools/check-weapons.cjs`, and `tools/check-world.cjs` coverage for the new armor rules and materials; stage fixtures can introduce reinforced and brittle blocks when stage layouts are authored.
 
 Documentation, when the runtime changes:
 
-- Live docs (`docs/live/glossary.md`, `docs/live/features.md`, `docs/architecture/world.md`, `player-combat.md`, `graphics.md`, `audio.md`, `docs/flows/world.md`) still describe gates, controls, the detector and the 25% Body rule because that is the current code. Update them with the implementation, not before.
+- Remaining live documentation work covers the full material migration and gate/control removal. Player combat and world architecture now describe the implemented armor effects; other pages should change as the remaining runtime behavior lands.
 - Plan pages: each stage page has a rework banner listing what it must change.
 
 ## Decisions (2026-10-05)

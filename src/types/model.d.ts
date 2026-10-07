@@ -104,16 +104,22 @@ interface LevelGimmick {
   period?: number; cells?: { rect: Rect4; on?: number; off?: number; windows?: [number, number][]; active?: boolean }[];
   /** strike: beam timing in ticks; phase offsets stagger beams in a shared period. */
   warning?: number; active?: number; phaseOffset?: number; pushDir?: -1 | 1;
-  /** platform: travel duration for each shuttle leg; unpowered lifts stay at stop 0. */
+  /** platform: travel duration for each shuttle leg. unpowered: lifts stay at stop 0 and force zones push nothing until a coil powers them. */
   travelTicks?: number; dwellTicks?: number; unpowered?: boolean;
   /** Runtime collapse state: phase, ticks in phase, and the reform-tell countdown after a respawn. */
   phase?: 'intact' | 'shake' | 'fallen'; phaseT?: number; reformT?: number;
   /** Runtime ride-platform state: travel step 0..RIDE_TRAVEL, direction (0 waiting), start tell and empty-dwell counters. */
   rideStep?: number; rideDir?: -1 | 0 | 1; rideTell?: number; rideEmpty?: number;
+  /** force: set when a coil powered an `unpowered` zone; it then runs as `always` for the loaded map. bounce (spring vent): G.t of the last launch, drives the 4-tick compress art. */
+  powered?: boolean; launchAt?: number;
 }
 /** Breakable terrain material record (tile rectangle, like gates). */
-/** `cracked` shatters under a charged Buster or Quake Driver; `ice` melts under Blaze Arc and shatters under Quake Driver. `shattered` means removed by either. */
-interface LevelMaterial { id: string; kind: 'cracked' | 'ice' | 'coil'; rect: Rect4; shattered: boolean; powered?: boolean; }
+/** `cracked` and `ice` use their weapon reactions; `reinforced` needs Arms charge3 or Quake; `brittle` is Helmet-only. */
+interface LevelMaterial {
+  id: string; kind: 'cracked' | 'ice' | 'coil' | 'reinforced' | 'brittle'; rect: Rect4; shattered: boolean; powered?: boolean;
+  /** coil: id of the platform or force gimmick this coil powers when a Spark Seeker shot reaches it. */
+  powers?: string;
+}
 /** Cosmetic falling chunk spawned by collapsing slabs and materials; stepped by updateWorldActors. `ice` shards and `drip` droplets belong to the ice skins. */
 interface WorldDebris { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; kind: 'road' | 'crack' | 'ice' | 'drip'; v: number; }
 interface LevelPermanent { id: CollectibleId; stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }

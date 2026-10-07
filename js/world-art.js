@@ -190,7 +190,14 @@ function drawWorldGimmick(gimmick, age) {
         return;
     }
     if (g.kind === 'force') {
-        drawWorldSteam(g, age);
+        if (g.skin === 'wind')
+            drawWorldWind(g, age);
+        else
+            drawWorldSteam(g, age);
+        return;
+    }
+    if (g.kind === 'bounce') {
+        drawWorldVent(g, age);
         return;
     }
     const state = worldGimmickState(g, age), rect = [Math.round(g.rect[0] - G.camx), Math.round(g.rect[1] - G.camy), g.rect[2], g.rect[3]];
@@ -203,7 +210,7 @@ function drawWorldGimmick(gimmick, age) {
             worldArrow(X, y + h / 2, { x: g.direction, y: 0 });
     }
 }
-function worldPlatformSkin(g) { return g.skin || (G.level.theme === 'fire' ? 'ladle' : G.level.theme === 'ice' ? 'floe' : 'rail'); }
+function worldPlatformSkin(g) { return g.skin || (G.level.theme === 'fire' ? 'ladle' : G.level.theme === 'ice' ? 'floe' : G.level.theme === 'wind' ? 'airship' : 'rail'); }
 // Ladle carrier: riveted deck over a glowing slag trough; carriers roll on wheels, lifts hang from a hoist.
 function worldLadleSprite(disabled, wheels) {
     const key = `ladle:${disabled}:${wheels}`;
@@ -349,6 +356,10 @@ function drawWorldPlatform(actor) {
     }
     else if (worldPlatformSkin(g) === 'floe')
         drawW(worldFloeSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
+    else if (worldPlatformSkin(g) === 'airship') {
+        drawW(worldAirshipSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
+        drawAirshipWash(actor, g, state, age);
+    }
     else
         drawW(worldPlatformSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
     if (ride) {
@@ -457,8 +468,11 @@ function drawWorldMechanics() {
         if (!m.shattered) {
             if (m.kind === 'coil')
                 drawW(worldCoilSprite(!!m.powered), m.rect[0] * 16, m.rect[1] * 16);
-            else
-                drawW(m.kind === 'ice' ? worldIceBlockSprite(m.rect[2] * 16, m.rect[3] * 16) : worldCrackedSprite(m.rect[2] * 16, m.rect[3] * 16), m.rect[0] * 16, m.rect[1] * 16);
+            else {
+                const x = m.rect[0] * 16, y = m.rect[1] * 16, w = m.rect[2] * 16, h = m.rect[3] * 16;
+                drawW(m.kind === 'ice' ? worldIceBlockSprite(w, h) : worldCrackedSprite(w, h), x, y);
+                drawArmorMaterialDetails(m.kind, x, y, w, h);
+            }
         }
     for (const g of L.gimmicks || []) {
         if (g.kind === 'pulse') {
@@ -489,6 +503,10 @@ function drawWorldMechanics() {
                 ctx.fillRect(x - 2, y + 8, 4, 2);
                 continue;
             }
+            if (worldPlatformSkin(g) === 'airship') {
+                drawWorldAirshipMark(x, y, lit, !!(g.disabled || g.unpowered));
+                continue;
+            }
             ctx.fillStyle = '#28384d';
             ctx.fillRect(x - 18, y + 7, 36, 2);
             ctx.fillStyle = lit ? '#fff09c' : g.disabled || g.unpowered ? '#738091' : '#77b5bf';
@@ -496,6 +514,29 @@ function drawWorldMechanics() {
         }
     }
     drawWorldDebris(L);
+}
+function drawArmorMaterialDetails(kind, wx, wy, w, h) {
+    if (kind !== 'reinforced' && kind !== 'brittle')
+        return;
+    const x = Math.round(wx - G.camx), y = Math.round(wy - G.camy);
+    if (kind === 'reinforced') {
+        ctx.fillStyle = '#d4e0e8';
+        ctx.fillRect(x + 2, y + 2, w - 4, 2);
+        ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+        ctx.fillStyle = '#42576b';
+        ctx.fillRect(x + 3, y + 6, w - 6, 2);
+        for (let px = x + 5; px < x + w - 2; px += 12) {
+            ctx.fillStyle = '#effff8';
+            ctx.fillRect(px, y + 3, 2, 2);
+        }
+        return;
+    }
+    ctx.fillStyle = '#e8e0c8';
+    for (let px = x + 5; px < x + w - 3; px += 13) {
+        ctx.fillRect(px, y + 3, 1, 5);
+        ctx.fillRect(px - 2, y + 7, 3, 1);
+        ctx.fillRect(px + 1, y + 8, 1, 4);
+    }
 }
 // ---- Mechanic art (hazards-rework.md): the tell belongs to the mechanic, the look to the skin ----
 // Screen-space filled pixel disc for procedural puffs.
@@ -702,6 +743,334 @@ function drawWorldSteam(g, age) {
     }
     const glow = state === 'active' ? 2 : state === 'warning' ? ((age >> 3) & 1 ? 2 : 1) : 0;
     drawSpr(worldGrateSprite(w, glow), x, floor - 4);
+}
+// ---- Sky Turbine skins: wind force zones, spring vents and airship decks ----
+// One small named ramp: pale cyan steel (k..w), brass, amber lamps and the air-streak colours. Every pixel is opaque;
+// there is no alpha blending and no anti-aliasing, so the streaks stay readable over sky and interior back walls alike.
+const WORLD_WIND = {
+    k: '#16253a', d: '#3a5668', m: '#5f9aae', b: '#8fc4d2', l: '#bfe6ee', h: '#e6fbff', w: '#ffffff', hole: '#0c1522',
+    brassD: '#7a5424', brass: '#c8943c', brassL: '#ffe29a', amber: '#ffb040', amberL: '#fff0b0',
+    lampD: '#274456', lamp: '#4fc4d4', lampL: '#aef6f6', air: '#a9dbe2', airSh: '#3f7088',
+};
+// Fill a world-space rect with one colour, skipping every cell of solid terrain so air effects never paint over walls.
+function worldClearFill(L, x, y, w, h, color) {
+    ctx.fillStyle = color;
+    const camx = Math.round(G.camx), camy = Math.round(G.camy);
+    for (let r = Math.floor(y / 16); r <= Math.floor((y + h - 1) / 16); r++)
+        for (let c = Math.floor(x / 16); c <= Math.floor((x + w - 1) / 16); c++) {
+            if (isSolidT(tileAt2(L, c, r)))
+                continue;
+            const x0 = Math.max(x, c * 16), x1 = Math.min(x + w, c * 16 + 16), y0 = Math.max(y, r * 16), y1 = Math.min(y + h, r * 16 + 16);
+            ctx.fillRect(x0 - camx, y0 - camy, x1 - x0, y1 - y0);
+        }
+}
+// One streak along the zone's push axis: pale tail, bright body, white head (amber while flashing a warning), plus a
+// dotted dark line beside it so it keeps contrast on pale sky. `lane` is the perpendicular world coordinate.
+function drawWindStreak(L, g, lane, a0, len, thick, head, faint) {
+    const W = WORLD_WIND, r = g.rect, horiz = g.dir[0] !== 0, sign = horiz ? g.dir[0] : g.dir[1];
+    const lo = horiz ? r[0] : r[1], hi = lo + (horiz ? r[2] : r[3]);
+    const seg = (s, e, color, off = 0) => {
+        s = Math.max(s, lo);
+        e = Math.min(e, hi);
+        if (e <= s)
+            return;
+        if (horiz)
+            worldClearFill(L, s, lane + off, e - s, thick, color);
+        else
+            worldClearFill(L, lane + off, s, thick, e - s, color);
+    };
+    if (faint) {
+        seg(a0, a0 + len, W.air);
+        return;
+    }
+    const tail = Math.max(2, Math.floor(len * 0.4));
+    if (sign > 0) {
+        seg(a0, a0 + tail, W.air);
+        seg(a0 + tail, a0 + len - 2, W.h);
+        seg(a0 + len - 2, a0 + len, head);
+    }
+    else {
+        seg(a0, a0 + 2, head);
+        seg(a0 + 2, a0 + len - tail, W.h);
+        seg(a0 + len - tail, a0 + len, W.air);
+    }
+    for (let a = a0 + 3; a < a0 + len - 2; a += 2)
+        seg(a, a + 1, W.airSh, thick);
+}
+// Streak field of one zone. Active/always: dense and long; warning: short, thick, flashing; off: a few faint drifters.
+function drawWindStreaks(L, g, state, age) {
+    const r = g.rect, horiz = g.dir[0] !== 0, sign = horiz ? g.dir[0] : g.dir[1];
+    const span = horiz ? r[2] : r[3], across = horiz ? r[3] : r[2], origin = horiz ? r[1] : r[0];
+    const live = state === 'active', warning = state === 'warning';
+    const speed = live ? 3 : warning ? 1.4 : 0.6, thick = warning ? 2 : 1, flash = warning && ((age >> 2) & 1) === 1;
+    let lane = 0;
+    for (let off = horiz ? 3 : 4; off < across - 1; off += 6, lane++) {
+        if (!live && !warning && lane % 3 !== 0)
+            continue;
+        const phase = hash2(lane * 7 + r[0], 31 + r[1]);
+        const len = warning ? 5 + Math.floor(phase * 4) : live ? 12 + Math.floor(phase * 10) : 4 + Math.floor(phase * 3);
+        const count = Math.max(1, Math.round(span / (live ? 72 : 96))), period = span + len + 8;
+        for (let q = 0; q < count; q++) {
+            if (warning && ((lane + q + (age >> 3)) & 1))
+                continue; // alternate lanes blink during the warning
+            const s = Math.floor(age * speed + phase * period + q * period / count) % period;
+            const a0 = sign > 0 ? (horiz ? r[0] : r[1]) - len + s : (horiz ? r[0] + r[2] : r[1] + r[3]) - s;
+            drawWindStreak(L, g, origin + off, a0, len, thick, flash ? WORLD_WIND.amber : WORLD_WIND.w, !live && !warning);
+        }
+    }
+}
+// Where the zone's wind sock stands: a mast on the floor beside the upwind edge (inside the rect, else just outside), or
+// a free brass node at the zone's edge when no floor is within three tiles.
+function worldWindMast(L, g) {
+    const r = g.rect, dx = g.dir[0], row = Math.floor((r[1] + r[3] - 1) / 16);
+    const xs = dx ? (dx > 0 ? [r[0] + 4, r[0] - 5] : [r[0] + r[2] - 5, r[0] + r[2] + 4]) : [r[0] + 3, r[0] + r[2] + 3];
+    let best = null; // the highest floor wins (a dip or pit beside the edge is skipped)
+    for (const x of xs)
+        for (let rr = row; rr <= row + 3; rr++)
+            if (isSolidT(tileAt2(L, Math.floor(x / 16), rr))) {
+                if (!best || rr * 16 < best.base)
+                    best = { x, base: rr * 16, y: rr * 16 };
+                break;
+            }
+    return best || { x: xs[1], base: null, y: r[1] + (r[3] >> 1) };
+}
+// Wind sock: four striped segments hanging limp, lifting toward the wind as the gust approaches, flying flat while it blows.
+function drawWindSock(L, g, state, age) {
+    const W = WORLD_WIND, [dx, dy] = g.dir, mast = worldWindMast(L, g);
+    const lift = state === 'active' ? 1 : state === 'warning' ? 0.25 + 0.65 * Math.min(1, worldCycle(g, age) / 44) : 0;
+    const camx = Math.round(G.camx), camy = Math.round(G.camy);
+    let ax = mast.x - camx, ay = mast.y - camy - 2;
+    if (mast.base !== null) {
+        const top = mast.base - camy - 14;
+        ctx.fillStyle = W.k;
+        ctx.fillRect(ax - 1, top - 1, 4, 15);
+        ctx.fillStyle = W.b;
+        ctx.fillRect(ax, top, 1, 14);
+        ctx.fillStyle = W.d;
+        ctx.fillRect(ax + 1, top, 1, 14);
+        ctx.fillStyle = W.brass;
+        ctx.fillRect(ax, top - 1, 2, 2);
+        ctx.fillStyle = W.brassL;
+        ctx.fillRect(ax, top - 1, 1, 1);
+        ay = top + 2;
+        ax += 1;
+    }
+    else {
+        ctx.fillStyle = W.k;
+        ctx.fillRect(ax - 2, ay - 2, 5, 5);
+        ctx.fillStyle = W.brass;
+        ctx.fillRect(ax - 1, ay - 1, 3, 3);
+        ctx.fillStyle = W.brassL;
+        ctx.fillRect(ax - 1, ay - 1, 1, 1);
+    }
+    // The sock's angle swings from hanging down toward the wind as it lifts (an updraft swings it up through the side).
+    const aim = Math.PI / 2 + (Math.atan2(dx ? 0 : dy, dx) - Math.PI / 2) * lift, vx = Math.cos(aim), vy = Math.sin(aim);
+    const flap = lift > 0.9, cells = [];
+    for (let i = 0; i < 4; i++) {
+        const size = i < 2 ? 4 : 3, d = 2 + i * 3, wob = flap ? ((((age >> 2) + i) & 1) - 0.5) : 0;
+        cells.push([Math.round(ax + vx * d - size / 2 - vy * wob), Math.round(ay + vy * d - size / 2 + vx * wob), size, i]);
+    }
+    ctx.fillStyle = W.k;
+    for (const [x, y, s] of cells)
+        ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
+    const flash = state === 'warning' && ((age >> 2) & 1) === 1;
+    for (const [x, y, s, i] of cells) {
+        ctx.fillStyle = (i + (flash ? 1 : 0)) & 1 ? W.amber : W.w;
+        ctx.fillRect(x, y, s, s);
+    }
+}
+// Square 16x16 fan housing: bevelled steel frame, two lamps in the top corners, brass bolts and a blade recess. A powered
+// fan spins (frames 0..3, lamps lit); an unpowered one stands still (frame -1) behind dark lamps.
+function worldFanSprite(frame, lit) {
+    const key = `fan:${frame}:${lit}`;
+    if (WORLD_ART_CACHE[key])
+        return WORLD_ART_CACHE[key];
+    const W = WORLD_WIND;
+    return WORLD_ART_CACHE[key] = mkSpr(paint(16, 16, p => {
+        p.r(0, 0, 16, 16, W.k);
+        p.r(1, 1, 14, 14, W.m);
+        p.hl(1, 1, 14, W.h);
+        p.vl(1, 1, 14, W.l);
+        p.hl(1, 14, 14, W.d);
+        p.vl(14, 1, 14, W.d);
+        p.r(3, 3, 10, 10, W.hole);
+        if (frame < 0) {
+            p.r(4, 7, 8, 2, W.b);
+            p.r(7, 4, 2, 8, W.b);
+            p.hl(4, 7, 8, W.l);
+            p.vl(7, 4, 8, W.l);
+            for (const [x, y] of [[4, 4], [11, 4], [4, 11], [11, 11]])
+                p.px(x, y, W.d);
+        }
+        else {
+            p.dith(4, 4, 8, 8, W.b, frame & 1);
+            p.dith(5, 5, 6, 6, W.l, (frame >> 1) & 1);
+            p.r(6, 6, 4, 4, W.hole);
+        }
+        p.r(7, 7, 2, 2, W.brass);
+        p.px(7, 7, W.brassL);
+        for (const x of [1, 12]) {
+            p.r(x, 1, 3, 2, lit ? W.lamp : W.lampD);
+            p.px(x, 1, lit ? W.lampL : W.m);
+        }
+        for (const x of [1, 14])
+            p.px(x, 14, W.brass);
+    }, null), 0, 0);
+}
+// Fan base on the floor edge of the zone: one housing per 16 px column. Powered fans spin.
+function drawWindFans(g, state, age) {
+    const r = g.rect, powered = state !== 'unpowered', y = Math.round(r[1] + r[3] - 16 - G.camy);
+    const frame = powered ? (age >> 1) & 3 : -1;
+    for (let x = 0; x < r[2]; x += 16)
+        drawSpr(worldFanSprite(frame, powered), Math.round(r[0] + x - G.camx), y);
+}
+// Force zone, `wind` skin. State comes from the mechanic (worldGimmickState); the skin only draws it.
+function drawWorldWind(g, age) {
+    const L = G.level, state = worldGimmickState(g, age);
+    if (!worldOnScreen(g.rect))
+        return;
+    if (g.powered || state === 'unpowered')
+        drawWindFans(g, state, age);
+    if (state === 'unpowered')
+        return;
+    drawWindStreaks(L, g, state, age);
+    drawWindSock(L, g, state, age);
+}
+// Spring vent: a 4 px cap over louvred cyan steel with brass bolts. The cells are ordinary solid terrain; this art covers them.
+// glow 0..2 lights the louver slits (pulses while idle); squash 0..2 presses the cap into a dark recess for the launch frames.
+function worldVentSprite(w, h, glow, squash) {
+    const key = `vent:${w}:${h}:${glow}:${squash}`;
+    if (WORLD_ART_CACHE[key])
+        return WORLD_ART_CACHE[key];
+    const W = WORLD_WIND, s = squash, slit = [W.lampD, W.lamp, W.lampL][glow];
+    return WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => {
+        p.r(0, 0, w, h, W.k);
+        p.r(1, s + 5, w - 2, h - s - 6, W.m);
+        p.hl(1, s + 5, w - 2, W.b);
+        p.vl(1, s + 5, h - s - 6, W.l);
+        p.vl(w - 2, s + 5, h - s - 6, W.d);
+        p.hl(1, s, w - 2, W.h);
+        p.hl(1, s + 1, w - 2, W.l);
+        p.hl(1, s + 2, w - 2, W.b);
+        p.hl(1, s + 3, w - 2, W.brass);
+        p.hl(2, s + 3, 3, W.brassL);
+        p.hl(w - 5, s + 3, 3, W.brassL);
+        for (let x = 16; x < w; x += 16)
+            p.vl(x, s + 5, h - s - 6, W.k);
+        for (let y = s + 7; y + 1 <= h - 3; y += 3) {
+            p.hl(4, y, w - 8, W.k);
+            p.hl(4, y + 1, w - 8, slit);
+        }
+        for (const x of [2, w - 4]) {
+            p.r(x, s + 5, 2, 2, W.brass);
+            p.px(x, s + 5, W.brassL);
+        }
+    }, null), 0, 0);
+}
+function drawWorldVent(g, age) {
+    const r = g.rect;
+    if (!worldOnScreen(r))
+        return;
+    const L = G.level, sq = ventCompress(g), x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy);
+    const glow = sq >= 0 ? 2 : ((age >> 4) & 3) === 3 ? 2 : (age >> 3) & 1;
+    drawSpr(worldVentSprite(r[2], r[3], glow, sq < 0 ? 0 : sq === 1 || sq === 2 ? 2 : 1), x, y);
+    // Rising air above the pad: three faint columns idle, a burst of six right after a launch.
+    const cols = sq >= 0 ? 6 : 3, rise = sq >= 0 ? 36 : 26;
+    for (let i = 0; i < cols; i++) {
+        const wx = r[0] + 4 + Math.floor((r[2] - 8) * (i + 0.5) / cols), up = Math.floor((age * (sq >= 0 ? 2.4 : 0.8) + i * 11) % rise);
+        worldClearFill(L, wx, r[1] - 3 - up, 1, 1, WORLD_WIND.w);
+        worldClearFill(L, wx, r[1] - 2 - up, 1, 2, i & 1 ? WORLD_WIND.h : WORLD_WIND.air);
+    }
+}
+// Airship deck: a 32x8 gondola deck (the collision box) under a gas bag held up by ropes. The bag floats well above the
+// deck and is decoration only; the hull underside hangs below the box. Palette: pale cyan steel with brass bands and lamps.
+const AIRSHIP_ROPE = 28; // rows between the sprite top and the deck top
+function worldAirshipSprite(disabled, ride) {
+    const key = 'airship:' + disabled + ride;
+    if (WORLD_ART_CACHE[key])
+        return WORLD_ART_CACHE[key];
+    const W = WORLD_WIND, y0 = AIRSHIP_ROPE;
+    return WORLD_ART_CACHE[key] = mkSpr(paint(32, y0 + 11, p => {
+        const lamp = ride ? W.amber : W.lamp, spec = ride ? W.amberL : W.lampL;
+        // ropes (drawn first, the bag overlaps their tops): two vertical, two slanting in to the deck
+        for (let y = 6; y < y0; y++) {
+            p.px(4, y, y & 3 ? W.d : W.b);
+            p.px(27, y, y & 3 ? W.d : W.b);
+            const t = (y - 6) / (y0 - 6);
+            p.px(Math.round(11 - 3 * t), y, W.d);
+            p.px(Math.round(20 + 3 * t), y, W.d);
+        }
+        // bag: lit from the upper left, outlined, two brass bands
+        const cxb = 15.5, cyb = 5.5, inside = (x, y) => ((x - cxb) / 15.2) ** 2 + ((y - cyb) / 6.2) ** 2 <= 1;
+        for (let y = 0; y < 12; y++)
+            for (let x = 0; x < 32; x++) {
+                if (!inside(x, y))
+                    continue;
+                const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+                const nx = (x - cxb) / 15.2, ny = (y - cyb) / 6.2, lit = -(nx * 0.35 + ny * 0.75);
+                let c = lit > 0.45 ? W.h : lit > 0.15 ? W.l : lit > -0.2 ? W.b : lit > -0.55 ? W.m : W.d;
+                if ((x === 8 || x === 9 || x === 22 || x === 23) && !edge)
+                    c = x & 1 ? W.brass : W.brassL;
+                p.px(x, y, edge ? W.k : c);
+            }
+        // deck: lit top, steel body with rivets and lamp recesses, brass sill, tapered dark underside
+        p.r(0, y0, 32, 8, W.k);
+        p.hl(1, y0, 30, W.h);
+        p.hl(1, y0 + 1, 30, W.l);
+        p.r(1, y0 + 2, 30, 4, W.m);
+        p.hl(1, y0 + 6, 30, W.brass);
+        p.hl(3, y0 + 6, 4, W.brassL);
+        p.hl(25, y0 + 6, 4, W.brassL);
+        for (const x of [3, 26]) {
+            p.r(x - 1, y0 + 2, 5, 4, W.k);
+            p.r(x, y0 + 2, 3, 3, disabled ? W.d : lamp);
+            p.px(x, y0 + 2, disabled ? W.b : spec);
+        }
+        p.hl(10, y0 + 3, 12, W.d);
+        p.hl(10, y0 + 4, 12, W.k);
+        for (const x of [8, 23])
+            p.px(x, y0 + 2, W.l);
+        p.hl(3, y0 + 8, 26, W.d);
+        p.hl(6, y0 + 9, 20, W.d);
+        p.hl(10, y0 + 10, 12, W.k);
+    }, null), 16, y0);
+}
+// Propellers at both ends of the gondola and a short wash behind the end that trails the motion; both stand still when
+// the deck is disabled or unpowered. Pure art: the collision box stays the 32x8 deck.
+function drawAirshipWash(actor, g, state, age) {
+    const W = WORLD_WIND, L = G.level, stopped = !!(g.disabled || g.unpowered);
+    const x = Math.round(actor.x - G.camx), y = Math.round(actor.y - G.camy), blur = (age >> 1) & 1;
+    for (const end of [-1, 1]) {
+        const px = end < 0 ? x - 2 : x + 33;
+        ctx.fillStyle = W.k;
+        ctx.fillRect(px - 1, y + 1, 3, 7);
+        ctx.fillStyle = stopped ? W.d : W.b;
+        ctx.fillRect(px, y + 2 + (stopped ? 0 : blur), 1, stopped ? 5 : 5 - blur * 2);
+        ctx.fillStyle = W.brass;
+        ctx.fillRect(px, y + 4, 1, 1);
+    }
+    if (stopped)
+        return;
+    const leg = Math.sign(g.centerX1 - g.centerX0), dir = state === 'travel01' ? leg : state === 'travel10' ? -leg : 0, moving = dir !== 0;
+    for (const end of moving ? [-dir] : [-1, 1]) {
+        for (let i = 0; i < (moving ? 4 : 2); i++) {
+            const k = Math.floor((age * (moving ? 1.6 : 0.8) + i * 5) % (moving ? 16 : 7)), row = (i * 3 + (age >> 3)) % 5;
+            worldClearFill(L, end < 0 ? actor.x - 4 - k : actor.x + 34 + k, actor.y + 3 + row, moving && k < 8 ? 2 : 1, 1, i & 1 ? W.air : W.w);
+        }
+    }
+}
+// Mooring marker for airship stops: a dashed pale cable with a brass pip under each stop.
+function drawWorldAirshipMark(x, y, lit, off) {
+    const W = WORLD_WIND;
+    ctx.fillStyle = W.d;
+    ctx.fillRect(x - 18, y + 9, 36, 1);
+    ctx.fillStyle = W.air;
+    for (let i = -18; i < 18; i += 4)
+        ctx.fillRect(x + i, y + 9, 2, 1);
+    ctx.fillStyle = W.k;
+    ctx.fillRect(x - 3, y + 10, 6, 4);
+    ctx.fillStyle = lit ? W.amberL : off ? W.d : W.brass;
+    ctx.fillRect(x - 2, y + 11, 4, 2);
 }
 // ---- Road skin: collapsing slabs, falling debris and cracked blocks (city) ----
 // Named ramps: asphalt/concrete reuse the Highway terrain ramps (stage-art.ts) so slabs read as the same

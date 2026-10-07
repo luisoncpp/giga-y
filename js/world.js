@@ -2,20 +2,23 @@
 // Map-owned gates, controls and traversal mechanics. This file loads after
 // levels/enemies; loadLevel is called only after the full classic-script stack.
 const T_GATE = 8, T_SLAB = 9, T_CRACK = 10, T_PULSE = 11; // metadata-installed solids, painted dynamically (not in the terrain prerender)
-const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform', 'collapse', 'pulse', 'strike']);
+const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform', 'collapse', 'pulse', 'strike', 'bounce']);
 const WORLD_GIMMICK_CYCLES = { fan: 150, crusher: 180, force: 180, thorn: 225 };
 // A mechanic owns behavior; a skin owns only art and sound. Kinds listed here need
 // a skin, taken from the record or the stage theme (hazards-rework.md).
 const WORLD_SKINS = {
     crusher: { fire: 'forge' },
-    force: { fire: 'steam' },
+    force: { fire: 'steam', wind: 'wind' },
     collapse: { city: 'road', ice: 'thin' },
+    bounce: { wind: 'vent' },
 };
 const CONVEYOR_SPEED = 0.8;
 // Raised heads leave standing room above them (the top is a platform) and below them.
 const CRUSHER_HEADROOM = 28, CRUSHER_HEAD = 20, CRUSHER_MIN_CLEARANCE = 28;
 const FORCE_GROUND = 1.0, FORCE_AIR = 1.4, FORCE_LIFT = 0.6, FORCE_RISE_CAP = -2.8;
 const HAZARD_PUSH = 4;
+// Spring vent launch speeds (px/tick, up is negative): plain, and with the jump button held on the contact tick.
+const VENT_PLAIN = -7.5, VENT_HELD = -9.0, VENT_COMPRESS = 4;
 // Collapsing floor (ticks): shake before the fall, fallen time before it reforms. Ride lift: start tell,
 // travel time per leg, and empty ticks at stop 1 before it returns.
 const COLLAPSE_SHAKE = 24, COLLAPSE_RESPAWN = 180, COLLAPSE_REFORM_TELL = 12;
@@ -100,7 +103,7 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
     const materials = def.materials || [];
     unique(materials, 'material');
     for (const m of materials) {
-        if (m.kind !== 'cracked' && m.kind !== 'ice' && m.kind !== 'coil')
+        if (!['cracked', 'ice', 'coil', 'reinforced', 'brittle'].includes(m.kind))
             throw new Error('Unsupported material kind: ' + m.id);
         worldRectValid(m.rect, width, height, 'material ' + m.id);
         if (!m.rect.every(Number.isInteger))
@@ -110,6 +113,9 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
         if (m.kind === 'coil') {
             if (m.rect[2] !== 1 || m.rect[3] !== 1 || rows[m.rect[1]][m.rect[0]] !== '.')
                 throw new Error('Coil must occupy one empty cell: ' + m.id);
+            const target = typeof m.powers === 'string' ? gimmicks.find(g => g.id === m.powers) : undefined;
+            if (!target || (target.kind !== 'platform' && target.kind !== 'force'))
+                throw new Error('Coil must power an existing platform or force gimmick: ' + m.id);
         }
         else
             claimCells(m.rect[0], m.rect[1], m.rect[2], m.rect[3], 'Material ' + m.id);
@@ -173,8 +179,20 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
             if (g.kind === 'force' && (!Array.isArray(g.dir) || g.dir.length !== 2 || !g.dir.every(v => v === -1 || v === 0 || v === 1) ||
                 (!g.dir[0] && !g.dir[1])))
                 throw new Error('Invalid force direction: ' + g.id);
+            if (g.kind === 'force' && g.unpowered !== undefined && typeof g.unpowered !== 'boolean')
+                throw new Error('Invalid force unpowered flag: ' + g.id);
             if (g.kind === 'conveyor' && g.direction !== -1 && g.direction !== 1)
                 throw new Error('Invalid conveyor direction: ' + g.id);
+            if (g.kind === 'bounce') {
+                // The record only marks the pad; its cells are ordinary solid map tiles that Nova stands on.
+                if (!g.rect.every(v => Number.isInteger(v) && v % 16 === 0))
+                    throw new Error('Bounce rectangle must use 16 px multiples: ' + g.id);
+                for (let y = g.rect[1] / 16; y < (g.rect[1] + g.rect[3]) / 16; y++)
+                    for (let x = g.rect[0] / 16; x < (g.rect[0] + g.rect[2]) / 16; x++) {
+                        if (rows[y][x] !== '#' && rows[y][x] !== '=')
+                            throw new Error('Bounce pad must stand on solid map cells: ' + g.id);
+                    }
+            }
             if (g.kind === 'collapse') {
                 if (!g.rect.every(v => Number.isInteger(v) && v % 16 === 0))
                     throw new Error('Collapse rectangle must use 16 px multiples: ' + g.id);
@@ -226,10 +244,8 @@ function installWorldMetadata(L, rows) {
     for (const mat of L.materials)
         if (mat.kind !== 'coil')
             setTileRect(L, mat.rect, T_CRACK); // coils are nonsolid shot targets
-    for (const g of L.gimmicks) {
+    for (const g of L.gimmicks)
         resetWorldGimmick(L, g);
-        g.state = 'grace';
-    }
     L.weaponImpact = (shot, from, to) => worldWeaponImpact(L, shot, from, to);
 }
 function setTileRect(L, rect, tile) {
@@ -351,24 +367,28 @@ function worldWeaponImpact(L, shot, from, to) {
     }
     return passed ? 'pass' : 'none';
 }
-// Cracked block: a charged Buster blast or any Quake Driver shot shatters every cell of the
+// Cracked block: a level-two-or-higher Buster blast or any Quake Driver shot shatters every cell of the
 // record; everything else chips and bounces off. Ice block: Blaze Arc (fireball and its floor
 // flame, weapon 1) melts it, Quake Driver (weapon 5) shatters it, everything else, including
 // the charged Buster, chips and bounces off.
 function materialBreaks(m, shot) {
     if (m.kind === 'ice')
         return shot.weapon === 1 || shot.weapon === 5;
-    return (shot.weapon === 0 && shot.kind === 'charge2') || shot.weapon === 5;
+    if (m.kind === 'reinforced')
+        return shot.kind === 'charge3' && !!shot.arms || shot.weapon === 5;
+    if (m.kind === 'brittle')
+        return false;
+    return (shot.weapon === 0 && (shot.kind === 'charge2' || shot.kind === 'charge3')) || shot.weapon === 5;
 }
 function impactMaterial(L, m, shot, from, to, t) {
     if (m.kind === 'coil') {
         if (shot.weapon !== 3)
             return 'deflect';
         m.powered = true;
-        const lift = L.gimmicks.find(g => g.id === 'reactor-battery-lift');
-        if (lift)
-            lift.unpowered = false;
-        SFX('upgrade');
+        const target = L.gimmicks.find(g => g.id === m.powers);
+        if (target)
+            powerWorldGimmick(target);
+        SFX(target && target.kind === 'force' ? 'fanstart' : 'upgrade');
         return 'stop';
     }
     if (materialBreaks(m, shot)) {
@@ -376,7 +396,7 @@ function impactMaterial(L, m, shot, from, to, t) {
             meltMaterial(L, m);
         else
             shatterMaterial(L, m);
-        return 'stop';
+        return m.kind === 'reinforced' && shot.kind === 'charge3' ? 'pass' : 'stop';
     }
     const lerp = (a, b) => (a || 0) + ((b || 0) - (a || 0)) * t;
     const hx = lerp(from.x, to.x) + (from.w || 0) / 2, hy = lerp(from.y, to.y) + (from.h || 0) / 2;
@@ -390,9 +410,26 @@ function shatterMaterial(L, m) {
     m.shattered = true;
     const [c, r, w, h] = m.rect, ice = m.kind === 'ice';
     spawnWorldDebris(L, c * 16, r * 16, w * 16, h * 16, ice ? 'ice' : 'crack', 3, /*burst=*/ true);
+    if (m.kind === 'brittle')
+        for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++)
+                G.ents.push(new FallingArmorDebris((c + x) * 16 + 8, (r + y) * 16 + 8));
     SFX(ice ? 'icecrack' : 'crack');
     if (worldOnScreen([c * 16, r * 16, w * 16, h * 16]))
         G.shake = Math.max(G.shake, 3);
+}
+function ramBrittleCeilings(P) {
+    if (P.vy >= 0)
+        return;
+    const oldTop = P.y, nextTop = P.y + P.vy, left = P.x + 1, right = P.x + P.w - 1;
+    const hits = (G.level.materials || []).filter(m => m.kind === 'brittle' && !m.shattered &&
+        oldTop >= (m.rect[1] + m.rect[3]) * 16 && nextTop < (m.rect[1] + m.rect[3]) * 16 &&
+        left < (m.rect[0] + m.rect[2]) * 16 && right > m.rect[0] * 16);
+    if (!hits.length)
+        return;
+    for (const m of hits)
+        shatterMaterial(G.level, m);
+    P.vy = Math.min(-0.5, P.vy + 1.2 * hits.reduce((n, m) => n + m.rect[2] * m.rect[3], 0));
 }
 // Melting only removes the cells; the puffs and droplets are cosmetic and never touch collision.
 function meltMaterial(L, m) {
@@ -403,6 +440,19 @@ function meltMaterial(L, m) {
     for (let i = 0; i < w; i++)
         spawnFx('dust', c * 16 + i * 16 + 8, r * 16 + 4 + (i & 1) * 3);
     SFX('melt');
+}
+// A coil powers the platform or force zone it names. A powered zone runs as `always` for the loaded map
+// (ordinary retry keeps it, a fresh load rebuilds the record unpowered). Returns false if nothing changed.
+function powerWorldGimmick(g) {
+    if (!g.unpowered)
+        return false;
+    g.unpowered = false;
+    if (g.kind === 'force') {
+        g.always = true;
+        g.powered = true;
+        g.state = 'active';
+    }
+    return true;
 }
 function disableWorldGimmick(L, id, sound = 'valve') {
     if (!L || !L.gimmicks.some(g => g.id === id) || L.disabledGimmicks.has(id))
@@ -421,6 +471,12 @@ function platformDwell(g) { return g.dwellTicks || 45; }
 function worldGimmickState(g, age) {
     if (g.disabled)
         return 'disabled';
+    if (g.kind === 'bounce')
+        return 'active';
+    if (g.kind === 'force' && g.unpowered)
+        return 'unpowered';
+    if (g.kind === 'force' && g.powered)
+        return 'active'; // a powered fan skips the grace period
     if (g.kind === 'collapse')
         return g.phase || 'intact';
     if (g.kind === 'platform' && g.mode === 'ride')
@@ -475,10 +531,19 @@ function resetWorldClock() {
     for (const g of L.gimmicks || [])
         resetWorldGimmick(L, g);
 }
-// Ordinary retry and fresh load both start from the authored state: slabs solid, lifts at stop 0.
+// Ordinary retry and fresh load both start from the authored state: slabs solid, lifts at stop 0. A force zone
+// powered by a coil keeps its power through retry (only a fresh load, which rebuilds the records, clears it).
+function worldRestState(g) {
+    if (g.kind === 'bounce')
+        return 'active';
+    if (g.kind === 'force')
+        return g.unpowered ? 'unpowered' : g.powered ? 'active' : 'grace';
+    return 'grace';
+}
 function resetWorldGimmick(L, g) {
-    g.state = g.disabled ? 'disabled' : 'grace';
+    g.state = g.disabled ? 'disabled' : worldRestState(g);
     g.lastState = undefined;
+    g.launchAt = undefined;
     if (g.kind === 'pulse')
         for (const cell of g.cells || []) {
             cell.active = false;
@@ -920,7 +985,13 @@ function updateWorldActors() {
             spawnFx('hit', r[0] + 4, floor - 2);
             spawnFx('hit', r[0] + r[2] - 4, floor - 2);
         }
-        if (g.kind === 'force' && g.state === 'active')
+        if (g.kind === 'force' && g.skin === 'wind') {
+            if (g.state === 'warning')
+                SFX('gustwarn');
+            else if (g.state === 'active' && was !== 'unpowered' && !g.always)
+                SFX('gust'); // powering a fan has its own sound
+        }
+        else if (g.kind === 'force' && g.state === 'active')
             SFX('steam');
     }
     const heads = G.ents.filter(e => e.crusher && !e.dead && (e.meta.state === 'slam' || e.meta.state === 'hold'));
@@ -952,7 +1023,49 @@ function updateWorldActors() {
                 }
             }
         }
+        if (e.enemy && e.onGround)
+            launchEnemyFromVent(L, e);
     }
+}
+// ---- Spring vent (kind 'bounce') ----
+// A pad is solid map cells; the record marks its top. Whoever rests on that top is launched on the contact tick.
+function ventUnder(L, box) {
+    const feet = box.y + box.h;
+    return (L.gimmicks || []).find(g => g.kind === 'bounce' && !g.disabled && g.rect && Math.abs(feet - g.rect[1]) <= 1 &&
+        box.x + box.w > g.rect[0] && box.x < g.rect[0] + g.rect[2]);
+}
+// Enemies that ran physics this tick (the caller checks) and rest on a pad leave at the plain speed. Items are not launched.
+function launchEnemyFromVent(L, e) {
+    const pad = ventUnder(L, e);
+    if (!pad)
+        return;
+    e.vy = VENT_PLAIN;
+    e.onGround = false;
+    pad.launchAt = G.t;
+    if (worldOnScreen(pad.rect))
+        SFX('bounce');
+}
+// Called by Player.update after landing resolution. Horizontal speed is untouched; a dash into the pad becomes a dash
+// jump like an ordinary jump from a dash. `ventLaunch` suppresses the jump-release cut until the rise ends.
+function launchPlayerFromVent(P) {
+    const L = G.level;
+    if (!L || !P.onGround || P !== G.player || G.state !== 'play' || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt'))
+        return;
+    const pad = ventUnder(L, P);
+    if (!pad)
+        return;
+    P.vy = P.state === 'normal' && btn('jump') ? VENT_HELD : VENT_PLAIN;
+    P.dashJump = P.dashT > 0;
+    P.onGround = false;
+    P.ventLaunch = true;
+    pad.launchAt = G.t;
+    SFX('bounce');
+    spawnFx('dust', cx(P), pad.rect[1] - 2);
+}
+// 0..VENT_COMPRESS-1 while the pad squashes after a launch, otherwise -1. Reads only; drawing never advances it.
+function ventCompress(g) {
+    const d = g.launchAt === undefined ? -1 : G.t - g.launchAt;
+    return d >= 0 && d < VENT_COMPRESS ? d : -1;
 }
 function moveWorldForce(P, dx) {
     const hit = moveX(P, dx);

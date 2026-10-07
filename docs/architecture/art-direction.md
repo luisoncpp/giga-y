@@ -65,9 +65,16 @@ A stage's art is accepted when every item holds, judged on full-resolution captu
 | `city` | Highway Ruins | Reworked to the Foundry standard (terrain, interiors, piers/girders/gantry posts, sky/far/mid); awaiting the project owner's review. |
 | `ice` | Glacier Base | Reworked to the Foundry standard (terrain, slippery ice, icicles, cave/plant/lair back walls, sky/far/mid); awaiting the project owner's review. The thin-ice, ice-block and floe skins keep their earlier sprites. |
 | `elec` | Storm Reactor | Reworked to the Foundry standard (terrain, alternate trusses, switch-room and capacitor back walls, arc emitters, rod masts, lift rails, sky/far/mid); awaiting the project owner's review. Pulse cells, arc beams and the Spark coil keep their mechanic art in `world-art.ts`; spikes, the boss shutter and the cracked cabinet seal have Storm skins. |
-| `fortress`, `wind`, `earth`, `water`, `nature`, `gravity` | Remaining stages | Earlier shape-drawn art; rework with each stage's implementation. |
+| `wind` | Sky Turbine | Earlier production fallback. [ImageGen v3 proposal](../../assets/sky-turbine-v3/README.md) in the isolated backdrop inspector, awaiting owner approval against Foundry/Storm **after** captures. Gameplay/boss unimplemented. |
+| `fortress`, `earth`, `water`, `nature`, `gravity` | Remaining stages | Earlier shape-drawn art; rework with each stage's implementation. |
 
 Known shared limitation: parallax layers are screen-anchored vertically, so tall stages show no vertical parallax yet.
+
+Boss shutters in all five playable stages share Storm Reactor's riveted blast-slat construction, with named stage ramps in `SHUTTER_RAMPS`. Highway, Foundry, Glacier and Citadel shutters are reworked; Storm's reference pixels are retained. Citadel's surrounding stage art remains in the earlier style. Review [closed, retracting and open doors](../../tools/door-visuals.html) beside Nova; [before/after evidence](../references/doors-before-after.png).
+
+Upward and downward spike tiles in all five playable stages use authored painters in [`stage-art.ts`](../../src/stage-art.ts): Highway has sharpened, ribbed rebar with rust at its roots; Foundry has steel teeth with small hot tips; Glacier has unequal faceted ice shards fused into an ice bed; Citadel has bevelled violet-steel blades. Storm retains its charged electrodes. Points taper away from their base and stay separated across tile seams; the remaining expansion themes use the corrected generic taper in `levels.ts`. These are cached 16×16 art skins and do not change lethal tile collision. Review [spike tiles and stage scenes](../../tools/spike-visuals.html), [before/after tiles](../references/spikes-before-after.png) and [actor scenes](../references/spikes-scenes-before-after.png). Foundry currently has no spike cells, so its scene uses a display fixture; expansion stages remain unimplemented.
+
+Regular enemies are actors, so they use full playfield contrast: three cel-shaded materials per theme (main armor, contrasting trim, cool steel) chosen to stand apart from that stage's backdrop hue, with hue-shifted ramps and a glowing eye. Contract and palette table: [enemy art](enemies.md#enemy-art); [before/after scenes](../references/enemy-scenes-before-after.png).
 
 ## Magma Foundry reference
 

@@ -1565,7 +1565,55 @@ function stormCapacitorLight(b: CanvasRenderingContext2D, W: number, H: number, 
   }
 }
 
-// ----- gameplay skins: charged spike grid, boss shutter and the cracked cabinet seal -----
+// ----- gameplay skins: stage spikes, boss shutter and the cracked cabinet seal -----
+const CITADEL_RIG: RigRamp = { ...STORM_RIG, k: '#100c1a', d: '#292038', b: '#3a304c', m: '#504260', l: '#706080', h: '#a090b4', s: '#e0d0f0' };
+// A continuous mounting rail, with a bright edge, recessed fasteners and a dark underside.
+function spikeRail(p: Painter, R: RigRamp, down: boolean) {
+  const Y = (y: number) => down ? 15 - y : y;
+  for (let y = 12; y < 16; y++) p.hl(0, Y(y), 16, y === 12 ? R.h : y === 13 ? R.m : y === 14 ? R.d : R.k);
+  for (const x of [2, 10]) { p.px(x, Y(13), R.s); p.px(x + 1, Y(14), R.k); }
+}
+// Highway: sharpened ribbed rebar in a rusted retaining strip, with separated steel points.
+function highwaySpikes(p: Painter, down = false) {
+  const R = HIGHWAY_RIG, U = HIGHWAY_RUST, Y = (y: number) => down ? 15 - y : y;
+  spikeRail(p, R, down);
+  for (const x of [1, 5, 9, 13]) {
+    p.px(x, Y(1), R.s); p.px(x, Y(2), R.h);
+    for (let y = 3; y < 12; y++) {
+      p.px(x, Y(y), y % 3 === 0 ? R.s : R.h); p.px(x + 1, Y(y), y > 8 ? U.m : R.d);
+      if (y % 3 === 0) p.px(x - 1, Y(y), U.l);
+    }
+  }
+  p.hl(0, Y(14), 16, U.d);
+}
+// Foundry: tapered steel teeth with small heat-white tips, rather than a continuous glow band.
+function foundrySpikes(p: Painter, down = false) {
+  const R = FOUNDRY_RIG, F = FOUNDRY_GLOW, Y = (y: number) => down ? 15 - y : y;
+  spikeRail(p, R, down);
+  for (const x0 of [0, 4, 8, 12]) for (let y = 1; y < 12; y++) {
+    const w = y < 4 ? 1 : y < 8 ? 2 : 3, x = x0 + (w === 3 ? 0 : 1);
+    for (let i = 0; i < w; i++) p.px(x + i, Y(y), y < 4 ? F[5 - y] : i === 0 ? R.s : i === w - 1 ? R.d : R.m);
+  }
+}
+// Glacier: two faceted shards of unequal height, fused into ice instead of a metal holder.
+function glacierSpikes(p: Painter, down = false) {
+  const R = GLACIER_CLEAR, Y = (y: number) => down ? 15 - y : y;
+  for (let y = 12; y < 16; y++) p.hl(0, Y(y), 16, y === 12 ? R.h : y === 13 ? R.m : y === 14 ? R.d : R.k);
+  for (const [x0, tip] of [[0, 1], [8, 3]]) for (let y = tip; y < 13; y++) {
+    const w = 1 + 2 * Math.floor((y - tip) / 4), x = x0 + 3 - (w >> 1);
+    for (let i = 0; i < w; i++) p.px(x + i, Y(y), y === tip ? R.s : i <= (w >> 1) ? (i === 0 ? R.h : R.l) : i === w - 1 ? R.d : R.m);
+    if (y === tip + 5) p.px(x + (w >> 1), Y(y), R.s);
+  }
+}
+// Citadel: two broad bevelled blades; dark gaps preserve the hazard silhouette across seams.
+function citadelSpikes(p: Painter, down = false) {
+  const R = CITADEL_RIG, Y = (y: number) => down ? 15 - y : y;
+  spikeRail(p, R, down);
+  for (const x0 of [0, 8]) for (let y = 1; y < 12; y++) {
+    const w = 1 + 2 * Math.floor((y - 1) / 3), x = x0 + 3 - (w >> 1);
+    for (let i = 0; i < w; i++) p.px(x + i, Y(y), y === 1 ? R.s : i === 0 ? R.h : i < (w >> 1) ? R.l : i === (w >> 1) ? R.s : i === w - 1 ? R.k : R.d);
+  }
+}
 // Spike tile: four tapered electrode prongs (lit left, shaded right, dark gaps) on a busbar rail, each
 // with a pale-yellow charged tip; yellow here keeps its danger meaning. `down` hangs it from a ceiling.
 const STORM_SPARK = { d: '#8a6a18', m: '#e0b830', h: '#fff4b0' };
@@ -1588,11 +1636,22 @@ function stormSpikes(p: Painter, down = false) {
 }
 // Boss shutter: riveted blast slats every 8 px between guide channels, a hazard band on the closing
 // edge (a stop zone) and a lamp housing whose blinking cue is drawn live. Rows retract from the top.
-const STORM_SHUTTER: Record<number, HTMLCanvasElement> = {};
+const SHUTTER_RAMPS: Record<string, RigRamp> = {
+  city: HIGHWAY_RIG,
+  fire: FOUNDRY_RIG,
+  ice: { ...STORM_RIG, ...GLACIER_GIRDER, s: GLACIER_SNOW.h },
+  fortress: CITADEL_RIG,
+  elec: STORM_RIG,
+};
+const SHUTTER_ART: Record<string, HTMLCanvasElement> = {};
 function stormShutterArt(h: number) {
-  if (STORM_SHUTTER[h]) return STORM_SHUTTER[h];
-  const R = STORM_RIG;
-  return STORM_SHUTTER[h] = paint(16, h, p => {
+  return stageShutterArt('elec', h);
+}
+function stageShutterArt(theme: string, h: number) {
+  const key = theme + ':' + h;
+  if (SHUTTER_ART[key]) return SHUTTER_ART[key];
+  const R = SHUTTER_RAMPS[theme] || STORM_RIG;
+  return SHUTTER_ART[key] = paint(16, h, p => {
     for (let y = 0; y < h; y++) {
       const s = y & 7;
       p.hl(2, y, 12, s === 0 ? R.h : s === 1 ? R.l : s === 6 ? R.d : s === 7 ? R.k : s === 3 ? R.l : s === 4 ? R.b : R.m);

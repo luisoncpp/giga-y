@@ -473,6 +473,15 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   make().run('standOn(60, 176); drawWorldMechanics();');
   console.log('PASS world: ice block deflect/chip, Blaze melt (fireball and floor flame), Quake shatter, retry persistence, fresh reset');
 }
+// Arms field material: a level-three Buster blast breaks reinforced blocks and keeps flying.
+{
+  const mats = [{ id: 'reinforced-test', kind: 'reinforced', rect: [8, 8, 1, 1] }];
+  const g = roadFixture(mapRows('#'.repeat(16)), [], mats).game;
+  assert.equal(g.run("G.level.weaponImpact({weapon:0,kind:'charge2',arms:true},{x:90,y:136,w:24,h:16},{x:150,y:136,w:24,h:16})"), 'deflect', 'charge level two cannot break reinforced block');
+  assert.equal(g.run("G.level.weaponImpact({weapon:0,kind:'charge3',arms:true},{x:90,y:136,w:30,h:20},{x:150,y:136,w:30,h:20})"), 'pass');
+  assert.equal(g.run('G.level.materials[0].shattered && G.level.t[8*G.level.w+8]===T_EMPTY'), true, 'Arms breaker opens reinforced block without consuming its cast');
+  console.log('PASS world: reinforced block requires Arms breaker or Quake; breaker passes through after shattering');
+}
 // Regrowing icicles: harmless and unhittable while growing, armed again at the anchor afterwards.
 {
   const fixture = def => {
@@ -573,6 +582,209 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   for (const ws of [{ windows: [[10, 50], [40, 60]] }, { windows: [[50, 60], [10, 20]] }, { windows: [[10, 200]] }, { windows: [[10, 10]] }, { windows: [] }, { windows: [[10, 20]], on: 1, off: 2 }])
     assert.throws(bad(ws), /Invalid pulse window: pw/, 'rejects ' + JSON.stringify(ws));
   console.log('PASS world: multi-window pulse cells, wrapped pair continuity, window validation');
+}
+
+
+// ---- Sky Turbine mechanics: spring vent, unpowered force zones, coil targets, wind/airship skins ----
+// Fixtures reuse the 14-row intro map; vents and fans are added as plain records so the checks do not depend on the stage.
+{
+  const PAD = [128, 384, 32, 16];                 // cols 8-9 of row 24: a one-tile step above the floor (row 25, y400)
+  // 28 rows tall so a held launch (157 px) clears the ceiling like it does on the 42-row stage.
+  const tall = (row24) => { const r = Array.from({ length: 28 }, () => '.'.repeat(16)); r[24] = row24; for (let y = 25; y < 28; y++) r[y] = '#'.repeat(16); return r; };
+  const stepRows = tall('..@.....##......');
+  const ledgeRows = tall('..@...####......'); // same pad with a flush ledge at cols 6-7
+  const vent = (extra = {}) => ({ id: 'vent', kind: 'bounce', skin: 'vent', rect: PAD, ...extra });
+  const KEY_JUMP = 'KeyZ';
+  // Drop Nova from 12 px above the pad top onto it, jump held or not; returns the launch speed and the measured rise.
+  const drop = (g, { held, release = false, x = 136 }) => g.run(`(() => {
+    standOn(${x}, 384 - 12); const P = G.player; P.onGround = false; P.vy = 0; Input.keyDown = {}; ${held ? `Input.keyDown.${KEY_JUMP} = true;` : ''}
+    let launched = null, minFeet = P.y + P.h, flagAtLaunch = false, flagAtApex = null;
+    for (let i = 0; i < 90; i++) {
+      if (${release} && launched !== null && i === launched + 6) Input.keyDown = {};
+      tick();
+      if (launched === null && P.vy < -5) { launched = i; flagAtLaunch = P.ventLaunch; window.launchVy = P.vy; }
+      if (launched !== null && flagAtApex === null && P.vy > 0.3) flagAtApex = P.ventLaunch;
+      minFeet = Math.min(minFeet, P.y + P.h);
+    }
+    Input.keyDown = {};
+    return JSON.stringify({ vy: window.launchVy, rise: 384 - minFeet, flag: flagAtLaunch, flagLater: flagAtApex });
+  })()`);
+  const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, msg + ' (got ' + a + ', want ' + b + ')');
+  {
+    const { game: g } = roadFixture(stepRows, [vent()]);
+    assert.equal(g.run('G.level.gimmicks[0].state + G.level.gimmicks[0].skin'), 'activevent', 'bounce record is installed with its skin');
+    assert.equal(g.run('G.level.t[24 * G.level.w + 8] + "," + G.level.t[24 * G.level.w + 9]'), '1,1', 'pad cells stay ordinary solid map tiles');
+    const plain = JSON.parse(drop(g, { held: false }));
+    assert.equal(plain.vy, -7.5, 'landing on the pad launches at -7.5 with jump not held'); assert.equal(plain.flag, true);
+    near(plain.rise, 108.75, 0.6, 'plain vent rise is about 109 px');
+    assert.equal(plain.flagLater, false, 'ventLaunch clears once the rise ends (vy >= 0)');
+    const held = JSON.parse(drop(g, { held: true }));
+    assert.equal(held.vy, -9, 'jump held on the contact tick launches at -9.0'); near(held.rise, 157.5, 0.6, 'held vent rise is about 157 px');
+    // Releasing jump mid-rise must not cut the vent launch (a normal jump is cut at -1.2).
+    const released = JSON.parse(drop(g, { held: true, release: true }));
+    near(released.rise, 157.5, 0.6, 'releasing jump after a vent launch does not cut the rise');
+    // Control: an ordinary jump released early is still cut, so the suppression is specific to the launch.
+    g.run(`standOn(40, 400); Input.keyDown = {}; tick(); Input.keyDown.${KEY_JUMP} = true; tick(); Input.keyDown = {}; tick(); tick();`);
+    assert.ok(g.run('G.player.vy') > -2, 'ordinary jumps keep the release cut (vy ' + g.run('G.player.vy') + ')');
+    assert.equal(g.run('G.player.ventLaunch'), false, 'ordinary jumps never set the vent flag');
+    // Landing resets still apply: the air dash comes back on touching the pad.
+    g.run(`standOn(136, 384 - 12); { const P = G.player; P.onGround = false; P.vy = 0; P.airDashUsed = true; Input.keyDown = {}; for (let i = 0; i < 12 && P.vy >= -5; i++) tick(); }`);
+    assert.equal(g.run('G.player.airDashUsed'), false, 'landing on the vent resets the air dash');
+    // Horizontal speed is untouched: walking east into the pad's top keeps moving east in the air.
+    g.run(`standOn(136, 384 - 12); { const P = G.player; P.onGround = false; P.vy = 0; Input.keyDown = { ArrowRight: true }; for (let i = 0; i < 12 && P.vy >= -5; i++) tick(); window.vx0 = P.vx; window.x0 = P.x; for (let i = 0; i < 10; i++) tick(); Input.keyDown = {}; }`);
+    assert.equal(g.run('vx0'), 1.5, 'launch keeps the walking speed'); assert.ok(g.run('G.player.x - x0') > 12, 'and she keeps drifting east while rising');
+    // Floor next to the pad (one tile lower) does not launch; non-traversal states are not launched.
+    g.run('standOn(40, 400); Input.keyDown = {}; for (let i = 0; i < 20; i++) tick();');
+    assert.equal(g.run('G.player.y + G.player.h'), 400, 'standing on the floor beside the pad does not launch');
+    assert.equal(g.run('ventCompress(G.level.gimmicks[0])'), -1, 'a pad nobody launched from is at rest');
+    g.run('standOn(136, 384); G.player.state = "frozen"; launchPlayerFromVent(G.player);'); assert.ok(g.run('G.player.vy') >= 0, 'a frozen Nova is not launched');
+    g.run('standOn(136, 384); G.player.state = "normal"; tick();');
+    assert.equal(g.run('G.player.vy'), -7.5, 'standing on the pad launches on the first normal tick');
+    assert.equal(g.run('[0, 1, 2, 3].map(n => { G.t = G.level.gimmicks[0].launchAt + n; return ventCompress(G.level.gimmicks[0]); }).join()'), '0,1,2,3', 'four compress frames follow a launch');
+    assert.equal(g.run('G.t = G.level.gimmicks[0].launchAt + 4; ventCompress(G.level.gimmicks[0])'), -1, 'and then the pad rests');
+    // Retry forgets the launch tick.
+    g.run('G.player.die(); spawnPlayer(false);'); assert.equal(g.run('G.level.gimmicks[0].launchAt === undefined'), true, 'retry clears the launch tick');
+    console.log('PASS world: spring vent launch (-7.5 / -9.0), release-cut suppression, air-dash reset, speed kept, compress frames');
+  }
+  // Walking onto the pad from a flush ledge launches (no landing tick involved); the vent works off-camera.
+  {
+    const { game: g } = roadFixture(ledgeRows, [vent()]);
+    g.run('standOn(100, 384); Input.keyDown = { ArrowRight: true }; for (let i = 0; i < 40 && G.player.vy >= -5; i++) tick(); Input.keyDown = {};');
+    assert.equal(g.run('G.player.vy < -5 && !G.player.onGround'), true, 'walking onto the pad launches');
+    g.run('standOn(136, 384); G.camx = 3000; launchPlayerFromVent(G.player);');
+    assert.equal(g.run('G.player.vy'), -7.5, 'launch does not depend on camera visibility');
+    // Enemies on the pad are launched at -7.5; items are not.
+    const { game: e } = roadFixture(stepRows, [vent()]);
+    e.run(`standOn(40, 400); window.w = new Hopper(144, 374); window.it = new Item('hpS', 136, 374, false); G.ents = [w, it]; window.drift = 0; window.hopLaunch = null;
+      for (let i = 0; i < 40; i++) { tick(); if (hopLaunch === null && w.vy < -5) hopLaunch = [i, w.vy, w.onGround].join(); if (i === 15) window.restY = it.y; if (i > 15) drift = Math.max(drift, Math.abs(it.y - restY)); }`);
+    assert.ok(/^\d+,-7\.5,false$/.test(e.run('hopLaunch')), 'an enemy landing on the pad is launched at -7.5 (' + e.run('hopLaunch') + ')');
+    assert.equal(e.run('drift + ":" + (it.y + it.h)'), '0:384', 'an item resting on the pad is not launched');
+    console.log('PASS world: walk-on launch, off-camera launch, enemy launched, item not');
+  }
+  // Unpowered force zones: push nothing, then run as `always` once a coil powers them.
+  const fanRows = mapRows('#'.repeat(16));
+  const fanZone = (id, rect, dir, extra = {}) => ({ id, kind: 'force', skin: 'wind', rect, dir, unpowered: true, ...extra });
+  const coil = (id, col, powers) => ({ id, kind: 'coil', rect: [col, 9, 1, 1], powers });
+  // A Spark shot dropping straight down one coil column (coils are adjacent, so a sideways shot would meet several).
+  const spark = (col) => `G.level.weaponImpact({weapon:3,kind:'spark'},{x:${col * 16 + 4},y:120,w:8,h:8},{x:${col * 16 + 4},y:170,w:8,h:8})`;
+  {
+    const lift = { id: 'lift', kind: 'platform', mode: 'ride', centerX0: 200, topY0: 176, centerX1: 200, topY1: 96, width: 32, height: 8, unpowered: true };
+    const { game: g } = roadFixture(fanRows, [fanZone('fanU', [96, 96, 32, 80], [0, -1]), fanZone('fanH', [160, 128, 48, 48], [1, 0]), lift],
+      [coil('cU', 6, 'fanU'), coil('cH', 7, 'fanH'), coil('cL', 8, 'lift')]);
+    g.run(sfxSpy);
+    // Nova stays far from the Hopper (it only hops when she is within 150 px); the item sits in the updraft.
+    g.run(`window.hop = new Hopper(184, 176); window.item = new Item('hpS', 122, 176, false); G.ents.push(hop, item); standOn(20, 176); window.itemY = item.y; window.hopX = hop.x;`);
+    g.run('for (let i = 0; i < 40; i++) tick();');
+    assert.equal(g.run('G.level.gimmicks.filter(m => m.kind === "force").map(m => m.state).join()'), 'unpowered,unpowered', 'unpowered zones never reach active');
+    assert.equal(g.run('item.y === itemY'), true, 'an unpowered updraft does not lift an item');
+    assert.equal(g.run('hop.x === hopX'), true, 'an unpowered zone does not push an enemy');
+    g.run('hop.dead = true; G.ents = G.ents.filter(e => e !== hop); standOn(104, 176); for (let i = 0; i < 40; i++) tick();');
+    assert.equal(g.run('G.player.y + G.player.h + "," + G.player.vy'), '176,0', 'an unpowered updraft does not lift Nova');
+    g.run('standOn(170, 176); window.px = G.player.x; for (let i = 0; i < 10; i++) tick();');
+    assert.equal(g.run('G.player.x === px'), true, 'an unpowered zone does not push Nova on the ground');
+    assert.equal(g.run('G.level.gimmicks.find(m => m.id === "lift").unpowered'), true);
+    g.run('sfx.length = 0;');
+    // Spark through the coil powers exactly its named target.
+    assert.equal(g.run(spark(6)), 'stop', 'Spark stops on the coil');
+    assert.equal(g.run('G.level.gimmicks.filter(m => m.kind === "force").map(m => m.id + ":" + m.unpowered + ":" + m.always + ":" + m.state).join()'),
+      'fanU:false:true:active,fanH:true:undefined:unpowered', 'only the named zone is powered, becomes always, and is active at once');
+    assert.equal(g.run('sfx.join()'), 'fanstart', 'powering a fan plays the spin-up, not the generic upgrade sound');
+    g.run('standOn(98, 176); window.itemY = item.y; for (let i = 0; i < 12; i++) tick();');
+    assert.equal(g.run('G.player.y + G.player.h < 176 && G.player.vy < 0'), true, 'a powered updraft lifts Nova');
+    assert.equal(g.run('item.y < itemY'), true, 'and an item');
+    // Retry keeps the power; the clock reset must not restore the unpowered state.
+    g.run('resetWorldClock(); window.afterReset = G.level.gimmicks.find(m => m.id === "fanU");');
+    assert.equal(g.run('afterReset.unpowered + ":" + afterReset.always + ":" + afterReset.state'), 'false:true:active', 'resetWorldClock keeps a powered fan on');
+    g.run('G.player.die(); spawnPlayer(false);');
+    assert.equal(g.run('G.level.gimmicks.find(m => m.id === "fanU").unpowered'), false, 'ordinary retry keeps the power');
+    assert.equal(g.run('G.level.gimmicks.find(m => m.id === "fanH").unpowered'), true, 'and keeps the other zone dead');
+    // Fresh load rebuilds from the definition: unpowered again, coil unpowered.
+    assert.equal(g.run('(() => { const L = loadLevel("intro"); const f = L.gimmicks.find(m => m.id === "fanU"); return [f.unpowered, f.always, f.powered, f.state, L.materials[0].powered].join(); })()'), 'true,,,unpowered,', 'a fresh load restores the dead fan');
+    // The platform coil powers a ride lift (Storm Reactor behaviour, now by name).
+    g.run('sfx.length = 0;');
+    assert.equal(g.run(spark(8)), 'stop');
+    assert.equal(g.run('G.level.gimmicks.find(m => m.id === "lift").unpowered + ":" + sfx.join()'), 'false:upgrade', 'a coil powers the lift it names and keeps the upgrade sound');
+    assert.equal(g.run(spark(7)), 'stop');
+    assert.equal(g.run('G.level.gimmicks.find(m => m.id === "fanH").unpowered'), false, 'the second coil powers the second zone');
+    // Powered horizontal zone pushes Nova at the existing ground rate, and enemies.
+    g.run('standOn(170, 176); window.px2 = G.player.x; for (let i = 0; i < 10; i++) tick();');
+    assert.ok(g.run('G.player.x - px2') >= 9.5, 'once powered the zone pushes at the existing ground rate (' + g.run('G.player.x - px2') + ')');
+    g.run('standOn(20, 176); window.hop2 = new Hopper(184, 176); G.ents.push(hop2); window.h0 = hop2.x; for (let i = 0; i < 10; i++) tick();');
+    assert.ok(g.run('hop2.x - h0') >= 9.5, 'and pushes enemies at the same rate (' + g.run('hop2.x - h0') + ')');
+    console.log('PASS world: unpowered zones push nothing, coil powers its named target (force and platform), retry keeps power, fresh load clears it');
+  }
+  // Validation: coils must name an existing platform/force, bounce records must be well formed.
+  {
+    const check = (label, gimmicks, materials, re, def = {}, rows = stepRows) => {
+      const game = roadFixture(rows, []).game;
+      const msg = game.run(`(() => { Object.assign(LEVEL_DATA.intro, ${JSON.stringify(def)}); LEVEL_DATA.intro.gimmicks = ${JSON.stringify(gimmicks)}; LEVEL_DATA.intro.materials = ${JSON.stringify(materials)}; try { loadLevel('intro'); return ''; } catch (e) { return e.message; } })()`);
+      if (re === null) assert.equal(msg, '', label + ' is accepted (got "' + msg + '")'); else assert.ok(re.test(msg), label + ' (got "' + msg + '")');
+    };
+    const goodFan = fanZone('fan', [96, 96, 32, 80], [0, -1]);
+    check('a coil naming its fan', [goodFan], [coil('c', 6, 'fan')], null);
+    check('a coil without powers', [goodFan], [{ id: 'c', kind: 'coil', rect: [6, 9, 1, 1] }], /Coil must power/);
+    check('a coil with an unknown target', [goodFan], [coil('c', 6, 'missing')], /Coil must power/);
+    check('a coil powering a non-powerable gimmick', [{ id: 'belt', kind: 'conveyor', rect: [0, 160, 64, 16], direction: 1 }], [coil('c', 6, 'belt')], /Coil must power/);
+    check('a non-boolean force unpowered flag', [{ ...goodFan, unpowered: 'yes' }], [], /unpowered/);
+    check('a well formed vent', [vent()], [], null);
+    check('a vent off the 16 px grid', [vent({ rect: [130, 160, 32, 16] })], [], /16 px/);
+    check('a vent with a fractional rect', [vent({ rect: [128, 160.5, 32, 16] })], [], /16 px/);
+    check('a vent over empty cells', [vent({ rect: [64, 160, 32, 16] })], [], /solid map cells/);
+    check('a vent past the boss arena', [vent({ rect: [16 * 17 * 16, 160, 32, 16] })], [], /Invalid/);
+    check('a vent with an unknown skin', [vent({ skin: 'spring' })], [], /Unknown bounce skin/);
+    check('a vent without a skin on the city theme', [vent({ skin: undefined })], [], /Unknown bounce skin/);
+    check('a vent with no skin on the wind theme resolves to vent', [vent({ skin: undefined })], [], null, { theme: 'wind' });
+    check('a wind-skin force zone', [{ ...goodFan, unpowered: undefined }], [], null);
+    check('an unknown force skin', [{ ...goodFan, skin: 'gale' }], [], /Unknown force skin/);
+    check('an airship platform skin', [{ id: 'p', kind: 'platform', skin: 'airship', centerX0: 40, topY0: 100, centerX1: 80, topY1: 100, width: 32, height: 8 }], [], null);
+    console.log('PASS world: coil target and vent record validation');
+  }
+  // Skins: gust sounds replace steam only for wind zones, the wind theme picks vent/airship/wind defaults, art draws.
+  {
+    const timed = skin => ({ id: 'z', kind: 'force', skin, rect: [96, 96, 64, 80], dir: [0, -1] });
+    const run = skin => {
+      const { game: g } = roadFixture(fanRows, [timed(skin)]);
+      g.run(sfxSpy); g.run('standOn(40, 176); Input.keyDown = {}; for (let i = 0; i < 130; i++) tick();');
+      return g.run('sfx.filter(n => n !== "land").join()');
+    };
+    assert.equal(run('wind'), 'gustwarn,gust', 'a wind zone plays the warning hiss, then the whoosh, never steam');
+    assert.equal(run('steam'), 'steam', 'a steam zone keeps its single steam cue');
+    const { game: a } = roadFixture(fanRows, [{ id: 'br', kind: 'force', skin: 'wind', rect: [96, 96, 64, 80], dir: [1, 0], always: true }]);
+    a.run(sfxSpy); a.run('standOn(40, 176); for (let i = 0; i < 130; i++) tick();');
+    assert.equal(a.run('sfx.filter(n => n !== "land").join()'), '', 'an always-on breeze makes no one-shot gust sound');
+    const { game: w } = roadFixture(fanRows, [{ id: 'z', kind: 'force', dir: [1, 0], rect: [96, 96, 32, 32] }, { id: 'v', kind: 'bounce', rect: [0, 176, 32, 16] }, { id: 'p', kind: 'platform', centerX0: 40, topY0: 100, centerX1: 80, topY1: 100, width: 32, height: 8 }], [], { theme: 'wind' });
+    assert.equal(w.run('G.level.theme + "," + G.level.gimmicks.map(g => g.skin).join()'), 'wind,wind,vent,', 'the wind theme defaults zones to wind and vents to vent');
+    assert.equal(w.run('worldPlatformSkin(G.level.gimmicks[2])'), 'airship', 'the wind theme defaults platforms to the airship skin');
+    assert.equal(w.run('(() => { const k = G.level.theme; G.level.theme = "city"; const s = worldPlatformSkin({}); G.level.theme = k; return s; })()'), 'rail', 'other themes keep their platform skins');
+    // Sprite geometry: the airship deck sits at the anchor, the rope/bag area is above it; vents match their record.
+    assert.equal(w.run('(() => { const s = worldAirshipSprite(false, false); return [s.w, s.h, s.ax, s.ay].join(); })()'), '32,39,16,28', 'airship sprite: 32 wide, deck top at the anchor, hull below it');
+    assert.equal(w.run('(() => { const s = worldVentSprite(32, 16, 1, 0); const f = worldFanSprite(-1, false); return [s.w, s.h, f.w, f.h].join(); })()'), '32,16,16,16', 'vent pad matches its 2x1 tile record; fan housing is square');
+    // The airship collision box is the unchanged 32x8 deck.
+    assert.equal(w.run('(() => { G.ents = []; G.level.worldPlatformsSpawned = false; spawnWorldPlatforms(); const p = G.ents.find(e => e.worldPlatform); return [p.w, p.h].join(); })()'), '32,8');
+    // Streaks never paint over solid terrain, in every state of a zone beside a wall.
+    const { game: s } = roadFixture(mapRows('#'.repeat(16), { 7: '..........######', 8: '..........######', 9: '..........######', 10: '..@.......######' }),
+      [{ id: 'z', kind: 'force', skin: 'wind', rect: [96, 96, 112, 80], dir: [1, 0] }, { id: 'u', kind: 'force', skin: 'wind', rect: [48, 96, 32, 80], dir: [0, -1], always: true }]);
+    const bad = s.run(`(() => {
+      standOn(40, 176); G.camx = 0; G.camy = 0; const L = G.level, rects = []; const real = ctx.fillRect; ctx.fillRect = (x, y, w, h) => { rects.push([x, y, w, h]); };
+      let offending = 0, drawn = 0;
+      for (const g of L.gimmicks) for (const age of [60, 70, 110, 150, 170, 239, 300]) {
+        rects.length = 0; drawWindStreaks(L, g, worldGimmickState(g, age), age); drawn += rects.length;
+        for (const [x, y, w, h] of rects) for (let ty = Math.floor(y / 16); ty <= Math.floor((y + h - 1) / 16); ty++) for (let tx = Math.floor(x / 16); tx <= Math.floor((x + w - 1) / 16); tx++) if (isSolidT(tileAt2(L, tx, ty))) offending++;
+      }
+      ctx.fillRect = real; return drawn + ':' + offending;
+    })()`);
+    const [drawn, offending] = bad.split(':').map(Number);
+    assert.ok(drawn > 50, 'streaks were drawn (' + drawn + ')'); assert.equal(offending, 0, 'no streak pixel lies on a solid cell');
+    // Draw smoke through every state: off, warning, active, unpowered, powered, vent idle/compress, airship stops.
+    w.run(`standOn(40, 176); G.camx = 0; G.camy = 0; const L = G.level, z = L.gimmicks[0];
+      for (const age of [0, 59, 60, 90, 104, 105, 150, 180, 240]) { L.playAge = age; for (const g of L.gimmicks) g.state = worldGimmickState(g, age); drawWorldMechanics(); }
+      z.unpowered = true; drawWorldMechanics(); z.unpowered = false; z.powered = true; z.always = true; drawWorldMechanics(); z.disabled = true; drawWorldMechanics(); z.disabled = false;
+      const v = L.gimmicks[1]; for (let n = 0; n < 6; n++) { v.launchAt = G.t - n; drawWorldMechanics(); }
+      spawnWorldPlatforms(); const p = G.ents.find(e => e.worldPlatform);
+      for (const age of [60, 110, 200, 260]) { L.playAge = age; p.update(); p.draw(); drawWorldMechanics(); }
+      L.gimmicks[2].unpowered = true; p.draw(); drawWorldMechanics();`);
+    console.log('PASS world: gust sounds only for wind zones, wind-theme skin defaults, sprite geometry, streaks clipped to open air, draw smoke');
+  }
 }
 
 console.log('World checks passed.');

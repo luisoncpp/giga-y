@@ -63,6 +63,20 @@ Select `walk`, `cannon`, `missile`, `jump` from a shuffled bag containing each o
 Low HP changes idle only. Every warning remains24 and projectile counts remain as specified. Body collision only applies during fight. Death clears enemy shots; clear records intro completion and routes to master selection without a weapon-get screen.
 
 
+## Expanded-roster encounters (2026-10-06)
+
+The [expanded roster](../../../architecture/enemies.md#expanded-roster) adds one of each lighter type, each where its counter can be learned safely:
+
+| Marker | Col, row | Encounter |
+| --- | --- | --- |
+| Bomber `b` | 40, 7 | Over the deck intro after the pothole; low enough for jump shots from the deck. |
+| Shellguard `s` | 72, 22 | Under the give-way, before the first checkpoint; its knockback pushes Nova back along the flat underpass. |
+| Gnat `g` ×2 | 134, 18 and 138, 16 | With the Roller and Drone in the underpass. |
+| Crawler `c` | 176, 10 | On the finale deck before the first rebar crater; taught on flat road. |
+| Lancer `l` | 292, 10 | Guards the flat run to the boss shutter. |
+
+The combat main route clears each with its counter through `d.fight` in [tools/highway-route.cjs](../../../../tools/highway-route.cjs).
+
 ## Verification
 
 `node tools/check-highway.cjs` (routes in [highway-route.cjs](../../../../tools/highway-route.cjs), which reuses the Foundry route driver) runs with real input:

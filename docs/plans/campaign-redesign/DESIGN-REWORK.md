@@ -39,7 +39,7 @@ The user suggested two secret patterns for **future stages, not the Foundry**. T
 
 ## Weapon obstacles and upgrades (2026-10-05)
 
-The user asked to remove weapon-coded doors entirely and to reconsider the armor and weapon upgrades. The [obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md) replaces gates and weapon-only controls with environmental materials (ice that Blaze melts, brambles, ropes Gale cuts, water jets Cryo freezes, and so on), proposes stronger Arms/Body/Helmet effects, and lists the runtime, tool and documentation changes still to make. Its decisions were settled on 2026-10-05; implementation has not started.
+The user asked to remove weapon-coded doors entirely and to reconsider the armor and weapon upgrades. The [obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md) replaces gates and weapon-only controls with environmental materials (ice that Blaze melts, brambles, ropes Gale cuts, water jets Cryo freezes, and so on). Armor effects were implemented on 2026-10-06; weapon materials, gate removal, and placement redesign remain outstanding. Its decisions were settled on 2026-10-05.
 
 The [hazards rework](gameplay/hazards-rework.md) applies the same review to environmental hazards: the timed piston, steam and thorn were one damage box and could be walked through on invulnerability. It defines distinct hazards with push-out on hit, one signature hazard per master, and the code changes still to make.
 

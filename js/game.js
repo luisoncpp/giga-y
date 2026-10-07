@@ -281,7 +281,6 @@ function updatePlay() {
     updateWorldActors();
     P.update();
     updateWorldHazards(P);
-    updateHelmetDetector(P);
     if (G.phase === 'play' && G.upgradeBanner && --G.upgradeBanner.t <= 0)
         G.upgradeBanner = null;
     updatePlayerShots();
@@ -470,7 +469,6 @@ function drawWorld() {
     for (const f of G.fx)
         f.draw();
     drawFakeWalls();
-    drawHelmetDetector(P);
     ctx.restore();
     drawWeather();
 }
@@ -506,7 +504,7 @@ function drawPlay() {
     drawHUD();
     if (G.upgradeBanner && G.upgradeBanner.t > 0) {
         const info = UPGRADE_DATA[G.upgradeBanner.id];
-        const label = info.kind === 'heart' ? 'MAX HP +2' : info.kind === 'boots' ? 'AIR DASH' : info.kind === 'arms' ? 'FASTER CHARGE' : info.kind === 'body' ? 'DAMAGE -25%' : info.kind === 'helmet' ? 'SECRET FINDER' : info.kind === 'healthTank' ? 'HEALTH RESERVE' : 'AMMO RESERVE';
+        const label = info.kind === 'heart' ? 'MAX HP +2' : info.kind === 'boots' ? 'AIR DASH' : info.kind === 'arms' ? 'RICOCHET BREAKER' : info.kind === 'body' ? 'ANCHOR PLATING' : info.kind === 'helmet' ? 'RAM CREST' : info.kind === 'healthTank' ? 'HEALTH RESERVE' : 'AMMO RESERVE';
         const name = G.upgradeBanner.id.toUpperCase().replace(/-/g, ' ');
         panel(38, 180, 180, 28);
         text(name, 128, 186, '#ffe070', 'center');
@@ -527,8 +525,8 @@ function drawPlay() {
 }
 // ---------- PAUSE ----------
 const PAUSE_EQUIPMENT = [
-    { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH' }, { id: 'armor-arms', label: 'ARMS', help: 'FASTER CHARGE' },
-    { id: 'armor-body', label: 'BODY', help: 'DAMAGE -25%' }, { id: 'armor-helmet', label: 'HELMET', help: 'FIND SECRETS' },
+    { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH' }, { id: 'armor-arms', label: 'ARMS', help: 'RICOCHET BREAKER' },
+    { id: 'armor-body', label: 'BODY', help: 'HALF DAMAGE / STEADY' }, { id: 'armor-helmet', label: 'HELMET', help: 'RAM BRITTLE CEILINGS' },
     { tank: 'health1', label: 'HEALTH 1' }, { tank: 'health2', label: 'HEALTH 2' }, { tank: 'ammo', label: 'AMMO' },
 ];
 const PAUSE_TABS = ['WEAPONS', 'EQUIPMENT/TANKS', 'SYSTEM'];

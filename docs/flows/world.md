@@ -22,6 +22,10 @@ The map format, character alphabet, collision semantics, platform support, and c
 
 At death timer 170, the stage loop removes one life. With lives remaining, `spawnPlayer(false)` performs the transient reset described above, resets the world clock, reconstructs metadata platforms at anchor zero, and warps Nova in at the current session checkpoint. Opened gates and disabled gimmicks stay changed in that loaded level. A death after passing the boss door therefore returns Nova to the pre-door checkpoint and closes the shutter again. At `G.lives < 0`, the game-over menu appears instead; continuing resets lives to 2 and routes back through stage intro, which creates a fresh level and clears checkpoint progress. See [campaign flow](campaign.md) for menu choices and [player flow](player-combat.md) for death state details.
 
+## Sky Turbine mechanics in the tick
+
+`Player.update` calls `launchPlayerFromVent` right after landing resolution, so a spring vent launch happens on the contact tick; `updateWorldActors` (before the player) launches enemies resting on a pad and plays the one-shot force cues (`gustwarn`, `gust`, or `steam` for fire zones). A Spark shot that reaches a coil calls `powerWorldGimmick` on the gimmick named by `powers`: a ride lift is released, a force zone becomes permanently `always` (sound `fanstart`). Ordinary retry (`resetWorldClock`) keeps that power and restarts the clock; a fresh stage load rebuilds the records unpowered. See [world architecture](../architecture/world.md).
+
 ## Flow boundaries
 
 - Checkpoint activation is based only on crossing the marker’s x coordinate; it is not a proximity radius or explicit interaction.

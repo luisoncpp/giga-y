@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Enemy roster inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Enemy roster</h1><p>Every frame of the original and expanded enemies in all five enemy palettes (1× atlas, shown at 3×), then each playable stage with the roster beside Nova. Isolated memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="new" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas"></canvas><div id="scenes"></div><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),scenes=document.querySelector('#scenes'),run=code=>frame.contentWindow.eval(code);
+const THEMES=['city','fire','ice','elec','fortress'];
+const OLD=['walker','drone','turret','hopper','roller'],NEW=['gnat','crawler','crawlerM','shell','lancer','bomber','juggernaut','carrier','bomb','shellShot','wave'];
+const STAGES=['intro','fire','ice','elec','final'];
+let shots=[];
+function build(){try{
+  shots=[];
+  const rowH=58,W=1700,c=atlas;c.width=W;c.height=THEMES.length*rowH+8;c.style.width=W+'px';
+  const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#2b3142';g.fillRect(0,0,W,c.height);
+  THEMES.forEach((theme,ti)=>{
+    const old=run(`enemySprites(${JSON.stringify(theme)})`),neu=run(`rosterSprites(${JSON.stringify(theme)})`);
+    let x=4;const y=ti*rowH+4,base=y+50;
+    for(const [set,keys] of [[old,OLD],[neu,NEW]])for(const k of keys)for(const s of set[k]){
+      if(s.c.getContext('2d').getImageData(0,0,s.w,s.h).data.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+k);
+      g.drawImage(s.c,x,base-s.h);x+=s.w+3;
+    }
+    if(x>W)throw Error('atlas too narrow: '+x);
+  });
+  shots.push(['enemies-atlas',c]);
+  scenes.innerHTML='';
+  for(const id of STAGES){
+    run(`(()=>{startStage(${JSON.stringify(id)});for(let i=0;i<200;i++)tick();for(const sp of G.level.spawns)sp.gone=true;
+      const P=G.player,f=P.y+P.h,x=P.x;G.ents=[];G.eshots=[];G.fx=[];
+      const add=(e,t)=>{e.t=t;G.ents.push(e);return e};
+      add(new Walker(x+40,f),3);add(new Crawler(x+64,f),9);const s=add(new Shellguard(x+86,f),0);s.mode=2;
+      add(new Lancer(x+112,f),0);add(new Juggernaut(x+150,f),0);
+      add(new Gnat(x+30,f-46),2);add(new Bomber(x+80,f-58),2);add(new HiveCarrier(x+150,f-78),4);add(new Drone(x+200,f-40),0);
+      G.eshots.push(new EShot('wave',x+190,f-5,2,0,{w:12,h:10,drw:rosterShotDraw('wave',2)}));
+      G.camx=Math.max(0,x-60);drawPlay();})()`);
+    const cv=document.createElement('canvas');cv.width=256;cv.height=224;cv.style.width='768px';
+    const sg=cv.getContext('2d');sg.drawImage(run('buf'),0,0);scenes.appendChild(cv);shots.push(['enemies-'+id,cv]);
+  }
+  result.textContent='PASS: atlas built for '+THEMES.length+' palettes with opaque pixels; '+STAGES.length+' stage scenes drawn. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of shots){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved '+shots.length+' captures tagged '+tag+'.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&enemies=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+</script>

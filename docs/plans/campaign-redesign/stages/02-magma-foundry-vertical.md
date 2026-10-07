@@ -35,6 +35,16 @@ Rhythm: calm intro → wow drop → lessons (steam, lava, carriers) → checkpoi
 
 `paintFoundryBackWall()` paints a dark rear wall into interior air cells (`foundryInterior`) so rooms read as indoors; the screen-anchored sky stays visible outdoors.
 
+## Expanded-roster encounters (2026-10-06)
+
+| Marker | Col, row | Encounter |
+| --- | --- | --- |
+| Crawler `c` | 60, 24 | Ladle floor after the first checkpoint, before the steam lesson. |
+| Shellguard `s` | 198, 10 | Guards the first gorge gap from the bridge checkpoint platform; knockback points away from the gap. Placed off the bridge belt, which would carry it. |
+| Juggernaut `J` | 290, 10 | Gatekeeper on the flat run to the boss shutter, after the last rise. |
+
+No Bomber: its patrol over the slag bridge would pull a fight into the bridge steam vent. The combat main route clears each through `d.fight` in [tools/foundry-route.cjs](../../../../tools/foundry-route.cjs).
+
 ## Verification
 
 `node tools/check-foundry.cjs` (with [check-foundry-routes.cjs](../../../../tools/check-foundry-routes.cjs) and [foundry-route.cjs](../../../../tools/foundry-route.cjs)) runs with real input:

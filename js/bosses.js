@@ -47,7 +47,7 @@ class Boss {
         if (this.guard && this.guard(s))
             return 'deflect';
         const weak = s.weapon > 0 && this.weaknesses.includes(s.weapon);
-        let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : s.kind === 'charge2' && s.arms ? 4 : 3) : (weak ? 4 : 1);
+        let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : (s.kind === 'charge2' && s.arms || s.kind === 'charge3') ? 4 : 3) : (weak ? 4 : 1);
         if (this.dmgMod)
             d = this.dmgMod(s, d);
         this.hp -= d;
@@ -149,73 +149,116 @@ class Boss {
     fl() { return this.flash > 0 && (this.flash & 2) ? '#ffffff' : null; }
 }
 // ===== GOLIATH MK-II : heavy walker mech =====
+// Shared 16-color palette and authored parts: cool machinery, warm armor, small emissive accents.
+const GOLIATH_PAL = {
+    X: '#101522', d: '#282d48', s: '#455572', m: '#7d91ac', l: '#bdcfdf', w: '#f5f2dc',
+    b: '#754333', r: '#a96632', g: '#dc9a38', h: '#f3c65c', i: '#ffe6a0',
+    t: '#246779', c: '#45b4be', e: '#a0f0e5', R: '#ac393e', o: '#f67c52',
+};
+const GOLIATH_ART = {
+    rack: [
+        '....XXXXXXX.....', '...XllmmmssX....', '..XlwlllmmmssX..',
+        '.XlmXXXXXXXXssX.', '.XmmXooiiiRXmsX.', '.XmsXXXXXXXXssX.',
+        '.XssmmmmmmmsssX.', '..XXssssssssXX..', '...XddXddXddX...',
+        '...XmmXmmXssX...', '...XssXssXddX...', '....XXXXXXXX....',
+    ],
+    head: [
+        '.....XX...........', '....XhlX..........', '...XihgXXXX.......',
+        '..XihhgggssX......', '.XihhgggggmsX.....', '.XhgggrrgglmsX....',
+        'XlhgXXXXXXXllsX...', 'XmgXttcceeXXmsXX..', 'XsgXttceeeXgXlmX..',
+        '.XgXXXXXXXggXmsX..', '.XrgggghggggXsX...', '..XrrgXllssXgX....',
+        '...XrrXlmmsXrX....', '....XXXssssXX.....', '.....XXXXXX.......',
+    ],
+    chest: [
+        '.......XXXXXXXXXX..........', '....XXXihhhhhggggXX........',
+        '..XXiihhhhhggggggrrX.......', '.XihhhhXXXXXXggrrrrsX......',
+        'XihhhgXlllmmsXgrrssmsX.....', 'XhhggXlwllllmsXrsmmllsX....',
+        'XhgggXlmXXXlmsXrsmlmmsX....', 'XgggrXlmXoXlmsXrsmmsdsX....',
+        'XgggrXsmXXXmssXrsmsddsX....', '.XgrrXssmmmsssXrsmssdsX....',
+        '.XrrrsXXXXXXXXrsmmssdsX....', '.XrrssggggrrrssmmsddsX.....',
+        '..XssihhhhhggrssmddsX......', '..XmsXXXXXXXggssddsX.......',
+        '..XlmXlXlXlXrssdddX........', '...XmsXsXsXsXssddX.........',
+        '....XssssssssdddX..........', '.....XXdddddddXX...........',
+        '.......XXXXXXX.............',
+    ],
+    shoulder: [
+        '....XXXXXX....', '..XXihhhggXX..', '.XihhhgggggrX.',
+        'XihhgXXXXggrrX', 'XhhgXlmmsXgrrX', 'XhggXlwmssXrrX',
+        'XggrXlmmdsXrsX', 'XgrrXsmddsXssX', '.XrrrXXXXrrsX.',
+        '.XrrrssssrsX..', '..XXrsssssX...', '....XXXXXX....',
+    ],
+    cannon: [
+        '....XXXXXXXXXXX.', '..XXllmmmmssslsX', '.XlwlmmmssssmlsX',
+        'XlmXXmXXmXXsmlXX', 'XmmXsmXsmXssmlXd', 'XssXdsXdsXdsmsXd',
+        '.XssssssssssmsXX', '..XXdddddddsslsX', '....XXXXXXXXXXX.',
+    ],
+    farLeg: [
+        '.....XXXXXX.....', '....XmmssddX....', '...XllmssddX....',
+        '...XmsXXXdsX....', '..XsmXmmXdsX....', '..XssXssXddX....',
+        '..XdddXXddX.....', '..XmmssdddX.....', '.XlmmssdddX.....',
+        '.XmmssssddXX....', 'XlmmsssssddsX...', 'XmmssssdddddsX..',
+        'XssssddddddddX..', 'XllmmmmssssssX..', '.XXXXXXXXXXXX...',
+    ],
+    leg: [
+        '.....XXXXXXX.......', '....XllmmmssX......', '...XlwlmmssdsX.....',
+        '...XlmXXssddsX.....', '...XmmXoXssdsX.....', '....XssXXsssX......',
+        '....XhhhhgrrX......', '...XihggggrrsX.....', '...XhggggrrdsX.....',
+        '..XlmmssmmssdsX....', '..XlwmsXmmXsdsX....', '..XlmmsXssXsdsXX...',
+        '..XmmssXddXssdmmsX.', '.XlmmsssssssssllmsX', 'XlwllllmmmmmmllmmsX',
+        'XlmmmmsssssssssddsX', 'XssssddddddddddddsX', '.XXXXXXXXXXXXXXXXX.',
+    ],
+};
 function goliathSprites() {
     if (SPR.boss.goliath)
         return SPR.boss.goliath;
-    const Y = rampOf('#d8a020', 0.34, 1.65), GR = rampOf('#8c9bb4', 0.34, 1.6), GD = rampOf('#46526d', 0.4, 1.5);
-    const art = (o) => mkSpr(selout(paint(54, 50, p => {
+    const art = (o) => mkSpr(paint(54, 50, p => {
         const c = o.crouch ? 4 : 0, lb = o.brace ? 4 : (o.walk ?? 0) > 0 ? 3 : 0, lf = o.brace ? 2 : (o.walk ?? 0) < 0 ? 3 : 0;
-        const plate = (pts, R) => armorPlate(p, pts.map(([x, y]) => [x, y + c]), R);
-        // Offset far leg and backpack establish a right-facing silhouette.
-        blob(p, SH.cap(20, 29 + c, 17 - lb, 38 - lb, 3), GD, { flat: true, dith: 0 });
-        armorPlate(p, [[13 - lb, 36 - lb], [21 - lb, 36 - lb], [24 - lb, 46 - lb], [9 - lb, 46 - lb], [9 - lb, 43 - lb]], GD);
-        plate([[5, 3], [18, 3], [23, 7], [21, 14], [4, 14], [3, 8]], GD);
-        plate([[7, 4], [18, 4], [21, 7], [19, 10], [6, 10]], GR);
-        for (const y of [6, 10]) {
-            p.r(7, y + c, 9, 2, OL);
-            p.hl(8, y + c, 7, '#ff6648');
-        }
-        // Sloped hull, side vents and a projecting cockpit brow.
-        plate([[10, 12], [23, 9], [34, 13], [39, 20], [34, 31], [12, 31], [7, 23]], Y);
-        plate([[11, 13], [24, 11], [30, 14], [25, 18], [10, 21]], rampOf('#f3c746', 0.45, 1.5));
-        plate([[11, 24], [31, 24], [35, 28], [30, 32], [13, 30]], GD);
-        for (const x of [12, 16, 20]) {
-            p.vl(x, 25 + c, 3, OL);
-            p.px(x + 1, 25 + c, GR[3]);
-        }
-        plate([[28, 13], [38, 14], [43, 18], [39, 22], [29, 21], [26, 17]], GD);
-        plate([[31, 15], [39, 16], [41, 18], [34, 18]], rampOf('#30c9e0', 0.4, 1.6));
-        p.hl(35, 19 + c, 6, '#ff5240');
-        p.px(39, 19 + c, '#fff4c0');
-        // Visible knee, flared shin and forward-pointing boot.
-        blob(p, SH.cap(29, 29 + c, 32 + lf, 36 - lf, 3.5), GD, { flat: true, dith: 0 });
-        armorPlate(p, [[28 + lf, 34 - lf], [36 + lf, 35 - lf], [37 + lf, 43 - lf], [43 + lf, 44 - lf], [43 + lf, 47 - lf], [24 + lf, 47 - lf], [25 + lf, 41 - lf]], GR);
-        p.r(29 + lf, 36 - lf, 4, 2, Y[3]);
-        p.hl(26 + lf, 46 - lf, 15, GD[0]);
-        plate([[38, 19], [49, 18], [52, 21], [52, 26], [39, 26]], GR);
-        for (const x of [44, 48])
-            p.vl(x, 20 + c, 5, GD[1]);
-        p.r(50, 20 + c, 2, 5, OL);
-        plate([[31, 18], [37, 17], [41, 21], [39, 27], [33, 28], [29, 23]], Y);
-        p.hl(32, 20 + c, 5, Y[4]);
+        const part = (key, x, y) => p.map(GOLIATH_ART[key], x, y, GOLIATH_PAL);
+        part('farLeg', 8 - lb, 33 - lb);
+        part('rack', 3, 5 + c);
+        // Two exposed pistons connect the rack and hull without flattening their silhouettes.
+        p.r(7, 17 + c, 3, 12, GOLIATH_PAL.X);
+        p.vl(8, 18 + c, 9, GOLIATH_PAL.m);
+        p.r(11, 19 + c, 3, 12, GOLIATH_PAL.d);
+        p.vl(12, 20 + c, 8, GOLIATH_PAL.l);
+        part('leg', 25 + lf, 30 - lf);
+        part('chest', 10, 14 + c);
+        p.r(30, 14 + c, 6, 5, GOLIATH_PAL.d);
+        p.vl(31, 15 + c, 3, GOLIATH_PAL.m);
+        part('head', 25, 1 + c);
+        // Muzzle row 30 is world y + 22, matching cannonVolley at the fixed bottom anchor.
+        part('cannon', 38, 26 + c);
+        part('shoulder', 30, 20 + c);
         if (o.shoot) {
-            p.r(52, 20 + c, 2, 5, '#ffe060');
-            p.r(52, 21 + c, 2, 2, '#ffffff');
+            p.r(52, 29 + c, 2, 3, GOLIATH_PAL.i);
+            p.px(53, 30 + c, GOLIATH_PAL.w);
         }
         if (o.warn === 'walk') {
-            p.hl(24, 42, 18, '#fff0a8');
-            p.hl(8, 39, 10, '#fff0a8');
-            p.r(20, 29, 3, 6, '#bf6336');
+            p.hl(27 + lf, 44 - lf, 14, GOLIATH_PAL.i);
+            p.hl(9 - lb, 44 - lb, 11, GOLIATH_PAL.i);
+            p.vl(12, 24, 6, GOLIATH_PAL.o);
         }
         if (o.warn === 'cannon') {
-            p.r(44, 19, 8, 7, '#ed8a3a');
-            p.r(48, 20, 5, 5, '#ffe48b');
-            p.r(50, 21, 3, 3, '#ffffff');
+            p.r(48, 28, 4, 5, GOLIATH_PAL.o);
+            p.r(50, 29, 3, 3, GOLIATH_PAL.i);
+            p.vl(52, 29, 3, GOLIATH_PAL.w);
         }
         if (o.warn === 'missile') {
             for (const x of [6, 12]) {
-                p.r(x, 0, 4, 10, '#1b2739');
-                p.r(x + 1, 0, 2, 7, '#e1d3b1');
-                p.px(x + 1, 0, '#ff9862');
+                p.r(x, 0, 4, 10, GOLIATH_PAL.X);
+                p.r(x + 1, 1, 2, 7, GOLIATH_PAL.l);
+                p.px(x + 1, 0, GOLIATH_PAL.o);
+                p.px(x + 1, 2, GOLIATH_PAL.w);
             }
-            p.hl(5, 11, 13, '#fff0a8');
+            p.hl(6, 11, 11, GOLIATH_PAL.i);
         }
         if (o.warn === 'jump') {
-            p.hl(11, 47, 31, '#fff0a8');
-            p.r(25, 34, 3, 5, '#fa9b57');
-            p.r(35, 38, 3, 4, '#fa9b57');
+            p.hl(10, 46, 12, GOLIATH_PAL.i);
+            p.hl(27, 45, 15, GOLIATH_PAL.i);
+            p.vl(12, 27, 5, GOLIATH_PAL.o);
+            p.r(29, 38, 2, 4, GOLIATH_PAL.o);
         }
-    }, null)), 26, 49);
+    }, null), 26, 49);
     return SPR.boss.goliath = { idle: art({}), walk0: art({ walk: 1 }), walk1: art({ walk: -1 }), shoot: art({ shoot: 1 }), crouch: art({ crouch: 1 }), warnWalk: art({ brace: 1, warn: 'walk' }), warnCannon: art({ warn: 'cannon' }), warnMissile: art({ warn: 'missile' }), warnJump: art({ crouch: 1, warn: 'jump' }) };
 }
 // Every attack appears once per bag; adjacent bags cannot repeat at their seam.
@@ -534,74 +577,167 @@ function fireArc(s) {
     }
 }
 // ===== GLACIER TORTOISE : ice stage =====
+// Sixteen opaque colors: cobalt armor, glacial facets, brass bearings and a red visor.
+const TORTOISE_PAL = {
+    X: '#101629', d: '#25304d', b: '#344b80', m: '#476da8', c: '#7ba4d2',
+    s: '#286078', t: '#3995ae', i: '#76cbd7', l: '#b5e9ec', w: '#f0faf3',
+    a: '#886044', o: '#d5a65c', h: '#f8d995', r: '#963d56', e: '#f56b65', y: '#ffe9a0',
+};
+const TORTOISE_ART = {
+    shell: [
+        '..............XXXXXXXXXXXX.............',
+        '..........XXXXwllllllliiiiXXX...........',
+        '........XXwllllliiiiiiittttsXX..........',
+        '......XXwllliiiXXXXXXXttttssssX.........',
+        '.....XwlliiiXXXwlliiiXssttsssssX........',
+        '....XwliiXXXwlllliiittXsssssbbssX.......',
+        '...XwliiXwllllliiiitttXssssbbbbsX.......',
+        '..XwliiXwlllliiiitttttXsssbbbbbbX.......',
+        '..XlliXwlliiiiitttttssXssbbbbbbbsX......',
+        '.XwliiXlliiiitttttsssXbbbXXXXbbsX......',
+        '.XliitXliiiittttssssXXbXXcllcXXbsX.....',
+        '.XliitXiiitttssssXXXbbXclmmmbbcXbX.....',
+        'XwliitXttttsssXXXwliXbXlmmXXXmbXbX.....',
+        'XliittXsssXXXXwlliiitXXmmXohXaXbbX.....',
+        'XiiittsXXXwllliiiiittXbmXhyoXaXbbX.....',
+        'XiitssXwllliiiiitttssXbbmXoaXbbXbbX....',
+        'XttsssXlliiiittttssssXbbbXXXbbbXbbX....',
+        'XssssbXiiitttttssssbbXbbbbbbbbXbbbX....',
+        'XssbbbXttttssssssbbbXbbbbXXXXbbbbbX....',
+        '.XbbbbXsssssssbbbbXXddddbbbbbbdddX....',
+        '.XddddXXXXXXXXXXXXdddddddddddddX.....',
+        '.XcllllllccccccccccccccccccccccXX....',
+        '..XwllccccmmmmmmmmmmmmmmmmmmmbbbbcX...',
+        '..XccmmXXmmXXmmXXmmXXmmXXmmbbbbbX...',
+        '...XXXXaaXXaaXXaaXXaaXXaaXXXXXXXX....',
+    ],
+    head: [
+        '.....XXXXXX.....',
+        '...XXwlllccXX...',
+        '..XwlllccmmmbX..',
+        '.XwllccmmmmmbbX.',
+        '.XllcmXXXXXXXbbX',
+        'XclcmXreeeyyXbbX',
+        'XmmmbXXXXXXXbbbX',
+        'XmmmbbXclllccccX',
+        '.XbbbXwlllccmmX.',
+        '.XbbXcllcmmXXX..',
+        '..XbXmmmmmXddX..',
+        '..XddXXXXXclmX..',
+        '...XdddddXmmX...',
+        '....XXXXXXXX....',
+    ],
+    leg: [
+        '....XXXXXX.....',
+        '..XXcllcbbX....',
+        '.XclmmmbbbbX...',
+        'XclmXXmbbbbX...',
+        'XlmXhoXbbbX....',
+        'XmmXoaXbbX.....',
+        '.XbbXXbbX......',
+        '..XcllcmX......',
+        '..XlmmbbXX.....',
+        '.XclmmbbbbXX...',
+        'XwllcmmmmmbbX..',
+        'XllccmmmmmmbbX.',
+        'XccmXXmmXXmmXbX',
+        'XbbXwlXXwlXXwlX',
+        '.XXXXXXXXXXXXX.',
+    ],
+    crystal: [
+        '.....X....',
+        '....XwX...',
+        '....XwlX..',
+        '...XlwliX.',
+        '...XlwliX.',
+        '..XilwlitX',
+        '..Xilwlits',
+        '.Xtilwlits',
+        '.XtilwlitX',
+        'XstilliitX',
+        'XstilliitX',
+        '.XstiiitX.',
+        '..XXssXX..',
+        '....XX....',
+    ],
+    curl: [
+        '............XXXXXXXXXXXXXXXX...........',
+        '........XXXXwllllllliiiiiiitXXX........',
+        '......XXwllllliiiXXXXXXXtttsssXX.......',
+        '....XXwllliiiiXXXwlliiitXXssssssX......',
+        '...XwlliiiitXXwlliiiitttssXssssssX.....',
+        '..XwliiiittXwlliiiitttssssXsssbbbbX....',
+        '.XwliiiitttXlliiitttssssbbXssbbbbbbX...',
+        '.XliiitttssXiiitttssssbbbXbbbbbbbbbbX..',
+        'XwliitttsssXttttsssbbbXXXclllllccbbbX..',
+        'XliitttssssXssssbbXXXcllccmmmmmmcXbbX..',
+        'XiittsssbbbXbbbXXXclccmmXXmmXXmmcXbbX..',
+        'XttsssbbbbbXXXXclcmmmmmXaXmmXaXmbXbbX..',
+        'XssbbbbbbXXcllcmmmmmbbbXoXbbXoXbbbXbX..',
+        '.XbbbbXXcllccmmmmmbbbbbXaXbbXaXbbbXX...',
+        '.XddXXcllccmmmmmbbbbbbbXXXbbXXXbbbdX...',
+        '..XXccccmmmmmmmmmbbbbbbbdddddddddX....',
+        '..XwlllllllllcccccccccccccccccccX....',
+        '...XccmmmmmmmmmmmmmmmmmmmmmbbbbX.....',
+        '....XXbbXXaaXXaaXXaaXXaaXXbbbXX......',
+        '......XXXXXXXXXXXXXXXXXXXXXX........',
+    ],
+};
 function tortoiseSprites() {
     if (SPR.boss.tortoise)
         return SPR.boss.tortoise;
-    const S = rampOf('#98d5ef', 0.36, 1.55), B = rampOf('#426dba', 0.34, 1.65), Bd = rampOf('#25375d', 0.4, 1.5), C = rampOf('#d0f5ff', 0.4, 1.4);
-    const art = (pose) => mkSpr(selout(paint(54, 44, p => {
-        const shellPose = pose === 'shell0' || pose === 'shell1' || pose === 'warnSpin';
-        const shell = shellPose ? [[7, 26], [15, 21], [34, 21], [44, 27], [44, 36], [38, 41], [12, 41], [6, 36]] : [[3, 29], [7, 19], [15, 12], [30, 10], [39, 17], [44, 30]];
-        if (!shellPose) {
-            const lift = pose === 'stomp' ? 2 : pose === 'warnStomp' ? -3 : 0, lw = pose === 'walk' ? 2 : 0;
-            armorPlate(p, [[13 + lw, 31], [20 + lw, 31], [21 + lw, 41], [12 + lw, 41]], Bd);
-            armorPlate(p, [[33 - lw, 31], [39 - lw, 31], [41 - lw, 40], [32 - lw, 40]], Bd);
-            armorPlate(p, [[0, 29], [8, 27], [9, 32], [3, 32]], B);
-            armorPlate(p, [[37, 25 - lift], [44, 19 - lift], [49, 18 - lift], [53, 22 - lift], [52, 28 - lift], [42, 29 - lift]], B);
-            armorPlate(p, [[43, 19 - lift], [48, 17 - lift], [52, 19 - lift], [53, 22 - lift], [45, 22 - lift]], S);
-            p.hl(47, 21 - lift, 5, OL);
-            p.hl(48, 21 - lift, 3, '#ff6058');
-            p.px(50, 21 - lift, '#fff0c0');
-            p.hl(46, 26 - lift, 7, OL);
-            if (pose === 'shoot' || pose === 'warnSpikes') {
-                p.r(47, 25 - lift, 6, 4, OL);
-                p.hl(48, 27 - lift, 4, '#68f4ff');
-            }
-            if (pose === 'warnSpikes') {
-                p.hl(48, 23 - lift, 5, '#ffffff');
-                p.r(50, 29 - lift, 3, 2, '#4baaff');
-            }
-            if (pose === 'warnSpinOpen') {
-                p.hl(6, 34, 35, '#60dfff');
-                p.hl(13, 14, 8, '#ffffff');
-            }
-        }
-        armorPlate(p, shell, S);
-        // Large interlocking plates replace the soft, mottled shell shading.
-        if (shellPose) {
-            const f = pose === 'shell1' ? 3 : 0;
-            armorPlate(p, [[12 + f, 25], [23 + f, 23], [28 + f, 29], [22 + f, 36], [11 + f, 33]], B);
-            armorPlate(p, [[30 + f, 25], [39, 28], [40, 34], [31 + f, 38], [25 + f, 32]], S);
-            armorPlate(p, [[11, 37], [39, 37], [38, 41], [12, 41]], Bd);
+    const P = TORTOISE_PAL;
+    const far = { ...P, w: P.c, l: P.m, c: P.b, m: P.b, h: P.o, o: P.a };
+    const art = (pose) => mkSpr(paint(54, 44, p => {
+        const part = (key, x, y) => p.map(TORTOISE_ART[key], x, y, P);
+        if (pose === 'shell0' || pose === 'shell1' || pose === 'warnSpin') {
+            // Closed shutters replace exposed limbs; shifted facets suggest shell rotation.
+            part('curl', 5, 23);
+            const offset = pose === 'shell1' ? 5 : 0;
+            p.map(['..XX...', '.XwlX..', 'XwliiX.', 'XlittX.', '.XtsX..', '..XX...'], 17 + offset, 26, P);
+            p.hl(13 + offset, 36, 8, P.c);
             if (pose === 'warnSpin') {
-                p.hl(13, 24, 23, '#ffffff');
-                p.hl(8, 33, 8, '#60dfff');
-                p.hl(34, 33, 8, '#60dfff');
+                p.hl(14, 25, 19, P.w);
+                p.hl(9, 38, 8, P.i);
+                p.hl(35, 38, 7, P.i);
             }
             return;
         }
-        armorPlate(p, [[8, 20], [16, 14], [22, 17], [20, 26], [10, 28]], S);
-        armorPlate(p, [[23, 15], [30, 12], [36, 18], [34, 27], [23, 26]], S);
-        armorPlate(p, [[3, 29], [42, 29], [46, 32], [43, 35], [4, 35], [2, 33]], Bd);
-        p.hl(5, 30, 35, S[3]);
-        for (const [x, h, y] of [[13, 8, 15], [25, 10, 11], [35, 7, 17]]) {
-            armorPlate(p, [[x - 3, y], [x, y - h], [x + 1, y - h + 1], [x + 4, y]], C);
-            p.vl(x, y - h + 2, h - 2, '#ffffff');
+        const crouch = pose === 'warnStomp' ? 3 : pose === 'warnSpinOpen' ? 2 : 0;
+        const airborne = pose === 'stomp', stride = pose === 'walk' ? 2 : 0;
+        p.map(TORTOISE_ART.leg, 13 + stride, airborne ? 24 : 28, far);
+        p.map(TORTOISE_ART.leg, 34 - stride, airborne ? 24 : 27, far);
+        p.map(['....XX....', '..XXlcX...', 'XXlcmmbX..', '.XXbbbbXX.', '...XXXXX..'], 0, 28 + crouch, P);
+        // Ribbed neck stays exposed between the near shoulder and the snapping beak.
+        p.r(35, 24 + crouch, 12, 9, P.X);
+        for (let x = 36; x < 45; x += 3) {
+            p.vl(x, 25 + crouch, 6, P.c);
+            p.vl(x + 1, 26 + crouch, 6, P.b);
         }
-        const lw = pose === 'walk' ? 2 : 0;
-        for (const x of [7 - lw, 31 + lw]) {
-            armorPlate(p, [[x, 33], [x + 7, 32], [x + 10, 37], [x + 10, 42], [x - 2, 42], [x - 1, 37]], B);
-            p.hl(x + 1, 35, 5, S[3]);
-            p.hl(x, 40, 9, Bd[1]);
-            for (const dx of [3, 6, 9])
-                p.hl(x + dx, 41, 2, C[4]);
+        const headY = 16 + crouch + (airborne ? -2 : 0);
+        part('head', 38, headY);
+        if (pose === 'shoot' || pose === 'warnSpikes') {
+            p.r(48, headY + 9, 6, 4, P.X);
+            p.hl(49, headY + 9, 5, P.c);
+            p.hl(49, headY + 11, 5, pose === 'warnSpikes' ? P.w : P.i);
+            p.hl(50, headY + 12, 3, P.t);
+        }
+        part('shell', 3, 10 + crouch);
+        // Ice fins sit in dark collars, with broad lit facets and narrow teal shadow faces.
+        part('crystal', 9, 3 + crouch);
+        part('crystal', 22, crouch);
+        p.map(TORTOISE_ART.crystal.slice(3), 33, 9 + crouch, P);
+        part('leg', 5 - stride, airborne ? 25 : 29);
+        part('leg', 29 + stride, airborne ? 25 : 29);
+        if (pose === 'warnSpinOpen') {
+            p.hl(9, 35, 6, P.i);
+            p.hl(22, 36, 9, P.i);
         }
         if (pose === 'warnStomp') {
-            p.r(10, 38, 9, 3, Bd[0]);
-            p.r(32, 38, 9, 3, Bd[0]);
-            p.hl(7, 42, 15, '#b6faff');
-            p.hl(30, 42, 15, '#b6faff');
+            p.hl(7, 41, 7, P.w);
+            p.hl(31, 41, 7, P.w);
         }
-    }, null)), 26, 43);
+    }, null), 26, 43);
     return SPR.boss.tortoise = { idle: art('idle'), walk: art('walk'), shoot: art('shoot'), stomp: art('stomp'), shell0: art('shell0'), shell1: art('shell1'), warnSpikes: art('warnSpikes'), warnSpinOpen: art('warnSpinOpen'), warnSpin: art('warnSpin'), warnStomp: art('warnStomp') };
 }
 class Tortoise extends Boss {

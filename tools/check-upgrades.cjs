@@ -56,10 +56,12 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   game.run("G.stageId='fire'; startStage('fire'); G.progress.collectibles.push('armor-arms','armor-body'); G.player.state='normal'; G.player.hp=28; G.player.charging=true; G.player.charge=30; G.player.damage(3,200)");
   assert.deepEqual(json(game, '[G.player.hp,G.player.ch1,G.player.ch2]'), [26, 24, 64]);
   game.run('G.player.state="normal"; G.player.weapon=0; G.player.fire(2)');
-  assert.deepEqual(json(game, '[G.pshots.at(-1).dmg,G.pshots.at(-1).arms]'), [6, true]);
+  assert.deepEqual(json(game, '[G.pshots.at(-1).dmg,G.pshots.at(-1).arms]'), [4, true]);
   game.run("const b=new Boss(120,30,30,'TEST'); b.state='fight'; b.hp=28; b.hurt(G.pshots.at(-1)); G.testBossHp=b.hp");
   assert.equal(game.run('G.testBossHp'), 24);
-  pass('Arms charge thresholds/max damage and Body rounded damage');
+  game.run('G.pshots=[]; G.player.fire(3)');
+  assert.deepEqual(json(game, '[G.pshots.at(-1).kind,G.pshots.at(-1).dmg,G.pshots.at(-1).w,G.pshots.at(-1).vx]'), ['charge3',6,30,4.5]);
+  pass('Arms breaker damage/shot profile and Body half damage');
 }
 
 {
@@ -68,11 +70,14 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.equal(game.run("G.pshots.at(-1).kind==='charge1'"), true);
   game.run("G.pshots=[]; G.player.charging=true; G.player.charge=64; inCur={}; inPrev={shoot:true}; G.player.weapons(true)");
   assert.equal(game.run("G.pshots.at(-1).kind==='charge2'"), true);
-  game.run("G.player.inv=0; G.player.state='normal'; G.player.hp=28; const results=[]; for(const n of [2,3,4,5,6]){G.player.hp=28;G.player.inv=0;G.player.state='normal';G.player.damage(n,200);results.push(28-G.player.hp)} G.damageResults=results");
-  assert.deepEqual(json(game, 'G.damageResults'), [2, 2, 3, 4, 5]);
+  game.run("G.pshots=[]; G.player.charging=true; G.player.charge=120; inCur={}; inPrev={shoot:true}; G.player.weapons(true)");
+  assert.equal(game.run("G.pshots.at(-1).kind==='charge3'"), true);
+  game.run("G.player.inv=0; G.player.state='normal'; G.player.hp=28; const results=[]; for(const n of [2,3,4,5,6]){G.player.hp=28;G.player.inv=0;G.player.state='normal';G.player.damage(n,200);results.push(28-G.player.hp)} G.damageResults=results; G.player.hp=28; G.player.inv=0; G.player.state='normal'; G.player.dashT=7; G.player.damage(2,200); G.bodyControl=[G.player.state,G.player.dashT,G.player.inv]");
+  assert.deepEqual(json(game, 'G.damageResults'), [1, 2, 2, 3, 3]);
+  assert.deepEqual(json(game, 'G.bodyControl'), ['normal',7,80]);
   game.run("G.player.state='normal'; G.player.inv=0; G.player.x=120; G.player.y=80; G.level.t[5*G.level.w+7]=T_LAVA; G.player.update()");
   assert.equal(game.run("G.player.state==='dead'"), true);
-  pass('Arms releases at 24/64 and Body rounds damage values while tile lava remains lethal');
+  pass('Arms releases at 24/64/120; Body halves damage, preserves control on one-point hits, and lava remains lethal');
 }
 
 {
@@ -105,10 +110,26 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.deepEqual(json(game, '[G.player.airDashT,G.player.airDashUsed]'), [0, true]);
   game.run("G.player.state='frozen'; G.player.airDashT=4; G.player.vx=3.5; G.player.update()");
   assert.deepEqual(json(game, '[G.player.airDashT,G.player.airDashUsed,G.player.vx]'), [0, true, 0]);
-  game.run("G.progress.collectibles.push('armor-helmet'); G.player.state='normal'; G.ents=[]; G.player.x=166*16+1; G.player.y=6*16-26; spawnPermanent('heart-fire',166,6,[158,4,1,2]); G.player.helmetT=59; updateHelmetDetector(G.player)");
-  assert.equal(game.run('G.player.helmetTarget'), 'heart-fire');
-  assert.equal(game.run('G.player.helmetOutline'), 30);
-  pass('Boots air dash locks direction for 16 ticks and Helmet selects an unresolved nearby actor');
+  assert.equal(game.run("typeof updateHelmetDetector==='undefined'"), true);
+  pass('Boots air dash locks direction for 16 ticks; Helmet detector is removed');
+}
+
+{
+  const game = createGame();
+  game.run("G.stageId='fire'; startStage('fire'); G.progress.collectibles.push('armor-helmet'); G.level.materials=[{id:'brittle-test',kind:'brittle',rect:[8,4,1,1],shattered:false}]; G.level.t[4*G.level.w+8]=T_CRACK; G.player.x=8*16+1; G.player.y=5*16; G.player.vy=-3; ramBrittleCeilings(G.player)");
+  assert.deepEqual(json(game, '[G.level.materials[0].shattered,G.level.t[4*G.level.w+8],G.player.vy,G.ents.filter(e=>e instanceof FallingArmorDebris).length]'), [true,0,-1.8,1]);
+  game.run("const target={enemy:true,x:96,y:52,w:10,h:10,dead:false,hurt(s){this.damage=s.dmg;return true;}};const debris=new FallingArmorDebris(100,50);G.ents=[debris,target];debris.update();G.debrisHit=[target.damage,debris.dead]");
+  assert.deepEqual(json(game, 'G.debrisHit'), [2,true]);
+  game.run("G.progress.collectibles.push('armor-helmet'); const i=new Icicle(110,100); i.state=2; G.ents=[i]; G.player.x=103; G.player.y=100; G.player.hp=28; G.player.state='normal'; G.player.inv=0; i.think(); G.helmetTest=[i.dead,i.enemy,G.player.hp]");
+  assert.deepEqual(json(game, 'G.helmetTest'), [true,true,28]);
+  pass('Helmet breaks ceiling material with jump cost, creates damaging debris, and shatters a falling Icicle safely');
+}
+
+{
+  const game = createGame();
+  game.run("G.stageId='fire'; startStage('fire'); G.level.t[8*G.level.w+10]=T_SOLID; const s=new PShot('charge3',136,136,1); for(let i=0;i<8&&!s.bounced;i++)s.update(); G.bounce=[s.bounced,s.vx,s.dead]");
+  assert.deepEqual(json(game, 'G.bounce'), [true,-4.5,false]);
+  pass('Arms breaker bounces once from a solid terrain wall and continues in reverse');
 }
 
 {

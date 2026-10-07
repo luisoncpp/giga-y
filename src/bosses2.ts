@@ -400,3 +400,257 @@ function drawLaser(s: EShot) {
   ctx.fillStyle = f ? '#ff3080' : '#ff60a0'; ctx.fillRect(x, y + shrink, s.w, s.h - shrink * 2);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y + 3 + shrink, s.w, Math.max(0, 4 - shrink * 2));
 }
+
+// ===== GALE RAPTOR : wind stage (Sky Turbine) =====
+// Pale-cyan housing, brass trim and white-cyan wings. Every pose shares one canvas and anchor: the 30x28 hitbox
+// occupies columns 23-52 and rows 37-64 (anchor 38, 65), so the body keeps its place relative to the hitbox between poses.
+interface RaptorSprites {
+  entry: Sprite; hover0: Sprite; hover1: Sprite; warnFan: Sprite; fanFire: Sprite; intake: Sprite;
+  warnSwoop: Sprite; swoop: Sprite; landed: Sprite; stun: Sprite; death: Sprite; blade: Sprite[];
+}
+interface RaptorPose {
+  dy?: number; head?: number; open?: number; eye?: string; legs?: 'hang' | 'tuck'; tail?: number;
+  wing: [number, number, number]; far?: [number, number, number]; fx?: (p: Painter) => void;
+}
+let RAPTOR_SPRITES: RaptorSprites | null = null;
+function raptorSprites(): RaptorSprites {
+  if (RAPTOR_SPRITES) return RAPTOR_SPRITES;
+  const H = rampOf('#77bacb', 0.34, 1.7), Hd = rampOf('#3e7186', 0.4, 1.5), Br = rampOf('#c1a466', 0.34, 1.6);
+  const Wn = rampOf('#d4f3f9', 0.5, 1.25), Wf = rampOf('#6fa5ba', 0.45, 1.4), D = rampOf('#1b2234', 0.5, 2.2);
+  const SX = 36, SY = 38;
+  // Five feather capsules fan out from the shoulder: wing = [leading-edge angle in degrees, length, spread to the trailing edge].
+  const feathers = (p: Painter, sx: number, sy: number, w: [number, number, number], R: string[], tip: string) => {
+    const [a, len, spread] = w;
+    for (let i = 0; i < 5; i++) {
+      const k = i / 4, ang = (a + (k - 1) * spread) * Math.PI / 180, l = len * (0.62 + 0.38 * k);
+      const x2 = sx + Math.cos(ang) * l, y2 = sy + Math.sin(ang) * l;
+      blob(p, SH.cap(sx, sy, x2, y2, 3.1, 1.2), R, { flat: true, dith: 0 });
+      p.r(Math.round(x2) - 1, Math.round(y2) - 1, 2, 2, tip);
+    }
+    const ang = a * Math.PI / 180;
+    blob(p, SH.cap(sx, sy, sx + Math.cos(ang) * len * 0.5, sy + Math.sin(ang) * len * 0.5, 2.2, 1.6), Wn, { flat: true, dith: 0 });
+    p.r(Math.round(sx + Math.cos(ang) * len * 0.5) - 1, Math.round(sy + Math.sin(ang) * len * 0.5) - 1, 3, 3, tip);
+  };
+  const art = (o: RaptorPose) => mkSpr(selout(paint(76, 72, p => {
+    p.g.translate(0, 8); // headroom above the body for raised wings
+    const dy = o.dy || 0, hd = o.head || 0, hx = 47, hy = 33 + dy + hd, tail = o.tail || 0, eye = o.eye || '#ffcc78';
+    if (o.far) feathers(p, SX - 2, SY + dy, o.far, Wf, Br[1]);
+    for (const k of [-1, 0, 1]) blob(p, SH.cap(27, 43 + dy, 12, 42 + dy + k * 4 + tail, 2.6, 1.6), k === 0 ? H : Hd, { flat: true, dith: 0 });
+    p.r(11, 40 + dy + tail, 2, 2, Br[3]); p.r(11, 46 + dy + tail, 2, 2, Br[3]);
+    for (const lx of [32, 41]) {
+      const hang = o.legs !== 'tuck';
+      blob(p, SH.cap(lx, 49 + dy, lx - 1, hang ? 54 : 51 + dy, 1.7), Br, { flat: true, dith: 0 });
+      if (hang) { p.hl(lx - 4, 56, 5, Br[3]); p.px(lx - 4, 55, Br[1]); }
+    }
+    blob(p, SH.ell(36, 43 + dy, 13, 9, -0.1 + hd * 0.04), H, { flat: true, dith: 0 });
+    armorPlate(p, [[26, 47 + dy], [40, 48 + dy], [46, 44 + dy], [42, 52 + dy], [30, 52 + dy]], Br);
+    p.hl(30, 49 + dy, 11, Br[4]);
+    armorPlate(p, [[30, 36 + dy], [38, 35 + dy], [41, 39 + dy], [34, 41 + dy], [29, 40 + dy]], Br);
+    p.px(34, 38 + dy, Br[4]); p.hl(26, 44 + dy, 8, Hd[1]);
+    // neck and head: swept crest, dark visor with an amber eye, hooked beak over a lower mandible
+    blob(p, SH.cap(42, 40 + dy, 47, hy, 4.2, 3.6), H, { flat: true, dith: 0 });
+    armorPlate(p, [[hx - 5, hy - 4], [hx + 1, hy - 7], [hx + 7, hy - 4], [hx + 9, hy], [hx + 8, hy + 3], [hx, hy + 5], [hx - 5, hy + 3]], H);
+    armorPlate(p, [[hx - 5, hy - 4], [hx - 10, hy - 9], [hx - 3, hy - 7], [hx + 1, hy - 7]], Br);
+    p.r(hx + 1, hy - 3, 8, 4, D[0]); p.hl(hx + 4, hy - 2, 4, eye); p.hl(hx + 5, hy - 1, 3, o.eye || '#fff0be');
+    const op = o.open || 0;
+    armorPlate(p, [[hx + 6, hy - 2 - op], [hx + 12, hy - 1 - op], [hx + 16, hy + 2 - op], [hx + 13, hy + 3 - op], [hx + 14, hy + 6 - op], [hx + 10, hy + 4 - op], [hx + 6, hy + 3 - op]], Br);
+    armorPlate(p, [[hx + 6, hy + 4 + op], [hx + 12, hy + 4 + op], [hx + 9, hy + 7 + op], [hx + 5, hy + 6 + op]], Br);
+    if (op) p.r(hx + 7, hy + 2 - op + 1, 5, op + 2, '#bff6ff');
+    feathers(p, SX, SY + dy, o.wing, Wn, Br[3]);
+    if (o.fx) o.fx(p);
+  }, null)), 38, 65);
+  const hover = (a: number): RaptorPose => ({ wing: [a, 34, 22], far: [a - 22, 30, 20] });
+  const S: RaptorSprites = {
+    entry: art({ dy: 1, head: 6, tail: -4, legs: 'tuck', wing: [-165, 34, 14], far: [-150, 30, 12] }),
+    hover0: art(hover(-104)),
+    hover1: art({ wing: [138, 34, -22], far: [122, 30, -20] }),
+    warnFan: art({ head: -2, wing: [-84, 38, 34], far: [-108, 34, 30] }),
+    fanFire: art({ head: 1, open: 1, wing: [-20, 36, 26], far: [-46, 32, 22], fx: p => { p.hl(58, 36, 8, '#ffffff'); p.hl(60, 32, 7, '#bff6ff'); p.hl(60, 40, 7, '#bff6ff'); } }),
+    intake: art({ head: -1, open: 4, wing: [-176, 36, -20], far: [-160, 32, -18], fx: p => { for (let i = 0; i < 3; i++) { p.hl(62 - i * 2, 28 + i * 6, 8, '#bff6ff'); p.hl(66, 30 + i * 6, 3, '#ffffff'); } } }),
+    warnSwoop: art({ dy: 3, head: 5, tail: -2, wing: [172, 36, -22], far: [158, 32, -18], fx: p => { p.hl(55, 56, 8, '#ffe6ac'); p.hl(18, 57, 6, '#ffe6ac'); } }),
+    swoop: art({ dy: 1, head: 4, tail: -5, legs: 'tuck', wing: [178, 40, -14], far: [168, 36, -12], fx: p => { p.hl(8, 48, 6, '#bff6ff'); p.hl(2, 40, 7, '#bff6ff'); } }),
+    landed: art({ dy: 4, head: -1, tail: 2, wing: [146, 26, -16], far: [136, 22, -14] }),
+    stun: art({ dy: 1, head: 7, tail: 3, eye: '#ffffff', wing: [112, 30, -30], far: [96, 26, -26], fx: p => { p.px(52, 20, '#ffffff'); p.px(28, 18, '#bff6ff'); p.px(56, 26, '#bff6ff'); } }),
+    death: art({ dy: 4, head: 8, tail: 4, eye: '#1b2234', legs: 'tuck', wing: [118, 28, -34], far: [102, 24, -30] }),
+    blade: [],
+  };
+  // 12x6 feather blades: flat, falling and rising slants share the damage rectangle's size.
+  const blade = (rows: string[]) => mkSpr(paint(12, 6, p => p.map(rows, 0, 0, { w: '#ffffff', c: '#bff6ff', m: '#77bacb', b: '#c1a466', x: OL }), null), 6, 3);
+  S.blade = [
+    blade(['............', '.xxxxxxxxxx.', 'bcwwwwwwwwwx', 'bmmcccccccwx', '.xxxxxxxxxx.', '............']),
+    blade(['.xx.........', 'xcmxxx......', '.bcwwwwxx...', '..xmcwwwwwx.', '...xxxmcccwx', '......xxxxx.']),
+    blade(['......xxxxx.', '...xxxmcccwx', '..xmcwwwwwx.', '.bcwwwwxx...', 'xcmxxx......', '.xx.........']),
+  ];
+  return RAPTOR_SPRITES = S;
+}
+
+// Blades ignore ordinary terrain and end at the arena bounds (or their lifetime).
+function raptorBladeUpdate(s: EShot) {
+  s.x += s.vx; s.y += s.vy;
+  const R = ROOM();
+  if (cx(s) < R.l || cx(s) > R.r || cy(s) < R.top || cy(s) > R.floor) { s.dead = true; spawnFx('hit', clamp(cx(s), R.l, R.r), clamp(cy(s), R.top, R.floor)); }
+}
+function drawRaptorBlade(s: EShot) {
+  const slope = s.vy / (Math.abs(s.vx) || 0.01), B = raptorSprites().blade;
+  drawW(slope > 0.45 ? B[1] : slope < -0.45 ? B[2] : B[0], cx(s), cy(s), s.vx < 0);
+}
+
+// Gale Raptor: 30x28 body. Hover centre is 64 px above the floor, the swoop lane 32 px and the grounded recovery 14 px
+// (room-relative 112 / 144 / 162 for a 176 px floor). A shuffled fan/swoop/gust bag; every attack has a 30-tick warning.
+class Raptor extends Boss {
+  declare S: RaptorSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string;
+  declare dir: number; declare aimA: number; declare stance: 'hover' | 'swoop' | 'ground'; declare shots: EShot[];
+  declare settled: boolean; declare landedFx: boolean;
+  constructor(x: number) {
+    super(x, 30, 28, 'GALE RAPTOR'); setBossWeaknesses(this, 'raptor'); this.S = raptorSprites();
+    this.initialIdle = true; this.warningT = 0; this.attack = ''; this.dir = -1; this.aimA = 0;
+    this.stance = 'hover'; this.shots = []; this.settled = false; this.landedFx = false;
+  }
+  stanceY() { const f = ROOM().floor; return this.stance === 'hover' ? f - 64 : this.stance === 'swoop' ? f - 32 : f - 14; }
+  glide(speed = 3) {
+    const R = ROOM(), dy = this.stanceY() - cy(this);
+    this.y += Math.abs(dy) <= speed ? dy : sign(dy) * speed;
+    this.x = clamp(this.x, R.l, R.r - this.w);
+  }
+  override physics() { this.glide(); }
+  // At equal x the current facing (and therefore a locked direction) is kept.
+  override facePlayer() { const d = sign(cx(G.player) - cx(this)); if (d) this.face = d; }
+  override enter() {
+    const target = this.stanceY(), dy = target - cy(this);
+    this.y += clamp(dy * 0.1, 0.8, 5);
+    if (dy <= 1) { this.y = target - this.h / 2; this.state = 'pose'; this.aiT = 0; SFX('gust'); G.shake = 4; }
+  }
+  override onDie() { this.clearShots(); this.stance = 'ground'; this.vx = 0; }
+  override update() { const dying = this.state === 'dying'; super.update(); if (dying) this.glide(); }
+  clearShots() { for (const s of this.shots) s.dead = true; this.shots = []; }
+  // A weakness hit cancels the attack in progress and the shots it launched, then resumes recovery (on the floor after a swoop).
+  override onWeak() {
+    this.stun = 30; this.initialIdle = false; this.clearShots();
+    if (this.ai === 'swoop' || this.stance === 'swoop') this.stance = 'ground';
+    this.recover();
+  }
+  recover() { this.vx = 0; this.warningT = 0; this.attack = ''; this.settled = false; this.setAI('idle'); }
+  idleLength() { return this.initialIdle ? 50 : this.hp < 14 ? 24 : 36; }
+  aimAngle() { return Math.atan2(cy(G.player) - cy(this), cx(G.player) - cx(this)); }
+  launch(a: number, speed: number, life: number) {
+    const s = new EShot('blade', cx(this), cy(this), Math.cos(a) * speed, Math.sin(a) * speed, { w: 12, h: 6, dmg: 3, life, upd: raptorBladeUpdate, drw: drawRaptorBlade });
+    G.eshots.push(s); this.shots = this.shots.filter(e => !e.dead); this.shots.push(s);
+  }
+  chooseAttack() {
+    this.attack = nextBossAttack(this, ['fan', 'swoop', 'gust']); this.initialIdle = false; this.warningT = 0; this.settled = false; this.landedFx = false;
+    this.facePlayer();
+    if (this.attack !== 'fan') this.dir = this.face;
+    this.stance = this.attack === 'swoop' ? 'swoop' : 'hover';
+    this.setAI('warning'); SFX('gustwarn');
+  }
+  // Fan width stays +-30 degrees; low health only adds blades.
+  fireFan() {
+    const n = this.hp < 14 ? 7 : 5;
+    for (let i = 0; i < n; i++) this.launch(this.aimA + (i / (n - 1) - 0.5) * (Math.PI / 3), 2.2, 90);
+    SFX('gale');
+  }
+  // Same push as a wind force zone: 1.0 px/tick on the ground, 1.4 in the air, resolved against terrain; an air dash ignores it.
+  pushNova() {
+    const P = G.player;
+    if (P.state !== 'normal' || P.airDashT > 0) return;
+    moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
+  }
+  fight() {
+    const R = ROOM();
+    switch (this.ai) {
+      case 'idle':
+        this.facePlayer(); this.glide();
+        if (++this.aiT >= this.idleLength()) this.chooseAttack();
+        return;
+      case 'warning':
+        this.glide();
+        if (this.attack === 'fan') { this.facePlayer(); this.aimA = this.aimAngle(); } // last update (tick 30) is the captured aim
+        else this.face = this.dir;
+        if (++this.warningT === 30) this.setAI(this.attack);
+        return;
+      case 'fan':
+        this.glide();
+        if (this.aiT === 0) this.fireFan();
+        if (++this.aiT >= 45) this.recover();
+        return;
+      case 'swoop':
+        if (this.aiT === 0) SFX('dash');
+        if (!this.settled) {
+          this.x += this.dir * 3.5;
+          if (this.x <= R.l) { this.x = R.l; this.settled = true; } else if (this.x + this.w >= R.r) { this.x = R.r - this.w; this.settled = true; }
+          if (this.settled) this.stance = 'ground';
+        }
+        this.face = this.dir; this.glide(2.5);
+        if (this.settled && !this.landedFx && cy(this) >= this.stanceY()) { this.landedFx = true; SFX('stomp'); G.shake = 4; }
+        if (++this.aiT >= 64) this.recover();
+        return;
+      case 'gust':
+        this.glide();
+        if (this.aiT === 0) SFX('gust');
+        this.pushNova();
+        if (this.aiT === 30) { this.launch(this.aimAngle(), 2.5, 60); SFX('gale'); }
+        if (++this.aiT >= 60) this.recover();
+        return;
+    }
+  }
+  swoopLane(): Box {
+    const R = ROOM(), y = R.floor - 32 - 14;
+    return this.dir > 0 ? { x: this.x, y, w: R.r - this.x, h: 28 } : { x: R.l, y, w: this.x + this.w - R.l, h: 28 };
+  }
+  currentSprite(): Sprite {
+    const S = this.S, grounded = cy(this) >= ROOM().floor - 15, flap = (this.t >> 3) & 1 ? S.hover1 : S.hover0;
+    if (this.state === 'enter') return S.entry;
+    if (this.state === 'dying') return S.death;
+    if (this.stun > 0) return S.stun;
+    if (this.state !== 'fight') return flap;
+    switch (this.ai) {
+      case 'warning': return this.attack === 'fan' ? S.warnFan : this.attack === 'swoop' ? S.warnSwoop : S.intake;
+      case 'fan': return this.aiT < 12 ? S.fanFire : flap;
+      case 'swoop': return this.settled && grounded ? S.landed : S.swoop;
+      case 'gust': return S.intake;
+    }
+    return grounded ? S.landed : flap;
+  }
+  draw() {
+    const live = this.state === 'fight' && this.stun === 0, warn = live && this.ai === 'warning', blink = (G.t >> 1) & 1;
+    if (warn && this.attack === 'fan' && this.warningT > 6) this.drawFanLanes(blink);
+    if (warn && this.attack === 'swoop') this.drawSwoopLane(blink);
+    if (live && this.attack === 'gust' && (warn || this.ai === 'gust')) this.drawGust(warn);
+    drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
+  }
+  // Dotted lanes follow Nova until the aim locks at warning tick 30; each is the 6 px wide strip a blade then flies.
+  drawFanLanes(blink: number) {
+    const n = this.hp < 14 ? 7 : 5, R = ROOM();
+    ctx.fillStyle = blink ? '#ffffff' : '#9fe8ff';
+    for (let i = 0; i < n; i++) {
+      const a = this.aimA + (i / (n - 1) - 0.5) * (Math.PI / 3);
+      for (let d = 22; d < 198; d += 4) {
+        const x = cx(this) + Math.cos(a) * d, y = cy(this) + Math.sin(a) * d;
+        if (x < R.l || x > R.r || y < R.top || y > R.floor) break;
+        // two dotted edges 6 px apart: the blade's 12x6 rectangle sweeps between them
+        for (const e of [-3, 3]) ctx.fillRect(Math.round(x - Math.sin(a) * e - G.camx), Math.round(y + Math.cos(a) * e - G.camy), 1, 1);
+      }
+    }
+  }
+  // The lane is the body's swept rectangle from the Raptor to the wall in the locked direction.
+  drawSwoopLane(blink: number) {
+    const L = this.swoopLane(), x0 = Math.round(L.x - G.camx), y0 = Math.round(L.y - G.camy), w = Math.round(L.w), mid = y0 + (L.h >> 1);
+    ctx.fillStyle = blink ? '#ffffff' : '#ffcc78';
+    for (let x = 0; x < w; x += 6) { ctx.fillRect(x0 + x, y0, 3, 1); ctx.fillRect(x0 + x, y0 + L.h - 1, 3, 1); }
+    ctx.fillStyle = blink ? '#9fe8ff' : '#ffffff';
+    for (let x = 18; x < w - 6; x += 24) {
+      const px = x0 + (this.dir > 0 ? x : w - x);
+      for (let k = 0; k < 3; k++) { ctx.fillRect(px - this.dir * k, mid - 2 + k, 1, 1); ctx.fillRect(px - this.dir * k, mid + 2 - k, 1, 1); }
+    }
+  }
+  // Streaks flow in the locked push direction across the whole arena: sparse and slow in the warning, dense while it blows.
+  drawGust(warn: boolean) {
+    const R = ROOM(), span = R.r - R.l, n = warn ? 6 : 12, t = warn ? this.warningT : this.aiT + 30;
+    ctx.fillStyle = warn && ((G.t >> 2) & 1) ? '#9fe8ff' : '#ffffff';
+    for (let i = 0; i < n; i++) {
+      const row = R.top + 10 + ((i * 37) % (R.floor - R.top - 18)), len = 8 + (i % 3) * 4, speed = (warn ? 1.5 : 3.5) + (i % 3) * 0.6;
+      const travel = Math.floor(t * speed + i * 61) % span, x = this.dir > 0 ? R.l + travel : R.r - travel - len;
+      ctx.fillRect(Math.round(x - G.camx), Math.round(row - G.camy), len, 1);
+    }
+  }
+}

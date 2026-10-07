@@ -143,6 +143,7 @@ class Enemy {
         this.flash = 0;
         this.t = 0;
         this.face = -1;
+        this.loot = 1;
         this.vx = 0;
         this.vy = 0;
         this.dead = false;
@@ -165,20 +166,23 @@ class Enemy {
         SFX('explode');
         if (this.spawn)
             this.spawn.ent = null;
-        const r = Math.random();
-        let k = null;
-        if (r < 0.14)
-            k = 'hpS';
-        else if (r < 0.22)
-            k = 'wpS';
-        else if (r < 0.26)
-            k = 'hpB';
-        else if (r < 0.29)
-            k = 'wpB';
-        else if (r < 0.3)
-            k = 'L';
-        if (k)
-            G.ents.push(new Item(k, cx(this), this.y + this.h, true));
+        // Larger enemies roll `loot` times; extra drops spread sideways.
+        for (let i = 0; i < this.loot; i++) {
+            const r = Math.random();
+            let k = null;
+            if (r < 0.14)
+                k = 'hpS';
+            else if (r < 0.22)
+                k = 'wpS';
+            else if (r < 0.26)
+                k = 'hpB';
+            else if (r < 0.29)
+                k = 'wpB';
+            else if (r < 0.3)
+                k = 'L';
+            if (k)
+                G.ents.push(new Item(k, cx(this) + (i ? (i & 1 ? -1 : 1) * 10 * Math.ceil(i / 2) : 0), this.y + this.h, true));
+        }
     }
     facePlayer() { this.face = cx(G.player) < cx(this) ? -1 : 1; }
     distP() { return Math.abs(cx(G.player) - cx(this)); }
@@ -345,6 +349,13 @@ class Icicle extends Enemy {
         if (this.state === 1 && this.t > 18)
             this.state = 2;
         if (this.state === 2) {
+            const P = G.player, head = { x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 };
+            if (hasCollectible('armor-helmet') && overlap(head, this)) {
+                spawnFx('hit', cx(this), cy(this));
+                this.skinSound();
+                this.vanish();
+                return;
+            }
             this.vy = Math.min(this.vy + 0.3, 6);
             if (moveY(this, this.vy)) {
                 spawnFx('hit', cx(this), this.y + this.h);
@@ -391,6 +402,43 @@ class Icicle extends Enemy {
         const fall = (this.regrowT % 28) >> 1;
         if (fall < 10)
             ctx.fillRect(Math.round(cx(this) - G.camx), y + rows + 1 + fall, 1, fall > 7 ? 1 : 2);
+    }
+}
+class FallingArmorDebris {
+    x;
+    y;
+    w = 8;
+    h = 8;
+    vy = 0;
+    t = 0;
+    dead = false;
+    constructor(x, y) { this.x = x - 4; this.y = y - 4; }
+    update() {
+        this.t++;
+        this.vy = Math.min(this.vy + 0.25, 5.5);
+        const prev = this.y;
+        if (moveY(this, this.vy) && this.vy > 0) {
+            this.dead = true;
+            return;
+        }
+        for (const e of G.ents)
+            if (e.enemy && !e.dead && !e.boss && overlap(this, e)) {
+                e.hurt({ dmg: 2, weapon: 0, kind: 'charge1' });
+                this.dead = true;
+                spawnFx('hit', this.x + 4, prev + 4);
+                return;
+            }
+        if (this.t > 90 || this.y > G.level.h * 16)
+            this.dead = true;
+    }
+    draw() {
+        const x = Math.round(this.x - G.camx), y = Math.round(this.y - G.camy);
+        ctx.fillStyle = '#201b2a';
+        ctx.fillRect(x, y, this.w, this.h);
+        ctx.fillStyle = '#b4aec4';
+        ctx.fillRect(x + 1, y + 1, 5, 2);
+        ctx.fillStyle = '#625c74';
+        ctx.fillRect(x + 2, y + 4, 5, 3);
     }
 }
 // ---------- Moving platforms ----------
@@ -488,7 +536,7 @@ function spawnEntity(sp) {
         case 'P': return new Item('wpB', sp.x, sp.y, false);
         case 'L': return new Item('L', sp.x, sp.y, false);
     }
-    return null;
+    return spawnRosterEnemy(sp.k, sp.x, sp.y);
 }
 function updateSpawns() {
     const L = G.level, left = G.camx - 8, right = G.camx + W + 8;

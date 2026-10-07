@@ -1,7 +1,7 @@
 'use strict';
 // ---------- Player: Nova (run, dash, dash-jump, wall slide/kick, charge buster, special weapons) ----------
 const WALK = 1.5, DASH = 3.5, JUMPV = -5.2, GRAV = 0.25, MAXFALL = 5.5, WALLSLIDE = 1.1, KICKV = -5.0;
-const CH1 = 32, CH2 = 88;
+const CH1 = 32, CH2 = 88, CH3 = 120;
 const WPN = [
     { index: 0, name: 'NOVA BUSTER', boss: null, cost: 0, cap: 3, fire: 'buster', icon: 0, palette: 0, sound: 'shoot', demo: 'pellet' },
     { index: 1, name: 'BLAZE ARC', boss: 'mantis', cost: 2, cap: 2, fire: 'fireball', icon: 1, palette: 1, sound: 'fire', demo: 'fireball' },
@@ -71,12 +71,11 @@ class Player {
         this.platformRiddenThisTick = false;
         this.deadT = 0;
         this.fxT = 0;
-        this.helmetT = 0;
-        this.helmetOutline = 0;
-        this.helmetTarget = null;
+        this.ventLaunch = false;
     }
     get ch1() { return hasCollectible('armor-arms') ? 24 : CH1; }
     get ch2() { return hasCollectible('armor-arms') ? 64 : CH2; }
+    get ch3() { return hasCollectible('armor-arms') ? CH3 : Infinity; }
     get pal() { return this.weapon; }
     update() {
         this.stT++;
@@ -173,6 +172,8 @@ class Player {
         this.sliding = ctl && this.wallDir !== 0 && dir === this.wallDir && this.vy > 0 && this.kick === 0;
         // jumping
         if (ctl && btnp('jump') && this.airDashT === 0) {
+            if (this.onGround || this.wallDir)
+                this.ventLaunch = false;
             if (this.onGround) {
                 this.vy = JUMPV;
                 this.dashJump = this.dashT > 0;
@@ -190,7 +191,9 @@ class Player {
                 spawnFx('hit', this.wallDir > 0 ? this.x + this.w + 2 : this.x - 2, this.y + this.h - 6);
             }
         }
-        if (ctl && !btn('jump') && this.vy < -1.2 && this.kick === 0)
+        if (this.ventLaunch && this.vy >= 0)
+            this.ventLaunch = false;
+        if (ctl && !btn('jump') && this.vy < -1.2 && this.kick === 0 && !this.ventLaunch)
             this.vy = -1.2;
         if (ctl && !beganGrounded && hasCollectible('armor-boots') && !this.airDashUsed && btnp('dash')) {
             this.airDashUsed = true;
@@ -235,6 +238,8 @@ class Player {
             applyWorldForces(this);
         if (airDashing)
             this.vy = 0;
+        if (this.vy < 0 && hasCollectible('armor-helmet'))
+            ramBrittleCeilings(this);
         const hit = moveY(this, this.vy);
         this.onGround = false;
         if (hit) {
@@ -266,6 +271,8 @@ class Player {
             this.airDashT = 0;
             SFX('land');
         }
+        if (this.onGround && typeof launchPlayerFromVent === 'function')
+            launchPlayerFromVent(this);
         if (!this.onGround && this.dashT > 0)
             this.dashT = 0;
         if (this.airDashT > 0)
@@ -302,7 +309,7 @@ class Player {
             }
         }
         if (ctl && this.chargePending) {
-            this.fire(this.charge >= this.ch2 ? 2 : 1);
+            this.fire(this.charge >= this.ch3 ? 3 : this.charge >= this.ch2 ? 2 : 1);
             this.stopCharge();
         }
         if (ctl && btnp('shoot')) {
@@ -321,7 +328,7 @@ class Player {
             else {
                 if (this.charge >= this.ch1) {
                     if (ctl) {
-                        this.fire(this.charge >= this.ch2 ? 2 : 1);
+                        this.fire(this.charge >= this.ch3 ? 3 : this.charge >= this.ch2 ? 2 : 1);
                         this.stopCharge();
                     }
                     else {
@@ -360,13 +367,13 @@ class Player {
                 SFX('ting');
                 return;
             }
-            const shot = newWeaponShot(['pellet', 'charge1', 'charge2'][level], g.x, g.y, g.f, createShotCast(0));
+            const shot = newWeaponShot(['pellet', 'charge1', 'charge2', 'charge3'][level], g.x, g.y, g.f, createShotCast(0));
             shot.chargeLevel = level;
             shot.arms = hasCollectible('armor-arms');
-            if (level === 2 && shot.arms)
+            if (level === 3)
                 shot.dmg = 6;
             G.pshots.push(shot);
-            SFX(['shoot', 'shot1', 'shot2'][level]);
+            SFX(['shoot', 'shot1', 'shot2', 'breaker'][level]);
             if (level > 0)
                 spawnFx('hit', g.x, g.y);
         }
@@ -417,12 +424,17 @@ class Player {
     damage(n, srcX) {
         if (G.phase === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto')
             return;
-        this.hp -= hasCollectible('armor-body') ? Math.max(1, Math.round(n * 0.75)) : n;
+        const reduced = hasCollectible('armor-body') ? Math.max(1, Math.ceil(n / 2)) : n;
+        this.hp -= reduced;
         SFX('hurt');
         G.shake = 4;
         if (this.hp <= 0) {
             this.hp = 0;
             this.die();
+            return;
+        }
+        if (hasCollectible('armor-body') && reduced === 1) {
+            this.inv = 80;
             return;
         }
         this.state = 'hurt';
@@ -502,16 +514,16 @@ class Player {
             pose += 'S';
         let flash = null;
         if (this.charge >= this.ch1) {
-            const lv2 = this.charge >= this.ch2;
+            const lv2 = this.charge >= this.ch2, lv3 = this.charge >= this.ch3;
             if ((G.t >> 1) % (lv2 ? 2 : 3) === 0)
-                flash = lv2 ? ((G.t >> 2) & 1 ? '#a0f8ff' : '#ffffff') : HERO_PALS[0][1];
+                flash = lv3 ? ((G.t >> 2) & 1 ? '#ffb040' : '#ffffff') : lv2 ? ((G.t >> 2) & 1 ? '#a0f8ff' : '#ffffff') : HERO_PALS[0][1];
         }
         if (this.airDashT > 0)
             drawW(SPR.airDashTrail[(G.t >> 1) & 1], bx - this.airDashDir * 9, by - 2, flip);
         drawW(S[pose], bx, by, flip, flash);
         if (this.charge >= this.ch1) {
-            const lv2 = this.charge >= this.ch2;
-            ctx.fillStyle = lv2 ? ((G.t & 4) ? '#80f0ff' : '#ffffff') : '#ffe060';
+            const lv2 = this.charge >= this.ch2, lv3 = this.charge >= this.ch3;
+            ctx.fillStyle = lv3 ? ((G.t & 4) ? '#ffb040' : '#ffffff') : lv2 ? ((G.t & 4) ? '#80f0ff' : '#ffffff') : '#ffe060';
             for (let i = 0; i < 6; i++) {
                 const a = G.t * 0.21 + i * 1.047, r = 20 - ((G.t * 1.3 + i * 7) % 20);
                 const px = bx + Math.cos(a) * r - G.camx, py = this.y + 11 + Math.sin(a) * r * 0.9 - G.camy;
@@ -526,6 +538,7 @@ const PSHOT_DEF = {
     pellet: { w: 8, h: 6, spd: 6, dmg: 1, weapon: 0 },
     charge1: { w: 14, h: 10, spd: 6.5, dmg: 2, weapon: 0 },
     charge2: { w: 24, h: 16, spd: 7, dmg: 4, pierce: true, weapon: 0 },
+    charge3: { w: 30, h: 20, spd: 4.5, dmg: 6, pierce: true, weapon: 0 },
     fireball: { w: 10, h: 10, spd: 3, dmg: 3, weapon: 1 },
     flame: { w: 10, h: 14, spd: 2.6, dmg: 2, pierce: true, weapon: 1 },
     ice: { w: 10, h: 10, spd: 0, dmg: 2, weapon: 2 },
@@ -558,6 +571,7 @@ class PShot {
         this.cast.weapon = d.weapon;
         this.weapon = d.weapon;
         this.hitSet = kind === 'ice' ? new Set() : this.cast.hitSet;
+        this.bounced = false;
         if (kind === 'fireball')
             this.vy = -2.6;
         if (kind === 'ice') {
@@ -710,8 +724,20 @@ class PShot {
                 this.updateGravityField();
                 break;
             default:
-                if (!this.resolveWorldResult(this.interact(this.x + this.vx, this.y)))
-                    this.x += this.vx;
+                if (!this.resolveWorldResult(this.interact(this.x + this.vx, this.y))) {
+                    if (this.kind !== 'charge3')
+                        this.x += this.vx;
+                    else if (moveX(this, this.vx)) {
+                        if (!this.bounced) {
+                            this.bounced = true;
+                            this.vx = -this.vx;
+                            this.dir = -this.dir;
+                            spawnFx('hit', this.x + (this.vx > 0 ? this.w : 0), cy(this));
+                        }
+                        else
+                            this.dead = true;
+                    }
+                }
         }
         this.cull();
     }
@@ -727,7 +753,18 @@ class PShot {
     }
     resolveWorldResult(result) {
         if (result === 'deflect') {
-            this.deflect();
+            if (this.kind === 'charge3') {
+                if (this.bounced)
+                    this.dead = true;
+                else {
+                    this.bounced = true;
+                    this.vx = -this.vx;
+                    this.dir = -this.dir;
+                    SFX('crack');
+                }
+            }
+            else
+                this.deflect();
             return true;
         }
         if (result === 'stop') {

@@ -56,9 +56,9 @@ interface TankUseResult { amount: number; message: string; }
 
 // ---- sprites.ts ----
 type ShapeFn = (x: number, y: number) => boolean;
-interface BlobOpts { ol?: string | null; flat?: boolean; gloss?: string; dith?: number; }
+interface BlobOpts { ol?: string | null; flat?: boolean; gloss?: string; dith?: number; cel?: boolean; }
 type EnemySpriteSet = Record<string, Sprite[]>;
-interface EnemyPalDef { m: string; a: string; }
+interface EnemyPalDef { m: string; t: string; a: string; }
 interface ProjectileArt { frames: Sprite[]; bottom: boolean; flip: boolean; localAge?: boolean; }
 interface SpriteCatalog {
   equipmentCache: Record<string, Sprite>;
@@ -72,6 +72,7 @@ interface SpriteCatalog {
   hpS: Sprite[]; hpB: Sprite[]; wpS: Sprite[]; wpB: Sprite[]; checkpoint: Sprite[];
   boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[]; wicon: Sprite[];
   enemyCache: Record<string, EnemySpriteSet>;
+  rosterCache?: Record<string, EnemySpriteSet>;
   gale: Sprite[]; quakePod: Sprite[]; quakeWave: Sprite[]; tidal: Sprite[]; hive: Sprite[]; gravityOrb: Sprite[]; gravityField: Sprite[];
   projectile: Record<string, ProjectileArt>;
   weaponImpact: Record<number, Sprite[]>;

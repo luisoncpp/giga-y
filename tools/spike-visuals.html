@@ -1,0 +1,28 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Nova Vanguard — spike inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}canvas{image-rendering:pixelated;display:block;margin:12px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Stage spikes</h1><p>Upward and downward beds, repeated across tile seams. Actual stage hazards below, with Nova for scale. Stages without spike tiles use a display fixture. Isolated memory saves; no animation loop.</p>
+<button id="render" disabled>Render</button><input id="tag" value="before" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="status">Loading…</pre>
+<canvas id="atlas" width="448" height="640"></canvas><div id="scenes"></div><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),status=document.querySelector('#status'),atlas=document.querySelector('#atlas'),scenes=document.querySelector('#scenes');
+const run=code=>frame.contentWindow.eval(code),stages=['intro','fire','ice','final','elec'];
+function render(){try{
+  scenes.textContent='';const a=atlas.getContext('2d');a.imageSmoothingEnabled=false;a.fillStyle='#151421';a.fillRect(0,0,448,640);a.font='12px monospace';
+  stages.forEach((id,i)=>{
+    run(`G.progress=defaultProgress();G.lives=3;startStage('${id}');G.t=24;G.phase='play';G.player.state='normal';G.ents=[];G.fx=[];`);
+    const th=run('buildTheme(G.level.theme)');a.fillStyle='#eee';a.fillText(run('G.level.def.name'),4,i*128+16);
+    for(let n=0;n<4;n++){a.drawImage(th.tiles.spike,n*48+8,i*128+28,48,48);a.drawImage(th.tiles.spikeD,n*48+240,i*128+28,48,48);}
+    a.fillStyle='#bcb4d0';a.fillText('Floor',8,i*128+96);a.fillText('Ceiling',240,i*128+96);
+    const hazard=run(`(()=>{const L=G.level,idx=L.t.findIndex(v=>v===T_SPIKE||v===T_SPIKED);if(idx<0){G.camx=0;G.camy=0;G.player.x=96;G.player.y=150;return false;}const x=(idx%L.w)*16,y=Math.floor(idx/L.w)*16;G.camx=clamp(x-112,0,L.w*16-W);G.camy=clamp(y-144,0,L.h*16-H);G.player.x=x-28;G.player.y=y-G.player.h;return true;})()`);
+    run('drawPlay();');
+    if(!hazard)run(`for(let i=0;i<5;i++){ctx.drawImage(buildTheme(G.level.theme).tiles.spike,112+i*16,176);ctx.drawImage(buildTheme(G.level.theme).tiles.spikeD,112+i*16,96);}G.player.draw();`);
+    const c=document.createElement('canvas');c.width=256;c.height=224;c.dataset.stage=id;c.getContext('2d').drawImage(run('buf'),0,0);c.style.width='512px';c.style.height='448px';
+    const label=document.createElement('p');label.textContent=run('G.level.def.name')+(hazard?' — map hazard':' — display fixture');scenes.append(label,c);
+  });
+  status.textContent='Rendered floor/ceiling beds and five stage scenes. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){status.textContent='FAIL '+e.stack;}}
+document.querySelector('#render').onclick=render;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['spikes',atlas],...Array.from(scenes.querySelectorAll('canvas'),c=>['spikes-'+c.dataset.stage,c])]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}status.textContent+='\nSaved spike captures ('+tag+').';}catch(e){status.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&spikes=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);render();};})();
+</script>

@@ -110,6 +110,7 @@ const SFX_DEFS = {
     shoot() { tone('p0.25', 1500, 600, 0.07, 0.22); },
     shot1() { tone('sawtooth', 900, 200, 0.18, 0.2); noise(0.12, 0.2, 'bandpass', 2000, 600); },
     shot2() { tone('sawtooth', 1400, 90, 0.35, 0.25); noise(0.3, 0.35, 'lowpass', 4000, 300); tone('p0.5', 300, 60, 0.3, 0.2); },
+    breaker() { tone('sawtooth', 1100, 180, 0.5, 0.27); noise(0.34, 0.28, 'bandpass', 3200, 420, 0.02, 2); tone('square', 220, 90, 0.3, 0.18, 0.08); },
     jump() { tone('p0.5', 260, 520, 0.07, 0.07); },
     land() { noise(0.05, 0.18, 'lowpass', 1200, 300); },
     dash() { noise(0.28, 0.25, 'bandpass', 600, 3500, 0, 2); },
@@ -160,6 +161,12 @@ const SFX_DEFS = {
     icecrack() { noise(0.07, 0.26, 'highpass', 3400, 6800, 0, 2); tone('triangle', 2700, 1350, 0.09, 0.15); tone('triangle', 1900, 880, 0.15, 0.12, 0.05); noise(0.22, 0.12, 'bandpass', 2600, 900, 0.07, 1.4); },
     melt() { noise(0.5, 0.15, 'highpass', 3000, 6200); noise(0.38, 0.08, 'bandpass', 1500, 3600, 0.06); tone('sine', 1300, 520, 0.14, 0.06, 0.12); },
     steam() { noise(0.5, 0.14, 'highpass', 2400, 5200); noise(0.35, 0.08, 'bandpass', 900, 2600, 0.05); },
+    // Sky Turbine: gust warning (rising hiss), gust active (whoosh), spring vent launch, fan spin-up on power.
+    gustwarn() { noise(0.45, 0.1, 'bandpass', 700, 4200, 0, 2.5); noise(0.3, 0.05, 'highpass', 2800, 6200, 0.12); },
+    gust() { noise(0.7, 0.2, 'bandpass', 2600, 500, 0, 1.4); noise(0.5, 0.1, 'lowpass', 1800, 300, 0.04); },
+    bounce() { tone('triangle', 180, 520, 0.12, 0.2); tone('p0.25', 420, 980, 0.1, 0.08, 0.03); noise(0.08, 0.08, 'bandpass', 1500, 3200, 0, 2); },
+    fanstart() { for (let i = 0; i < 5; i++)
+        tone('p0.25', 140 + i * 70, 200 + i * 90, 0.11, 0.1, i * 0.07); noise(0.5, 0.1, 'bandpass', 500, 2400, 0.05, 1.8); },
     slash() { noise(0.15, 0.3, 'highpass', 1500, 6000, 0, 2); },
     warpin() { tone('p0.25', 1800, 250, 0.25, 0.14); },
     warpout() { tone('p0.25', 250, 2000, 0.35, 0.14); },

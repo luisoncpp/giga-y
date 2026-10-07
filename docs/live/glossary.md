@@ -34,7 +34,11 @@
 | Arc beam / `strike` | Timed vertical hazard with a warning line, active beam, damage, and push-out; part of Storm Reactor. |
 | Ride lift | `platform` with `mode: 'ride'`: departs only after Nova boards (12-tick tell), returns after 45 empty ticks at the top; unlike the timed shuttle. |
 | Material / `T_CRACK` | Stage `materials` record (tile rectangle) with a fixed reaction to weapons; the cracked block shatters under a charged Buster or Quake Driver shot; the ice block melts under Blaze Arc and shatters under Quake Driver. |
-| Mechanic / skin | A gimmick kind owns behavior; its `skin` (from the record or stage theme) owns only art and sound, e.g. crusher `forge`, force `steam`, collapse `road`/`thin`, platform `floe`. |
+| Mechanic / skin | A gimmick kind owns behavior; its `skin` (from the record or stage theme) owns only art and sound, e.g. crusher `forge`, force `steam`/`wind`, bounce `vent`, collapse `road`/`thin`, platform `floe`/`airship`. |
+| Spring vent (vent) | `kind: 'bounce'` record (skin `vent`) marking the top of solid map cells: Nova (or an enemy) resting on it is launched at vy -7.5, or -9.0 with jump held on the contact tick; see [world architecture](../architecture/world.md). |
+| Unpowered force | A `force` record with `unpowered: true`: pushes nothing (state `unpowered`, a still fan grille) until a coil's `powers` names it, then runs as `always` for the loaded map. |
+| Guard | Enemy state that returns `'deflect'` for some shots: a shut Shellguard, or a Lancer's shield facing the shot below its helmet. A full charge breaks a Lancer's guard. |
+| Loot rolls | `Enemy.loot`: how many times a kill rolls the drop table (1, or 2–3 for large enemies). |
 | Push-out | Damage hazards shove Nova out of their area every overlapping tick, even while invulnerable, so hits cannot be tanked. |
 | Checkpoint | Session respawn position acquired in traversal/boss-door entry. |
 | Spawn marker | Text-map character resolved to an entity or metadata. |

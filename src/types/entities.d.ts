@@ -39,7 +39,7 @@ interface WeaponDef {
 }
 
 type PShotKind =
-  'pellet' | 'charge1' | 'charge2' | 'fireball' | 'flame' | 'ice' | 'spark' | 'gale' | 'quakePod' | 'quakeWave' |
+  'pellet' | 'charge1' | 'charge2' | 'charge3' | 'fireball' | 'flame' | 'ice' | 'spark' | 'gale' | 'quakePod' | 'quakeWave' |
   'tidal' | 'hive' | 'gravityOrb' | 'gravityField';
 interface PShotDef { w: number; h: number; spd: number; dmg: number; pierce?: boolean; weapon: number; }
 

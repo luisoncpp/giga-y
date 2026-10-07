@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>Goliath pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Goliath MK-II</h1><p>All nine real sprite poses at 2×, plus the Highway arena. Isolated memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="before" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="648" height="384"></canvas><canvas id="arena" width="512" height="448"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#182233';g.fillRect(0,0,648,384);g.font='12px monospace';
+  const keys=['idle','walk0','walk1','shoot','crouch','warnWalk','warnCannon','warnMissile','warnJump'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`goliathSprites().${key}`),x=(i%3)*216+54,y=Math.floor(i/3)*128+12;
+    if(s.w!==54||s.h!==50||s.ax!==26||s.ay!==49)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,54,50).data,mirror=s.f.getContext('2d').getImageData(0,0,54,50).data;
+    for(let y=0;y<50;y++)for(let x=0;x<54;x++)for(let c=0;c<4;c++)if(normal[(y*54+x)*4+c]!==mirror[(y*54+53-x)*4+c])throw Error('mirror '+key);
+    if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    hashes.push(Array.from(normal).join(','));g.drawImage(s.c,x,y,108,100);g.fillStyle='#f6dfb0';g.fillText(key,x,y+116);
+  });
+  if(new Set(hashes).size!==9)throw Error('poses indistinct');
+  const readOnly=run(`(()=>{startStage('intro');const b=new Goliath(ROOM().mid);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.warn('cannon');const before=JSON.stringify(b,(k,v)=>k==='S'?undefined:v);let calls=0,old=SFX;try{SFX=()=>calls++;for(let i=0;i<8;i++)b.draw();}finally{SFX=old;}return before===JSON.stringify(b,(k,v)=>k==='S'?undefined:v)&&calls===0;})()`);
+  if(!readOnly)throw Error('draw mutated actor/audio');
+  run(`startStage('intro');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;const fixture=new Goliath(ROOM().r-65);fixture.y=ROOM().floor-fixture.h;fixture.onGround=true;fixture.hp=28;fixture.start();G.boss=fixture;G.ents=[fixture];G.pshots=[];G.eshots=[];G.fx=[];drawPlay();`);
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;a.drawImage(run('buf'),0,0,512,448);
+  result.textContent='PASS: nine distinct poses, exact mirrors, unchanged 54×50 / (26,49) anchors, opaque pixels, and read-only drawing without audio. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['goliath',atlas],['goliath-arena',arena]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/goliath-'+tag+'.png and arena capture.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&goliath=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+</script>

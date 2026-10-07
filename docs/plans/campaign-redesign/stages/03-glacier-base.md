@@ -103,6 +103,16 @@ Choose `spikes/spin/stomp` from shuffled bags with no repeat across bag boundari
 
 Choose the stomp safe lane on the side opposite Nova at landing, within arena interior. Allocate Icicle columns outside that lane; if an extra column cannot fit, omit it rather than destroy the guaranteed route. Mark positions until their drops start. Low HP retains faster spin/additional eligible Icicle/shorter idle; warning durations and30-tick unshelled recovery remain fixed.
 
+## Expanded-roster encounters (2026-10-06)
+
+| Marker | Col, row | Encounter |
+| --- | --- | --- |
+| Hive Carrier `H` | 52, 6 | Over the pond; level with shots from the snow bank and within jump-shot reach from the snowfield. |
+| Lancer `l` | 192, 24 | Lake shore beside the shore Walker, far enough from the lake pit that backing off stays on floor, and far enough from the plant checkpoint that its marker does not flicker at the screen edge there. |
+| Gnat `g` ×2 | 206, 20 and 209, 21 | Above the refrigeration plant's first steps. |
+
+The combat main route also shoots the cave Drone from the hop over the ice hole; it hovers above the shot line over the thin ice. See [lessons learned](../../../lessons-learned/README.md).
+
 ## Verification
 
 `node tools/check-glacier.cjs` runs the routes in [glacier-route.cjs](../../../../tools/glacier-route.cjs) with real input. Those routes reuse the Foundry route driver. The check covers:

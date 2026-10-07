@@ -8,22 +8,19 @@ const T_EMPTY = 0, T_SOLID = 1, T_ALT = 2, T_SPIKE = 3, T_SPIKED = 4, T_LAVA = 5
 const TILE_CHARS = { '#': 1, '=': 2, '^': 3, 'v': 4, '~': 5, 'i': 6, 'D': 7 };
 // ----- spike tiles (16x16) -----
 function spikes(p, base, tip, dark, down) {
-    const lt = shade(base, 1.35), dk = shade(base, 0.7);
-    for (let i = 0; i < 4; i++) {
-        for (let r = 0; r < 12; r++) {
-            const w = Math.max(1, Math.round((r + 1) / 2.6)), y = down ? r : 15 - r, x = i * 4 + 2 - (w >> 1);
-            p.hl(x, y, w, r > 9 ? tip : base);
-            p.px(x, y, r > 9 ? tip : lt);
-            if (w > 2)
-                p.px(x + w - 1, y, dk);
+    const lt = shade(base, 1.35), dk = shade(base, 0.7), Y = (y) => down ? 15 - y : y;
+    for (let i = 0; i < 4; i++)
+        for (let y = 1; y < 12; y++) {
+            const w = y < 4 ? 1 : y < 8 ? 2 : 3, x = i * 4 + (w === 3 ? 0 : 1);
+            p.hl(x, Y(y), w, base);
+            p.px(x, Y(y), y === 1 ? tip : lt);
             if (w > 1)
-                p.px(x + w, y, dark);
+                p.px(x + w - 1, Y(y), dk);
         }
-    }
-    p.r(0, down ? 0 : 12, 16, 4, dark);
-    p.hl(0, down ? 3 : 12, 16, dk);
-    for (let x = 2; x < 16; x += 4)
-        p.px(x, down ? 1 : 14, lt);
+    for (let y = 12; y < 16; y++)
+        p.hl(0, Y(y), 16, y === 12 ? lt : y === 13 ? base : y === 14 ? dk : dark);
+    for (let x = 2; x < 16; x += 8)
+        p.px(x, Y(13), tip);
 }
 // ----- terrain texturing (per world pixel, so patterns span tile boundaries) -----
 const hash2 = (x, y) => { let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -122,6 +119,7 @@ const THEMES = {
     city: {
         sky: HIGHWAY_SKY,
         spike: ['#b8c0d0', '#ffffff', '#3a3e50'],
+        spikeArt: highwaySpikes,
         // Precast concrete, asphalt road and galvanised gantry trusses live in stage-art.ts.
         terrain: { wall: highwayWall, top: highwayTop, alt: highwayAlt, openAlt: true },
         // Dusk skyline, ruined blocks and the broken viaduct live in stage-art.ts.
@@ -131,6 +129,7 @@ const THEMES = {
     fire: {
         sky: FOUNDRY_SKY,
         spike: ['#8a4030', '#ffb040', '#2a0e08'],
+        spikeArt: foundrySpikes,
         // Gunmetal plating and brass girders live in stage-art.ts.
         terrain: { wall: foundryWall, top: foundryTop, alt: foundryAlt, openAlt: true },
         // Foundry skyline and plant structures live in stage-art.ts.
@@ -140,6 +139,7 @@ const THEMES = {
     ice: {
         sky: GLACIER_SKY,
         spike: ['#90d0f8', '#ffffff', '#1a4478'],
+        spikeArt: glacierSpikes,
         // Glacial ice blocks, packed snow, clear sheet ice and steel trusses live in stage-art.ts.
         terrain: { wall: glacierWall, top: glacierTop, ice: glacierIce, alt: glacierAlt, openAlt: true },
         // Aurora, mountain ranges, seracs and the research station live in stage-art.ts.
@@ -160,6 +160,7 @@ const THEMES = {
     fortress: {
         sky: ['#040208', '#08040e', '#0e0618', '#160a24', '#1e0e30'],
         spike: ['#a0a0c0', '#ffffff', '#1c1030'],
+        spikeArt: citadelSpikes,
         terrain: {
             wall: panelOf({ base: '#34204e', light: '#503674', dark: '#26163a', seam: '#140a22', bolt: '#9a80c0', vent: '#1a0e2a', trace: '#40e088', traceD: '#1c4a38', lamp: '#ff40a0', speck: '#3a2656' }),
             top: (x, y, ly) => {
@@ -330,6 +331,7 @@ const foundryMarkers = [
     [193, 10, 'C'], [197, 10, 'e'], // bridge checkpoint
     [207, 10, 'h'], [237, 7, 't'], [240, 10, 'r'], [246, 6, 'f'], [264, 10, 'r'], [276, 10, 'w'],
     [295, 10, 'E'], [298, 10, 'P'],
+    [60, 24, 'c'], [198, 10, 's'], [290, 10, 'J'], // expanded roster: ladle Crawler, bridge Shellguard, gate Juggernaut
 ];
 function foundryVerticalChunks() {
     const grid = authoredGrid(320, 28);
@@ -387,6 +389,9 @@ const highwayMarkers = [
     [178, 10, 'w'], [190, 5, 'I'], [193, 5, 'I'], [210, 10, 'C'], [213, 10, 'e'], [221, 9, 't'],
     [233, 15, 'L'], [78, 10, 'L'], [112, 10, 'w'], [150, 10, 'e'], [240, 10, 'h'], [246, 6, 'f'], [257, 5, 'I'], [270, 10, 'w'],
     [294, 10, 'E'], [298, 10, 'P'],
+    // Expanded roster: Bomber over the deck, Shellguard under the give-way, Gnats in the underpass, Crawler on the
+    // finale deck, Lancer guarding the gate.
+    [40, 7, 'b'], [72, 22, 's'], [134, 18, 'g'], [138, 16, 'g'], [176, 10, 'c'], [292, 10, 'l'],
 ];
 // Air cells painted as solid ground: the service room stays hidden until its slabs fall.
 // The crate inside (col 228) keeps its girder art with ground behind its open gaps.
@@ -486,6 +491,7 @@ const glacierMarkers = [
     [202, 24, 'C'], [211, 14, 'f'], [226, 16, 't'], // plant
     [236, 17, 'w'], [243, 7, 'L'], [241, 10, 'I'], [244, 10, 'I'], [250, 17, 'h'], [255, 16, 't'], [265, 11, 'I'], [278, 17, 'w'],
     [296, 24, 'E'], [299, 24, 'P'],
+    [52, 6, 'H'], [192, 24, 'l'], [206, 20, 'g'], [209, 21, 'g'], // expanded roster: pond Carrier, shore Lancer, plant Gnats
 ];
 // The arena sits at the bottom of the map: door rows 22..24, floor row 25.
 function glacierChunks() {
@@ -539,6 +545,7 @@ const stormMarkers = [
     [161, 10, 'C'], [165, 10, 'p'], [171, 10, 'h'], [193, 6, 'f'], [217, 9, 't'], [220, 10, 'e'], [229, 5, 'f'], // roof
     [244, 14, 'f'], [250, 24, 'C'], [253, 24, 'w'], [292, 24, 'E'], [296, 24, 'P'], // core, approach
     [315, 24, 'B'],
+    [42, 21, 'b'], [168, 10, 's'], [282, 20, 'H'], [288, 24, 'c'], // expanded roster
 ];
 function stormChunks() {
     const grid = authoredGrid(320, 28);
@@ -574,6 +581,68 @@ const stormGimmicks = [
     pulseLine('reactor-core', 200, [[257, 25, 2, [[0, 70]]], [261, 25, 2, [[40, 110]]], [265, 25, 2, [[80, 150]]], [269, 25, 2, [[120, 190]]], [273, 25, 2, [[0, 30], [160, 200]]]]),
     stormArc('core-arc-1', [4188, 288, 8, 112], 200, 85, 1),
     stormArc('core-arc-2', [4316, 288, 8, 112], 200, 165, 1),
+];
+// Sky Turbine follows docs/plans/campaign-redesign/stages/05-sky-turbine-redesign.md: a 320x42 ascending
+// map carved from a solid mass. Rectangles, markers and records mirror its tables in order.
+const windRects = [
+    [0, 0, 320, 42, '#'],
+    [0, 0, 44, 39, '.'], [9, 37, 2, 2, '='], [26, 39, 6, 2, '.'], [44, 35, 2, 4, '.'], // Mooring Field, crate, gust dip, tower doorway
+    [46, 26, 40, 13, '.'], [60, 18, 10, 8, '.'], [54, 32, 32, 7, '#'], // Intake Hall, stack, upper deck
+    [64, 31, 2, 1, '#'], [67, 26, 3, 1, '='], [60, 23, 2, 1, '='], [86, 28, 2, 4, '.'], // intake vent, shelf, stack ledge, east doorway
+    [88, 0, 52, 32, '.'], [88, 33, 52, 6, '.'], [92, 32, 2, 1, '.'], // Gust Gallery sky, terrace, return-lift opening
+    [100, 32, 7, 1, '.'], [118, 32, 4, 1, '.'], [114, 16, 5, 1, '='], [132, 31, 1, 1, '#'], // G1 gap, G2 gap, fan roost, turret perch
+    [140, 28, 2, 4, '.'], [142, 23, 7, 9, '.'], [149, 20, 25, 12, '.'], [149, 7, 20, 13, '.'], // core doorway, west bay, chamber, neck
+    [169, 7, 7, 4, '.'], [161, 11, 8, 1, '#'], [155, 25, 6, 1, '='], [159, 24, 2, 1, '#'], // exit corridor, exit lip, girder L1, core vent
+    [176, 0, 112, 18, '.'], [182, 18, 7, 1, '.'], [182, 19, 7, 1, '^'], // docks and crown sky, trench T1
+    [194, 18, 2, 18, '.'], [196, 23, 26, 5, '.'], [203, 28, 3, 2, '.'], [210, 28, 3, 2, '.'], // Mooring Well, ballast tunnel, tunnel dips
+    [199, 17, 1, 1, '#'], [201, 18, 12, 1, '.'], [201, 19, 12, 1, '^'], // dock turret perch, trench T2
+    [217, 18, 4, 1, '.'], [217, 19, 4, 1, '^'], [228, 6, 5, 1, '='], // trench T3, kite island
+    [249, 17, 2, 1, '#'], [252, 11, 6, 1, '='], [265, 11, 6, 1, '='], // crown vent, girders G1 and G2
+    [245, 5, 26, 1, '='], [273, 5, 10, 1, '='], // crown top spans
+    [288, 0, 16, 11, '.'], [283, 11, 21, 1, '#'], // approach sky and floor
+];
+const windMarkers = [
+    [2, 38, '@'], [14, 38, 'w'], [28, 40, 'p'], [37, 38, 'h'], // Mooring Field
+    [49, 38, 'w'], [68, 25, 'e'], [60, 22, 'p'], [72, 31, 'w'], [76, 28, 'f'], // Intake Hall
+    [89, 31, 'C'], [110, 31, 'w'], [126, 27, 'f'], [132, 30, 't'], [136, 31, 'e'], [128, 38, 'p'], [115, 15, 'P'], [117, 15, 'L'], // Gust Gallery
+    [143, 31, 'C'], [166, 26, 'f'], [172, 10, 'e'], // Turbine Core
+    [178, 17, 'C'], [191, 13, 'f'], [194, 35, 'p'], [199, 16, 't'], [207, 13, 'f'], [214, 17, 'e'], [232, 17, 'r'], // Airship Docks
+    [244, 17, 'C'], [253, 4, 'p'], [261, 8, 'f'], [261, 17, 'h'], // Crown
+    [292, 10, 'E'], [296, 10, 'P'], // Approach
+];
+function windChunks() {
+    const grid = authoredGrid(320, 42);
+    stampRects(grid, windRects);
+    stampMarkers(grid, windMarkers);
+    for (let y = 0; y < 14; y++)
+        for (let x = 0; x < 16; x++)
+            grid[y][304 + x] = BOSS_ROOM[y][x];
+    return Array.from({ length: 20 }, (_, i) => Array.from({ length: 42 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+// Wind zones are authored in tiles; timed zones run the shared 180-tick cycle (warning 0-44, active 45-119, off 120-179).
+const windZone = (id, [c, r, w, h], dir, opts = {}) => ({ id, kind: 'force', skin: 'wind', dir, rect: [c * 16, r * 16, w * 16, h * 16], delay: opts.delay || 0, ...(opts.always ? { always: true } : {}), ...(opts.unpowered ? { unpowered: true } : {}) });
+const windVent = (id, col, row) => ({ id, kind: 'bounce', skin: 'vent', rect: [col * 16, row * 16, 32, 16] });
+const E_ = [1, 0], W_ = [-1, 0], UP = [0, -1];
+const windGimmicks = [
+    windZone('mooring-breeze', [16, 34, 6, 5], E_, { always: true }),
+    windZone('mooring-gust', [26, 33, 8, 6], E_),
+    windZone('intake-updraft', [52, 30, 2, 9], UP, { always: true }),
+    windVent('intake-vent', 64, 31),
+    windZone('gallery-return', [92, 29, 2, 10], UP, { always: true }),
+    windZone('gallery-gust', [100, 26, 9, 6], E_),
+    windZone('gallery-fan', [112, 13, 2, 19], UP, { unpowered: true }),
+    windZone('gallery-headwind', [115, 26, 8, 6], W_, { delay: 90 }),
+    windZone('core-lift-1', [153, 24, 2, 8], UP),
+    windVent('core-vent', 159, 24),
+    windZone('core-lift-2', [159, 7, 2, 12], UP),
+    windZone('dock-gust', [182, 12, 9, 6], E_),
+    windZone('ballast-headwind', [198, 23, 20, 5], W_),
+    windZone('dock-headwind', [215, 12, 7, 6], W_, { delay: 90 }),
+    { id: 'dock-deck', kind: 'platform', mode: 'shuttle', skin: 'airship', centerX0: 3232, topY0: 288, centerX1: 3392, topY1: 288, width: 32, height: 8, travelTicks: 100, dwellTicks: 45, delay: 0 },
+    windVent('crown-vent', 249, 17),
+    windZone('crown-gust', [258, 6, 9, 5], E_),
+    windZone('crown-lift', [271, 3, 2, 7], UP, { delay: 135 }),
+    windZone('kite-gust', [233, 0, 14, 6], W_),
 ];
 const LEVEL_DATA = {
     intro: {
@@ -650,13 +719,13 @@ const LEVEL_DATA = {
         name: 'ZENITH CITADEL', theme: 'fortress', music: 'final', boss: 'zenith',
         campaign: { category: 'fortress', clearField: 'final', rewardWeapon: null, nextStage: null, compatibilityFinal: true },
         chunks: [
-            flat(20, '..@..........w......'),
+            flat(20, '..@..........w...s..'),
             ['', '', '', '', '', '', '', '', '', '..........f',
                 '..h', '######.m..........######', '######^^^^^^^^^^^^######', '########################'],
-            ['', '', '...............P', '.........#....##########', '.........#....##########', '.........#....##########', '.........#....##########', '.........#....##########', '.........#....##########', '....t....#....##########',
+            ['', '', '...............P', '.........#....##########', '.........#....##########', '......g..#....##########', '....g....#....##########', '.........#....##########', '.........#....##########', '....t....#....##########',
                 '.........#....##########', '##########^^^^##########', '##########^^^^##########', '########################'],
             ['', '', '.....h', '##########', '##########', '##########', '##########', '##########', '##########', '##########',
-                '##########.....C....r...', '########################', '########################', '########################'],
+                '##########.....C....r.l.', '########################', '########################', '########################'],
             ['', '', '', '.................#######', '.................#######', '.................#######', '.................#######', '.................#######', '.................#######', '.............M...#######',
                 '.....w....==.....#######', '########.........#######', '########^^^^^^^^^#######', '########################'],
             ['', '', '', '######', '######..........f', '######', '######....==......==', '######........==', '######', '######',
@@ -671,7 +740,7 @@ Object.assign(LEVEL_DATA.elec, {
     gimmicks: stormGimmicks,
     materials: [
         { id: 'reactor-cabinet-seal', kind: 'cracked', rect: [138, 13, 1, 2] },
-        { id: 'reactor-battery-coil', kind: 'coil', rect: [58, 23, 1, 1] },
+        { id: 'reactor-battery-coil', kind: 'coil', rect: [58, 23, 1, 1], powers: 'reactor-battery-lift' },
     ],
     chunks: stormChunks(), bossRoomY: 224,
 });
@@ -684,6 +753,15 @@ Object.assign(LEVEL_DATA, {
     gravity: { name: 'ORBITAL ARRAY', theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
     fortress1: { name: 'CITADEL RAMPARTS', theme: 'fortress', music: 'fortress1', boss: 'warden', campaign: { category: 'fortress', clearField: 'fortress1', rewardWeapon: null, nextStage: 'fortress2' } },
     fortress2: { name: 'CORE WORKS', theme: 'fortress', music: 'fortress2', boss: 'architect', campaign: { category: 'fortress', clearField: 'fortress2', rewardWeapon: null, nextStage: 'final' } },
+});
+Object.assign(LEVEL_DATA.wind, {
+    permanents: [
+        { id: 'heart-wind', kind: 'heart', col: 230, floorRow: 6 },
+        { id: 'armor-boots', kind: 'boots', col: 219, floorRow: 28 },
+    ],
+    gimmicks: windGimmicks,
+    materials: [{ id: 'gallery-fan-coil', kind: 'coil', rect: [113, 33, 1, 1], powers: 'gallery-fan' }],
+    chunks: windChunks(), bossRoomY: 0,
 });
 // ---------- Loading & prerender ----------
 function loadLevel(id) {
@@ -866,6 +944,8 @@ function loadLevel(id) {
         paintGlacierDetails(g, L);
     if (id === 'elec')
         paintStormDetails(g, L);
+    if (id === 'wind')
+        paintWindDetails(g, L);
     return L;
 }
 // Highway Ruins static details; modules and ramps live in stage-art.ts. Back walls are painted
@@ -1566,6 +1646,8 @@ function drawBackground() {
     };
     drawLayer(th.farC, 0.12);
     drawLayer(th.midC, 0.35);
+    if (th.nearC)
+        drawLayer(th.nearC, 0.65);
 }
 function drawLevelTiles() {
     const L = G.level, cx = G.camx, cy = G.camy;
@@ -1628,25 +1710,11 @@ function drawLevelTiles() {
     const d = L.door;
     if (d && d.h > 0) {
         const sx = d.col * 16 - cx, sy = d.top * 16 - cy;
-        if (L.theme === 'elec') { // blast shutter (stage-art.ts): the slats retract from the top
-            const art = stormShutterArt(48);
-            ctx.drawImage(art, 0, 48 - d.h, 16, d.h, sx, sy, 16, d.h);
-            ctx.fillStyle = (G.t >> 3) & 1 ? '#ff4040' : '#ffa040';
-            if (d.h >= 10)
-                ctx.fillRect(sx + 6, sy + d.h - 9, 4, 3);
-            return;
-        }
-        ctx.fillStyle = '#2a2a3a';
-        ctx.fillRect(sx, sy, 16, d.h);
-        for (let y = 0; y < d.h; y += 6) {
-            ctx.fillStyle = '#8a90a8';
-            ctx.fillRect(sx + 1, sy + y, 14, 4);
-            ctx.fillStyle = '#c8cce0';
-            ctx.fillRect(sx + 1, sy + y, 14, 1);
-            ctx.fillStyle = '#4a4e62';
-            ctx.fillRect(sx + 1, sy + y + 4, 14, 1);
-        }
+        const art = stageShutterArt(L.theme, 48);
+        // Crop the bottom rows so the slats and closing edge travel together into the ceiling.
+        ctx.drawImage(art, 0, 48 - d.h, 16, d.h, sx, sy, 16, d.h);
         ctx.fillStyle = (G.t >> 3) & 1 ? '#ff4040' : '#ffa040';
-        ctx.fillRect(sx + 6, sy + Math.max(0, d.h - 8), 4, 3);
+        if (d.h >= 10)
+            ctx.fillRect(sx + 6, sy + d.h - 9, 4, 3);
     }
 }

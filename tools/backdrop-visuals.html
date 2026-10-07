@@ -13,18 +13,24 @@
   iframe{display:none}
 </style>
 <h1>Backdrop inspection</h1>
-<p>Renders the real stage terrain, background layers and world machinery (no actors or HUD) at fixed camera views. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
-<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option></select></label>
+<p>Renders real terrain, background layers and machinery at fixed camera views, with optional actors. Sky Turbine is an ImageGen art proposal on its planned geometry; actors include the HUD. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
+<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — ImageGen art proposal</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
+<button id="rotor" disabled>Step rotors (Sky Turbine)</button>
 <p id="status">Loading…</p>
 <div id="grid"></div>
-<iframe id="game" src="../index.html" title="Hidden game instance"></iframe>
+<iframe id="game" title="Hidden game instance"></iframe>
 <script>
 'use strict';
 // Named camera views per stage, in world pixels (camx, camy).
 const VIEWS = {
+  wind: [
+    ['Mooring field — art proposal', 0, 448], ['Intake hall — art proposal', 736, 448],
+    ['Gust gallery — art proposal', 1472, 336], ['Airship docks — art proposal', 3120, 112],
+    ['Crown girders — art proposal', 4016, 0],
+  ],
   fire: [
     ['Roof intake', 0, 0], ['Roof vent', 320, 0], ['Drop shaft', 600, 120], ['Heart cellar', 120, 224],
     ['Ladle floor', 1000, 224], ['Ladle lake', 1340, 224], ['Press line', 1900, 176], ['Service room', 1980, 32],
@@ -54,34 +60,60 @@ function render() {
   const actors = document.querySelector('#actors').checked;
   grid.textContent = '';
   try {
-    w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
+    if(stage !== 'wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
+    else if(w.eval('G.stageId') !== 'wind') { status.textContent='Loading art proposal…'; installWind().then(render).catch(e=>status.textContent='Render failed: '+e); return; }
     for (const [name, x, y] of VIEWS[stage]) {
+      if(stage === 'wind') w.eval(`positionSkyPreview(${x},${y});`);
       w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);
         ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
-        ${actors ? 'drawWorld();' : 'drawBackground();drawLevelTiles();drawWorldMechanics();'}`);
+        ${actors ? (stage === 'wind' ? 'drawWorld();drawHUD();' : 'drawWorld();') : 'drawBackground();drawLevelTiles();drawWorldMechanics();'}`);
       const c = document.createElement('canvas'); c.width = 256 * s; c.height = 224 * s;
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(w.eval('buf'), 0, 0, 256 * s, 224 * s);
       const f = document.createElement('figure'), cap = document.createElement('figcaption');
       cap.textContent = `${name} — cam ${w.eval('G.camx+","+G.camy')}`;
       f.append(c, cap); grid.append(f);
     }
-    status.textContent = 'Rendered ' + VIEWS[stage].length + ' views of ' + stage + '.';
+    status.textContent = 'Rendered ' + VIEWS[stage].length + ' views of ' + stage + '.' + (stage==='wind' ? ' V3 art proposal: varied steel/copper terrain, cloud sea, far/mid/near scenery. Mechanics and boss are not implemented. Browser errors: '+w.eval('JSON.stringify(validationErrors)') : '');
+    document.querySelector('#rotor').disabled=stage!=='wind';
   } catch (e) { status.textContent = 'Render failed: ' + e; }
 }
-frame.addEventListener('load', () => {
+frame.addEventListener('load', async () => {
   // Suppress the game's own frame loop so it never overwrites the buffer mid-capture.
   frame.contentWindow.requestAnimationFrame = () => 0;
-  btn.disabled = false; document.querySelector('#save').disabled = false; render();
+  btn.disabled = false; document.querySelector('#save').disabled = false;
+  if(new URLSearchParams(location.search).get('stage')==='wind') {
+    document.querySelector('#stage').value='wind'; document.querySelector('#actors').checked=true;
+    await installWind();
+  }
+  render();
 });
+async function installWind() {
+  const w=frame.contentWindow;
+  if(!w.installSkyTurbinePreview) {
+    for(const name of ['wind-art','wind-fittings','wind-backdrop','wind-preview']) {
+      const script=w.document.createElement('script'); script.src='js/'+name+'.js?review='+Date.now();
+      await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;w.document.head.append(script);});
+    }
+  }
+  await w.installSkyTurbinePreview();
+}
 btn.onclick = render;
+document.querySelector('#rotor').onclick=()=>{frame.contentWindow.advanceWindArtPreview();render();};
 // With tools/capture-server.py, each view is posted at 1x as .captures/<stage>-<tag>-<n>.png.
 document.querySelector('#save').onclick = async () => {
   const w = frame.contentWindow, stage = document.querySelector('#stage').value, tag = document.querySelector('#tag').value;
   const shots = [];
-  w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
+  if(stage!=='wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
   for (const [i, [, x, y]] of VIEWS[stage].entries()) {
-    w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawBackground();drawLevelTiles();drawWorldMechanics();`);
+    if(stage==='wind') w.eval(`positionSkyPreview(${x},${y});`);
+    const actors=document.querySelector('#actors').checked;
+    w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);${actors?'drawWorld();drawHUD();':'drawBackground();drawLevelTiles();drawWorldMechanics();'}`);
     shots.push([`${stage}-${tag}-${String(i).padStart(2, '0')}`, w.eval('buf').toDataURL('image/png')]);
+  }
+  if(stage==='wind') {
+    shots.push([`${stage}-${tag}-tileset`, w.windTilesetCanvas().toDataURL('image/png')]);
+    shots.push([`${stage}-${tag}-fan`,w.windFanHousing().toDataURL('image/png')]);
+    for(const layer of ['sky','far','mid','near']) shots.push([`${stage}-${tag}-${layer}`,w.eval(`G.level.th.${layer}C`).toDataURL('image/png')]);
   }
   for (const [name, url] of shots) await fetch('/__capture?name=' + name, { method: 'POST', body: url });
   status.textContent = 'Saved ' + shots.length + ' PNGs to .captures/.';
@@ -89,4 +121,9 @@ document.querySelector('#save').onclick = async () => {
 document.querySelector('#stage').onchange = render;
 document.querySelector('#scale').onchange = render;
 document.querySelector('#actors').onchange = render;
+(async()=>{
+  const html=await(await fetch('../index.html')).text();
+  const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+  frame.srcdoc=html.replace('<head>','<head>'+bootstrap);
+})();
 </script>

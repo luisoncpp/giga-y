@@ -364,21 +364,19 @@ function buildSprites() {
     const ICE = ['#1a4a90', '#4a98e0', '#90d0ff', '#d8f4ff', '#ffffff'];
     const PINK = ['#500020', '#ff3a80', '#ff90b8', '#ffd8e8', '#ffffff'];
     SPR.pellet = mkSpr(paint(10, 8, p => glow(p, 5, 4, 4.4, 3.2, GOLD, 0.5), null), 5, 4);
+    // Charged shots: comet heads with tapered plasma tongues; frames swing the tongues and swap trailing sparks.
     SPR.charge1 = [0, 1].map(f => mkSpr(paint(20, 14, p => {
-        for (let i = 0; i < 3; i++) {
-            const y = 3 + i * 4 - f + (i === 1 ? f * 2 : 0);
-            p.hl(2 + ((i + f) & 1) * 2, y, 6, GOLD[1]);
-            p.hl(4 + ((i + f) & 1) * 2, y, 3, GOLD[2]);
-        }
-        glow(p, 12, 7, 6.5, 5.5, GOLD, 0.6);
+        plasma(p, 12.5, 7, 6, 5.2, [[1 + f, f ? 7.6 : 6.4, 1]], GOLD, 0.4);
+        plasmaFront(p, 12.8, 7, 4.6, 3.8, GOLD[3]);
+        for (const [x, y] of f ? [[3, 3], [6, 11]] : [[2, 10], [5, 2]])
+            p.px(x, y, GOLD[2]);
     }, null), 12, 7));
     SPR.charge2 = [0, 1].map(f => mkSpr(paint(34, 24, p => {
-        for (let i = 0; i < 5; i++) {
-            const y = 4 + i * 4 + ((i + f) & 1), len = 10 + ((i * 7 + f * 5) % 7);
-            p.r(15 - len, y, len, 3, CYAN[0]);
-            p.hl(16 - len, y + 1, len - 1, i % 2 ? CYAN[1] : CYAN[2]);
-        }
-        glow(p, 23, 12, 10, 9, CYAN, 0.8);
+        const w = f ? 1 : -1;
+        plasma(p, 23.5, 12, 8.5, 8.5, [[1, 12 + w, 1.4, 0.8], [6, 3 - w, 0.7, 0.45], [6, 21 - w, 0.7, 0.45]], CYAN, 0.6);
+        plasmaFront(p, 24, 12, 7, 7, CYAN[3]);
+        for (const [x, y] of f ? [[2, 7], [3, 17]] : [[3, 6], [2, 18]])
+            p.px(x, y, CYAN[3]);
     }, null), 24, 12));
     SPR.fireball = [0, 1].map(f => mkSpr(paint(16, 14, p => {
         const tail = SH.poly([[1, 7 + (f ? -2 : 2)], [8, 3], [8, 11]]);
@@ -566,9 +564,9 @@ function buildWeaponSprites() {
         p.r(39, 39, 3, 3, GRAVITY[4]);
     }, 40, 40);
     SPR.projectile = {};
-    const legacy = { pellet: [SPR.pellet], charge1: SPR.charge1, charge2: SPR.charge2, fireball: SPR.fireball, flame: SPR.flame, ice: [SPR.iceOrb], spark: SPR.spark };
+    const legacy = { pellet: [SPR.pellet], charge1: SPR.charge1, charge2: SPR.charge2, charge3: SPR.charge2, fireball: SPR.fireball, flame: SPR.flame, ice: [SPR.iceOrb], spark: SPR.spark };
     for (const [kind, frames] of Object.entries(legacy))
-        SPR.projectile[kind] = { frames, bottom: kind === 'flame', flip: ['pellet', 'charge1', 'charge2', 'fireball'].includes(kind) };
+        SPR.projectile[kind] = { frames, bottom: kind === 'flame', flip: ['pellet', 'charge1', 'charge2', 'charge3', 'fireball'].includes(kind) };
     for (const kind of ['gale', 'quakePod', 'quakeWave', 'tidal', 'hive', 'gravityOrb', 'gravityField'])
         SPR.projectile[kind] = { frames: SPR[kind], bottom: kind === 'quakeWave', flip: kind !== 'gravityField', localAge: true };
     SPR.weaponImpact = {};
@@ -601,117 +599,7 @@ function buildWeaponSprites() {
             p.r(5, 5, 2, 2, ramp[4]);
     }, null), 6, 6)));
 }
-// ---------- Enemy sprites (themed palette) ----------
-const ENEMY_PALS = {
-    city: { m: '#5870b0', a: '#ff3040' },
-    fire: { m: '#8c8478', a: '#ffcc00' },
-    ice: { m: '#d8e4f0', a: '#2080ff' },
-    elec: { m: '#50606c', a: '#ffe040' },
-    fortress: { m: '#7040a0', a: '#40ff90' },
-};
-function enemyPal(E, back) {
-    const R = ramp5(E.m, 0.34, 1.6), A = E.a;
-    const P = { o: OL, ...R, a: '#4a5068', b: '#8a92aa', c: '#c6ccda', d: '#f2f5fa', k: '#0c0c16', K: '#20243a', r: A, R: shade(A, 1.55), w: '#ffffff' };
-    if (back)
-        Object.assign(P, { 5: R[4], 4: R[3], 3: R[2], 2: R[1], 1: shade(R[1], 0.6), d: '#c6ccda', c: '#8a92aa', b: '#5c6480', a: '#353a50' });
-    return P;
-}
-const transpose = (m) => m[0].split('').map((_, i) => m.map(r => r[i]).join(''));
-const mirror = (m) => m.map(r => r.split('').reverse().join(''));
-const SPIKE = { n: ['.o.', 'odo', 'oco'], s: ['oao', 'obo', '.o.'], ne: ['.oo', 'odo', 'oo.'], se: ['oo.', 'obo', '.oo'] };
-SPIKE.w = transpose(SPIKE.n);
-SPIKE.e = mirror(SPIKE.w);
-SPIKE.nw = mirror(SPIKE.ne);
-SPIKE.sw = mirror(SPIKE.se);
-function enemySprites(theme) {
-    if (SPR.enemyCache[theme])
-        return SPR.enemyCache[theme];
-    const E = ENEMY_PALS[theme] || ENEMY_PALS.city;
-    const P = enemyPal(E), Pb = enemyPal(E, true), A = ENEMY_ART;
-    const S = {};
-    const spr = (w, h, ax, ay, fn) => mkSpr(selout(paint(w, h, fn, null)), ax, ay);
-    S.walker = [0, 1, 2].map(f => spr(24, 24, 11, 23, p => {
-        p.map(A.wLeg, 8 + (f === 1 ? 2 : 0), 17 - (f === 1 ? 2 : 0), Pb);
-        p.map(A.antenna, 6, 1, P);
-        p.map(A.wBody, 3, 5, P);
-        p.map(A.wLeg, 11, 17 - (f === 2 ? 2 : 0), P);
-        p.map(A.wGun, f === 0 ? 15 : 14, 10, P);
-    }));
-    S.drone = [0, 1].map(f => spr(22, 17, 11, 8, p => {
-        // Far rotor sits behind the hull; the near rotor is visible on its flank.
-        for (const x of [2, 10]) {
-            p.r(x + 1, 4, 4, 3, OL);
-            p.hl(x + 1, 5, 4, P.b);
-            p.r(x + 2, 1, 2, 4, OL);
-            p.vl(x + 2, 2, 2, P.c);
-            if (f) {
-                p.r(x - 1, 0, 8, 2, OL);
-                p.hl(x, 0, 6, P.d);
-                p.hl(x, 1, 6, P.b);
-            }
-            else {
-                p.r(x + 1, 0, 4, 2, OL);
-                p.hl(x + 2, 0, 2, P.d);
-                p.px(x - 1, 1, P.b);
-                p.px(x + 6, 1, P.b);
-            }
-        }
-        p.map(A.dBody, 4, 2, P);
-        const fl = f ? 3 : 2;
-        p.r(9, 13, 4, fl, OL);
-        p.r(10, 13, 2, fl, '#ffd060');
-        p.px(10, 13 + fl - 1, '#ff8020');
-        p.px(11, 13 + fl - 1, '#ff8020');
-    }));
-    S.turret = [0, 1, 2].map(f => spr(22, 16, 11, 16, p => {
-        if (f === 0)
-            p.map(A.tBarH, 15, 6, P);
-        if (f === 1)
-            p.map(A.tBarD, 14, 0, P);
-        if (f === 2)
-            p.map(A.tBarV, 10, 0, P);
-        p.map(A.tDome, 5, 4, P);
-        p.map(A.tBase, 2, 11, P);
-    }));
-    S.hopper = [0, 1].map(f => spr(20, 22, 10, 21, p => {
-        const bt = f ? 4 : 10;
-        for (const x of [5, 12]) {
-            for (let y = bt + 7; y < 20; y++) {
-                const o = (y >> 1) & 1;
-                p.px(x - 1 + o, y, OL);
-                p.px(x + 3 + o, y, OL);
-                p.hl(x + o, y, 3, (y & 1) ? P.c : P.a);
-            }
-        }
-        p.map(A.hFoot, 5, 19, Pb);
-        p.map(A.hFoot, 11, 19, P);
-        p.map(A.hBody, 3, bt, P);
-        p.map(A.hEye, 11, bt - 4, P);
-    }));
-    S.roller = [0, 1].map(f => spr(19, 19, 9, 17, p => {
-        const sp = f ? [['ne', 14, 2], ['nw', 2, 2], ['se', 14, 14], ['sw', 2, 14]] : [['n', 8, 0], ['s', 8, 16], ['w', 0, 8], ['e', 16, 8]];
-        for (const [k, x, y] of sp)
-            p.map(SPIKE[k], x, y, P);
-        p.map(A.rBall, 3, 3, P);
-    }));
-    // hover platform: rounded slab with a theme-coloured light strip and pulsing thrusters
-    S.platform = [0, 1].map(f => mkSpr(selout(paint(36, 14, p => {
-        const GR = rampOf('#8890a0', 0.36, 1.55);
-        for (const tx of [7, 25]) {
-            p.r(tx, 8, 4, 2, OL);
-            p.hl(tx + 1, 8, 2, GR[1]);
-            p.r(tx, 10, 4, f ? 4 : 3, '#ff8a20');
-            p.r(tx + 1, 10, 2, f ? 3 : 2, '#ffe070');
-        }
-        blob(p, SH.rect(2, 1, 32, 8, 3), GR, { gloss: GR[4] });
-        p.r(5, 4, 26, 2, P[2]);
-        p.hl(5, 4, 26, P[4]);
-        p.r(4, 4, 2, 2, f ? E.a : '#303040');
-        p.r(30, 4, 2, 2, f ? '#303040' : E.a);
-    }, null)), 18, 1));
-    S.flyer = S.drone;
-    return SPR.enemyCache[theme] = S;
-}
+// Enemy palettes, ramps and sprites live in enemy-sprites.ts.
 // ---------- Shaded-shape rasteriser (used for the large boss sprites) ----------
 // Shapes are predicates in canvas coords; blob() fills one with a 5-step ramp lit from the top-left,
 // with rim light/shadow, ordered dithering between tones and a 1px outline.
@@ -779,6 +667,8 @@ function blob(p, shape, R, o = {}) {
             const gr = o.flat ? 0 : 0.75 - 1.5 * (((x - x0) / bw) * 0.45 + ((y - y0) / bh) * 0.55);
             let v = 2 + gr + (dl === 0 ? 1.3 : dl === 1 ? 0.45 : 0) - (dd === 0 ? 1.25 : dd === 1 ? 0.4 : 0);
             v += (BAYER[y & 1][x & 1] - 1.5) * (o.dith === undefined ? 0.2 : o.dith);
+            if (o.cel)
+                v = celTone((x - x0) / bw * 0.45 + (y - y0) / bh * 0.55, dl, dd);
             g.fillStyle = R[clamp(Math.round(v), 0, 4)];
             g.fillRect(x, y, 1, 1);
         }
@@ -790,6 +680,36 @@ function blob(p, shape, R, o = {}) {
             g.fillRect(gx, gy + 1, 1, 1);
         }
     }
+}
+// Cel tone for blob: hard light/shadow bands split along the light diagonal t (0 top-left .. 1 bottom-right),
+// a bright rim on lit edges and a darker rim on shaded edges; no gradient or dithering.
+function celTone(t, dl, dd) {
+    let v = t < 0.24 ? 3 : t > 0.58 ? 1 : 2;
+    if (dl === 0)
+        v = t < 0.5 ? 4 : 3;
+    if (dd === 0)
+        v = Math.max(0, Math.min(v, 2) - 1);
+    return v;
+}
+function hexHsl(hex) {
+    const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (!d)
+        return [0, 0, l];
+    const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+}
+function hslHex(h, s, l) {
+    const c = (1 - Math.abs(2 * l - 1)) * Math.min(1, s), x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    return '#' + [r, g, b].map(v => Math.round(clamp((v + m) * 255, 0, 255)).toString(16).padStart(2, '0')).join('');
+}
+// Hue-shifted 5-step ramp [darkest .. highlight]: shadows drift toward violet, highlights toward warm yellow.
+function hueRamp(hex) {
+    const [h, s, l] = hexHsl(hex);
+    const to = (t, d) => { const k = ((t - h + 540) % 360) - 180; return (h + Math.sign(k) * Math.min(Math.abs(k), d) + 360) % 360; };
+    return [hslHex(to(255, 26), s * 0.9 + 0.08, l * 0.34), hslHex(to(255, 12), s, l * 0.66), hex,
+        hslHex(to(55, 10), s, l + (1 - l) * 0.4), hslHex(to(55, 20), s * 0.8, l + (1 - l) * 0.74)];
 }
 const rampOf = (c, lo = 0.34, hi = 1.7) => { const r = ramp5(c, lo, hi); return [r[1], r[2], r[3], r[4], r[5]]; };
 // Angular armor with clean color clusters, shared by the character redesigns.
@@ -814,6 +734,25 @@ function glow(p, cx, cy, rx, ry, cols, lead = 0, ol) {
         const k = i / Math.max(1, n - 1), f = SH.ell(cx + lead * i, cy - (i ? 0.3 : 0), Math.max(0.7, rx * (1 - k * 0.78)), Math.max(0.7, ry * (1 - k * 0.78)));
         tint(p, f, () => cols[i]);
     }
+}
+// Comet-shaped energy: an orb at (cx, cy) plus tapered tongues [tipX, tipY, tipRadius, rootWidth?] trailing from it;
+// layers run outer (cols[0], the rim) -> inner, shrinking and drifting forward by `lead` so tongues fade toward their tips.
+function plasma(p, cx, cy, rx, ry, tails, cols, lead = 0.5) {
+    const n = cols.length;
+    for (let i = 0; i < n; i++) {
+        const t = i / (n - 1), k = 1 - Math.pow(t, 0.75) * 0.8, ox = cx + lead * i;
+        const parts = [SH.ell(ox, cy, rx * k, ry * k)];
+        for (const [tx, ty, r, root = 0.8] of tails) {
+            const sx = tx + (ox - tx) * t * 0.7, sy = ty + (cy - ty) * t * 0.7;
+            parts.push(SH.cap(sx, sy, ox - rx * k * 0.35, cy + (ty - cy) * 0.3, Math.max(0.5, r * k), ry * k * root));
+        }
+        tint(p, SH.or(...parts), () => cols[i]);
+    }
+}
+// bright leading crescent inset inside a plasma orb's rim; tips are clipped so they never touch the rim
+function plasmaFront(p, cx, cy, rx, ry, col) {
+    const front = SH.and(SH.ell(cx, cy, rx, ry), SH.not(SH.ell(cx - 1.4, cy, rx, ry + 0.3)), (x, y) => Math.abs(y + 0.5 - cy) < ry * 0.8);
+    tint(p, front, () => col);
 }
 // layered flame tongue standing on `base`
 function flame(p, cx, base, w, h, cols, f = 0) {

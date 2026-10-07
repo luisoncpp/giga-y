@@ -120,7 +120,53 @@ function driver(s, combat = false) {
     for (let i = 0; i < 80 && !state().ground; i++) step([exitDirection]);
     landFeet(top, label);
   }
-  return { s, step, state, wait, go, landFeet, hop, dashJump, ventOff, pressDown, dwell0, rideHorizontal, rideLift, climbWall, clear, actions };
+  // Expanded-roster encounters use their counters: a charge for low Crawlers and shielded Lancers, jumping shots at
+  // fliers above the shot line, jumps over floor waves, and spacing from heavy walkers and lobbed shells.
+  const fightInfo = (x0, x1) => `(()=>{const P=G.player,fx=cx(P);let e=null;
+    for(const t of G.ents)if(t.enemy&&!t.dead&&cx(t)>=${x0}&&cx(t)<=${x1}&&(!e||Math.abs(cx(t)-fx)<Math.abs(cx(e)-fx)))e=t;
+    if(!e)return null;
+    const wave=G.eshots.some(s=>s.kind==='wave'&&Math.abs(cx(s)-fx)<52&&Math.sign(s.vx)===Math.sign(fx-cx(s)));
+    const shell=G.eshots.some(s=>(s.kind==='shell'||s.kind==='bomb')&&Math.abs(cx(s)+s.vx*24-fx)<28);
+    return {k:e.constructor.name,dx:cx(e)-fx,ey:cy(e),top:e.y,bot:e.y+e.h,muzzle:P.y+10,ground:P.onGround,charge:P.charge,face:P.face,
+      guard:!!(e.guarding&&e.guarding())&&e.face*(fx-cx(e))>0,wave,shell};})()`;
+  // Walks right (up to `approach`, default far enough to bring x1 on screen) until an enemy in the range spawns;
+  // `min`/`max` keep Nova's centre inside a safe stretch while she spaces and dodges.
+  function fight(x0, x1, label, { approach = x1 - 140, min = -Infinity, max = Infinity, limit = 1500 } = {}) {
+    if (!combat) return;
+    let jump = 0, backing = false;
+    for (let i = 0; i < limit; i++) {
+      const t = s.game.run(fightInfo(x0, x1));
+      if (!t && state().x < approach) { step(['right']); continue; }
+      if (!t) { if (process.env.FOUNDRY_TRACE) console.log('fight done', label, i, JSON.stringify(state())); return; }
+      const toward = t.dx < 0 ? 'left' : 'right', away = t.dx < 0 ? 'right' : 'left', dist = Math.abs(t.dx);
+      const buttons = [];
+      if (jump > 0) { buttons.push('jump'); jump--; }
+      else if (t.ground && t.wave) { buttons.push('jump'); jump = 18; }
+      const low = t.top >= t.muzzle + 3, flier = t.bot <= t.muzzle - 3 && ['Gnat', 'Bomber', 'HiveCarrier', 'Drone'].includes(t.k);
+      const need = low ? 34 : t.k === 'Lancer' && t.guard ? 90 : 0;
+      if (need) {
+        // Back off to a safe spacing with the charge held, turn, then release.
+        backing = dist < 50 || (backing && dist < 80);
+        const aimed = !backing && dist <= 112 && t.face === Math.sign(t.dx);
+        if (!(t.charge >= need && aimed)) buttons.push('shoot');
+        if (backing) buttons.push(away); else if (dist > 112 || t.face !== Math.sign(t.dx)) buttons.push(toward);
+      } else if (flier) {
+        if (dist > 150) buttons.push(toward);
+        else if (t.ground && !jump) { buttons.push('jump'); jump = 20; }
+        if (!t.ground && Math.abs(s.game.run('G.player.y+10') - t.ey) < 6) buttons.push('shoot');
+        if (t.face !== Math.sign(t.dx) && !buttons.includes(toward)) buttons.push(toward);
+      } else {
+        const spacing = t.k === 'Juggernaut' ? 72 : t.k === 'Lancer' ? 60 : 0;
+        if (t.shell || dist < spacing) buttons.push(away);
+        else if (t.face !== Math.sign(t.dx)) buttons.push(toward);
+        if (i % 6 === 0) buttons.push('shoot');
+      }
+      const x = state().x;
+      step(buttons.filter(b => !(b === 'left' && x <= min) && !(b === 'right' && x >= max)));
+    }
+    throw Error(label + ' not cleared: ' + JSON.stringify(state()) + ' ' + JSON.stringify(s.game.run(fightInfo(x0, x1))));
+  }
+  return { s, combat, step, state, wait, go, landFeet, hop, dashJump, ventOff, pressDown, dwell0, rideHorizontal, rideLift, climbWall, clear, fight, actions };
 }
 
 function mainRoute(options = {}) {
@@ -137,6 +183,7 @@ function mainRoute(options = {}) {
   assert.equal(s.game.run('G.checkpoint&&G.checkpoint.x'), 856);
 
   // Ladle Floor
+  d.fight(880, 1010, 'ladle crawler');
   d.go(1000); d.ventOff('foundry-steam-lesson'); d.go(1080);
   d.go(1168); d.hop('right', 400, 'first lava hop');
   d.rideHorizontal('foundry-ladle-carrier-1', 1300, 1500);
@@ -161,6 +208,7 @@ function mainRoute(options = {}) {
   d.go(2990); d.hop('right', 176, 'hall exit');
   d.go(3100); d.landFeet(176, 'bridge checkpoint');
   assert.equal(s.game.run('G.checkpoint.x'), 3096);
+  d.fight(3120, 3200, 'gorge shellguard', { approach: 0 });
 
   // Slag Bridge
   d.go(3184); d.hop('right', 176, 'gorge gap 1');
@@ -173,6 +221,7 @@ function mainRoute(options = {}) {
   d.go(4124); d.pressDown('foundry-gantry-press-2'); d.go(4196);
   d.go(4242); d.hop('right', 176, 'gorge gap 4');
   d.go(4380); d.clear(4380, 4460, 'last walker'); d.go(4446); d.hop('right', 144, 'last rise');
+  d.go(4540); d.fight(4500, 4850, 'gate juggernaut');
   d.go(4848); for (let i = 0; i < 40 && s.game.run("G.phase!=='door'"); i++) d.step(['right']);
   assert.equal(s.game.run('G.phase'), 'door');
   assert.equal(s.game.run('G.lives'), 3);

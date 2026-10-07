@@ -1,6 +1,6 @@
 # Sky Turbine: redesign layout
 
-Status: **design only, not implemented (2026-10-06).** This replaces the twenty-screen 14-row manifest in the [previous Sky Turbine page](05-sky-turbine.md), whose routes, gated chambers and fan timings are superseded. The stage keeps its identity, Gale Raptor, the Gale Cutter reward, the `wind` music and the permanent IDs `heart-wind` and `armor-boots`. The map is authored as rectangles and markers in a generator script, and the grid below comes from that script. The script checked row widths, marker support and clearance, items and checkpoints outside force zones, trench widths, and listed every kickable wall face for the audit. Nothing here has been run in the game. Return to the [campaign plan](../README.md).
+Status: **design only, not implemented (2026-10-06).** This replaces the twenty-screen 14-row manifest in the [previous Sky Turbine page](05-sky-turbine.md), whose routes, gated chambers and fan timings are superseded. The stage keeps its identity, Gale Raptor, the Gale Cutter reward, the `wind` music and the permanent IDs `heart-wind` and `armor-boots`. The map is authored as rectangles and markers in a generator script, and the grid below comes from that script. The script checked row widths, marker support and clearance, items and checkpoints outside force zones, and trench widths, and it listed every wall face. A second scratch script searched Nova's real per-tick movement, including kicks off one-tile edges, to prove the skip and sealing claims (see the [reachability audit](#reachability-audit)). Nothing here has been run in the game. Return to the [campaign plan](../README.md).
 
 ## Identity
 
@@ -10,11 +10,11 @@ Status: **design only, not implemented (2026-10-06).** This replaces the twenty-
 | Theme / music / boss | `wind` / `wind` / `raptor` (GALE RAPTOR) |
 | Clear | Sets the `raptor` master flag; reward Gale Cutter (weapon 4) |
 | Size | **320×42 tiles** (three screen heights), carved from a solid mass by `windRects` / `windMarkers`; `BOSS_ROOM` copied at rows 0–13, `bossRoomY` 0 |
-| Floors | Mooring Field and Intake Hall: row 39 (y624). Intake deck and Gust Gallery: row 32 (y512). Core girders: rows 25/19 (y400/y304). Docks and crown deck: row 18 (y288). Crown top: row 8 (y128). Approach and arena: row 11 (y176) |
+| Floors | Mooring Field and Intake Hall: row 39 (y624). Intake deck and Gust Gallery: row 32 (y512). Core girder L1: row 25 (y400). Core exit corridor: row 11 (y176). Docks and crown deck: row 18 (y288). Crown girders: row 11 (y176). Crown top: row 5 (y80). Approach and arena: row 11 (y176) |
 | Signature hazard | Force zone, `wind` skin: steady wind, timed gusts and updrafts |
 | Also featured | Spring vents (bounce pad, `vent` skin); one airship deck (shuttle platform, `airship` skin). Shredder grates (spike tiles) are the only lethal floor |
 | Materials | Unpowered machine with a coil (Spark, from Storm Reactor): a dead fan. No other material |
-| Permanents | `heart-wind` (col 233, floor row 8), `armor-boots` (col 219, floor row 28) |
+| Permanents | `heart-wind` (col 230, floor row 6), `armor-boots` (col 219, floor row 28) |
 | Other rewards | One Extra Life (Spark revisit roost) and supplies |
 
 ## Design rules for this stage
@@ -22,10 +22,11 @@ Status: **design only, not implemented (2026-10-06).** This replaces the twenty-
 - Main route: run, jump and the Nova Buster. No dash, wall kick, special weapon or armor is ever required.
 - No weapon-keyed doors or controls. The only weapon interaction is the Spark coil, which starts a dead fan for an Extra Life. Spark fired near the fan curves down **through the floor** into a coil under the balcony. That is a non-obvious use of Spark's homing and its lack of a terrain test, and the reward stays hidden until the fan carries Nova up.
 - The stage's verb is **reading the wind**. Every zone shows its direction with streaks. Tailwinds carry a jump almost twice as far, headwinds stop it dead, and updrafts lift. Before each jump the player has to check which way the wind blows and whether it is on.
-- Shape: **ascending.** The run starts at the foot of the turbine tower (row 39, near the map bottom), climbs through the intake, the gallery and the core, crosses the airship docks on the tower shoulder and finishes on the crown, the stage's highest floor (row 8), before stepping down 48 px to the arena at row 11. The other stages run high → low → high (Foundry), deck → street → deck (Highway), descending (Glacier) and low → high → low (Storm Reactor).
+- Shape: **ascending.** The run starts at the foot of the turbine tower (row 39, near the map bottom), climbs through the intake, the gallery and the core, crosses the airship docks on the tower shoulder and finishes on the crown, the stage's highest floor (row 5), before dropping 96 px to the arena floor at row 11. The other stages run high → low → high (Foundry), deck → street → deck (Highway), descending (Glacier) and low → high → low (Storm Reactor).
 - The map is 42 rows tall. `loadLevel` takes its height from the tallest chunk and `camMaxY()` is `level.h*16 - 224`, so the engine supports it. Tools that assume 28 rows need checking (see [engine work needed](#engine-work-needed)).
 - Lethal falls only into visible shredder grates, 16 px under a trench (dock trenches T1, T2 and T3). There is no bottomless pit. Every other drop, including every blind one, lands on dry floor that leads back, and on this stage those falls usually **cost progress**: you land on the tier below and climb again.
 - Turrets stand on a one-tile perch.
+- **Every solid edge is kickable**, including one-tile girder ends, lips, islands and trench edges (see the [reachability audit](#reachability-audit)). No main-route challenge can be skipped with kicks off such edges. Optional challenges (the Boots tunnel, supply ledges) may use them.
 - Wind teach order: harmless (Mooring Field breeze and dip) → forced, failure costs progress (Gallery G1 tailwind, G2 headwind) → lethal (dock T1 tailwind, T3 headwind) → combined with a vent and a lift (crown) → expert optional (Boots tunnel, kite gap).
 - Updraft teach order: always-on lift on dry floor (Intake Hall) → always-on return lift (Gallery) → timed lifts where a miss costs progress (Core) → timed lift in the finale (crown).
 - Spring vent teach order: harmless supply shelf, plus a higher ledge for a held jump (Intake) → forced, a miss costs progress (Core) → combined (crown).
@@ -46,7 +47,7 @@ Measurements were simulated with the `src/player.ts` and `src/world.ts` constant
 | Spring vent, plain (jump not held) | 108.8 | — | — |
 | Spring vent, jump held | 157.5 | — | — |
 | Updraft, jump held / released | rises 2.8 / 1.5 px per tick; overshoots the zone top by 14 / 2 px | — | — |
-| Dash wall kick under a ceiling (neck) | — | at most 134 px before falling 38 px | — |
+| Wall kick | about 47 px | 1.8 px/tick away from the wall for 7 ticks (4.2 with dash) | any solid edge: feet within [top+6, bottom+20) |
 
 ### Force zones (`kind: 'force'`, skin `wind`) — runtime exists, skin does not
 
@@ -84,10 +85,10 @@ The existing two-point shuttle (32×8 px, `travelTicks`, `dwellTicks`). Only the
 | 1 Mooring Field | 0–43 | 39 | Outdoor start on the tower's landing apron, clouds below. Walker, cargo crate hop. **Wind lesson 1 (harmless):** an always-on breeze over flat floor (cols 16–21) speeds Nova up. **Gust lesson:** a timed tailwind over a 6-tile dry dip (cols 26–31, 32 px deep). A walking jump falls in (small energy inside, climb out); a jump in the gust clears it. Hopper. Tower doorway at cols 44–45. |
 | 2 Intake Hall | 44–87 | 39 → 32 | Interior. Walker (gets lifted if it wanders into the column, which shows that wind moves enemies). **Updraft lesson:** an always-on column (cols 52–53) lifts Nova 112 px onto the upper deck. **Spring vent lesson:** a vent on the deck (cols 64–65). A plain bounce reaches a shelf with small health; a held bounce reaches a higher stack ledge with small energy. Walker and Drone on the deck. East doorway. |
 | 3 Gust Gallery | 88–139 | 32 | CP 1 at col 89. Outdoor balcony (a one-tile slab) over a lower terrace (floor 39). An always-on return lift rises through a 2-tile opening (cols 92–93). **G1 (forced, costs progress):** a timed tailwind over a 7-tile gap; a fall lands on the terrace, and Nova walks back to the return lift. The dead fan grille in the balcony (cols 112–113) is a Spark revisit. Walker. **G2:** a timed headwind over a 4-tile gap; jump in the lull. Drone, Turret on a perch, small health. Core doorway at cols 140–141. |
-| 4 Turbine Core | 140–175 | 32 → 25 → 19 → 18 | CP 2 at col 143. A bottle-shaped shaft. **Timed lift 1** (cols 145–146) pins Nova under the west shoulder; she steps onto girder L1 (row 25). **Core vent** on L1 (forced, a miss costs progress) launches her into the neck, onto girder L2 (row 19) or straight into **timed lift 2** (cols 155–156), which pins her under the ceiling and lets her drift onto the exit lip (row 18). The lip overhangs a 5-tile recess. Drone. Exit corridor with small health. |
-| 5 Airship Docks | 176–247 | 18 | Outdoor, on the tower's shoulder. CP 3 at col 178. **T1 (first lethal gust):** a timed tailwind over a 7-tile trench with shredder grates. Drone. The Mooring Well, a 2-tile dry shaft (cols 194–195, secret). Turret on a perch. **T2 (airship deck):** a shuttle across a 12-tile shredder trench with a Drone overhead. Small health. **T3 (lethal headwind):** a 4-tile shredder trench; jump in the lull. Then a long rest deck with a Roller, and high above it the kite island with the heart (a tease). CP 4 at col 244. |
-| 6 Crown | 248–287 | 18 → 14 → 8 | Outdoor finale above dry deck, so a miss costs progress. **Crown vent** (cols 252–253) to girder G1 (row 14). **Crown gust:** a timed tailwind jump over a 6-tile gap to G2. **Crown lift:** a timed updraft through a 2-tile gap in the crown top. Drone over the gap, Hopper on the deck. On top: the west span leads to the kite lip (heart, secret); the east span drops 48 px onto the approach. |
-| 7 Approach | 288–303 | 11 | Enemy-free. Large health and large energy, then the `BOSS_ROOM` shutter at col 304 (rows 8–10). The approach floor overhangs a recess (cols 284–287) so the crown deck cannot climb straight to it. |
+| 4 Turbine Core | 140–175 | 32 → 25 → 11 | CP 2 at col 143. A tall core: a chamber whose low west bay caps the west wall, under a 20-wide neck. **Timed lift 1** (cols 153–154) lifts Nova onto girder L1 (row 25). The **core vent** on L1's east end launches her straight up into **timed lift 2** (cols 159–160). If the lift is off she falls back onto the vent and bounces again until it catches her; a drift off the vent drops her to the floor, which costs progress. The lift pins her under the neck ceiling and she drifts onto the exit lip (row 11), a shelf that protrudes 8 tiles from the east wall, then into the exit corridor. Drone. The corridor (small health) opens over the docks, a 112 px drop. |
+| 5 Airship Docks | 176–247 | 18 | Outdoor, on the tower's shoulder. CP 3 at col 178. **T1 (first lethal gust):** a timed tailwind over a 7-tile trench with shredder grates. Drone. The Mooring Well, a 2-tile dry shaft (cols 194–195, secret). Turret on a perch. **T2 (airship deck):** a shuttle across a 12-tile shredder trench with a Drone overhead. Small health. **T3 (lethal headwind):** a 4-tile shredder trench; jump in the lull. Then a long rest deck with a Roller, and 192 px above it the kite island (a tease: its underside shows at the top edge, and a jump brings the heart into view). CP 4 at col 244. |
+| 6 Crown | 245–287 | 18 → 11 → 5 | Outdoor finale above dry deck, so a miss costs progress. **Crown vent** (cols 249–250) to girder G1 (row 11, cols 252–257). **Crown gust:** a timed tailwind jump over a 7-tile gap to G2 (cols 265–270). **Crown lift:** a timed updraft (cols 271–272) through a 2-tile gap in the crown top (row 5). Drone over the gap, Hopper on the deck. On top: the west span leads to the kite lip at col 245 (heart, secret); the east span ends over the approach lip. |
+| 7 Approach | 288–303 | 11 | Enemy-free. Large health and large energy, then the `BOSS_ROOM` shutter at col 304 (rows 8–10). The approach floor overhangs a 5-tile recess (cols 283–287) so the crown deck cannot climb straight to it. |
 | Arena | 304–319 | 11 | `BOSS_ROOM` copied at rows 0–13; `bossRoomY` 0. Boss marker col 315, row 10. |
 
 Rhythm: calm apron → harmless breeze and gust lessons → updraft and vent lessons (vertical start) → checkpoint → gust gallery, where falls cost progress → checkpoint → core climb (timed lifts and vent, the first big vertical stretch) → corridor rest → checkpoint → lethal tailwind → airship deck over shredders → lethal headwind → long rest under the heart tease → checkpoint → combined crown climb (vent, gust, lift) → summit view → rest → Gale Raptor.
@@ -121,7 +122,7 @@ Metadata overlays, drawn for reading only. The authored map has `.` in these cel
 | `V` | Spring vent pad (`bounce` record; the map cell is `#`) |
 | `_` | Airship deck at rest (west stop); its top edge lies on this row, flush with the dock floor |
 | `c` | Spark coil (nonsolid material target) |
-| `H` | `heart-wind` (permanent record, supported by row 8) |
+| `H` | `heart-wind` (permanent record, supported by row 6) |
 | `B` in the docks band | `armor-boots` capsule (permanent record, supported by row 28, col 219); not a map marker |
 
 ```text
@@ -230,31 +231,31 @@ cols 128-191
   4  ............####################################................
   5  ............####################################................
   6  ............####################################................
-  7  ............####################################................
-  8  ............####################################................
-  9  ............####################################................
- 10  ............####################################................
- 11  ............####################################................
- 12  ............####################################......>>>>>>>>>.
- 13  ............####################################......>>>>>>>>>f
- 14  ............########.......AA.........................>>>>>>>>>.
- 15  ............########.......AA.........................>>>>>>>>>.
- 16  ............########.......AA.........................>>>>>>>>>.
- 17  ............########.......AA.........e...........C...>>>>>>>>>.
- 18  ............########.......AA..#######################.......###
- 19  ............########===.............##################^^^^^^^###
- 20  ............########................############################
- 21  ............########................############################
- 22  ............##......................############################
- 23  ............##...AA.................############################
- 24  ............##...AA.....VV..........############################
- 25  ............##...AA.======..........############################
- 26  ............##...AA.................############################
- 27  ............##...AA.............f...############################
- 28  .................AA.................############################
- 29  .................AA.................############################
- 30  ....t............AA.................############################
- 31  ....#...e......C.AA.................############################
+  7  ............#########..........AA...............................
+  8  ............#########..........AA...............................
+  9  ............#########..........AA...............................
+ 10  ............#########..........AA...........e...................
+ 11  ............#########..........AA###############................
+ 12  ............#########..........AA........#######......>>>>>>>>>.
+ 13  ............#########..........AA........#######......>>>>>>>>>f
+ 14  ............#########..........AA........#######......>>>>>>>>>.
+ 15  ............#########..........AA........#######......>>>>>>>>>.
+ 16  ............#########..........AA........#######......>>>>>>>>>.
+ 17  ............#########..........AA........#######..C...>>>>>>>>>.
+ 18  ............#########..........AA........#############.......###
+ 19  ............#########....................#############^^^^^^^###
+ 20  ............#########.........................##################
+ 21  ............#########.........................##################
+ 22  ............#########.........................##################
+ 23  ............##................................##################
+ 24  ............##...........AA....VV.............##################
+ 25  ............##...........AA======.............##################
+ 26  ............##...........AA...........f.......##################
+ 27  ............##...........AA...................##################
+ 28  .........................AA...................##################
+ 29  .........................AA...................##################
+ 30  ....t....................AA...................##################
+ 31  ....#...e......C.........AA...................##################
  32  ################################################################
  33  ............####################################################
  34  ............####################################################
@@ -270,24 +271,24 @@ cols 192-255
              2         2         2         2         2         2     
      9999999900000000001111111111222222222233333333334444444444555555
      2345678901234567890123456789012345678901234567890123456789012345
-  0  ................................................................
-  1  ................................................................
-  2  ............................................<<<<<<<<<<<<<<......
-  3  ............................................<<<<<<<<<<<<<<......
-  4  ............................................<<<<<<<<<<<<<<......
-  5  ............................................<<<<<<<<<<<<<<......
-  6  ............................................<<<<<<<<<<<<<<......
-  7  .........................................H..<<<<<<<<<<<<<<......
-  8  .......................................=====............========
+  0  .........................................<<<<<<<<<<<<<<.........
+  1  .........................................<<<<<<<<<<<<<<.........
+  2  .........................................<<<<<<<<<<<<<<.........
+  3  .........................................<<<<<<<<<<<<<<.........
+  4  .........................................<<<<<<<<<<<<<<......p..
+  5  ......................................H..<<<<<<<<<<<<===========
+  6  ....................................=====.......................
+  7  ................................................................
+  8  ................................................................
   9  ................................................................
  10  ................................................................
- 11  ................................................................
+ 11  ............................................................====
  12  .......................<<<<<<<..................................
  13  ...............f.......<<<<<<<..................................
- 14  .......................<<<<<<<................................==
+ 14  .......................<<<<<<<..................................
  15  .......................<<<<<<<..................................
  16  .......t...............<<<<<<<..................................
- 17  .......#..............e<<<<<<<..........r...........C.......VV..
+ 17  .......#..............e<<<<<<<..........r...........C....VV.....
  18  ##..#####__..........####....###################################
  19  ##..#####^^^^^^^^^^^^####^^^^###################################
  20  ##..############################################################
@@ -320,21 +321,21 @@ cols 256-319
   0  ................................................################
   1  ................................................################
   2  ................................................#..............#
-  3  ................................................#..............#
-  4  ................................................#..............#
-  5  ................AA..............................#..............#
-  6  ......f.........AA..............................#..............#
-  7  p...............AA..............................#..............#
-  8  ================AA==========....................D..............#
-  9  ....>>>>>>>>>...AA..............................D..............#
- 10  ....>>>>>>>>>...AA..................E...P.......D..........B...#
- 11  ....>>>>>>>>>...AA..........####################################
- 12  ....>>>>>>>>>...................################################
- 13  ....>>>>>>>>>...................################################
- 14  ====......======................################################
+  3  ...............AA...............................#..............#
+  4  ...............AA...............................#..............#
+  5  ===============AA==========.....................#..............#
+  6  ..>>>>>>>>>....AA...............................#..............#
+  7  ..>>>>>>>>>....AA...............................#..............#
+  8  ..>>>f>>>>>....AA...............................D..............#
+  9  ..>>>>>>>>>....AA...............................D..............#
+ 10  ..>>>>>>>>>.........................E...P.......D..........B...#
+ 11  ==.......======............#####################################
+ 12  ................................################################
+ 13  ................................################################
+ 14  ................................################################
  15  ................................################################
  16  ................................################################
- 17  ........h.......................################################
+ 17  .....h..........................################################
  18  ################################################################
  19  ################################################################
  20  ################################################################
@@ -387,13 +388,13 @@ Global tile rectangles `[col, row, w, h, char]`, applied in order over a solid 3
 | 18 | [114,16,5,1,'='] | Fan roost (top y256), Spark revisit |
 | 19 | [132,31,1,1,'#'] | Gallery turret perch |
 | 20 | [140,28,2,4,'.'] | Core doorway |
-| 21 | [142,22,22,10,'.'] | Core lower chamber (ceiling row 21, floor row 32) |
-| 22 | [148,14,11,8,'.'] | Core neck (ceiling row 13) |
-| 23 | [159,19,5,3,'.'] | Recess under the exit lip (blocks the east-wall ladder) |
-| 24 | [159,14,17,4,'.'] | Exit corridor (floor row 18, ceiling row 13) |
-| 25 | [148,25,6,1,'='] | Core girder L1 (top y400) |
-| 26 | [152,24,2,1,'#'] | Spring vent pad `core-vent` (top y384) |
-| 27 | [148,19,3,1,'='] | Core girder L2 (top y304) on the neck west wall |
+| 21 | [142,23,7,9,'.'] | Core chamber, low west bay (ceiling row 22): caps the west-wall ladder low |
+| 22 | [149,20,25,12,'.'] | Core chamber (ceiling row 19, floor row 32) |
+| 23 | [149,7,20,13,'.'] | Core neck, 20 wide (ceiling row 6); its walls are out of reach from L1 and the vent |
+| 24 | [169,7,7,4,'.'] | Exit corridor (floor row 11, ceiling row 6), opens over the docks |
+| 25 | [161,11,8,1,'#'] | Exit lip (top y176), a shelf protruding 8 tiles from the neck east wall |
+| 26 | [155,25,6,1,'='] | Core girder L1 (top y400) |
+| 27 | [159,24,2,1,'#'] | Spring vent pad `core-vent` (top y384) |
 | 28 | [176,0,112,18,'.'] | Docks and crown sky (dock floor row 18) |
 | 29 | [182,18,7,1,'.'] | T1 trench (7 tiles) |
 | 30 | [182,19,7,1,'^'] | T1 shredder grate |
@@ -406,16 +407,16 @@ Global tile rectangles `[col, row, w, h, char]`, applied in order over a solid 3
 | 37 | [201,19,12,1,'^'] | T2 shredder grate |
 | 38 | [217,18,4,1,'.'] | T3 headwind trench (4 tiles) |
 | 39 | [217,19,4,1,'^'] | T3 shredder grate |
-| 40 | [231,8,5,1,'='] | Kite island (top y128), heart |
-| 41 | [252,17,2,1,'#'] | Spring vent pad `crown-vent` (top y272) |
-| 42 | [254,14,6,1,'='] | Crown girder G1 (top y224) |
-| 43 | [266,14,6,1,'='] | Crown girder G2 (top y224) |
-| 44 | [248,8,24,1,'='] | Crown top, west span (top y128); west end is the kite lip |
-| 45 | [274,8,10,1,'='] | Crown top, east span (top y128) |
+| 40 | [228,6,5,1,'='] | Kite island (top y96), heart |
+| 41 | [249,17,2,1,'#'] | Spring vent pad `crown-vent` (top y272) |
+| 42 | [252,11,6,1,'='] | Crown girder G1 (top y176) |
+| 43 | [265,11,6,1,'='] | Crown girder G2 (top y176) |
+| 44 | [245,5,26,1,'='] | Crown top, west span (top y80); west end is the kite lip |
+| 45 | [273,5,10,1,'='] | Crown top, east span (top y80) |
 | 46 | [288,0,16,11,'.'] | Approach sky |
-| 47 | [284,11,20,1,'#'] | Approach floor (top y176); cols 284-287 are a lip over the recess |
+| 47 | [283,11,21,1,'#'] | Approach floor (top y176); cols 283-287 are a lip over the recess |
 
-Interior back walls (painted like `paintFoundryBackWall`): Intake Hall and stack, the doorways, the gallery terrace (as the underside of the balcony), Turbine Core (chamber, neck, recess, corridor), the Mooring Well shaft below row 20 and the ballast tunnel. Everything else shows the `wind` sky.
+Interior back walls (painted like `paintFoundryBackWall`): Intake Hall and stack, the doorways, the gallery terrace (as the underside of the balcony), Turbine Core (chamber, low west bay, neck, exit corridor), the Mooring Well shaft below row 20 and the ballast tunnel. Everything else shows the `wind` sky.
 
 ## Markers and permanents
 
@@ -439,8 +440,8 @@ Interior back walls (painted like `paintFoundryBackWall`): Intake Hall and stack
 | 115,15 | `P` | Fan roost |
 | 117,15 | `L` | Fan roost Extra Life |
 | 143,31 | `C` | CP 2, core floor |
-| 160,27 | `f` | Core Drone |
-| 166,17 | `e` | Exit corridor |
+| 166,26 | `f` | Core Drone |
+| 172,10 | `e` | Exit corridor |
 | 178,17 | `C` | CP 3, docks |
 | 191,13 | `f` | Drone after T1 |
 | 194,35 | `p` | Mooring Well floor (missed alcove) |
@@ -449,15 +450,15 @@ Interior back walls (painted like `paintFoundryBackWall`): Intake Hall and stack
 | 214,17 | `e` | Between T2 and T3 |
 | 232,17 | `r` | Rest-area Roller |
 | 244,17 | `C` | CP 4, crown deck |
-| 256,7 | `p` | Crown top west span (breadcrumb toward the lip) |
-| 262,6 | `f` | Crown Drone over the gust gap |
-| 264,17 | `h` | Crown deck Hopper |
+| 253,4 | `p` | Crown top west span (breadcrumb toward the lip) |
+| 261,8 | `f` | Crown Drone over the gust gap |
+| 261,17 | `h` | Crown deck Hopper |
 | 292,10 | `E` | Approach |
 | 296,10 | `P` | Approach |
 
 Permanents (records, not map markers; `UPGRADE_DATA` in `src/inventory.ts` must be updated to match):
 
-- `{ id: 'heart-wind', kind: 'heart', col: 233, floorRow: 8 }`, bottom anchor x3736, y128, on the kite island.
+- `{ id: 'heart-wind', kind: 'heart', col: 230, floorRow: 6 }`, bottom anchor x3688, y96, on the kite island.
 - `{ id: 'armor-boots', kind: 'boots', col: 219, floorRow: 28 }`, bottom anchor x3512, y448, at the east end of the ballast tunnel.
 
 Fifteen enemies: four Walkers, six Drones, two Turrets, two Hoppers and one Roller. None are in the Mooring Well, the tunnel, on the girders, on the kite island or on the approach.
@@ -475,18 +476,18 @@ Timed zones use the runtime's fixed 180-tick cycle (warning 0–44, active 45–
 | `gallery-gust` | [100,26,9,6] | [1600,416,144,96] | [1,0] | timed | 0 | G1: tailwind jump, fall costs progress |
 | `gallery-fan` | [112,13,2,19] | [1792,208,32,304] | [0,-1] | unpowered | 0 | Dead fan; Spark coil powers it (always on after) |
 | `gallery-headwind` | [115,26,8,6] | [1840,416,128,96] | [-1,0] | timed | 90 | G2: jump in the lull, fall costs progress |
-| `core-lift-1` | [145,23,2,9] | [2320,368,32,144] | [0,-1] | timed | 0 | Timed lift to L1 (pinned under the shoulder) |
-| `core-lift-2` | [155,14,2,5] | [2480,224,32,80] | [0,-1] | timed | 120 | Timed lift to the exit lip (pinned under the ceiling) |
+| `core-lift-1` | [153,24,2,8] | [2448,384,32,128] | [0,-1] | timed | 0 | Timed lift to L1 |
+| `core-lift-2` | [159,7,2,12] | [2544,112,32,192] | [0,-1] | timed | 0 | Timed lift over the vent; pins Nova under the neck ceiling beside the exit lip |
 | `dock-gust` | [182,12,9,6] | [2912,192,144,96] | [1,0] | timed | 0 | T1: first lethal tailwind jump |
 | `ballast-headwind` | [198,23,20,5] | [3168,368,320,80] | [-1,0] | timed | 0 | Boots tunnel: walk and hop in the lulls |
 | `dock-headwind` | [215,12,7,6] | [3440,192,112,96] | [-1,0] | timed | 90 | T3: lethal lull jump |
-| `crown-gust` | [260,9,9,5] | [4160,144,144,80] | [1,0] | timed | 0 | Crown: tailwind jump G1 to G2 (fall costs progress) |
-| `crown-lift` | [272,5,2,7] | [4352,80,32,112] | [0,-1] | timed | 135 | Crown: timed lift through the top gap |
-| `kite-gust` | [236,2,14,6] | [3776,32,224,96] | [-1,0] | timed | 0 | Heart: westward gust over the kite gap |
+| `crown-gust` | [258,6,9,5] | [4128,96,144,80] | [1,0] | timed | 0 | Crown: tailwind jump G1 to G2 (fall costs progress) |
+| `crown-lift` | [271,3,2,7] | [4336,48,32,112] | [0,-1] | timed | 135 | Crown: timed lift through the top gap |
+| `kite-gust` | [233,0,14,6] | [3728,0,224,96] | [-1,0] | timed | 0 | Heart: westward gust over the kite gap |
 
 Delay notes:
 - `gallery-headwind` (90) is calm while the G1 gust blows, so a player arriving from G1 usually finds G2 calm. The two crossings are independent, though.
-- `core-lift-2` (120) opens about as a punctual player lands on L2 after riding `core-lift-1` (0) and the vent. Otherwise Nova waits on L2, which is safe.
+- `core-lift-2` (0) needs no tuning: Nova keeps bouncing on the vent under it until its active window catches her.
 - `dock-headwind` (90) is calm about when a player who crossed T1 on its gust and rode the deck reaches T3. This is not required.
 - `crown-lift` (135) opens about as a player who crossed on the `crown-gust` (0) reaches G2's east end. Otherwise she waits on G2.
 
@@ -495,8 +496,8 @@ Delay notes:
 | ID | Rect (world px) | Launch plain / held | Role |
 | --- | --- | --- | --- |
 | `intake-vent` | [1024,496,32,16] | −7.5 / −9.0 | Lesson: plain to the shelf (top y416, 29 px margin), held to the stack ledge (top y368, 29 px margin; a plain bounce peaks 19 px short) |
-| `core-vent` | [2432,384,32,16] | −7.5 / −9.0 | Forced: plain peaks at feet y275 under the neck; drift 1 tile west onto L2 (top y304) or east into `core-lift-2`. A held bounce is capped by the neck ceiling |
-| `crown-vent` | [4032,272,32,16] | −7.5 / −9.0 | Combined: either launch is capped by the crown top's underside (y144) at feet y170; drift east onto G1 (top y224) |
+| `core-vent` | [2544,384,32,16] | −7.5 / −9.0 | Forced: launches straight up into `core-lift-2` (the zone starts at y304; plain peak feet y275, held y227). With the lift off she lands back on the vent and bounces again. A held bounce stays 15 px below the exit lip's kick window, and the neck walls are 114 px or more away |
+| `crown-vent` | [3984,272,32,16] | −7.5 / −9.0 | Combined: plain peak feet y163, held y122 (capped by the crown top's underside at y96); drift one tile east onto G1 (top y176) |
 
 ## Platform records
 
@@ -532,10 +533,10 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ### Kite island: `heart-wind` (hazard as route: dash jump with the gust)
 
-- **Tease.** On the long rest deck after T3 (cols 221–243), the kite island floats 160 px overhead (cols 231–235, row 8), with the heart on it, inside the camera's top rows. Nothing nearby can be climbed to it.
-- **Clue at the take-off.** On the crown top, the west span leads away from the route to a lip at col 248, where a wind sock streams west. During the gust, `kite-gust` blows streaks west into the empty sky. From the lip (feet y128, camera rows 0–13, ±128 px) the island, 192 px away, is out of view.
-- **Earning it.** The gap is 12 tiles (192 px). A walking jump into the gust carries 131 px and falls short. A dash jump without the gust carries 155 px and falls short. Only a **dash jump launched into the active gust** (213 px) reaches the island. The main route taught "jump with the gust" (G1, T1, crown gust) and the dash jump is base kit, so the skill is combining them. Standing on the lip during the gust slides Nova off, so the natural take-off is a dash from the span into the zone with a jump at the edge.
-- **Risk.** A miss falls 160 px onto the dry rest deck beside CP 4, so Nova has to climb the crown again. No death.
+- **Tease.** On the long rest deck after T3 (cols 221–243), the kite island floats 192 px overhead (cols 228–232, row 6). Standing, Nova sees only its underside at the top edge of the screen; any jump lifts the camera enough to show the heart. Nothing nearby can be climbed to it (searched).
+- **Clue at the take-off.** On the crown top, the west span leads away from the route to a lip at col 245, where a wind sock streams west. During the gust, `kite-gust` blows streaks west into the empty sky. From the lip (feet y80, camera rows 0–13, ±128 px) the island, 192 px away, is out of view.
+- **Earning it.** The gap is 12 tiles (192 px, cols 233–244). A walking jump into the gust falls short, and so does a dash jump without the gust, even with a kick off the island's one-tile edge (searched). Only a **dash jump launched into the active gust** (213 px of reach, landing 16 px lower) reaches the island. The main route taught "jump with the gust" (G1, T1, crown gust) and the dash jump is base kit, so the skill is combining them. Standing on the lip during the gust slides Nova off, so the natural take-off is a dash from the span into the zone with a jump at the edge.
+- **Risk.** A miss falls 208 px onto the dry rest deck beside CP 4, so Nova has to climb the crown again. No death.
 - **Exit.** Drop off the island onto the rest deck (dry).
 - **Boots.** A dash jump plus an air dash without the gust also reaches it (about 211 px). That is accepted as a revisit perk of the movement armor and is not a requirement.
 - Fixture needed: dash-jump crossing in the gust; negatives for a walking jump in the gust and a dash jump without it; a missed jump lands on the dry deck.
@@ -545,7 +546,7 @@ Do not describe these placements to the user in chat. The three use different pa
 - **Clue.** In the gallery between G1 and G2, a fan grille sits in the balcony floor (cols 112–113) with dark lamps and still blades. A cable runs from it into the slab. Under the slab, a wall coil (col 113, row 33) spits sparks; it is visible from the terrace and from the balcony's camera view of row 33.
 - **Way in.** Fire Spark Seeker on the balcony near the grille. It homes on the coil and passes through the slab. The fan starts (`gallery-fan`, always on for the loaded map). Walking over the grille then lifts Nova to hover just above a roost 256 px up (cols 114–118, row 16) hidden above the camera's view (the balcony shows rows 21–34). Players who first see the coil from the terrace can also shoot it from there.
 - **Exit.** Drop back to the balcony (or into G1/G2 and the terrace, which is safe).
-- **Bypass check.** The roost is 256 px above the balcony, and the nearest climbable faces (tower col 87, core col 140) are more than 26 tiles away. The gust zones push only horizontally.
+- **Bypass check.** The roost is 256 px above the balcony, and the nearest climbable faces (tower col 87, core col 140) are more than 26 tiles away. The search found no route to it from the balcony or the terrace with the fan off, kicks included.
 
 ### Small supplies
 
@@ -554,82 +555,88 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ## Reachability audit
 
-Every ledge, girder, floating block and wall face, assuming run, jump, dash jump and wall kicks (and Boots where stated). Faces of 32 px or more come from the generator's face list. All girders, shelves, the island, the roost and both crown spans are one tile thick, so they have no kickable face.
+**Wall-contact rule used throughout.** `src/player.ts` tests wall contact with `solidAt` at y+6 and y+h−6 (h = 26). Any solid cell under either probe counts as a wall, including the end of a one-tile girder, lip, island or trench edge. A face whose cells span [top, bottom) can be kicked while Nova's feet are in [top+6, bottom+20); for a one-tile face that is [top+6, top+36). A kick works rising or falling, and it lifts about 47 px. The level design guide's "32 px face" threshold is therefore too generous. This page treats every exposed solid edge as kickable.
+
+**Search.** The skip and sealing results below come from `reach.cjs`, a scratch breadth-first search over Nova's per-tick update. It uses the real constants, tile collision, the two wall probes, spike death and the force-zone and spring-vent rules above. Each tick it tries left, right or no input, with or without a jump press (one released tick, with its jump cut, is implied before each press), and with or without dash where dash matters. States are merged on 1 px position and 0.25 px/tick vertical speed. Mechanisms are either off or permanently on (on is the worst case for skips). The search does not model the moving deck, enemies, knockback or the Boots air dash. Route checks with real input must still confirm each result.
 
 | Place | Reachable how | Result |
 | --- | --- | --- |
-| Crate (cols 9–10), 32 px faces | Jump or kick | Nothing above; open sky |
-| Dip walls (cols 25/32, rows 39–40) | Inside the dip | Climb-out steps |
-| Tower west face (col 44, rows 0–34) | Kick climb from the apron | Gives and crosses nothing; the tower is solid to the map top |
-| Hall west wall above the doorway (col 45, rows 26–34) | Kick climb | Hall ceiling; a dash kick lands back in the hall or in the updraft |
-| Deck west face (col 54, rows 32–38) | Kick climb from the hall floor | Bypasses the updraft *lesson* (not a challenge); accepted |
-| Intake shelf (top y416) | Plain or held bounce | Small health |
-| Stack ledge (top y368) | Held bounce, or a dash jump from the shelf plus one kick off col 59 | Small energy |
-| Stack walls (col 59 east face, col 70 west face, rows 18–25) | From the shelf or a held bounce | Stack ceiling (row 17); empty, sealed |
-| Hall east wall above the doorway (col 86, rows 26–27) | Jump-grab from the deck (feet y460 vs y468 needed) | Hall ceiling only; nothing |
-| Tower east face over the gallery (col 87, rows 0–27) | Kick climb from the balcony | Map top; the roost is 26+ tiles away |
-| Terrace walls (col 87 rows 33–38, col 140 rows 33–38) | From the terrace | Bonk the balcony slab; no gain |
-| Balcony gap edges | One tile thick (16 px) | Not kickable, so a short jump cannot be saved with a kick |
-| Fan roost (row 16) | Powered fan only | Extra Life, large energy |
-| Core west face over the gallery (col 140, rows 0–27) | Kick climb | Map top; nothing |
-| Core chamber west wall (col 141, rows 22–27) | Kick climb | Bonks the 6-tile west shoulder |
-| Neck west wall (col 147, rows 14–18 above L2) | From L2 | Neck ceiling; a dash kick under the ceiling travels at most 134 px and the lip needs 163 px. Sealed. With Boots (kick plus air dash, 190 px) it skips `core-lift-2`; accepted revisit perk |
-| Neck west wall under L2 (col 147, rows 20–21) | From L1 | A kick lands under L2's 3-tile underside; no gain |
-| L1 + vent east end (col 153, rows 24–25) | Needs feet ≤ y436 beside it; the floor jump reaches y460 | Out of reach |
-| Chamber east wall and recess (col 164, rows 19–31) | Kick climb from the floor | Pins under the 5-tile exit lip at feet y330. A dash kick west falls out from under the lip but never rises above y329, so it cannot enter `core-lift-2` (bottom y304). Sealed |
-| Exit lip west face (col 159, row 18) | 16 px | Not kickable |
-| Core east face over the docks (col 175, rows 0–13) | Jump-grab from the dock floor (feet y236 vs y243 needed), then climb | Map top; the kite island is 55 tiles away |
-| Mooring Well walls (cols 193/196) | Intended | Boots route and exit |
-| Tunnel dip walls, tunnel east wall (col 222) | Inside the tunnel | Steps; ceiling |
-| T1 / T2 / T3 trench edges | One tile over a grate | Not kickable |
-| Kite island | Dash jump in the gust from the crown lip; Boots | Heart |
-| Crown girders G1/G2 (top y224) | Vent only (64 px above the deck); G2 by a gust jump, or a dash jump from G1 (expert) | Route |
-| Crown top spans (top y128) | Only through `crown-lift` (its bottom is y192, beyond a deck jump's box top of y210) | Route; the west span leads to the kite lip (small energy on the way) |
-| Approach mass face (col 288, rows 12–17) | Kick climb from the crown deck | Pins under the 4-tile approach lip at feet y218; a dash kick west out from under it reaches nothing (`crown-lift` starts at y192) |
+| Map left edge and tower west face (col 44, rows 0–34) | Kick climb from the apron | Map top; open sky, nothing to reach |
+| Crate (cols 9–10) and dip walls | Jump or kick | Nothing above; the dip walls are its exits |
+| Hall west wall above the doorway (col 45, rows 26–34) | Kick climb | Hall ceiling; a dash kick lands back in the hall |
+| Deck west face (col 54, rows 32–38) | Kick climb from the hall floor | Bypasses the updraft *lesson*; this is not a challenge, so it is accepted |
+| Intake shelf (top y416), stack ledge (top y368) | Plain / held bounce; also kicks off the shelf ends and the stack walls (col 59, col 70) | Small health / small energy. Optional supplies, so kick routes are fine |
+| Hall east wall above the doorway (col 86, rows 26–27) | Jump-grab from the deck | Hall ceiling only |
+| Tower east face over the gallery (col 87, rows 0–27), core west face (col 140, rows 0–27) | Kick climb from the balcony | Map top; the fan roost is more than 26 tiles away |
+| Balcony slab edges at G1, G2 and the return opening (one tile) | Kickable | Searched: G1 without the gust and G2 in the headwind cannot be crossed by a walking Nova even with kicks off these edges |
+| Terrace walls (col 87 and col 140, rows 33–38) | From the terrace | Bonk the balcony slab |
+| Fan roost (row 16) | Powered fan only | Searched sealed: no input from the balcony or the terrace reaches it with the fan off |
+| Core low west bay (cols 142–148, ceiling row 22) | Kick climb of col 141 | Pins at feet y394. A dash kick east cannot reach L1's west end (208 px away) inside its kick window |
+| Neck west wall (col 148, rows 7–22) | Only within 387 px feet of the face | Lift 1 hovers 64 px east of it at feet y370–384 and falls out of the window before reaching it. The vent launches 147 px or more from it. Not reachable |
+| L1 ends (cols 155/160, one tile; the east end is 32 px with the pad) | Kick windows y406–436 / y390–436 | The floor jump reaches feet y460 only |
+| Neck east wall under the lip (col 169, rows 12–19), chamber east wall (col 174, rows 20–31) | Kick climb of col 174 | Pins under the east shoulder at feet y346. The vent launches 114 px or more from col 169, so it cannot touch it |
+| Exit lip west end (col 161, one tile, window y182–212) | Only from `core-lift-2` | A held vent bounce peaks at feet y227, 15 px too low |
+| Core east face over the docks (col 175, rows 11–17 / 0–6) | Kick climb from the docks | Back into the exit corridor (backtracking) / map top |
+| Mooring Well walls, tunnel dips, tunnel east wall | Intended | Boots route; optional, so kicks are allowed |
+| T1 / T2 / T3 trench edges (one tile over a grate) | Kick window only above the grate (y294–304) | Searched: T1 without the gust (walking) and T2 without the deck (with dash) cannot be crossed, and T3 in the headwind cannot be crossed walking |
+| Kite island (cols 228–232, top y96) | Dash jump in the gust from the crown lip; Boots | Heart. Searched: no route from the docks, the lip without the gust, or a walking jump in the gust |
+| Crown vent pad (one tile above the deck) | Standing on it with the vent off | A jump from its top (feet y220) misses G1's kick window (y182–212) |
+| Crown girders G1/G2 (top y176), crown top spans (top y80) | Vent, gust jump, timed lift | Searched: the deck cannot reach G1 without the vent, G1 cannot reach G2 walking without the gust, and the crown top and approach cannot be reached without the lift |
+| Crown top west end (col 245) | Kick window y86–116 | The vent pad is 64 px inside the span's shadow, so a launch bonks the underside before Nova can drift out from under it |
+| Approach lip (cols 283–287, one tile) and approach face (col 288, rows 12–17) | Kick climb of col 288 | Pins under the 5-tile lip. G2's east end is 192 px from the lip, beyond a dash jump plus kick |
 | Arena west wall above the door (col 304, rows 0–7) | Kick climb from the approach | Map top; nothing |
 
 ## Skip analysis and planned negative checks
 
-| Challenge | Bypass attempted | Result |
-| --- | --- | --- |
-| G1 tailwind gap (112 px) | Walking jump without the gust (73.5 px of reach) | Falls to the terrace (negative check) |
-| | Short jump plus a kick off the far edge | The edge is 16 px; no kick |
-| | Dash jump (155 px) | Crosses. Accepted expert alternative to waiting |
-| G2 headwind gap (64 px) | Walking jump in the gust | Falls (4 px of travel) |
-| | Dash jump in the gust (98 px) | Crosses. Accepted expert alternative |
-| Core lift 1 + vent | Floor to L1 (112 px) or the shoulders by kicks | Fails; the walls bonk the shoulders |
-| Core vent + L2 | Walking jump from L1 into `core-lift-2` | Fails: the lift starts at y304 and her box top only reaches y322 (negative check) |
-| Core lift 2 | Kicks up the neck west wall, then a dash kick to the lip | Fails (134 px of 163). Boots succeed; accepted |
-| | Kicks up the east wall into the recess | Pins under the lip; fails (negative check) |
-| T1 tailwind trench | Walking jump without the gust | Dies on the grate (negative check) |
-| | Dash jump | Crosses (155 px of 112); accepted expert |
-| T2 deck trench (192 px) | Dash jump | Dies (155 px) (negative check) |
-| | Boots dash jump plus air dash | Crosses (about 211 px). Accepted revisit perk, as on Storm Reactor; widen to 14 tiles if the user objects |
-| T3 headwind trench | Walking jump in the gust | Dies (negative check) |
-| | Dash jump in the gust | Crosses (98 px of 64); accepted expert |
-| Crown climb | Deck to G1 without the vent | Fails (64 px) |
-| | G1 to G2 walking jump without the gust (96 px gap) | Falls to the deck (negative check) |
-| | Deck to `crown-lift` | Fails: the zone starts at y192 and a deck jump's box top reaches y210 (negative check) |
-| | Deck to the approach by the col 288 face | Pins under the lip (negative check) |
-| Kite island | Walking jump in the gust; dash jump without it | Both fall to the deck (negative checks) |
-| Fan roost | Without power | Unreachable (negative check) |
+Searched results (pass = the outcome the design requires):
 
-Route checks to write: the whole route without enemies and without damage, with walking jumps only (no dash) and Buster only, through the door and the Raptor; a seeded run with enemies; each gust crossing at the earliest and latest valid timing; standing on T1/T3 grates kills; every checkpoint retry; GameOver/Continue; both secrets in and out with save and reload; the coil revisit with power surviving retry and resetting on a fresh load.
+| Check | Mechanisms on | Moves | Required outcome | Searched |
+| --- | --- | --- | --- | --- |
+| G1 crossed without the gust | return lift | walk, jump, kicks | fails | fails |
+| G1 crossed without the gust | return lift | with dash | accepted expert alternative | crosses |
+| G2 crossed in the headwind | headwind always on | walk, jump, kicks | fails | fails |
+| Core floor to L1 without lift 1 or the vent | none | with dash and kicks | fails | fails |
+| Core: above L1 with lift 1 only | lift 1 | with dash and kicks | fails | fails |
+| Core: exit lip without lift 2 | lift 1, vent | with dash and kicks | fails | fails |
+| Core with everything | all | walk and jump only | succeeds | succeeds |
+| T1 crossed without the gust | none | walk, jump, kicks | fails | fails |
+| T2 crossed without the deck | none | with dash and kicks | fails | fails |
+| T3 crossed in the headwind | headwind always on | walk, jump, kicks | fails | fails |
+| T3 crossed in the headwind | headwind always on | with dash | accepted expert alternative | crosses |
+| Crown deck to G1 or higher without the vent | none | with dash and kicks | fails | fails |
+| Crown G1 to G2 without the gust | vent | walk, jump, kicks | fails | fails |
+| Crown top or approach without the lift | vent, gust | with dash and kicks | fails | fails |
+| Crown with everything | all | walk and jump only | succeeds | succeeds |
+| Gallery and T1 with their gusts | gusts | walk and jump only | succeed | succeed |
+| Fan roost with the fan off | return lift | with dash and kicks | fails | fails |
+| Kite island without the gust, or walking with it, or from the docks | as stated | with dash and kicks | fails | fails |
+| Kite island with the gust | kite gust | dash jump | succeeds | succeeds |
+
+Not searched (from the jump table): a Boots dash jump plus air dash (about 211 px) crosses T2 and the kite gap, and is accepted as a revisit perk. Widen T2 to 14 tiles if the user objects. A dash jump without a gust crosses G1, T1 and the crown gust gap (7 tiles, 155 px of reach). This is accepted as the expert alternative to waiting for the wind, as before.
+
+Route checks to write with real input:
+- The whole route without enemies and without damage, walking jumps only (no dash, no kicks) and Buster only, through the door and the Raptor. Then a seeded run with enemies.
+- Each gust crossing at the earliest and latest valid timing.
+- Standing on the T1/T3 grates kills.
+- Every negative above as a positioned fixture, including kick attempts off the one-tile edges named in the audit.
+- Every checkpoint retry, and GameOver/Continue.
+- Both secrets in and out with save and reload.
+- The coil revisit, with power surviving retry and resetting on a fresh load.
 
 ## Camera audit plan
 
-Camera rule: `camy = clamp(feetY - 176, 0, 448)`; Nova sees 176 px above her feet, 48 px below and 128 px to each side.
+Camera rule: `camy = clamp(feetY - 176, 0, 448)`; Nova sees 176 px above her feet, 48 px below and 128 px to each side. The camera follows her feet while she jumps.
 
 | Nova stands at | Must see | Must not see |
 | --- | --- | --- |
 | Apron before the dip (col 24, feet y624, camera rows 28–41) | Whole dip, gust streaks, energy in the dip | — |
 | Balcony on the fan grille (col 112, feet y512, rows 21–34) | Grille, cable seam, the coil under the slab (row 33) | The roost (row 16) |
-| Core floor at lift 1 (col 145, feet y512, rows 21–34) | Lift streaks, L1, the vent | — |
-| L2 (col 149, feet y304, rows 8–21) | Lift 2 and the exit lip | — |
+| Core floor at lift 1 (col 153, feet y512, rows 21–34) | Lift streaks, L1, the vent | — |
+| Vent pad (col 159, feet y384, rows 13–26) | Lift 2 streaks rising into the neck | — (the exit lip shows once she rises) |
 | Docks beside the Mooring Well (col 193, feet y288, rows 7–20) | Shaft, rungs, amber lamp; T1/T2 grates | The tunnel mouth (rows 23–27) |
 | Tunnel mouth (col 197, feet y448, rows 17–30) | First dip, headwind streaks | The Boots capsule (368 px east) |
-| Rest deck under the island (col 233, feet y288, rows 7–20) | The island and the heart (the tease) | — |
-| Kite lip (col 248, feet y128, rows 0–13) | Wind sock, westward streaks, open sky | The island (192 px west) |
+| Rest deck under the island (col 230, feet y288) | Standing: the island's underside at the top edge. Jumping: the island and the heart (the tease) | — |
+| Kite lip (col 245, feet y80, rows 0–13) | Wind sock, westward streaks, open sky | The island (192 px west) |
 | Crown deck at CP 4 (col 244) | Vent, G1, crown top | — |
 
 Also check that every interior has a painted back wall, that the shaft and tunnel do not show the sky, that the coil reads as a deliberate clue, and that the `wind` sky reads as high altitude with clouds below on the apron.
@@ -656,3 +663,4 @@ To implement:
 5. `LEVEL_DATA.wind` chunks from `windRects`/`windMarkers`, `bossRoomY: 0`, gimmicks, materials and permanents; update `heart-wind` and `armor-boots` in `src/inventory.ts` and the placement registry in the [campaign plan](../README.md).
 6. Gale Raptor boss class.
 7. Tools: a `tools/check-wind.cjs` and route driver; check whether `tools/check-vertical.cjs` and the shared route driver assume 28 rows.
+8. Documentation: the level design guide's "32 px face" kick threshold contradicts the wall probes in `src/player.ts`, where one-tile edges are kickable. This page follows the code; the guide needs correcting.

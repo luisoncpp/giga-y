@@ -77,7 +77,7 @@ function mainRoute(options = {}) {
   d.go(200); d.wait('G.player.onGround&&G.player.y+26===400', 'off the crate', 40, ['right']);
   d.go(290); d.hopTo(330, 368, 'transformer');
   d.go(380); d.wait('G.player.onGround&&G.player.y+26===400', 'off the transformer', 40, ['right']);
-  d.clear(420, 700, 'yard roller');
+  d.fight(420, 820, 'yard roller and bomber', { max: 790 });
 
   // Switch Corridor: lone beam, dead lift, alternating pair with a pocket
   d.go(840); d.passArc('corr-arc-1', 900);
@@ -101,7 +101,7 @@ function mainRoute(options = {}) {
   d.go(2600); assert.equal(s.game.run('Math.round((G.checkpoint.x-8)/16)'), 161, 'roof checkpoint');
 
   // Storm Roof: walk with the rolling bridge, hop the Cooling Well, rod field, carrier
-  d.clear(2600, 2800, 'roof hopper');
+  d.fight(2600, 2800, 'roof hopper and shellguard', { approach: 2640, max: 2780 });
   d.go(2805); d.waitPhase('reactor-roof-wave', 5); d.go(3030);
   d.landFeet(176, 'rolling bridge');
   d.clear(3030, 3250, 'roof drone');
@@ -123,6 +123,7 @@ function mainRoute(options = {}) {
   d.go(4086); d.chain(CORE, 'capacitor pit');
 
   // Approach and shutter
+  d.fight(4400, 4800, 'approach carrier and crawler', { min: 4440 });
   d.go(4848); for (let i = 0; i < 40 && s.game.run("G.phase!=='door'"); i++) d.step(['right']);
   assert.equal(s.game.run('G.phase'), 'door');
   assert.equal(s.game.run('G.lives'), 3, 'no deaths on route');

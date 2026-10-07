@@ -12,13 +12,15 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `inventory.js` | Permanent registry, derived equipment/health, pickup allocation, tanks and detector |
 | `audio.js` | Audio graph, effects, charge voice, songs/sequencing |
 | `music.js` | Eight-bar expansion tracks and traversal arrangements using the shared compiler |
-| `art.js` | Hero/enemy pixel maps and pose layouts |
+| `art.js` | Hero pixel maps and pose layouts |
 | `sprites.js` | Sprite generation, palettes, shaded-shape helpers |
+| `enemy-sprites.js` | Enemy palettes and art per theme for all regular enemies (`enemySprites`, `rosterSprites`) |
 | `stage-art.js` | Stage art ramps: foreground terrain functions, cached back-wall modules and parallax painters ([art direction](art-direction.md)) |
 | `levels.js` | Themes, maps, loading/prerender, collision, doors |
 | `themes.js` | Five lazy expansion themes and fortress ice terrain |
 | `player.js` | Player movement/state/weapons/projectiles |
 | `enemies.js` | Enemies, enemy shots, legacy platforms/items/effects/spawns |
+| `enemies2.js` | Expanded enemy roster (Gnat, Crawler, Shellguard, Lancer, Bomber, Juggernaut, Hive Carrier) |
 | `world.js` | Loaded-map metadata, gates/controls, traversal clocks, forces/hazards and deterministic platforms |
 | `world-art.js` | Cached gate/control/mechanic art, warning regions and platform direction cues |
 | `bosses.js` | Boss base, Goliath, Mantis, Tortoise and art |
