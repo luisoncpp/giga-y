@@ -18,7 +18,7 @@ const SEARCH = `(function (o) {
   L.gimmicks = L.gimmicks.filter(g => g.kind !== 'bounce' || o.vents.includes(g.id));
   const FIELDS = ['x', 'y', 'vx', 'vy', 'face', 'onGround', 'dashT', 'dashDir', 'dashJump', 'airDashT', 'airDashDir', 'airDashUsed', 'kick', 'wallDir', 'sliding', 'landT', 'ventLaunch'];
   const N = FIELDS.length + 2, cap = o.maxStates;
-  const buf = new Float32Array(cap * N), seen = new Set();
+  const buf = new Float32Array(cap * N), seen = new Map(), bias = o.bias || [0, 0];
   let head = 0, tail = 0;
   const keyOf = (r) => {
     const x = Math.round(r[0]), y = Math.round(r[1]), vy = Math.round(r[3] * 4) + 64;
@@ -30,16 +30,23 @@ const SEARCH = `(function (o) {
   P.state = 'normal'; P.inv = 0; P.hp = P.maxhp; P.shootT = 0; P.ride = null; P.charging = false; P.weapon = 0;
   P.x = o.start.x - 7; P.y = o.start.feet - 26; P.vx = 0; P.vy = 0; P.onGround = true; P.dashT = 0; P.kick = 0; P.ventLaunch = false; P.airDashT = 0; P.airDashUsed = false; P.dashJump = false;
   const first = save(0, 0);
-  const push = (r) => { const k = keyOf(r); if (seen.has(k)) return; seen.add(k); buf.set(r, tail * N); tail++; };
+  // Merged states keep the one further toward the goal (bias), so rounding can only help the search: a
+  // search that still misses the target is a proof, not an artefact of which neighbour arrived first.
+  const push = (r) => {
+    const k = keyOf(r), score = bias[0] * r[0] + bias[1] * r[1], old = seen.get(k);
+    if (old !== undefined && score <= old + 0.3) return;
+    seen.set(k, score); buf.set(r, tail * N); tail++;
+  };
   push(first);
   const acts = [];
   for (const dir of [-1, 0, 1]) for (const jump of [0, 1]) for (const dash of o.dash ? [0, 1] : [0]) acts.push([dir, jump, dash]);
-  let hit = null, lowest = Infinity, highest = -Infinity, n = 0;
+  if (o.only) { acts.length = 0; acts.push(...o.only); }
+  let hit = null, lowest = Infinity, highest = -Infinity, n = 0, maxX = -Infinity;
   const T = o.target, R = o.region;
   while (head < tail && !hit && tail < cap - 12) {
     const base = buf.subarray(head * N, head * N + N); head++; n++;
     for (const [dir, jump, dash] of acts) {
-      load(base);
+      load(base); P.state = 'normal'; P.hp = P.maxhp; P.inv = 0; P.hurtT = 0; P.deadT = 0; // a death in an earlier branch must not leak into this one
       G.t = 1; P.stT = 100; P.landT = 0;
       inPrev = { jump: !!base[FIELDS.length], dash: !!base[FIELDS.length + 1] };
       inCur = {}; if (dir < 0) inCur.left = true; if (dir > 0) inCur.right = true; if (jump) inCur.jump = true; if (dash) inCur.dash = true;
@@ -49,21 +56,21 @@ const SEARCH = `(function (o) {
       const feet = P.y + P.h, cx = P.x + 7;
       if (P.x < R[0] || P.x > R[2] || feet < R[1] || feet > R[3]) continue;
       if (P.onGround && T && Math.abs(feet - T.feet) < 1.5 && cx >= T.x0 && cx <= T.x1) { hit = { x: cx, feet, states: n }; break; }
-      if (feet < lowest) lowest = feet; if (feet > highest) highest = feet;
+      if (cx > maxX) maxX = cx; if (feet < lowest) lowest = feet; if (feet > highest) highest = feet;
       push(save(jump, dash));
     }
   }
-  return { hit, explored: n, queued: tail, exhausted: head >= tail && !hit, minFeet: lowest, maxFeet: highest };
+  return { hit, explored: n, queued: tail, exhausted: head >= tail && !hit, minFeet: lowest, maxFeet: highest, maxX };
 })`;
 
 // Loads the Sky Turbine level with every zone `off` unless overridden. `zones` maps zone ids to 'on'/'off'.
-function search({ start, region, zones = {}, vents = [], dash = true, target, maxStates = 2500000 }) {
+function search({ start, region, zones = {}, vents = [], dash = true, target, maxStates = 2500000, only, bias }) {
   const game = createGame();
   game.run("G.progress=defaultProgress();G.lives=3;startStage('wind');for(const sp of G.level.spawns)sp.gone=true;");
   game.run('SFX=()=>{};spawnFx=()=>{};');
   const fn = game.run(SEARCH);
   const t0 = Date.now();
-  const result = fn({ start, region, zones, vents, dash, target, maxStates });
+  const result = fn({ start, region, zones, vents, dash, target, maxStates, only, bias });
   result.seconds = Math.round((Date.now() - t0) / 100) / 10;
   return result;
 }

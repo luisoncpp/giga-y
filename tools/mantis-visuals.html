@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8"><title>Cinder Mantis pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Cinder Mantis</h1><p>All nine poses at 3x with the 20x34 hitbox (red) and the feet anchor (cyan) outlined, a 6x detail sheet, and the production Magma Foundry arena at 2x. Isolated memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="mantis" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="750" height="320"></canvas><canvas id="zoom" width="1400" height="580"></canvas><canvas id="arena" width="1024" height="1792"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),zoom=document.querySelector('#zoom'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+const keys=['idle','hop','slash','throw','hurt','warnHop','warnSlash','warnCrescent','warnLeap'];
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#2b1620';g.fillRect(0,0,750,320);g.font='12px monospace';
+  const z=zoom.getContext('2d');z.imageSmoothingEnabled=false;z.fillStyle='#2b1620';z.fillRect(0,0,1400,580);z.font='12px monospace';
+  const hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`mantisSprites().${key}`),x=(i%5)*150+6,y=Math.floor(i/5)*158+6;
+    if(s.w!==46||s.h!==46||s.ax!==22||s.ay!==46)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,46,46).data;
+    if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    hashes.push(Array.from(normal).join(','));
+    g.drawImage(s.c,x,y,138,138);
+    // hitbox: centred on anchor x (22), bottom one pixel above the anchor row (feet at hitbox bottom + 1)
+    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+12*3+.5,y+11*3+.5,20*3-1,34*3-1);
+    g.fillStyle='#40e0ff';g.fillRect(x+22*3-3,y+46*3-2,6,2);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+2,y+150-12);
+    z.drawImage(s.c,(i%5)*280+2,Math.floor(i/5)*290+2,276,276);z.fillStyle='#f6dfb0';z.fillText(key,(i%5)*280+6,Math.floor(i/5)*290+14);
+  });
+  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes={
+    idle:'',
+    warnSlash:"f.ai='slash';f.aiT=10;",
+    slash:"f.ai='slash';f.aiT=30;f.vx=-4.4;",
+    warnCrescent:"f.ai='crescent';f.aiT=10;",
+    throw:"f.ai='crescent';f.aiT=26;",
+    warnLeap:"f.ai='warning';f.warningAttack='leap';f.warningT=10;",
+    hop:"f.ai='hop';f.onGround=false;f.y-=22;",
+    hurt:"f.stun=20;f.flash=0;",
+  };
+  Object.keys(scenes).forEach((name,i)=>{
+    run(`startStage('fire');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=30;const f=new Mantis(ROOM().r-65);f.y=ROOM().floor-f.h;f.onGround=true;f.hp=28;f.start();f.face=-1;G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];${scenes[name]}drawPlay();`);
+    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
+    a.fillStyle='#f6dfb0';a.font='12px monospace';a.fillText(name,(i%2)*512+6,Math.floor(i/2)*448+14);
+  });
+  result.textContent='PASS: nine distinct poses at one 46x46 / (22,46) anchor, opaque pixels. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['mantis',atlas],['mantis-zoom',zoom],['mantis-arena',arena]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/mantis-'+tag+'.png, -zoom and arena captures.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&mantis=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+</script>

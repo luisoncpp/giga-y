@@ -1,0 +1,57 @@
+<!doctype html><meta charset="utf-8"><title>Volt Serpent pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Volt Serpent</h1><p>Every sprite of <code>serpentSprites()</code> at 4x with the gameplay hitbox outlined (head 22x18, segments/tail 12x12), the assembled boss in two production swim frames at 3x, and production Storm Reactor scenes at 2x (swim, spread, bolt wind-up, dive, stun). Isolated memory saves; no animation loop. Add <code>?save=tag</code> to the URL to save the PNGs automatically.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="serpent" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="1280" height="520"></canvas><canvas id="chain" width="1536" height="672"></canvas><canvas id="arena" width="1536" height="896"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),chain=document.querySelector('#chain'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+// Boot a production Serpent in the Storm Reactor boss room, advance it `ticks` simulation ticks in AI `ai`, then run `after`.
+const sceneCode=(ai,ticks,after,face)=>`(()=>{startStage('elec');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=${ticks*2};
+  const R=ROOM(),b=new Serpent(R.r-65);b.hp=28;b.start();G.boss=b;G.ents=[b];G.pshots=[];G.eshots=[];G.fx=[];
+  b.setAI('swim');b.ph=${face?2.4:0.4};for(let i=0;i<80;i++){b.update();G.t++;}
+  b.setAI('${ai}');for(let i=0;i<${ticks};i++){b.update();G.t++;}
+  ${after||''}
+  G.flash=0;drawPlay();return {x:cx(b)-G.camx,y:cy(b)-G.camy};})()`;
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#22304a';g.fillRect(0,0,1280,520);g.font='12px monospace';
+  const S=run('serpentSprites()'),list=[];
+  for(const k of Object.keys(S)){const v=S[k];if(Array.isArray(v))v.forEach((s,i)=>{if(!list.some(e=>e[1]===s))list.push([k+'['+i+']',s,k]);});else if(!list.some(e=>e[1]===v))list.push([k,v,k]);}
+  let x=10,y=10,rowH=0;const hashes=[];
+  for(const [name,s,key] of list){
+    const head=['head','open','hurt'].includes(key),hw=head?11:6,hh=head?9:6;
+    if(s.ax<hw||s.w-s.ax<hw||s.ay<hh||s.h-s.ay<hh)throw Error('does not cover hitbox '+name);
+    const px=s.c.getContext('2d').getImageData(0,0,s.w,s.h).data;
+    if(px.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+name);
+    hashes.push(name+':'+Array.from(px).join(','));
+    const dw=s.w*4,dh=s.h*4;if(x+dw+10>1280){x=10;y+=rowH+26;rowH=0;}
+    g.fillStyle='#34476b';g.fillRect(x,y,dw,dh);g.drawImage(s.c,x,y,dw,dh);
+    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+(s.ax-hw)*4+.5,y+(s.ay-hh)*4+.5,hw*8-1,hh*8-1);
+    g.strokeStyle='#40ff80';g.beginPath();g.moveTo(x+s.ax*4,y);g.lineTo(x+s.ax*4,y+dh);g.moveTo(x,y+s.ay*4);g.lineTo(x+dw,y+s.ay*4);g.stroke();
+    g.fillStyle='#f6dfb0';g.fillText(name+' '+s.w+'x'+s.h+' @'+s.ax+','+s.ay,x,y+dh+12);
+    x+=dw+14;rowH=Math.max(rowH,dh);
+  }
+  {const o=S.open;g.fillStyle='#34476b';g.fillRect(1010,330,o.w*3+30,o.h*2);g.drawImage(o.f,1020,330,o.w*2,o.h*2);g.drawImage(o.f,1020+o.w*2+10,330,o.w,o.h);g.fillStyle='#f6dfb0';g.fillText('open mirrored, 2x (boss intro) and 1x (select portrait)',1010,330+o.h*2+14);}
+  if(new Set(hashes.map(h=>h.split(':')[1])).size!==hashes.length)throw Error('two sprites are identical');
+  // production scenes
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;a.fillStyle='#000';a.fillRect(0,0,1536,896);
+  const scenes=[['swim',60,'',0],['swim',140,'',1],['spread',30,'',0],['bolt',44,'',0],['dive',30,'',0],['swim',30,'b.stun=20;b.ai="idle";b.face=-1;',0]];
+  const pos=[];
+  scenes.forEach(([ai,t,after,face],i)=>{
+    pos.push(run(sceneCode(ai,t,after,face)));
+    a.drawImage(run('buf'),(i%3)*512,Math.floor(i/3)*448,512,448);
+  });
+  // assembled serpent at 3x: a production swim frame cropped around the head and body
+  const c=chain.getContext('2d');c.imageSmoothingEnabled=false;c.fillStyle='#000';c.fillRect(0,0,1536,672);
+  [['swim',90,'',0],['swim',230,'',1]].forEach(([ai,t,after,face],i)=>{
+    run(sceneCode(ai,t,after,face));
+    c.drawImage(run('buf'),0,0,256,224,i*768,0,768,672);
+  });
+  result.textContent='PASS: '+list.length+' distinct sprites cover their hitboxes, opaque pixels. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+function clamp(v,a,b){return v<a?a:v>b?b:v}
+document.querySelector('#build').onclick=build;
+async function save(){try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['serpent',atlas],['serpent-chain',chain],['serpent-arena',arena]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/serpent[-chain|-arena]-'+tag+'.png';}catch(e){result.textContent+='\nSave failed: '+e.message;}}
+document.querySelector('#save').onclick=save;
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&serpent=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=async()=>{document.querySelectorAll('button,input').forEach(b=>b.disabled=false);build();const q=new URLSearchParams(location.search).get('save');if(q){document.querySelector('#tag').value=q;await save();}};})();
+</script>

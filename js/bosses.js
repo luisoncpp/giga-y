@@ -388,69 +388,135 @@ function groundWave(s) {
     }
 }
 // ===== CINDER MANTIS : fire stage =====
+// Sixteen opaque colors: red armor, ember trim, dark steel limbs and a lime compound eye. The head is an authored
+// pixel map; the thorax, abdomen, wing cases, scythes and legs are rasterised strokes that share one cel scheme
+// (lit edge, body, shadow edge) lit from the top-left, so every pose keeps the same construction.
+const MANTIS_PAL = {
+    X: '#0e0c1a', n: '#3c1024', R: '#7c1c2c', r: '#c8302a', q: '#f2602c',
+    O: '#bf5a1c', o: '#f69a30', h: '#ffd466', i: '#fff4c0',
+    s: '#2c3250', m: '#566088', l: '#929fc4',
+    G: '#17583a', g: '#3fc04c', e: '#b8ff6c',
+};
+// Far-side limbs step one ramp darker so the near scythe reads in front.
+const MANTIS_DIM = { i: 'o', h: 'O', o: 'O', O: 'R', q: 'R', r: 'R', R: 'n', n: 'X', l: 'm', m: 's', s: 'X' };
+const MANTIS_HEAD = [
+    '...qqqqoqqqn...', '...qqqqoqqqn...', '..eegnrorneeg..', '.eiiggroregiig.',
+    'ggiggGrorgggiGG', 'gggXGGrorggXGGG', '.GGGGqrOrnGGGG.', '.....qrORn.....',
+    '......RRn......', '......Rnn......', '.....msXss.....', '.....m.X.m.....',
+    '......l.m......', '......h.o......',
+];
+// Rasterised stroke along a quadratic curve a-c-b with half width wf(t); tone gets the distance to the lit edge (e) and
+// to the shadow edge (e2), the position t, the curve length and the half width, and returns a palette key.
+function mantisStroke(p, a, c, b, wf, tone, far = false) {
+    const N = 80, S = [];
+    let len = 0;
+    for (let i = 0; i <= N; i++) {
+        const t = i / N, u = 1 - t;
+        const x = u * u * a[0] + 2 * u * t * c[0] + t * t * b[0], y = u * u * a[1] + 2 * u * t * c[1] + t * t * b[1];
+        const dx = 2 * u * (c[0] - a[0]) + 2 * t * (b[0] - c[0]), dy = 2 * u * (c[1] - a[1]) + 2 * t * (b[1] - c[1]), l = Math.hypot(dx, dy) || 1;
+        let nx = -dy / l, ny = dx / l;
+        if (nx * -0.6 + ny * -0.8 < 0) {
+            nx = -nx;
+            ny = -ny;
+        }
+        if (i)
+            len += Math.hypot(x - S[i - 1][0], y - S[i - 1][1]);
+        S.push([x, y, nx, ny, wf(t)]);
+    }
+    const W = p.g.canvas.width, H = p.g.canvas.height;
+    for (let py = 0; py < H; py++)
+        for (let px = 0; px < W; px++) {
+            let bi = 0, bd = 1e9;
+            for (let i = 0; i <= N; i++) {
+                const d = (px + 0.5 - S[i][0]) ** 2 + (py + 0.5 - S[i][1]) ** 2;
+                if (d < bd) {
+                    bd = d;
+                    bi = i;
+                }
+            }
+            const s = S[bi];
+            if (Math.sqrt(bd) > s[4])
+                continue;
+            const u = (px + 0.5 - s[0]) * s[2] + (py + 0.5 - s[1]) * s[3];
+            const k = tone(s[4] - u, s[4] + u, bi / N, len, s[4]);
+            if (k)
+                p.px(px, py, MANTIS_PAL[far ? MANTIS_DIM[k] || k : k]);
+        }
+}
+// Filled ellipse plate: tone gets the offset from its centre in radii.
+function mantisPlate(p, cx, cy, rx, ry, tone) {
+    for (let y = 0; y < 46; y++)
+        for (let x = 0; x < 46; x++) {
+            const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+            if (dx * dx + dy * dy <= 1)
+                p.px(x, y, MANTIS_PAL[tone(dx, dy)]);
+        }
+}
 function mantisSprites() {
     if (SPR.boss.mantis)
         return SPR.boss.mantis;
-    const M = rampOf('#d33828', 0.34, 1.7), Md = rampOf('#6e202c', 0.4, 1.5), O = rampOf('#f59332', 0.4, 1.6);
-    const B = rampOf('#ffd563', 0.35, 1.65), J = rampOf('#34415b', 0.4, 1.5);
     const art = (pose) => mkSpr(selout(paint(46, 46, p => {
         const air = pose === 'hop' || pose === 'warnHop' || pose === 'warnLeap';
-        const limb = (pts, R) => { for (let i = 1; i < pts.length; i++)
-            blob(p, SH.cap(...pts[i - 1], ...pts[i], 1.5), R, { flat: true, dith: 0 }); };
-        const blade = (far) => {
-            const dx = far ? -5 : 0, R = far ? Md : M;
-            const pts = pose === 'slash' || pose === 'warnSlash' ? [[23, 19], [30, 21], [36, 18]] : pose === 'throw' || pose === 'warnCrescent' ? [[23, 19], [29, 12], [32, 7]] : [[23, 19], [30, 16], [32, 26]];
-            limb(pts.map(([x, y]) => [x + dx, y]), R);
-            const edge = pose === 'slash' || pose === 'warnSlash' ? [[33, 18], [43, 12], [45, 13], [42, 19], [36, 22]] : pose === 'throw' || pose === 'warnCrescent' ? [[32, 7], [39, 2], [40, 4], [36, 12], [32, 14]] : [[32, 23], [39, 19], [40, 21], [35, 33], [31, 34]];
-            armorPlate(p, edge.map(([x, y]) => [x + dx, y]), far ? O : B);
+        const slash = pose === 'slash' || pose === 'warnSlash', raise = pose === 'throw' || pose === 'warnCrescent', hurt = pose === 'hurt';
+        const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const dot = (x, y, k, far) => p.px(x, y, MANTIS_PAL[far ? MANTIS_DIM[k] || k : k]);
+        const leg = (hip, knee, foot, far) => {
+            mantisStroke(p, hip, mid(hip, knee), knee, () => 1.7, (e, e2) => e < 1 ? 'l' : e2 < 1.1 ? 's' : 'm', far);
+            mantisStroke(p, knee, mid(knee, foot), foot, () => 1.15, e => e < 1 ? 'l' : 'm', far);
+            // red knee guard and claw foot
+            [[-1, -1, 'o'], [0, -1, 'q'], [1, -1, 'r'], [-1, 0, 'q'], [0, 0, 'r'], [1, 0, 'R'], [0, 1, 'R'], [-1, 1, 'r']].forEach(([dx, dy, k]) => dot(Math.round(knee[0]) + +dx, Math.round(knee[1]) + +dy, k, far));
+            ['r', 'q', 'o', 'h'].forEach((k, i) => dot(Math.round(foot[0]) - 1 + i, Math.round(foot[1]), k, far));
         };
-        limb(air ? [[19, 30], [15, 34], [10, 36]] : [[19, 30], [12, 37], [10, 43]], Md);
-        limb(air ? [[22, 30], [27, 33], [30, 36]] : [[22, 30], [25, 37], [24, 43]], Md);
-        if (pose !== 'throw' && pose !== 'warnCrescent')
-            blade(true);
-        armorPlate(p, [[2, 25], [9, 19], [19, 21], [23, 27], [18, 33], [6, 32], [1, 28]], Md);
-        armorPlate(p, [[3, 22], [10, 16], [22, 17], [20, 23], [8, 26]], O);
-        p.hl(8, 20, 10, B[3]);
-        p.hl(7, 23, 9, Md[1]);
-        armorPlate(p, [[18, 15], [25, 13], [29, 18], [26, 29], [22, 33], [17, 28]], M);
-        armorPlate(p, [[22, 17], [26, 17], [26, 22], [22, 25], [20, 21]], O);
-        limb(air ? [[20, 31], [16, 35], [12, 39]] : [[20, 31], [16, 37], [15, 43]], J);
-        limb(air ? [[23, 31], [29, 35], [34, 37]] : [[23, 31], [30, 36], [31, 43]], J);
-        armorPlate(p, air ? [[10, 35], [15, 35], [16, 39], [10, 40], [8, 39]] : [[13, 39], [17, 39], [18, 44], [11, 44]], M);
-        armorPlate(p, air ? [[29, 34], [33, 34], [37, 38], [30, 39]] : [[29, 39], [33, 38], [36, 44], [29, 44]], M);
-        // One visible eye under an angular brow, with a forward mandible.
-        armorPlate(p, [[23, 7], [23, 1], [25, 2], [27, 7]], O);
-        armorPlate(p, [[29, 6], [31, 1], [33, 0], [32, 7]], B);
-        armorPlate(p, [[23, 7], [28, 4], [33, 7], [36, 11], [32, 15], [25, 13], [22, 10]], O);
-        armorPlate(p, [[26, 7], [33, 8], [34, 10], [28, 11]], J);
-        p.hl(29, 9, 4, pose === 'hurt' ? '#ffffff' : '#91ff64');
-        p.px(32, 9, '#ffffff');
-        armorPlate(p, [[31, 12], [38, 13], [35, 16], [30, 15]], M);
-        p.hl(34, 14, 3, J[0]);
-        blade(false);
+        const arm = (far) => {
+            const dx = far ? -5 : 0, dy = far ? 1 : 0, S = [26 + dx, 20 + dy];
+            const E = slash ? [31 + dx, 19 + dy] : [34 + dx, 13 + dy];
+            const C = slash ? [40 + dx, 11 + dy] : raise ? [41 + dx, 6 + dy] : [42 + dx, 21 + dy];
+            const T = slash ? [44 + dx, 22 + dy] : raise ? [35 + dx, 1 + dy] : [33 + dx, 30 + dy];
+            mantisStroke(p, S, mid(S, E), E, () => 2.1, (e, e2, t, len) => e < 1 ? 'q' : e2 < 0.7 ? 'n' : e2 < 1.3 ? 'R' : (t * len) % 3.4 < 0.9 && e2 < 2.2 ? 'h' : 'r', far);
+            mantisStroke(p, E, C, T, t => t > 0.94 ? 0.6 : Math.max(1, 2.6 * (1 - t) + 0.45), (e, e2, t, len, w) => e < 1.1 ? 'i' : e < 2.1 && w > 1.6 ? 'h' : e2 < 1.1 ? 'O' : 'o', far);
+        };
+        // rear: wing cases over a banded steel abdomen with an ember stinger
+        mantisStroke(p, [18, 29], [9, 30], [3, 37], t => 3.4 * (1 - t) + 1, (e, e2, t, len) => t > 0.93 ? 'h' : (t * len) % 3.8 < 1 ? 'o' : e < 1.1 ? 'l' : e2 < 1.4 ? 's' : 'm');
+        mantisStroke(p, [23, 21], [11, 19], [2, 28], t => 2.6 * (1 - t) ** 0.7 + 0.7, (e, e2) => e < 1.1 ? 'o' : e2 < 0.9 ? 'n' : e2 < 2.1 ? 'R' : 'r');
+        arm(true);
+        leg([19, 31], air ? [12, 35] : [13, 36], air ? [15, 39] : [16, 44], true);
+        // thorax: steel column with a red shoulder pauldron, ember core and hip guard
+        mantisStroke(p, [19, 30], [22, 22], [27, 16], t => 2.9 + 1.5 * Math.sin(Math.PI * Math.min(1, t * 1.15)), (e, e2, t, len) => e < 1.1 ? 'l' : e2 < 1.4 ? 's' : (t * len) % 4.5 < 0.9 ? 'X' : 'm');
+        const plate = (dx, dy) => dx + dy < -0.9 ? 'o' : dx * 0.5 + dy * 0.8 < -0.2 ? 'q' : dx * 0.5 + dy * 0.8 < 0.45 ? 'r' : 'R';
+        mantisPlate(p, 26, 20.2, 3.3, 3, plate);
+        mantisPlate(p, 22, 25.5, 1.6, 1.6, (dx, dy) => dx + dy < -0.5 ? 'i' : dx + dy < 0.6 ? 'h' : 'o');
+        mantisPlate(p, 19.5, 30, 2.4, 2.1, plate);
+        leg([23, 31], air ? [30, 35] : [29, 36], air ? [25, 40] : [26, 44], false);
+        // head: authored map, antennae; a hit knocks it back with white eyes
+        const hx = (slash ? 21 : hurt ? 19 : 20), hy = hurt ? 4 : 3;
+        p.map(hurt ? MANTIS_HEAD.map(r => r.replace(/e/g, 'i').replace(/g/g, 'R').replace(/G/g, 'n')) : MANTIS_HEAD, hx, hy, MANTIS_PAL);
+        [[6, -1, 'o'], [5, -2, 'o'], [4, -2, 'h'], [3, -3, 'h'], [12, -1, 'o'], [13, -2, 'o'], [14, -3, 'h']].forEach(([x, y, k]) => p.px(hx + +x, hy + +y, MANTIS_PAL[k]));
+        if (pose === 'warnCrescent') {
+            p.circ(38, 6, 6, '#a8442f');
+            p.circ(38, 6, 4, '#ffbc61');
+            p.circ(39, 5, 2, '#fff6c7');
+        }
+        arm(false);
         if (pose === 'warnHop') {
-            p.hl(9, 39, 10, '#ffe6ac');
-            p.hl(28, 39, 10, '#ffe6ac');
-            p.r(18, 32, 7, 3, '#ff8b4f');
+            p.hl(9, 42, 12, '#ffe6ac');
+            p.hl(21, 43, 12, '#ffe6ac');
+            p.hl(11, 44, 8, '#ff8b4f');
+            p.hl(23, 44, 8, '#ff8b4f');
         }
         if (pose === 'warnSlash') {
-            p.hl(33, 12, 10, '#fff1bb');
-            p.hl(36, 13, 8, '#fa9756');
-            p.hl(34, 15, 7, '#ffda79');
+            p.hl(34, 10, 10, '#fff1bb');
+            p.hl(37, 11, 8, '#fa9756');
+            p.hl(35, 13, 6, '#ffda79');
         }
-        if (pose === 'warnCrescent') {
-            p.circ(34, 6, 6, '#833b36');
-            p.circ(34, 6, 4, '#ffbc61');
-            p.circ(35, 5, 2, '#fff6c7');
-            p.hl(26, 20, 8, '#fff1bb');
-        }
+        if (pose === 'warnCrescent')
+            p.hl(27, 20, 8, '#fff1bb');
         if (pose === 'warnLeap') {
-            p.r(15, 30, 15, 3, '#632c31');
-            p.hl(14, 32, 18, '#ffe6ac');
-            p.hl(5, 37, 6, '#ffaf65');
-            p.hl(36, 37, 7, '#ffaf65');
+            p.r(14, 31, 18, 3, '#632c31');
+            p.hl(13, 32, 20, '#ffe6ac');
+            p.hl(3, 38, 7, '#ffaf65');
+            p.hl(36, 38, 7, '#ffaf65');
         }
-    }, null)), 22, 46);
+    }, OL), OL), 22, 46);
     return SPR.boss.mantis = { idle: art('idle'), hop: art('hop'), slash: art('slash'), throw: art('throw'), hurt: art('hurt'), warnHop: art('warnHop'), warnSlash: art('warnSlash'), warnCrescent: art('warnCrescent'), warnLeap: art('warnLeap') };
 }
 class Mantis extends Boss {

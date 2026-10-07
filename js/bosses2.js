@@ -4,42 +4,166 @@
 function serpentSprites() {
     if (SPR.boss.serpent)
         return SPR.boss.serpent;
-    const B = rampOf('#3864b9', 0.34, 1.65), Bd = rampOf('#243553', 0.4, 1.5), Y = rampOf('#ffe04c', 0.38, 1.6), E = '#66fff0';
-    const head = (open) => mkSpr(selout(paint(36, 30, p => {
-        armorPlate(p, [[5, 10], [4, 2], [8, 5], [9, 0], [13, 8]], Y);
-        armorPlate(p, [[14, 8], [16, 0], [18, 3], [18, 7], [22, 10]], Y);
-        armorPlate(p, open ? [[14, 20], [24, 22], [33, 24], [31, 28], [17, 26]] : [[14, 18], [31, 18], [33, 22], [26, 24], [14, 22]], Bd);
-        if (open) {
-            p.r(19, 18, 14, 5, OL);
-            p.hl(22, 21, 9, E);
-            for (const x of [21, 26, 31]) {
-                p.vl(x, 18, 2, '#f0fcff');
-                p.px(x, 24, '#f0fcff');
+    // Named ramps [darkest .. highlight]: deep blue steel, cobalt plate, brass belly scutes, electric yellow trim, cyan glow.
+    const ST = rampOf('#34508a', 0.34, 1.5), CB = rampOf('#3a74dc', 0.3, 1.6), CL = rampOf('#6aa6f8', 0.4, 1.4), BR = rampOf('#d6b042', 0.34, 1.5), YL = rampOf('#ffe04c', 0.36, 1.6);
+    const CY = ['#0b4f6e', '#128fb4', '#3fe6f0', '#b2fff9', '#ffffff'], HOT = ['#2cc8e8', '#b2fff9', '#ffffff', '#ffffff', '#ffffff'];
+    const MAW = '#0a0820', FANG = ['#8e9cc8', '#e4f0ff', '#ffffff'], ARC = ['#c08a10', '#ffe040', '#ffffff'];
+    // Hard-banded (cel) polygon fill and a flat polygon fill; the silhouette outline comes from paint(), seams are drawn by hand.
+    const cel = (p, pts, R) => blob(p, SH.poly(pts), R, { cel: true, ol: null });
+    const flat = (p, pts, col) => tint(p, SH.poly(pts), () => col);
+    const line = (p, x0, y0, x1, y1, col) => {
+        const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1;
+        for (let i = 0; i <= n; i++)
+            p.px(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), col);
+    };
+    // ----- body rings: armoured (cobalt dorsal plate, brass belly scutes, cyan core) alternating with coil rings (steel wound with yellow windings) -----
+    const ring = (size, coil, hot) => {
+        const c = size >> 1, r = c - 4, t = Math.max(2, Math.round(r * 0.4)), big = r >= 7, g = big ? 3 : 2, by = c + (big ? 2 : 1);
+        return mkSpr(paint(size, size, p => {
+            cel(p, [[c - g, c - r + 1], [c, 0], [c + g, c - r + 1]], YL);
+            if (big) {
+                cel(p, [[c - g - 4, c - r + 2], [c - g - 3, c - r], [c - g - 1, c - r + 1]], YL);
+                cel(p, [[c + g + 4, c - r + 2], [c + g + 3, c - r], [c + g + 1, c - r + 1]], YL);
             }
+            const oct = [[c - t, c - r], [c + t, c - r], [c + r, c - t], [c + r, c + t], [c + t, c + r], [c - t, c + r], [c - r, c + t], [c - r, c - t]];
+            cel(p, oct, ST);
+            if (!coil)
+                cel(p, [[c - r + 1, c - t], [c - t, c - r + 1], [c + t, c - r + 1], [c + r - 1, c - t], [c + r - 2, c + 1], [c - r + 2, c + 1]], CB);
+            // belly scutes: the lower part of the ring in brass, split by dark seams
+            tint(p, SH.and(SH.poly(oct), (x, y) => y >= by), (x, y) => BR[y >= by + 4 ? 1 : 2]);
+            tint(p, SH.and(SH.poly(oct), (x, y) => y === by), () => BR[3]);
+            p.hl(c - r + 1, by + 2, 2 * r - 2, BR[0]);
+            if (big)
+                p.hl(c - r + 3, by + 4, 2 * r - 6, BR[0]);
+            if (coil) {
+                for (const x of [c - 4, c, c + 3]) {
+                    flat(p, [[x, c - r + 2], [x + 2, c - r + 2], [x + 2, c + 2], [x, c + 2]], YL[2]);
+                    p.vl(x, c - r + 2, r + 2, YL[3]);
+                    p.vl(x + 1, c - r + 2, r + 2, YL[2]);
+                    p.px(x + 1, c + 1, YL[1]);
+                }
+                p.vl(c - 2, c - r + 3, r, hot ? '#ffffff' : CY[2]);
+                p.vl(c + 2, c - r + 3, r, hot ? '#ffffff' : CY[2]);
+                p.vl(c - r + 1, c - 3, 4, CY[1]);
+                p.vl(c + r - 2, c - 3, 4, CY[1]);
+            }
+            else {
+                const n = big ? 3 : 2;
+                if (hot)
+                    flat(p, [[c - n - 1, c + 1], [c - 1, c - 2], [c + 1, c - 2], [c + n + 1, c + 1], [c + 1, c + 4], [c - 1, c + 4]], CY[1]);
+                flat(p, [[c - n, c + 1], [c - 1, c - 1], [c + 1, c - 1], [c + n, c + 1], [c + 1, c + 3], [c - 1, c + 3]], hot ? HOT[1] : CY[2]);
+                p.px(c - 1, c, '#ffffff');
+                p.px(c, c, hot ? '#ffffff' : CY[3]);
+            }
+            if (hot)
+                for (const sx of [-1, 1]) {
+                    const e = c + sx * (r + 1) - (sx > 0 ? 1 : 0);
+                    p.px(e, c - 3, ARC[1]);
+                    p.px(e + sx, c - 2, ARC[2]);
+                    p.px(e, c - 1, ARC[1]);
+                    p.px(e + sx, c, ARC[2]);
+                    p.px(e, c + 1, ARC[1]);
+                }
+        }, hot ? CY[1] : OL), c, c);
+    };
+    const memo = {}, ringOf = (s, coil, hot) => memo[s + '' + coil + hot] = memo[s + '' + coil + hot] || ring(s, coil, hot);
+    const sizes = [24, 24, 22, 22, 20, 20, 18, 18], body = sizes.map((s, i) => ringOf(s, i % 2 === 1, false)), hot = sizes.map((s, i) => ringOf(s, i % 2 === 1, true));
+    // ----- tail: tapered cone ending in a blade, with twin fins and a spark emitter; points left, drawn flipped when it trails rightwards -----
+    const tail = (lit) => mkSpr(paint(26, 20, p => {
+        cel(p, [[13, 6], [8, 1], [4, 1], [8, 8]], YL);
+        cel(p, [[13, 14], [8, 19], [4, 19], [8, 12]], YL);
+        cel(p, [[8, 10], [11, 6], [18, 4], [22, 8], [22, 12], [18, 16], [11, 14]], ST);
+        cel(p, [[12, 6], [18, 5], [21, 8], [19, 10], [11, 10]], CB);
+        cel(p, [[1, 10], [5, 8], [12, 8], [12, 12], [5, 12]], CB);
+        flat(p, [[1, 10], [4, 8], [7, 10], [4, 12]], YL[2]);
+        p.px(3, 9, YL[3]);
+        flat(p, [[16, 8], [19, 8], [20, 10], [19, 12], [16, 12], [15, 10]], lit ? HOT[1] : CY[2]);
+        p.px(17, 9, '#ffffff');
+        p.px(4, 10, CY[4]);
+        if (lit) {
+            p.px(0, 8, ARC[2]);
+            p.px(0, 12, ARC[2]);
+            p.px(1, 6, ARC[1]);
+            p.px(1, 14, ARC[1]);
+            p.hl(7, 9, 3, ARC[2]);
         }
-        armorPlate(p, [[3, 12], [9, 7], [18, 6], [24, 9], [31, 9], [34, 13], [32, 19], [19, 20], [9, 22], [3, 18]], B);
-        armorPlate(p, [[6, 10], [12, 8], [19, 8], [23, 11], [14, 13], [5, 14]], rampOf('#6898e3', 0.4, 1.6));
-        armorPlate(p, [[19, 10], [28, 10], [29, 14], [21, 15], [17, 13]], Bd);
-        p.hl(22, 12, 6, E);
-        p.px(27, 12, '#ffffff');
-        armorPlate(p, [[8, 16], [18, 17], [31, 16], [31, 19], [18, 20], [8, 19]], Y);
-        p.hl(30, 13, 3, OL);
-        p.hl(7, 17, 3, Bd[0]);
-    }, null)), 15, 15);
-    const seg = mkSpr(selout(paint(18, 18, p => {
-        armorPlate(p, [[6, 5], [9, 0], [12, 5]], Y);
-        armorPlate(p, [[3, 6], [7, 3], [12, 4], [16, 8], [15, 13], [11, 16], [5, 15], [2, 10]], Bd);
-        armorPlate(p, [[4, 6], [8, 4], [13, 6], [14, 10], [11, 14], [5, 12]], B);
-        armorPlate(p, [[3, 9], [7, 10], [14, 9], [14, 12], [7, 13], [3, 11]], Y);
-        p.hl(7, 6, 4, B[4]);
-    }, null)), 9, 9);
-    const tail = mkSpr(selout(paint(20, 14, p => {
-        armorPlate(p, [[1, 7], [6, 2], [6, 5], [11, 4], [8, 10], [4, 11], [4, 8]], Y);
-        armorPlate(p, [[9, 5], [14, 2], [18, 5], [18, 9], [13, 12], [8, 9]], B);
-        p.hl(12, 5, 4, B[4]);
-        p.hl(10, 8, 6, Y[2]);
-    }, null)), 12, 7);
-    return SPR.boss.serpent = { head: head(false), open: head(true), seg, tail };
+    }, lit ? CY[1] : OL), 16, 10);
+    // ----- head (faces right, mirrored when facing left): crest horns, forehead core, glowing eye, fanged jaws, charged throat orb -----
+    const turn = (pts, px, py, deg) => pts.map(([x, y]) => {
+        const a = deg * Math.PI / 180, dx = x - px, dy = y - py;
+        return [Math.round(px + dx * Math.cos(a) - dy * Math.sin(a)), Math.round(py + dx * Math.sin(a) + dy * Math.cos(a))];
+    });
+    const head = (mode) => {
+        const open = mode !== 'closed', ang = open ? 24 : 0, hurt = mode === 'hurt';
+        return mkSpr(paint(44, 38, p => {
+            // swept crest horns and a jaw frill behind the skull
+            cel(p, [[19, 12], [14, 6], [7, 2], [0, 0], [5, 6], [9, 11], [12, 14]], YL);
+            cel(p, [[11, 17], [5, 16], [0, 20], [4, 24], [11, 23]], YL);
+            line(p, 3, 1, 10, 6, CY[2]);
+            // neck collar joining the first body ring
+            cel(p, [[2, 22], [4, 14], [10, 11], [14, 14], [15, 29], [9, 32], [3, 30]], ST);
+            flat(p, [[9, 12], [12, 12], [12, 31], [9, 31]], YL[2]);
+            p.vl(9, 12, 19, YL[3]);
+            p.vl(11, 12, 19, YL[1]);
+            p.vl(6, 16, 12, CY[2]);
+            if (open)
+                flat(p, [[10, 21], [40, 17], [40, 33], [22, 31]], MAW);
+            // lower jaw: one polygon, swung down about its hinge when the mouth opens
+            cel(p, turn([[8, 21], [20, 23], [30, 22], [39, 19], [38, 21], [33, 24], [28, 25], [17, 26], [10, 26]], 11, 23, ang), ST);
+            cel(p, turn([[14, 27], [17, 32], [22, 27]], 11, 23, ang), YL);
+            if (open) {
+                flat(p, [[18, 24], [24, 24], [25, 26], [23, 28], [19, 28], [17, 26]], CY[1]);
+                flat(p, [[19, 24], [23, 24], [24, 26], [22, 27], [20, 27]], CY[2]);
+                p.px(20, 25, '#ffffff');
+                if (hurt)
+                    zap(p, 24, 25, 36, 27, ARC);
+                else
+                    zap(p, 25, 26, 35, 24, ARC);
+            }
+            // skull: cobalt wedge with hard-banded light, pale cheek and crown plates, dark maxilla, brow and eye socket
+            cel(p, [[6, 18], [8, 11], [14, 8], [21, 7], [27, 9], [32, 12], [36, 13], [40, 17], [39, 19], [34, 20], [29, 22], [22, 23], [14, 24], [8, 22]], CB);
+            cel(p, [[8, 13], [12, 10], [17, 11], [18, 17], [17, 22], [11, 23], [7, 20]], CL);
+            cel(p, [[13, 9], [18, 8], [23, 8], [28, 10], [32, 12], [27, 12], [22, 11], [16, 12]], CL);
+            cel(p, [[22, 18], [29, 17], [36, 17], [40, 18], [39, 19], [34, 20], [29, 22], [22, 23]], ST);
+            cel(p, [[16, 11], [25, 11], [30, 14], [22, 14], [16, 14]], ST);
+            flat(p, [[19, 14], [30, 14], [32, 17], [26, 18], [19, 17]], ST[0]);
+            line(p, 10, 15, 10, 19, CY[1]);
+            line(p, 10, 19, 13, 19, CY[1]);
+            cel(p, [[28, 11], [31, 5], [34, 12]], YL);
+            cel(p, [[20, 8], [22, 3], [26, 8]], YL);
+            // glowing eye
+            p.hl(20, 15, 5, hurt ? '#ffffff' : YL[3]);
+            p.hl(22, 16, 7, hurt ? '#ffffff' : CY[3]);
+            p.hl(25, 17, 4, hurt ? YL[3] : CY[2]);
+            p.px(28, 16, '#ffffff');
+            // forehead core in a yellow bezel
+            cel(p, [[12, 8], [15, 6], [18, 9], [18, 12], [15, 14], [12, 12]], YL);
+            flat(p, [[13, 9], [15, 8], [17, 10], [16, 12], [14, 12]], CY[2]);
+            p.px(14, 9, '#ffffff');
+            p.px(16, 11, CY[1]);
+            // nostril, rivets and fangs
+            p.hl(36, 15, 2, ST[0]);
+            p.px(11, 20, YL[3]);
+            p.px(18, 22, YL[3]);
+            for (const [x, y] of [[28, 22], [32, 21], [36, 20]]) {
+                p.vl(x, y, 3, FANG[1]);
+                p.vl(x + 1, y, 2, FANG[0]);
+                p.px(x, y + 3, FANG[2]);
+            }
+            if (open)
+                for (const [x, y] of turn([[27, 23], [31, 22], [35, 21]], 11, 23, ang)) {
+                    p.vl(x, y - 3, 3, FANG[1]);
+                    p.px(x, y - 3, FANG[2]);
+                }
+            if (hurt) {
+                p.px(5, 6, ARC[2]);
+                p.px(3, 4, ARC[1]);
+                p.px(9, 3, ARC[2]);
+                p.px(1, 12, ARC[2]);
+            }
+        }, OL), 16, 18);
+    };
+    return SPR.boss.serpent = { head: head('closed'), open: head('open'), hurt: head('hurt'), seg: body[0], tail: tail(false), body, hot, tailHot: tail(true) };
 }
 class SerpentSeg {
     constructor(b, i) { this.enemy = true; this.noHome = true; this.w = 12; this.h = 12; this.b = b; this.i = i; this.dmg = 3; this.x = b.x; this.y = b.y; this.dead = false; }
@@ -200,14 +324,22 @@ class Serpent extends Boss {
     }
     draw() {
         const fl = this.fl();
-        for (let i = this.segs.length - 1; i >= 0; i--) {
+        // body rings light up (all together while a spread/bolt charges, otherwise as a pulse running head to tail)
+        const last = this.segs.length - 1;
+        const wind = (this.ai === 'spread' && this.aiT > 8 && this.aiT < 30) || (this.ai === 'bolt' && this.aiT >= 30 && this.aiT <= 66);
+        for (let i = last; i >= 0; i--) {
             const s = this.segs[i];
             if (s.dead)
                 continue;
-            drawW(i === this.segs.length - 1 ? this.S.tail : this.S.seg, cx(s), cy(s), false, fl);
+            const lit = wind || ((G.t >> 2) - i) % 9 === 0;
+            // the tail blade points away from the body
+            if (i === last)
+                drawW(lit ? this.S.tailHot : this.S.tail, cx(s), cy(s), cx(s) > cx(this.segs[i - 1]), fl);
+            else
+                drawW((lit ? this.S.hot : this.S.body)[i], cx(s), cy(s), false, fl);
         }
         const open = (this.ai === 'spread' && this.aiT > 12) || (this.ai === 'bolt' && this.aiT > 30 && this.aiT < 70) || this.stun > 0;
-        drawW(open ? this.S.open : this.S.head, cx(this), cy(this), this.face < 0, fl);
+        drawW(this.stun > 0 ? this.S.hurt : open ? this.S.open : this.S.head, cx(this), cy(this), this.face < 0, fl);
         // bolt warnings
         for (const x of this.bolts) {
             if ((G.t >> 1) & 1)
@@ -588,91 +720,223 @@ function drawLaser(s) {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y + 3 + shrink, s.w, Math.max(0, 4 - shrink * 2));
 }
+let RAPTOR_KIT = null;
+const raptorKit = () => RAPTOR_KIT || (RAPTOR_KIT = raptorKitMake());
+function raptorKitMake() {
+    // Five-tone ramps [outline-dark .. highlight]; shadows lean blue, highlights lean warm.
+    const H = ['#1f3a58', '#3a6d8e', '#69b0c7', '#a5ddea', '#eefcff']; // pale-cyan housing
+    const Hf = ['#162a44', '#27506b', '#41819b', '#69aabf', '#95ccdb']; // housing far side
+    const Wn = ['#4678a0', '#80b4cf', '#c0e5f1', '#e8f9ff', '#ffffff']; // near wing
+    const Wf = ['#294b6c', '#44708f', '#6a9fba', '#94c3d6', '#bfe1ec']; // far wing
+    const Br = ['#45352a', '#82642d', '#c4a047', '#eed07a', '#fff3c6']; // brass trim
+    const Bf = ['#31281f', '#5b4627', '#8b6f35', '#b4924a', '#d8be7a']; // brass far side
+    const D = ['#0e1224', '#1a2136', '#2b3856', '#44587c'];
+    const GLOW = ['#1c7fb0', '#35bde8', '#8fe9ff', '#dcfcff', '#ffffff'];
+    // Fill a shape with caller-chosen hard bands plus an optional 1 px outline; selout() later tints outline pixels inside the silhouette.
+    const fill = (p, f, bb, tone, ol = null) => {
+        const cw = p.g.canvas.width, ch = p.g.canvas.height;
+        const X0 = Math.max(0, Math.floor(bb[0]) - 1), Y0 = Math.max(0, Math.floor(bb[1]) - 1), X1 = Math.min(cw - 1, Math.ceil(bb[2]) + 1), Y1 = Math.min(ch - 1, Math.ceil(bb[3]) + 1);
+        const bw = X1 - X0 + 1, m = new Uint8Array(bw * (Y1 - Y0 + 1));
+        const at = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1 && m[(y - Y0) * bw + x - X0] === 1;
+        for (let y = Y0; y <= Y1; y++)
+            for (let x = X0; x <= X1; x++)
+                if (f(x, y))
+                    m[(y - Y0) * bw + x - X0] = 1;
+        for (let y = Y0; y <= Y1; y++)
+            for (let x = X0; x <= X1; x++) {
+                if (at(x, y)) {
+                    let dl = 0;
+                    while (dl < 3 && at(x - dl - 1, y - dl - 1))
+                        dl++;
+                    let dd = 0;
+                    while (dd < 3 && at(x + dd + 1, y + dd + 1))
+                        dd++;
+                    p.px(x, y, tone(x, y, dl, dd));
+                }
+                else if (ol && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)))
+                    p.px(x, y, ol);
+            }
+    };
+    // A group shares one silhouette outline: every item is dilated in the outline colour first, then filled in order, so parts of
+    // one group are told apart by tone (and an item's own ol) rather than by black seams.
+    const group = (p, items) => {
+        for (const it of items)
+            fill(p, it.f, it.bb, () => OL, OL);
+        for (const it of items)
+            fill(p, it.f, it.bb, it.tone, it.ol || null);
+    };
+    const bbox = (pts) => [Math.min(...pts.map(q => q[0])), Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[0])), Math.max(...pts.map(q => q[1]))];
+    // Tones: diagonal cel bands lit from the top-left plus a rim, or a flat plate with only the rim.
+    const celT = (R, bb) => (x, y, dl, dd) => {
+        const t = (x + 0.5 - bb[0]) / (bb[2] - bb[0] + 1) * 0.45 + (y + 0.5 - bb[1]) / (bb[3] - bb[1] + 1) * 0.55;
+        let v = t < 0.2 ? 3 : t < 0.52 ? 2 : t < 0.8 ? 1 : 0;
+        if (dl === 0 && t < 0.6)
+            v = Math.min(4, v + 1);
+        if (dd === 0)
+            v = Math.max(0, v - 1);
+        return R[v];
+    };
+    const rimT = (R) => (x, y, dl, dd) => dd === 0 ? R[1] : dl === 0 ? R[3] : R[2];
+    const P = (pts, R, flat = false) => { const bb = bbox(pts); return { f: SH.poly(pts), bb, tone: flat ? rimT(R) : celT(R, bb) }; };
+    const E = (x, y, rx, ry, a, R, flat = false) => { const bb = [x - rx - 1, y - ry - 1, x + rx + 1, y + ry + 1]; return { f: SH.ell(x, y, rx, ry, a), bb, tone: flat ? rimT(R) : celT(R, bb) }; };
+    const C = (x1, y1, x2, y2, r1, r2, R) => {
+        const bb = [Math.min(x1, x2) - r1 - 1, Math.min(y1, y2) - r1 - 1, Math.max(x1, x2) + r1 + 1, Math.max(y1, y2) + r1 + 1];
+        return { f: SH.cap(x1, y1, x2, y2, r1, r2), bb, tone: celT(R, bb) };
+    };
+    // One chisel-tipped feather rooted at (rx, ry): bright leading edge, three cel bands and an optional brass tip cap.
+    const F = (rx, ry, deg, len, w, R, side, tip, line) => {
+        const a = deg * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a), nx = -dy * side, ny = dx * side;
+        const q = (s, t) => [rx + dx * len * s + nx * w * t, ry + dy * len * s + ny * w * t];
+        const pts = [q(0, 1), q(0.78, 1.05), q(1, 0.3), q(0.7, -1), q(0, -1)];
+        return { f: SH.poly(pts), bb: bbox(pts), ol: line, tone: (x, y) => {
+                const ox = x + 0.5 - rx, oy = y + 0.5 - ry, t = (ox * nx + oy * ny) / w, s = (ox * dx + oy * dy) / len;
+                if (tip && s > 0.8 && t > -0.75)
+                    return t > 0.5 ? tip[4] : t > -0.1 ? tip[3] : tip[2];
+                return t > 0.7 ? R[4] : t > 0.15 ? R[3] : t > -0.45 ? R[2] : R[1];
+            } };
+    };
+    // Wing = [leading-edge angle in degrees, shoulder-to-tip length, spread of the primaries]; a negative spread mirrors the fan.
+    // The leading primary is drawn first so every following feather overlaps the shaded side of the one before it and each
+    // visible strip starts with its own bright leading edge.
+    const wing = (sx, sy, wg, R, B, J, T) => {
+        const [a, len, spread] = wg, side = spread >= 0 ? 1 : -1, ar = a * Math.PI / 180, ux = Math.cos(ar), uy = Math.sin(ar);
+        const line = R === Wn ? '#2c5478' : '#1c3a56', armL = len * 0.3, wx = sx + ux * armL, wy = sy + uy * armL, bx = -uy * side, by = ux * side, it = [];
+        for (let i = 0; i < 4; i++) {
+            const k = 1 - i / 3, ang = a - spread * (1 - k), L = (len - armL) * (0.6 + 0.4 * k), t = 0.7 + 0.3 * k;
+            it.push(F(sx + ux * armL * t, sy + uy * armL * t, ang, L, 2.9, R, side, T, line));
+        }
+        for (let j = 0; j < 3; j++) {
+            const t = 0.3 + j * 0.2;
+            it.push(F(sx + ux * armL * t, sy + uy * armL * t, a - spread * (1.2 + j * 0.14), len * (0.42 - j * 0.04), 2.7, R, side, undefined, line));
+        }
+        // leading-edge covert plate and the shoulder joint
+        const cv = P([[sx + bx * 3, sy + by * 3], [wx + bx * 2.8, wy + by * 2.8], [wx + ux * 2.4, wy + uy * 2.4], [wx - bx * 2.4, wy - by * 2.4], [sx - bx * 3, sy - by * 3]], B, true);
+        cv.ol = B[0];
+        it.push(cv);
+        const jt = E(sx, sy, 3.8, 3.8, 0, J);
+        jt.ol = J[0];
+        it.push(jt);
+        return it;
+    };
+    // Head, facing right: swept crest, dark visor with a slanted eye, hooked beak over a lower mandible. Scales with s for the portrait.
+    const head = (p, hx, hy, s, o) => {
+        const rot = (o.rot || 0) * Math.PI / 180, cr = Math.cos(rot), sr = Math.sin(rot), cc = o.crest;
+        const q = (x, y) => { const X = x * s, Y = y * s; return [hx + X * cr - Y * sr, hy + X * sr + Y * cr]; };
+        const Q = (pts) => pts.map(pt => q(pt[0], pt[1]));
+        const it = [];
+        // crest: three swept plumes, housing-coloured with brass (or flashing) tips
+        for (const [ang, L, rx, ry] of [[196, 8, -6, -1], [210, 10.5, -4.5, -3.5], [226, 10.5, -2, -5]]) {
+            const [x, y] = q(rx, ry);
+            it.push(F(x, y, ang + (o.rot || 0), L * s, 1.8 * s, cc || H, 1, cc ? GLOW : Br));
+        }
+        it.push(P(Q([[-6.5, -2.5], [-3.5, -6], [2, -7], [6, -5], [8, -1.5], [8, 3], [5, 6], [0, 6.8], [-4.5, 5.5], [-6.5, 2]]), H));
+        // darker cheek mask under the visor and a brass brow ridge over it
+        it.push(P(Q([[-4.5, 2.2], [3, 2.4], [7.5, 3.4], [4.5, 6.6], [-1, 6.9], [-4.5, 4.8]]), [H[0], H[0], H[1], H[1], H[2]]));
+        it.push(P(Q([[-3.4, -5.2], [3, -6.2], [8.6, -3.8], [8.8, -1.8], [2, -3.4], [-4, -2.6]]), Br));
+        // beak: the upper mandible curves into a downward hook; the jaws hinge at the back of the beak, the gap shows a mouth lit cyan
+        const hg = [5.5, 3], th = (o.open || 0) * 8 * Math.PI / 180;
+        const jaw = (pts, ang) => Q(pts.map(([x, y]) => [hg[0] + (x - hg[0]) * Math.cos(ang) - (y - hg[1]) * Math.sin(ang), hg[1] + (x - hg[0]) * Math.sin(ang) + (y - hg[1]) * Math.cos(ang)]));
+        if (o.open) {
+            const m = P(Q([[5.5, 1.6]]).concat(jaw([[13, 3.6]], -th * 0.3), jaw([[11.5, 3.6]], th * 1.15), Q([[5.5, 4.6]])), D);
+            m.tone = (x, y) => y < m.bb[1] + 2 * s ? '#bff6ff' : D[0];
+            it.push(m);
+        }
+        it.push(P(jaw([[5.5, 3.4], [11.5, 3.6], [9.5, 6.6], [5.5, 6.4]], th * 1.15), [Br[0], Br[1], Br[1], Br[2], Br[3]]));
+        it.push(P(jaw([[5, -3.2], [10.5, -2.8], [14, 0.4], [14.4, 5.4], [11.5, 3], [8, 3.2], [5, 2.8]], -th * 0.3), Br));
+        group(p, it);
+        // visor and eye sit inside the head: no outline of their own
+        const vis = Q([[-3, -3], [8.6, -1.6], [8.6, 2], [1, 2.4], [-3.8, 0]]), vb = bbox(vis);
+        fill(p, SH.poly(vis), vb, (x, y) => y < vb[1] + 1.1 * s ? D[3] : D[0]);
+        const ey = o.eye || '#ffcc78', ey2 = o.eye === '#ffffff' ? '#ffffff' : o.eye === D[0] ? D[2] : '#fff3c4';
+        const eye = Q([[0.6, -1.8], [7.6, -0.7], [7.6, 1.1], [2, 0.9]]), eb = bbox(eye);
+        fill(p, SH.poly(eye), eb, (x, y) => y < eb[1] + 1.1 * s ? ey : ey2);
+        const hi = q(8, -2.4);
+        p.px(Math.round(hi[0]), Math.round(hi[1]), Br[4]);
+    };
+    return { H, Hf, Wn, Wf, Br, Bf, D, GLOW, fill, group, bbox, P, E, C, F, wing, head };
+}
 let RAPTOR_SPRITES = null;
 function raptorSprites() {
     if (RAPTOR_SPRITES)
         return RAPTOR_SPRITES;
-    const H = rampOf('#77bacb', 0.34, 1.7), Hd = rampOf('#3e7186', 0.4, 1.5), Br = rampOf('#c1a466', 0.34, 1.6);
-    const Wn = rampOf('#d4f3f9', 0.5, 1.25), Wf = rampOf('#6fa5ba', 0.45, 1.4), D = rampOf('#1b2234', 0.5, 2.2);
-    const SX = 36, SY = 38;
-    // Five feather capsules fan out from the shoulder: wing = [leading-edge angle in degrees, length, spread to the trailing edge].
-    const feathers = (p, sx, sy, w, R, tip) => {
-        const [a, len, spread] = w;
-        for (let i = 0; i < 5; i++) {
-            const k = i / 4, ang = (a + (k - 1) * spread) * Math.PI / 180, l = len * (0.62 + 0.38 * k);
-            const x2 = sx + Math.cos(ang) * l, y2 = sy + Math.sin(ang) * l;
-            blob(p, SH.cap(sx, sy, x2, y2, 3.1, 1.2), R, { flat: true, dith: 0 });
-            p.r(Math.round(x2) - 1, Math.round(y2) - 1, 2, 2, tip);
-        }
-        const ang = a * Math.PI / 180;
-        blob(p, SH.cap(sx, sy, sx + Math.cos(ang) * len * 0.5, sy + Math.sin(ang) * len * 0.5, 2.2, 1.6), Wn, { flat: true, dith: 0 });
-        p.r(Math.round(sx + Math.cos(ang) * len * 0.5) - 1, Math.round(sy + Math.sin(ang) * len * 0.5) - 1, 3, 3, tip);
-    };
+    const K = raptorKit(), { H, Hf, Br, Bf, D, Wn, Wf } = K;
+    const SX = 36, SY = 43;
     const art = (o) => mkSpr(selout(paint(76, 72, p => {
-        p.g.translate(0, 8); // headroom above the body for raised wings
-        const dy = o.dy || 0, hd = o.head || 0, hx = 47, hy = 33 + dy + hd, tail = o.tail || 0, eye = o.eye || '#ffcc78';
+        const dy = o.dy || 0, hd = o.head || 0, hx = 45, hy = 41 + dy + hd, tail = o.tail || 0, tuck = o.legs === 'tuck';
         if (o.far)
-            feathers(p, SX - 2, SY + dy, o.far, Wf, Br[1]);
-        for (const k of [-1, 0, 1])
-            blob(p, SH.cap(27, 43 + dy, 12, 42 + dy + k * 4 + tail, 2.6, 1.6), k === 0 ? H : Hd, { flat: true, dith: 0 });
-        p.r(11, 40 + dy + tail, 2, 2, Br[3]);
-        p.r(11, 46 + dy + tail, 2, 2, Br[3]);
-        for (const lx of [32, 41]) {
-            const hang = o.legs !== 'tuck';
-            blob(p, SH.cap(lx, 49 + dy, lx - 1, hang ? 54 : 51 + dy, 1.7), Br, { flat: true, dith: 0 });
-            if (hang) {
-                p.hl(lx - 4, 56, 5, Br[3]);
-                p.px(lx - 4, 55, Br[1]);
+            K.group(p, K.wing(SX - 3, SY + dy, o.far, Wf, Hf, Bf));
+        // fanned tail: four brass-tipped housing feathers
+        K.group(p, [[198, 14], [184, 18], [170, 18], [156, 13]].map(([ang, L]) => K.F(27, 51 + dy, ang - tail * 3, L, 2.6, H, 1, Br, H[0])));
+        // legs: housing thigh, brass shin and a three-clawed foot planted on row 64
+        const leg = (lx, R, B) => {
+            if (tuck) {
+                K.group(p, [K.E(lx, 57 + dy, 5, 3.4, 0.3, R)]);
+                p.map(['...xxxxxx....', '..xhhhhhhxx..', '.xhbbbbbbbbxx', '.xbbdbbdbbdbc', '..xxxxxxxxxxc'], lx - 7, 57 + dy, { x: OL, h: B[3], b: B[2], d: B[1], c: B[3] });
+                return;
             }
-        }
-        blob(p, SH.ell(36, 43 + dy, 13, 9, -0.1 + hd * 0.04), H, { flat: true, dith: 0 });
-        armorPlate(p, [[26, 47 + dy], [40, 48 + dy], [46, 44 + dy], [42, 52 + dy], [30, 52 + dy]], Br);
-        p.hl(30, 49 + dy, 11, Br[4]);
-        armorPlate(p, [[30, 36 + dy], [38, 35 + dy], [41, 39 + dy], [34, 41 + dy], [29, 40 + dy]], Br);
-        p.px(34, 38 + dy, Br[4]);
-        p.hl(26, 44 + dy, 8, Hd[1]);
-        // neck and head: swept crest, dark visor with an amber eye, hooked beak over a lower mandible
-        blob(p, SH.cap(42, 40 + dy, 47, hy, 4.2, 3.6), H, { flat: true, dith: 0 });
-        armorPlate(p, [[hx - 5, hy - 4], [hx + 1, hy - 7], [hx + 7, hy - 4], [hx + 9, hy], [hx + 8, hy + 3], [hx, hy + 5], [hx - 5, hy + 3]], H);
-        armorPlate(p, [[hx - 5, hy - 4], [hx - 10, hy - 9], [hx - 3, hy - 7], [hx + 1, hy - 7]], Br);
-        p.r(hx + 1, hy - 3, 8, 4, D[0]);
-        p.hl(hx + 4, hy - 2, 4, eye);
-        p.hl(hx + 5, hy - 1, 3, o.eye || '#fff0be');
-        const op = o.open || 0;
-        armorPlate(p, [[hx + 6, hy - 2 - op], [hx + 12, hy - 1 - op], [hx + 16, hy + 2 - op], [hx + 13, hy + 3 - op], [hx + 14, hy + 6 - op], [hx + 10, hy + 4 - op], [hx + 6, hy + 3 - op]], Br);
-        armorPlate(p, [[hx + 6, hy + 4 + op], [hx + 12, hy + 4 + op], [hx + 9, hy + 7 + op], [hx + 5, hy + 6 + op]], Br);
-        if (op)
-            p.r(hx + 7, hy + 2 - op + 1, 5, op + 2, '#bff6ff');
-        feathers(p, SX, SY + dy, o.wing, Wn, Br[3]);
+            K.group(p, [K.E(lx, 57 + dy * 0.5, 5.5, 4.5 - dy * 0.15, 0, R), K.C(lx, 60 + dy * 0.5, lx, 62, 1.8, 1.8, B)]);
+            p.map(['...xxxxxx....', '..xhhhhhhxx..', '.xhbbbbbbbbxx', '.xbbdbbdbbdbc', '..xxxxxxxxxxc'], lx - 6, 61, { x: OL, h: B[3], b: B[2], d: B[1], c: B[3] });
+        };
+        leg(43, Hf, Bf);
+        // torso leaning forward: neck, brass chest plate with a core gem and a tail clamp
+        K.group(p, [K.P([[44, 44 + dy], [50, 47 + dy], [49, 53 + dy], [44, 58 + dy], [35, 60 + dy], [28, 57 + dy], [24, 52 + dy], [26, 47 + dy], [33, 43 + dy]], H),
+            K.C(41, 44 + dy, hx - 1, hy + 2, 4, 3.6, H),
+            K.P([[24, 48 + dy], [28, 47 + dy], [29, 55 + dy], [25, 56 + dy]], Br, true),
+            K.P([[39, 49 + dy], [48, 48 + dy], [50, 53 + dy], [45, 57 + dy], [39, 54 + dy]], Br, true)]);
+        p.r(44, 51 + dy, 2, 2, '#bff6ff');
+        p.px(44, 51 + dy, '#ffffff');
+        p.hl(29, 54 + dy, 9, H[1]);
+        p.hl(30, 57 + dy, 9, H[1]);
+        p.hl(28, 47 + dy, 4, H[3]);
+        leg(34, H, Br);
+        // near wing then head, so the face always reads
+        K.group(p, K.wing(SX, SY + dy, o.wing, Wn, H, Br, Br));
+        K.head(p, hx, hy, 1, { open: o.open, eye: o.eye, rot: o.rot, crest: o.crest });
         if (o.fx)
             o.fx(p);
     }, null)), 38, 65);
-    const hover = (a) => ({ wing: [a, 34, 22], far: [a - 22, 30, 20] });
     const S = {
-        entry: art({ dy: 1, head: 6, tail: -4, legs: 'tuck', wing: [-165, 34, 14], far: [-150, 30, 12] }),
-        hover0: art(hover(-104)),
-        hover1: art({ wing: [138, 34, -22], far: [122, 30, -20] }),
-        warnFan: art({ head: -2, wing: [-84, 38, 34], far: [-108, 34, 30] }),
-        fanFire: art({ head: 1, open: 1, wing: [-20, 36, 26], far: [-46, 32, 22], fx: p => { p.hl(58, 36, 8, '#ffffff'); p.hl(60, 32, 7, '#bff6ff'); p.hl(60, 40, 7, '#bff6ff'); } }),
-        intake: art({ head: -1, open: 4, wing: [-176, 36, -20], far: [-160, 32, -18], fx: p => { for (let i = 0; i < 3; i++) {
-                p.hl(62 - i * 2, 28 + i * 6, 8, '#bff6ff');
-                p.hl(66, 30 + i * 6, 3, '#ffffff');
+        entry: art({ dy: 1, head: 6, tail: -4, legs: 'tuck', wing: [-130, 36, 46], far: [-150, 32, 42] }),
+        hover0: art({ wing: [-80, 38, 56], far: [-100, 34, 52] }),
+        hover1: art({ wing: [122, 32, -50], far: [112, 29, -46] }),
+        warnFan: art({ head: -2, crest: K.GLOW, wing: [-64, 38, 68], far: [-96, 34, 60] }),
+        fanFire: art({ head: 1, open: 1.4, wing: [-34, 36, 56], far: [-62, 32, 52], fx: p => K.group(p, [-30, 0, 30].map(a => K.F(59, 44, a, 12, 1.5, K.GLOW, 1, undefined, '#2c8fb4'))) }),
+        intake: art({ head: -1, rot: -14, open: 4, wing: [-172, 35, -44], far: [-158, 32, -42], fx: p => { for (let i = 0; i < 3; i++) {
+                p.hl(62 - i * 2, 32 + i * 6, 9, '#bff6ff');
+                p.hl(68, 32 + i * 6, 3, '#ffffff');
             } } }),
-        warnSwoop: art({ dy: 3, head: 5, tail: -2, wing: [172, 36, -22], far: [158, 32, -18], fx: p => { p.hl(55, 56, 8, '#ffe6ac'); p.hl(18, 57, 6, '#ffe6ac'); } }),
-        swoop: art({ dy: 1, head: 4, tail: -5, legs: 'tuck', wing: [178, 40, -14], far: [168, 36, -12], fx: p => { p.hl(8, 48, 6, '#bff6ff'); p.hl(2, 40, 7, '#bff6ff'); } }),
-        landed: art({ dy: 4, head: -1, tail: 2, wing: [146, 26, -16], far: [136, 22, -14] }),
-        stun: art({ dy: 1, head: 7, tail: 3, eye: '#ffffff', wing: [112, 30, -30], far: [96, 26, -26], fx: p => { p.px(52, 20, '#ffffff'); p.px(28, 18, '#bff6ff'); p.px(56, 26, '#bff6ff'); } }),
-        death: art({ dy: 4, head: 8, tail: 4, eye: '#1b2234', legs: 'tuck', wing: [118, 28, -34], far: [102, 24, -30] }),
+        warnSwoop: art({ dy: 3, head: 5, tail: -2, wing: [172, 35, -26], fx: p => { p.hl(57, 63, 8, '#ffe6ac'); p.hl(60, 61, 4, '#fff3c6'); p.hl(14, 64, 6, '#ffe6ac'); p.hl(14, 62, 3, '#fff3c6'); } }),
+        swoop: art({ dy: 1, head: 4, rot: 18, tail: -5, legs: 'tuck', wing: [170, 35, -26], fx: p => { p.hl(3, 58, 8, '#bff6ff'); p.hl(9, 62, 7, '#bff6ff'); p.hl(7, 35, 8, '#bff6ff'); } }),
+        landed: art({ dy: 4, head: -1, tail: 2, wing: [150, 26, -36], far: [140, 22, -34] }),
+        stun: art({ dy: 1, head: 7, tail: 3, eye: '#ffffff', wing: [118, 28, -44], far: [104, 25, -40], fx: p => { p.px(52, 27, '#ffffff'); p.px(28, 25, '#bff6ff'); p.px(56, 33, '#bff6ff'); p.px(43, 21, '#ffffff'); } }),
+        death: art({ dy: 4, head: 8, tail: 4, eye: D[0], legs: 'tuck', wing: [124, 27, -44], far: [108, 24, -40] }),
         blade: [],
     };
     // 12x6 feather blades: flat, falling and rising slants share the damage rectangle's size.
-    const blade = (rows) => mkSpr(paint(12, 6, p => p.map(rows, 0, 0, { w: '#ffffff', c: '#bff6ff', m: '#77bacb', b: '#c1a466', x: OL }), null), 6, 3);
+    const blade = (rows) => mkSpr(paint(12, 6, p => p.map(rows, 0, 0, { w: '#ffffff', c: '#c0e5f1', m: '#80b4cf', b: '#c4a047', B: '#eed07a', x: OL }), null), 6, 3);
+    const down = ['xxx.........', 'xBbxxxx.....', '.xbbcwwxx...', '..xxmcwwwxx.', '....xmcccwwx', '.....xxxxxx.'];
     S.blade = [
-        blade(['............', '.xxxxxxxxxx.', 'bcwwwwwwwwwx', 'bmmcccccccwx', '.xxxxxxxxxx.', '............']),
-        blade(['.xx.........', 'xcmxxx......', '.bcwwwwxx...', '..xmcwwwwwx.', '...xxxmcccwx', '......xxxxx.']),
-        blade(['......xxxxx.', '...xxxmcccwx', '..xmcwwwwwx.', '.bcwwwwxx...', 'xcmxxx......', '.xx.........']),
+        blade(['...xxxxxx...', '.xxbwwwwwxx.', 'xBbbcwwwwwwx', 'xbbbmccccwx.', '.xxbmmmmxx..', '...xxxxxx...']),
+        blade(down),
+        blade(down.slice().reverse()),
     ];
     return RAPTOR_SPRITES = S;
+}
+// The select-screen and stage-intro portrait: a 40x40 bust of the same design (anchor 20, 40), facing right like the pose sprites.
+let RAPTOR_PORTRAIT = null;
+function raptorPortrait() {
+    if (RAPTOR_PORTRAIT)
+        return RAPTOR_PORTRAIT;
+    const K = raptorKit(), { H, Hf, Br, Bf, Wn, Wf } = K;
+    return RAPTOR_PORTRAIT = mkSpr(selout(paint(40, 40, p => {
+        K.group(p, K.wing(6, 33, [-150, 14, 40], Wf, Hf, Bf));
+        K.group(p, K.wing(10, 34, [-124, 17, 44], Wn, H, Br, Br));
+        K.group(p, [K.P([[2, 40], [3, 35], [9, 31], [27, 31], [35, 35], [38, 40]], H), K.C(21, 32, 22, 27, 6, 5, H),
+            K.P([[14, 36], [30, 35], [33, 40], [13, 40]], Br, true), K.E(9, 35, 5.2, 4, 0, Br), K.E(33, 36, 4.2, 3.6, 0, Bf)]);
+        p.r(22, 38, 3, 2, '#bff6ff');
+        p.px(22, 38, '#ffffff');
+        K.head(p, 20, 22, 1.2, {});
+    }, null)), 20, 40);
 }
 // Blades ignore ordinary terrain and end at the arena bounds (or their lifetime).
 function raptorBladeUpdate(s) {

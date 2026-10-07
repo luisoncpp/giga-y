@@ -3,6 +3,7 @@
 These observations describe implementation constraints, not a speculative backlog.
 
 - **Script order is an interface.** Shared globals depend on earlier scripts. `tsc` proves types across the shared scope, not dependency order or browser API behavior.
+- **Stage art must obey synchronous loading.** Sky Turbine embeds its native generated detail pixels as row strings, builds canvases lazily and uses traversal age for cached rotor poses. This avoids image-decode races during stage entry and makes scenery freeze with gameplay. Inspectors should use production map/theme loading instead of replacing their definitions.
 - **Ticks differ from rendered frames.** Simulation is 60 Hz, drawing follows the browser, and long delays are capped/discarded. Tick counters are not wall-clock guarantees.
 - **Saves are partial.** Progress and bindings have separate keys. Checkpoints, lives, health, selected weapon, and ammo are not resumable snapshots.
 - **New Game replaces campaign progress immediately.** The normalized v2 record is written before the story; storage denial keeps the run usable and shows `SAVE UNAVAILABLE`. See [campaign](../architecture/campaign.md).

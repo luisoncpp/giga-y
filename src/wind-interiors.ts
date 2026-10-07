@@ -1,8 +1,5 @@
 'use strict';
-// Sky Turbine rooms on the fallback `wind` theme. Everything carved indoors paints a back wall so the
-// hall, the core, the dry shaft and the ballast tunnel do not show the sky through the terrain (the
-// Mooring Well must not give itself away). The proposed ImageGen v3 art (wind-art.ts and friends)
-// stays in the isolated inspector until it is approved; this file only needs the theme's own palette.
+// Sky Turbine's native art follows the real room boundaries, including the concealed Mooring Well.
 const windInteriors: Rect4[] = [
   [44, 35, 2, 4], [46, 26, 40, 13], [60, 18, 10, 8], [86, 28, 2, 4],             // tower doorway, Intake Hall, stack, east doorway
   [88, 33, 52, 6],                                                               // gallery terrace under the balcony slab
@@ -12,45 +9,31 @@ const windInteriors: Rect4[] = [
 const windInside = (col: number, row: number) => windInteriors.some(([x, y, w, h]) => col >= x && col < x + w && row >= y && row < y + h);
 
 function windRearRamp() {
-  const base = EXPANSION_THEMES.wind.base;
-  return { k: shade(base, .26), d: shade(base, .38), m: shade(base, .5), l: shade(base, .68), h: shade(base, .92) };
-}
-// 32 px rear panels: bevelled seams, corner bolts and an occasional louvre, all drawn from the ramp.
-function windRearPx(x: number, y: number, R: ReturnType<typeof windRearRamp>): string {
-  const px = x & 31, py = y & 31, h = hash2(x >> 5, y >> 5);
-  if (px === 31 || py === 31) return R.k;
-  if (px === 0 || py === 0) return R.l;
-  if (px === 30 || py === 30) return R.d;
-  if ((px === 3 || px === 27) && (py === 3 || py === 27)) return R.h;
-  if (h < 0.25 && px > 8 && px < 23 && py > 9 && py < 22) return py % 3 === 0 ? R.d : R.k;
-  return R.m;
+  return { k: WIND_REAR[0], d: WIND_REAR[1], m: WIND_REAR[2], l: WIND_REAR[3], h: WIND_REAR[4] };
 }
 
 function paintWindDetails(g: CanvasRenderingContext2D, L: Level): void {
   const R = windRearRamp(), PW = L.w * 16, PH = L.h * 16;
-  const open = (col: number, row: number) => tileAt2(L, col, row) === T_EMPTY;
-  const solid = (col: number, row: number) => isSolidT(tileAt2(L, col, row));
+  windFinishTerrain(L);
   const back = makeCanvas(PW, PH), b = back.getContext('2d')!;
-  const img = b.createImageData(PW, PH), px = new Uint32Array(img.data.buffer), cache = new Map<string, number>();
-  const rgba = (hex: string) => {
-    let v = cache.get(hex);
-    if (v === undefined) { const n = parseInt(hex.slice(1), 16); v = (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0; cache.set(hex, v); }
-    return v;
-  };
-  for (const [x0, y0, w, h] of windInteriors) for (let row = y0; row < y0 + h; row++) for (let col = x0; col < x0 + w; col++) {
-    if (!open(col, row)) continue;
-    const ceiling = solid(col, row - 1), wall = solid(col - 1, row);
-    for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
-      const X = col * 16 + lx, Y = row * 16 + ly;
-      // terrain casts a short dithered shadow down and to the right
-      const shadow = (ceiling && ly < 3 || wall && lx < 2) && ((lx + ly) & 1) === 0;
-      px[Y * PW + X] = rgba(shadow ? R.k : windRearPx(X, Y, R));
-    }
+  for (const [x, y, w, h] of windInteriors) windBackWall(b, [x * 16, y * 16, w * 16, h * 16]);
+  for (const [x, y] of [[49*16,30*16], [60*16,35*16], [148*16,25*16], [164*16,14*16]]) {
+    b.drawImage(windFanHousing(), x - 16, y - 16);
+    b.fillStyle = R.m; b.fillRect(x + 14, y + 48, 4, 32);
   }
-  b.putImageData(img, 0, 0);
+  const post = paint(40,52,p => {
+    const R = WIND_NEAR;
+    p.r(4,11,7,41,R[2]); p.vl(4,11,41,R[4]); p.vl(10,11,41,R[0]);
+    p.hl(1,50,14,R[0]); p.hl(1,49,14,R[3]);
+    for (let y=17;y<49;y+=8) p.hl(3,y,9,R[1]);
+    windSock(p,8,17);
+  },null);
+  for (const [x,y] of [[10*16,39*16], [37*16,39*16], [97*16,32*16], [196*16,18*16], [228*16,18*16]]) b.drawImage(post,x,y-52);
+  // Rear furniture cannot paint across the walkable lip or platform end caps.
+  g.save();
   g.globalCompositeOperation = 'destination-over';
   g.drawImage(back, 0, 0);
-  g.globalCompositeOperation = 'source-over';
+  g.restore();
   paintMooringWellClue(g, R);
 }
 

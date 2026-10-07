@@ -1,10 +1,10 @@
 'use strict';
-const WIND_SKY = ['#302b4b', '#36304f', '#3c3554', '#433b5a', '#4b425f', '#544965', '#5e526c', '#685c75', '#74687e', '#817589', '#908391', '#a2939a', '#b7a5a5', '#c9b8af'];
-const WIND_FAR = ['#605a77', '#706a85', '#847b91', '#a293a0', '#baacb4', '#cdc1bc'];
-const WIND_MID = ['#292b43', '#363850', '#46455e', '#59536c', '#73677a', '#8c7d8a'];
-const WIND_NEAR = ['#202334', '#2c3045', '#3c3e55', '#515166', '#696478', '#8a7d8b'];
-const WIND_CLOUD_FAR = ['#827d97', '#938ba1', '#a69bad', '#b9adba', '#cfc2c9'];
-const WIND_CLOUD_MID = ['#72758e', '#8688a0', '#9b9bb0', '#b2acbd', '#c5bbca'];
+const WIND_SKY = ['#2257b0', '#2c62b6', '#366dbc', '#4179c2', '#4c85c8', '#5791cf', '#629ed5', '#6daadc', '#78b7e3', '#84c3e9', '#8fd0f0', '#b4dff0', '#dcebe6', '#fbe9c6'];
+const WIND_FAR = ['#4a78b0', '#5c8ac0', '#729ccd', '#92b6da', '#b0cde6', '#cfe0ef'];
+const WIND_MID = ['#1c3d68', '#254c7c', '#2f5c90', '#3d6ea3', '#5486b6', '#6f9cc6'];
+const WIND_NEAR = ['#10264a', '#183560', '#224476', '#2f5689', '#436fa0', '#5c88b6'];
+const WIND_CLOUD_FAR = ['#7b93c4', '#95a9d2', '#b3c0dc', '#dcd5e0', '#fff0d8'];
+const WIND_CLOUD_MID = ['#5f7db8', '#7b94c8', '#9bb0d6', '#c4cde2', '#ecebea'];
 let windNearFrames = [];
 function windSkyCanvas() {
     // Deliberately close color steps, no conspicuous dither stripe.
@@ -78,14 +78,39 @@ function windTurbine(p, s) {
     p.circ(x - 1, y - 1, 5, R[4]);
     p.circ(x, y, 3, R[2]);
     p.px(x - 1, y - 2, R[5]);
-    if (s.generated)
-        p.g.drawImage(windMutedModule(14, R), x + 4, y - 14);
-    else {
-        p.r(x + 4, y - 5, 15, 10, R[2]);
-        p.hl(x + 5, y - 5, 13, R[4]);
-        p.hl(x + 5, y + 4, 13, R[0]);
-    }
-    p.px(x + 13, y - 7, WIND_BEACON[1]);
+    const nw = r >= 40 ? 26 : r >= 20 ? 20 : 14, nh = Math.round(nw * .55);
+    p.g.drawImage(windNacelle(nw, nh, R, !!s.generated), x + 3, y - (nh >> 1) - 1);
+    p.px(x + 3 + Math.round(nw * .62), y - (nh >> 1) - 4, WIND_BEACON[1]);
+}
+const windNacelleCache = {};
+/** Native turbine housing: lit upper-left, cylindrical shading, a rounded tail, a band and a mast. */
+function windNacelle(w, h, R, detail) {
+    const key = w + ':' + h + ':' + detail + R.join();
+    return windNacelleCache[key] ||= paint(w, h + 4, p => {
+        const inside = (x, y) => {
+            if (y < 3 || y >= h + 3 || x < 0 || x >= w)
+                return false;
+            const ty = y - 3, rr = Math.min(ty, h - 1 - ty); // squared nose at the hub, rounded tail
+            return x < w - (rr === 0 ? 3 : rr === 1 ? 1 : 0);
+        };
+        for (let y = 3; y < h + 3; y++)
+            for (let x = 0; x < w; x++) {
+                if (!inside(x, y))
+                    continue;
+                const t = (y - 3) / (h - 1), tier = t < .18 ? 4 : t < .45 ? 3 : t < .72 ? 2 : t < .9 ? 1 : 0;
+                const edge = x === w - 1 || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+                p.px(x, y, edge && (tier < 2 || x >= w - 2) ? R[0] : R[Math.max(0, tier - (x > w * .7 ? 1 : 0))]);
+            }
+        const bx = Math.round(w * .34);
+        p.vl(bx, 3, h, R[0]);
+        p.vl(bx + 1, 4, h - 2, R[4]);
+        p.vl(bx + 2, 4, h - 2, R[1]);
+        if (detail)
+            for (let i = 0; i < 3; i++)
+                p.hl(w - 8, 6 + i * 2, 5, R[0]);
+        p.vl(Math.round(w * .62), 0, 3, R[1]);
+        p.hl(Math.round(w * .62) - 2, 2, 5, R[3]);
+    }, null);
 }
 function windCable(p, x0, x1, y, R) {
     for (let x = x0; x <= x1; x++) {

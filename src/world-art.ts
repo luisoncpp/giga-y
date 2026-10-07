@@ -463,12 +463,13 @@ function drawWorldSteam(g: WorldGimmick, age: number) {
 }
 
 // ---- Sky Turbine skins: wind force zones, spring vents and airship decks ----
-// One small named ramp: pale cyan steel (k..w), brass, amber lamps and the air-streak colours. Every pixel is opaque;
-// there is no alpha blending and no anti-aliasing, so the streaks stay readable over sky and interior back walls alike.
+// Sky Turbine's gameplay skins share the stage's slate-steel and copper ramps (`WIND_STEEL`, `WIND_COPPER`, wind-art.ts), so
+// they read as the same material as the terrain. Cyan lamps and white/amber air streaks are the only added cue colours.
+// Every pixel is opaque; there is no alpha blending and no anti-aliasing, so the streaks stay readable over sky and walls.
 const WORLD_WIND = {
-  k: '#16253a', d: '#3a5668', m: '#5f9aae', b: '#8fc4d2', l: '#bfe6ee', h: '#e6fbff', w: '#ffffff', hole: '#0c1522',
-  brassD: '#7a5424', brass: '#c8943c', brassL: '#ffe29a', amber: '#ffb040', amberL: '#fff0b0',
-  lampD: '#274456', lamp: '#4fc4d4', lampL: '#aef6f6', air: '#a9dbe2', airSh: '#3f7088',
+  k: WIND_STEEL[0], d: WIND_STEEL[2], m: WIND_STEEL[3], b: WIND_STEEL[4], l: WIND_STEEL[5], h: '#c4d0d6', w: '#ffffff', hole: '#070a10',
+  brassD: WIND_COPPER[2], brass: WIND_COPPER[4], brassL: WIND_COPPER[5], amber: '#ffb040', amberL: '#fff0b0',
+  lampD: '#1f3a4a', lamp: '#4fc4d4', lampL: '#aef6f6', air: '#a9dbe2', airSh: '#3f7088',
 };
 // Fill a world-space rect with one colour, skipping every cell of solid terrain so air effects never paint over walls.
 function worldClearFill(L: Level, x: number, y: number, w: number, h: number, color: string): void {
@@ -562,18 +563,19 @@ function worldFanSprite(frame: number, lit: boolean): Sprite {
   const W = WORLD_WIND;
   return WORLD_ART_CACHE[key] = mkSpr(paint(16, 16, p => {
     p.r(0, 0, 16, 16, W.k); p.r(1, 1, 14, 14, W.m);
-    p.hl(1, 1, 14, W.h); p.vl(1, 1, 14, W.l); p.hl(1, 14, 14, W.d); p.vl(14, 1, 14, W.d);
-    p.r(3, 3, 10, 10, W.hole);
-    if (frame < 0) {
-      p.r(4, 7, 8, 2, W.b); p.r(7, 4, 2, 8, W.b); p.hl(4, 7, 8, W.l); p.vl(7, 4, 8, W.l);
-      for (const [x, y] of [[4, 4], [11, 4], [4, 11], [11, 11]]) p.px(x, y, W.d);
-    } else {
-      p.dith(4, 4, 8, 8, W.b, frame & 1); p.dith(5, 5, 6, 6, W.l, (frame >> 1) & 1);
-      p.r(6, 6, 4, 4, W.hole);
+    p.hl(1, 1, 14, W.l); p.vl(1, 1, 14, W.b); p.hl(1, 14, 14, W.d); p.vl(14, 1, 14, W.d);
+    // Round intake: dark bore with a lit upper-left lip, rotor blades turned a quarter-step per frame.
+    p.circ(8, 8, 6, W.k); p.circ(8, 8, 5, W.hole);
+    const rot = (frame < 0 ? 0 : frame) * Math.PI / 8 + Math.PI / 16;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const dx = x - 7.5, dy = y - 7.5, r = Math.hypot(dx, dy);
+      if (r > 4.6 || r < 1.8) continue;
+      const th = ((Math.atan2(dy, dx) - rot) % (Math.PI / 2) + Math.PI / 2) % (Math.PI / 2);
+      if (th < Math.PI * 0.2 + (r - 2) * 0.05) p.px(x, y, frame < 0 ? W.b : dx + dy < 0 ? W.h : W.l);
     }
     p.r(7, 7, 2, 2, W.brass); p.px(7, 7, W.brassL);
-    for (const x of [1, 12]) { p.r(x, 1, 3, 2, lit ? W.lamp : W.lampD); p.px(x, 1, lit ? W.lampL : W.m); }
-    for (const x of [1, 14]) p.px(x, 14, W.brass);
+    for (const x of [2, 12]) { p.r(x, 2, 2, 2, lit ? W.lamp : W.lampD); if (lit) p.px(x, 2, W.lampL); }
+    for (const [x, y] of [[2, 12], [13, 12]]) { p.px(x, y, W.brass); }
   }, null), 0, 0);
 }
 // Fan base on the floor edge of the zone: one housing per 16 px column. Powered fans spin.
@@ -642,7 +644,8 @@ function worldAirshipSprite(disabled: boolean, ride: boolean): Sprite {
       if (!inside(x, y)) continue;
       const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
       const nx = (x - cxb) / 15.2, ny = (y - cyb) / 6.2, lit = -(nx * 0.35 + ny * 0.75);
-      let c = lit > 0.45 ? W.h : lit > 0.15 ? W.l : lit > -0.2 ? W.b : lit > -0.55 ? W.m : W.d;
+      const tier = lit > 0.45 ? 4 : lit > 0.15 ? 3 : lit > -0.2 ? 2 : lit > -0.55 ? 1 : 0, shade = [W.d, W.m, W.b, W.l, W.h];
+      let c = shade[x % 6 === 3 && x > 2 && x < 29 && tier > 0 ? tier - 1 : tier]; // envelope gore seams
       if ((x === 8 || x === 9 || x === 22 || x === 23) && !edge) c = x & 1 ? W.brass : W.brassL;
       p.px(x, y, edge ? W.k : c);
     }

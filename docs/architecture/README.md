@@ -16,8 +16,10 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `sprites.js` | Sprite generation, palettes, shaded-shape helpers |
 | `enemy-sprites.js` | Enemy palettes and art per theme for all regular enemies (`enemySprites`, `rosterSprites`) |
 | `stage-art.js` | Stage art ramps: foreground terrain functions, cached back-wall modules and parallax painters ([art direction](art-direction.md)) |
+| `wind-art-data.js`, `wind-art.js`, `wind-fittings.js`, `wind-backdrop.js` | Embedded native detail pixels, Sky Turbine materials/platform finishes and three parallax layers; canvases build lazily |
 | `levels.js` | Themes, maps, loading/prerender, collision, doors |
 | `themes.js` | Five lazy expansion themes and fortress ice terrain |
+| `wind-interiors.js` | Sky Turbine rear walls, machinery and concealed Mooring Well clue |
 | `player.js` | Player movement/state/weapons/projectiles |
 | `enemies.js` | Enemies, enemy shots, legacy platforms/items/effects/spawns |
 | `enemies2.js` | Expanded enemy roster (Gnat, Crawler, Shellguard, Lancer, Bomber, Juggernaut, Hive Carrier) |
@@ -49,4 +51,3 @@ Sources are TypeScript in [src](../../src/), compiled by `tsc` (`npm run build`)
 - [Audio](audio.md)
 
 See [flows](../flows/README.md), [lessons](../lessons-learned/README.md), and [feature inventory](../live/features.md).
-

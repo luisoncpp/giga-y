@@ -1,8 +1,8 @@
 'use strict';
-// Sky Turbine art proposal. Loaded by the isolated inspector only, pending review.
-const WIND_STEEL = ['#100e19','#241e2e','#3b3043','#514156','#70606d','#9c8991','#ded0c6'];
-const WIND_COPPER = ['#201715','#422b24','#674636','#916b4b','#c09963','#e1bd81','#f2d9ab'];
-const WIND_REAR = ['#0e121e','#161c2b','#212a3b','#2c374a','#3a475b','#4e5869','#6a7380'];
+// Sky Turbine terrain and ImageGen detail-bank construction.
+const WIND_STEEL = ['#041024','#0c2140','#193660','#2b4b76','#456997','#7394bb','#c9daea'];
+const WIND_COPPER = ['#251410','#4c251a','#774026','#a86934','#db9d48','#fac368','#ffdd9e'];
+const WIND_REAR = ['#070f25','#0d1834','#162446','#1e3058','#2a3e6b','#3f5078','#5a6b90'];
 const WIND_BEACON = ['#461c31','#9d3648','#ee7767'];
 interface WindArtBank { modules: HTMLCanvasElement[]; pixels: (string | null)[][]; }
 let windArtBank: WindArtBank;
@@ -21,18 +21,16 @@ function windMutedModule(id: number,ramp: string[]): HTMLCanvasElement {
   return windMutedModuleCache[key];
 }
 
-async function loadWindArt(): Promise<void> {
+function loadWindArt(): void {
   if (windArtBank) return;
-  const image = new Image(); image.src = 'assets/sky-turbine-v3/atlas.png'; await image.decode();
-  const c = makeCanvas(128,128), g = c.getContext('2d')!; g.drawImage(image,0,0);
-  const data = g.getImageData(0,0,128,128).data, modules: HTMLCanvasElement[] = [], pixels: (string | null)[][] = [];
+  const modules: HTMLCanvasElement[] = [], pixels: (string | null)[][] = [];
   for (let m=0;m<16;m++) {
     const colors: (string | null)[] = [];
     modules.push(paint(32,32,p => {
       for(let y=0;y<32;y++) for(let x=0;x<32;x++) {
-        const i=(((m>>2)*32+y)*128+(m%4)*32+x)*4;
-        if(data[i+3]===0) { colors.push(null); continue; }
-        const r=data[i], gg=data[i+1], b=data[i+2], lum=(r*3+gg*6+b)/10;
+        const raw=WIND_ATLAS_PALETTE[WIND_ATLAS_ROWS[(m>>2)*32+y][(m%4)*32+x]];
+        if(!raw) { colors.push(null); continue; }
+        const n=parseInt(raw.slice(1),16), r=n>>16, gg=(n>>8)&255, b=n&255, lum=(r*3+gg*6+b)/10;
         const key=lum<18?0:lum<30?1:lum<47?2:lum<65?3:lum<88?4:lum<124?5:6;
         const rear=m>=8&&m<12, warm=r>gg*1.18&&gg>b*1.04;
         const ramp=rear?WIND_REAR:warm?WIND_COPPER:WIND_STEEL;
@@ -40,7 +38,36 @@ async function loadWindArt(): Promise<void> {
       }
     },null)); pixels.push(colors);
   }
+  // The generated bank carries lone off-colour pixels; fold each into its neighbours.
+  for (let m=0;m<16;m++) {
+    const colors=pixels[m], ctx=modules[m].getContext('2d')!;
+    const at=(x: number,y: number)=>x<0||y<0||x>31||y>31?undefined:colors[y*32+x];
+    const fixed: [number,number,string|null][] = [];
+    for(let y=0;y<32;y++) for(let x=0;x<32;x++) {
+      const c=colors[y*32+x], n=[at(x-1,y),at(x+1,y),at(x,y-1),at(x,y+1)];
+      if(n.some(v=>v===c)) continue;
+      const votes: Record<string,number> = {};
+      for(const v of n) if(v) votes[v]=(votes[v]||0)+1;
+      const best=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0];
+      if(best&&votes[best]>=3&&c) fixed.push([x,y,best]);
+    }
+    for(const [x,y,v] of fixed) { colors[y*32+x]=v; ctx.fillStyle=v!; ctx.fillRect(x,y,1,1); }
+  }
   windArtBank={modules,pixels};
+}
+
+/** Native 24x24 flanged pipe run (replaces the noisy generated pipe module). */
+function windPipePx(x: number,y: number): string | null {
+  const S=WIND_STEEL, B=WIND_COPPER;
+  if(y<6||y>17) return null;
+  const flange=(x>=3&&x<=5)||(x>=18&&x<=20);
+  if(flange) return y===6||y===17?S[0]:x===3?S[5]:x===5?S[1]:S[3];
+  if(y<=7&&y>=6) return y===6?S[0]:S[5];
+  if(y===17) return S[0];
+  if(y===16) return S[1];
+  if(y===11&&x===12) return B[4];
+  if(y>=10&&y<=12&&x>=10&&x<=14) return x===10?B[3]:B[1];
+  return y<=9?S[4]:y<=12?S[3]:S[2];
 }
 
 function windMaterialPx(x: number,y: number,depth=1): string {
@@ -65,7 +92,7 @@ function windMaterialPx(x: number,y: number,depth=1): string {
     const dx=px-Math.floor((width-24)/2), dy=py-2;
     if(dx>=0&&dx<24&&dy>=0&&dy<24) {
       const id=variant===3?2:variant===4?1:3;
-      const c=windArtBank.pixels[id][(dy+4)*32+dx+4];
+      const c=variant===5?windPipePx(dx,dy):windArtBank.pixels[id][(dy+4)*32+dx+4];
       if(c) return depth>=3&&c===S[3]?S[2]:c;
     }
   }
@@ -114,21 +141,52 @@ function windEndCap(g: CanvasRenderingContext2D,x: number,y: number,right: boole
   g.drawImage(c,x+(right?10:0),y);
 }
 
+let windLatticeCache: HTMLCanvasElement;
+/** Rear lattice column: 12 px wide, X-braced every 16 px between two posts. */
+function windLattice(): HTMLCanvasElement {
+  return windLatticeCache ||= paint(12,16,p=>{
+    const R=WIND_REAR;
+    p.vl(0,0,16,R[1]); p.vl(1,0,16,R[3]); p.vl(10,0,16,R[0]); p.vl(11,0,16,R[1]); p.vl(9,0,16,R[2]);
+    for(let i=0;i<8;i++) { p.px(2+i,i*2,R[3]); p.px(2+i,i*2+1,R[3]); p.px(9-i,i*2,R[2]); p.px(9-i,i*2+1,R[2]); }
+    p.hl(1,0,10,R[3]); p.hl(1,15,10,R[0]);
+  },null);
+}
+
+/** One clean 58x58 rear-wall bay; variety comes from a few modules on a fixed rhythm. */
+function windWallBay(kind: number): HTMLCanvasElement {
+  return windWallBayCache[kind] ||= paint(64,64,p=>{
+    const R=WIND_REAR, B=WIND_COPPER;
+    p.r(3,3,58,58,R[2]); p.hl(4,3,56,R[3]); p.vl(3,4,56,R[3]); p.hl(4,60,56,R[1]); p.vl(60,4,56,R[1]);
+    p.hl(3,61,58,R[0]); p.hl(3,62,58,R[0]);
+    for(const [x,y] of [[6,6],[56,6],[6,56],[56,56]]) { p.px(x,y,R[4]); p.px(x+1,y+1,R[0]); }
+    if(kind===1) { // pressed rib pair
+      for(const x of [20,42]) { p.vl(x,10,44,R[1]); p.vl(x+1,10,44,R[3]); }
+    } else if(kind===2) { // louvre
+      p.r(15,17,34,28,R[0]); p.r(16,18,32,26,R[1]);
+      for(let y=20;y<43;y+=4) { p.hl(17,y,30,R[2]); p.hl(17,y+1,30,R[0]); }
+      p.hl(15,17,34,R[3]);
+    } else if(kind===3) { // service hatch
+      p.r(18,12,28,40,R[0]); p.r(19,13,26,38,R[2]); p.hl(19,13,26,R[4]); p.vl(19,13,38,R[3]);
+      p.vl(44,14,37,R[1]); p.hl(20,50,25,R[1]); p.r(39,28,2,8,R[1]); p.px(39,28,R[4]);
+      for(const [x,y] of [[22,16],[42,16],[22,47],[42,47]]) p.px(x,y,R[5]);
+    } else if(kind===4) { // conduit run with flanges
+      p.r(0,26,64,10,R[1]); p.hl(0,26,64,R[4]); p.hl(0,27,64,R[3]); p.hl(0,35,64,R[0]);
+      for(const x of [10,32,54]) { p.r(x,23,4,16,R[0]); p.vl(x+1,24,14,R[4]); p.px(x+2,31,B[2]); }
+    }
+  },null);
+}
+const windWallBayCache: HTMLCanvasElement[] = [];
+
 function windBackWall(g: CanvasRenderingContext2D,rect: Rect4): void {
   const [x,y,w,h]=rect, R=WIND_REAR;
   g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip();
   g.fillStyle=R[1]; g.fillRect(x,y,w,h);
-  for(let yy=y;yy<y+h;yy+=64) for(let xx=x;xx<x+w;xx+=64) {
-    g.fillStyle=R[2]; g.fillRect(xx+3,yy+3,58,58);
-    g.fillStyle=R[0]; g.fillRect(xx+3,yy+61,58,2);
-    const id=8+Math.floor(hash2(xx>>4,yy>>4)*3);
-    g.drawImage(windArtBank.modules[id],xx+16,yy+18);
-    g.fillStyle=R[3]; g.fillRect(xx+4,yy+3,56,1);
-  }
+  const kinds=[0,0,1,1,2,3,0,4];
+  for(let yy=y;yy<y+h;yy+=64) for(let xx=x;xx<x+w;xx+=64)
+    g.drawImage(windWallBay(kinds[Math.floor(hash2(xx>>4,yy>>4)*kinds.length)]),xx,yy);
   for(let xx=x+8;xx<x+w;xx+=192) {
-    g.fillStyle=R[0]; g.fillRect(xx,y,12,h); g.fillStyle=R[3]; g.fillRect(xx+2,y,2,h);
-    g.fillStyle=R[2]; g.fillRect(xx+6,y,4,h);
-    for(let yy=y+8;yy<y+h;yy+=32) g.drawImage(windArtBank.modules[11],xx-10,yy);
+    g.fillStyle=R[0]; g.fillRect(xx-2,y,16,h);
+    for(let yy=y;yy<y+h;yy+=16) g.drawImage(windLattice(),xx,yy);
   }
   for(let yy=y+6;yy<y+h;yy+=96) {
     g.fillStyle=R[0]; g.fillRect(x,yy,w,7); g.fillStyle=R[3]; g.fillRect(x,yy,w,1);

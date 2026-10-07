@@ -40,3 +40,16 @@ createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};for(const key of
   window.AudioContext=function(){const param=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});const node=()=>{const n={gain:param(),frequency:param(),threshold:param(),ratio:param(),delayTime:param(),Q:param(),connect(){return n},disconnect(){},setPeriodicWave(){},start(){},stop(){}};return n;};return {state:'running',currentTime:0,sampleRate:10,destination:node(),createGain:node,createDynamicsCompressor:node,createDelay:node,createBiquadFilter:node,createPeriodicWave:()=>({}),createBuffer:(c,n)=>({getChannelData:()=>new Float32Array(n)})};};Music.pending=null;AudioSys.ac=null;AudioSys.muted=true;AudioSys.init();a(AudioSys.master.gain.value===0,'pre-init mute');AudioSys.toggleMute();a(AudioSys.master.gain.value===.55,'unmute initialized graph');
 })()`);
 console.log('PASS presentation: lazy themes, fortress ice, pre-init mute and unmute');
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
+  startStage('wind');G.phase='play';G.player.state='normal';
+  a(G.level.h===42&&G.level.gimmicks.length>0,'production wind map and machinery');
+  const calls=[],old=ctx.drawImage;ctx.drawImage=(image,...args)=>calls.push(image);
+  const age=G.level.playAge, x=G.player.x, y=G.player.y;
+  drawBackground();const first=calls[calls.length-1];calls.length=0;drawBackground();
+  a(calls[calls.length-1]===first&&G.level.playAge===age&&G.player.x===x&&G.player.y===y,'background draw is read-only');
+  G.state='pause';for(let i=0;i<16;i++)tick();calls.length=0;drawBackground();
+  a(calls[calls.length-1]===first,'wind scenery freezes while paused');
+  G.level.playAge+=8;calls.length=0;drawBackground();a(calls[calls.length-1]!==first,'wind rotors follow traversal age');
+  ctx.drawImage=old;
+})()`);
+console.log('PASS presentation: production Sky Turbine art, read-only rotor animation and pause freeze');

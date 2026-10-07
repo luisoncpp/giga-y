@@ -49,7 +49,7 @@ registerBoss('zenith', { ctor: Zenith, name: 'OVERLORD ZENITH', theme: 'fortress
 for (const [key, name, theme] of [['raptor', 'GALE RAPTOR', 'wind'], ['rhino', 'SEISMIC RHINO', 'earth'], ['manta', 'TIDAL MANTA', 'water'], ['hornet', 'VERDANT HORNET', 'nature'], ['beetle', 'GRAVITON BEETLE', 'gravity']]) {
     registerBoss(key, { name, theme, sprite: () => masterPortrait(key), reveal: true, portraitY: 44, introY: 76 });
 }
-// Gale Raptor has its encounter class; its portrait stays the shared master portrait above.
-registerBoss('raptor', { ctor: Raptor });
+// Gale Raptor has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
+registerBoss('raptor', { ctor: Raptor, sprite: () => raptorPortrait() });
 registerBoss('warden', { name: 'AEGIS WARDEN', theme: 'fortress', reveal: true, introY: 86 });
 registerBoss('architect', { name: 'NULL ARCHITECT', theme: 'fortress', reveal: true, introY: 86 });

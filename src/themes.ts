@@ -73,3 +73,9 @@ THEMES.fortress.terrain.ice = (x, y, lx, ly) => {
   if (ly === 0) return '#f1fcff'; if (ly < 3) return '#b8e9f6';
   return (x + y * 2) % 21 < 2 ? '#e0f8ff' : ly > 12 ? '#527aaf' : '#78b9d9';
 };
+// Sky Turbine uses the reviewed native steel/copper art. Canvases stay lazy.
+THEMES.wind = {
+  terrain:{wall:windMaterialPx,top:windDeckPx,alt:windGirderPx,openAlt:true},
+  sky:WIND_SKY,spike:[WIND_STEEL[4],WIND_STEEL[6],WIND_STEEL[0]],
+  far:p=>windFar(p),mid:p=>windMid(p),
+};

@@ -13,8 +13,8 @@
   iframe{display:none}
 </style>
 <h1>Backdrop inspection</h1>
-<p>Renders real terrain, background layers and machinery at fixed camera views, with optional actors. Sky Turbine is an ImageGen art proposal on its planned geometry; actors include the HUD. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
-<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — ImageGen art proposal</option></select></label>
+<p>Renders real terrain, background layers and machinery at fixed camera views, with optional actors. Sky Turbine uses its production map and art; actor fixtures include the HUD. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
+<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
@@ -27,9 +27,10 @@
 // Named camera views per stage, in world pixels (camx, camy).
 const VIEWS = {
   wind: [
-    ['Mooring field — art proposal', 0, 448], ['Intake hall — art proposal', 736, 448],
-    ['Gust gallery — art proposal', 1472, 336], ['Airship docks — art proposal', 3120, 112],
-    ['Crown girders — art proposal', 4016, 0],
+    ['Mooring field', 0, 448], ['Intake hall', 736, 448],
+    ['Gust gallery', 1472, 336], ['Airship docks', 3120, 112],
+    ['Crown girders', 4016, 0],
+    ['Intake vent', 936, 380], ['Gallery gust', 1580, 330], ['Gallery fan', 1700, 150], ['Core vent', 2480, 300], ['Crown vent', 3900, 200], ['Kite island', 3560, 0],
   ],
   fire: [
     ['Roof intake', 0, 0], ['Roof vent', 320, 0], ['Drop shaft', 600, 120], ['Heart cellar', 120, 224],
@@ -61,7 +62,7 @@ function render() {
   grid.textContent = '';
   try {
     if(stage !== 'wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
-    else if(w.eval('G.stageId') !== 'wind') { status.textContent='Loading art proposal…'; installWind().then(render).catch(e=>status.textContent='Render failed: '+e); return; }
+    else if(w.eval('G.stageId') !== 'wind') { status.textContent='Loading Sky Turbine…'; installWind().then(render).catch(e=>status.textContent='Render failed: '+e); return; }
     for (const [name, x, y] of VIEWS[stage]) {
       if(stage === 'wind') w.eval(`positionSkyPreview(${x},${y});`);
       w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);
@@ -73,7 +74,7 @@ function render() {
       cap.textContent = `${name} — cam ${w.eval('G.camx+","+G.camy')}`;
       f.append(c, cap); grid.append(f);
     }
-    status.textContent = 'Rendered ' + VIEWS[stage].length + ' views of ' + stage + '.' + (stage==='wind' ? ' V3 art proposal: varied steel/copper terrain, cloud sea, far/mid/near scenery. Mechanics and boss are not implemented. Browser errors: '+w.eval('JSON.stringify(validationErrors)') : '');
+    status.textContent = 'Rendered ' + VIEWS[stage].length + ' views of ' + stage + '.' + (stage==='wind' ? ' Production Sky Turbine: steel/copper terrain, cloud sea, three parallax layers and real machinery. Browser errors: '+w.eval('JSON.stringify(validationErrors)') : '');
     document.querySelector('#rotor').disabled=stage!=='wind';
   } catch (e) { status.textContent = 'Render failed: ' + e; }
 }
@@ -90,7 +91,7 @@ frame.addEventListener('load', async () => {
 async function installWind() {
   const w=frame.contentWindow;
   if(!w.installSkyTurbinePreview) {
-    for(const name of ['wind-art','wind-fittings','wind-backdrop','wind-preview']) {
+    for(const name of ['wind-preview']) {
       const script=w.document.createElement('script'); script.src='js/'+name+'.js?review='+Date.now();
       await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;w.document.head.append(script);});
     }
@@ -113,6 +114,11 @@ document.querySelector('#save').onclick = async () => {
   if(stage==='wind') {
     shots.push([`${stage}-${tag}-tileset`, w.windTilesetCanvas().toDataURL('image/png')]);
     shots.push([`${stage}-${tag}-fan`,w.windFanHousing().toDataURL('image/png')]);
+    shots.push([`${stage}-${tag}-gear`,w.eval(`(()=>{const c=document.createElement('canvas');c.width=256;c.height=72;const x=c.getContext('2d');x.fillStyle='#4a647a';x.fillRect(0,0,256,72);
+      const put=(s,px,py)=>x.drawImage(s.c,px-s.ax,py-s.ay);
+      put(worldVentSprite(32,16,1,0),4,52);put(worldVentSprite(32,16,2,2),40,52);
+      for(let f=-1;f<4;f++)put(worldFanSprite(f,f>=0),80+(f+1)*20,52);
+      put(worldAirshipSprite(false,false),190,36);put(worldAirshipSprite(false,true),226,36);return c;})()`).toDataURL('image/png')]);
     for(const layer of ['sky','far','mid','near']) shots.push([`${stage}-${tag}-${layer}`,w.eval(`G.level.th.${layer}C`).toDataURL('image/png')]);
   }
   for (const [name, url] of shots) await fetch('/__capture?name=' + name, { method: 'POST', body: url });

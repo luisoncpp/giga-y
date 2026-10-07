@@ -233,11 +233,17 @@ function buildTheme(name) {
     const th = THEMES[name];
     if (th.built)
         return th;
+    if (name === 'wind') {
+        loadWindArt();
+        buildWindNearFrames();
+        th.nearC = windNearFrames[0];
+        th.nearFrames = windNearFrames;
+    }
     th.tiles = {
         spike: paint(16, 16, p => th.spikeArt ? th.spikeArt(p, false) : spikes(p, ...th.spike), null),
         spikeD: paint(16, 16, p => th.spikeArt ? th.spikeArt(p, true) : spikes(p, ...th.spike, true), null),
     };
-    th.skyC = paint(W, H, p => bandFill(p.g, th.sky, 0, H, W), null);
+    th.skyC = name === 'wind' ? windSkyCanvas() : paint(W, H, p => bandFill(p.g, th.sky, 0, H, W), null);
     th.farC = paint(512, H, p => th.far(p, 512, H, srng(name.length * 977 + 1)), null);
     th.midC = paint(512, H, p => th.mid(p, 512, H, srng(name.length * 131 + 7)), null);
     th.built = true;
@@ -1647,7 +1653,7 @@ function drawBackground() {
     drawLayer(th.farC, 0.12);
     drawLayer(th.midC, 0.35);
     if (th.nearC)
-        drawLayer(th.nearC, 0.65);
+        drawLayer(th.nearFrames?.[(G.level.playAge >> 3) % th.nearFrames.length] || th.nearC, 0.65);
 }
 function drawLevelTiles() {
     const L = G.level, cx = G.camx, cy = G.camy;

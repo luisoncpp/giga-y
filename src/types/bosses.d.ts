@@ -16,7 +16,9 @@ interface TortoiseSprites {
   idle: Sprite; walk: Sprite; shoot: Sprite; stomp: Sprite; shell0: Sprite; shell1: Sprite;
   warnSpikes: Sprite; warnSpinOpen: Sprite; warnSpin: Sprite; warnStomp: Sprite;
 }
-interface SerpentSprites { head: Sprite; open: Sprite; seg: Sprite; tail: Sprite; }
+/** head/open: closed and open jaws; hurt: stunned head. seg/tail: first body ring and calm tail; body/hot: the 8 graduated, alternating
+ *  body rings (calm and charged); tailHot: charged tail. Body and tail sprites are centred on their 12x12 hitbox, the head on its 22x18 one. */
+interface SerpentSprites { head: Sprite; open: Sprite; hurt: Sprite; seg: Sprite; tail: Sprite; body: Sprite[]; hot: Sprite[]; tailHot: Sprite; }
 interface ZenithSprites { idle: Sprite; cast: Sprite; dash: Sprite; float: Sprite; hurt: Sprite; }
 /** SPR.boss: filled lazily; each key exists once its *Sprites() function has run. */
 interface BossSpriteCatalog {
