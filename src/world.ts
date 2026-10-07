@@ -1,20 +1,25 @@
 'use strict';
 // Map-owned gates, controls and traversal mechanics. This file loads after
 // levels/enemies; loadLevel is called only after the full classic-script stack.
-const T_GATE = 8;
-const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform']);
+const T_GATE = 8, T_SLAB = 9, T_CRACK = 10, T_PULSE = 11; // metadata-installed solids, painted dynamically (not in the terrain prerender)
+const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform', 'collapse', 'pulse', 'strike']);
 const WORLD_GIMMICK_CYCLES: Record<string, number> = { fan: 150, crusher: 180, force: 180, thorn: 225 };
 // A mechanic owns behavior; a skin owns only art and sound. Kinds listed here need
 // a skin, taken from the record or the stage theme (hazards-rework.md).
 const WORLD_SKINS: Record<string, Record<string, string>> = {
   crusher: { fire: 'forge' },
   force: { fire: 'steam' },
+  collapse: { city: 'road', ice: 'thin' },
 };
 const CONVEYOR_SPEED = 0.8;
 // Raised heads leave standing room above them (the top is a platform) and below them.
 const CRUSHER_HEADROOM = 28, CRUSHER_HEAD = 20, CRUSHER_MIN_CLEARANCE = 28;
 const FORCE_GROUND = 1.0, FORCE_AIR = 1.4, FORCE_LIFT = 0.6, FORCE_RISE_CAP = -2.8;
 const HAZARD_PUSH = 4;
+// Collapsing floor (ticks): shake before the fall, fallen time before it reforms. Ride lift: start tell,
+// travel time per leg, and empty ticks at stop 1 before it returns.
+const COLLAPSE_SHAKE = 24, COLLAPSE_RESPAWN = 180, COLLAPSE_REFORM_TELL = 12;
+const RIDE_TELL = 12, RIDE_TRAVEL = 75, RIDE_RETURN_WAIT = 45;
 
 function worldSkin(g: { kind: string; skin?: string }, theme: string): string | undefined {
   const skins = WORLD_SKINS[g.kind];
@@ -43,10 +48,19 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
     }
     return ids;
   };
+  if (def.icicleRegrow !== undefined && (!Number.isInteger(def.icicleRegrow) || def.icicleRegrow < 1)) throw new Error('Invalid icicle regrow time');
   const gateIds = unique(gates, 'gate'), controlIds = unique(controls, 'control'), gimmickIds = unique(gimmicks, 'gimmick');
   const permanentIds = unique(permanents, 'permanent');
   const beforeArena = (col: number) => Number.isFinite(col) && col <= bossCol;
-  const gateCells = new Set<string>();
+  const gateCells = new Set<string>(); // every metadata-installed solid cell (gates, slabs, materials) has one owner
+  const claimCells = (x0: number, y0: number, w: number, h: number, label: string) => {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+      if (rows[y][x] !== '.') throw new Error(label + ' overlaps static map');
+      const key = x + ',' + y;
+      if (gateCells.has(key)) throw new Error(label + ' overlaps another record');
+      gateCells.add(key);
+    }
+  };
   for (const gate of gates) {
     worldRectValid(gate.rect, width, height, 'gate ' + gate.id);
     if (!gate.rect.every(Number.isInteger)) throw new Error('Gate rectangle must use tile integers: ' + gate.id);
@@ -67,18 +81,47 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
     if (!beforeArena(control.rect[0] + control.rect[2])) throw new Error('Control reaches boss arena: ' + control.id);
     if (typeof control.controls !== 'string' || !gimmickIds.has(control.controls)) throw new Error('Control references missing gimmick: ' + control.id);
   }
+  const materials = def.materials || [];
+  unique(materials, 'material');
+  for (const m of materials) {
+    if (m.kind !== 'cracked' && m.kind !== 'ice' && m.kind !== 'coil') throw new Error('Unsupported material kind: ' + m.id);
+    worldRectValid(m.rect, width, height, 'material ' + m.id);
+    if (!m.rect.every(Number.isInteger)) throw new Error('Material rectangle must use tile integers: ' + m.id);
+    if (!beforeArena(m.rect[0] + m.rect[2])) throw new Error('Material reaches boss arena: ' + m.id);
+    if (m.kind === 'coil') {
+      if (m.rect[2] !== 1 || m.rect[3] !== 1 || rows[m.rect[1]][m.rect[0]] !== '.') throw new Error('Coil must occupy one empty cell: ' + m.id);
+    } else claimCells(m.rect[0], m.rect[1], m.rect[2], m.rect[3], 'Material ' + m.id);
+  }
   for (const g of gimmicks) {
     if (!WORLD_GIMMICK_KINDS.has(g.kind)) throw new Error('Unsupported gimmick kind: ' + g.id);
     const delay = g.delay === undefined ? 0 : g.delay;
     if (!Number.isInteger(delay) || delay < 0) throw new Error('Invalid gimmick delay: ' + g.id);
     if (g.kind === 'platform') {
+      if (g.mode !== undefined && g.mode !== 'shuttle' && g.mode !== 'ride') throw new Error('Invalid platform mode: ' + g.id);
       const pg = g as typeof g & { centerX0: number; topY0: number; centerX1: number; topY1: number; width: number; height: number };
       const vals = [pg.centerX0, pg.topY0, pg.centerX1, pg.topY1, pg.width, pg.height];
       if (!vals.every(Number.isFinite) || pg.width !== 32 || pg.height !== 8 ||
-          Math.abs(pg.centerX1 - pg.centerX0) > 128 || Math.abs(pg.topY1 - pg.topY0) > 96 ||
+          Math.abs(pg.centerX1 - pg.centerX0) > 256 || Math.abs(pg.topY1 - pg.topY0) > 256 ||
           Math.min(pg.centerX0, pg.centerX1) - 16 < 0 || Math.max(pg.centerX0, pg.centerX1) + 16 > width * 16 ||
           Math.min(pg.topY0, pg.topY1) < 0 || Math.max(pg.topY0, pg.topY1) + 8 > height * 16 ||
           !beforeArena((Math.max(pg.centerX0, pg.centerX1) + 16) / 16)) throw new Error('Invalid platform anchors: ' + g.id);
+      if (pg.travelTicks !== undefined && (!Number.isInteger(pg.travelTicks) || pg.travelTicks < 1)) throw new Error('Invalid platform travel time: ' + g.id);
+      if (pg.dwellTicks !== undefined && (!Number.isInteger(pg.dwellTicks) || pg.dwellTicks < 1)) throw new Error('Invalid platform dwell time: ' + g.id);
+    } else if (g.kind === 'pulse') {
+      if (!Number.isInteger(g.period) || g.period! < 1 || !g.cells?.length) throw new Error('Invalid pulse timing/cells: ' + g.id);
+      for (const cell of g.cells) {
+        worldRectValid(cell.rect, width, height, 'pulse cell ' + g.id);
+        if (cell.rect[2] !== 1 || cell.rect[3] !== 1) throw new Error('Invalid pulse window: ' + g.id);
+        if (cell.windows !== undefined && (cell.on !== undefined || cell.off !== undefined || !Array.isArray(cell.windows) || !cell.windows.length)) throw new Error('Invalid pulse window: ' + g.id);
+        let prevOff = 0;
+        for (const w of pulseCellWindows(cell)) {
+          if (!Array.isArray(w) || w.length !== 2 || !Number.isInteger(w[0]) || !Number.isInteger(w[1]) || w[0] < prevOff || w[0] >= w[1] || w[1] > g.period!) throw new Error('Invalid pulse window: ' + g.id);
+          prevOff = w[1];
+        }
+        claimCells(cell.rect[0], cell.rect[1], 1, 1, 'Pulse ' + g.id);
+      }
+    } else if (g.kind === 'strike') {
+      if (!Array.isArray(g.rect) || g.rect.length !== 4 || !g.rect.every(Number.isFinite) || g.rect[0] < 0 || g.rect[1] < 0 || g.rect[2] <= 0 || g.rect[3] <= 0 || g.rect[0] + g.rect[2] > width * 16 || g.rect[1] + g.rect[3] > height * 16 || !beforeArena((g.rect[0] + g.rect[2]) / 16) || !Number.isInteger(g.period) || !Number.isInteger(g.warning) || !Number.isInteger(g.active) || g.period! <= g.warning! + g.active! || (g.phaseOffset !== undefined && (!Number.isInteger(g.phaseOffset) || g.phaseOffset < 0 || g.phaseOffset >= g.period!))) throw new Error('Invalid strike zone: ' + g.id);
     } else {
       if (!Array.isArray(g.rect) || g.rect.length !== 4 || !g.rect.every(Number.isFinite) || g.rect[0] < 0 || g.rect[1] < 0 ||
           g.rect[2] <= 0 || g.rect[3] <= 0 || g.rect[0] + g.rect[2] > width * 16 || g.rect[1] + g.rect[3] > height * 16 ||
@@ -90,6 +133,12 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
       if (g.kind === 'force' && (!Array.isArray(g.dir) || g.dir.length !== 2 || !g.dir.every(v => v === -1 || v === 0 || v === 1) ||
           (!g.dir[0] && !g.dir[1]))) throw new Error('Invalid force direction: ' + g.id);
       if (g.kind === 'conveyor' && g.direction !== -1 && g.direction !== 1) throw new Error('Invalid conveyor direction: ' + g.id);
+      if (g.kind === 'collapse') {
+        if (!g.rect.every(v => Number.isInteger(v) && v % 16 === 0)) throw new Error('Collapse rectangle must use 16 px multiples: ' + g.id);
+        if (g.shake !== undefined && (!Number.isInteger(g.shake) || g.shake < 1)) throw new Error('Invalid collapse shake: ' + g.id);
+        if (g.respawn !== undefined && typeof g.respawn !== 'boolean') throw new Error('Invalid collapse respawn: ' + g.id);
+        claimCells(g.rect[0] / 16, g.rect[1] / 16, g.rect[2] / 16, g.rect[3] / 16, 'Collapse ' + g.id);
+      }
     }
   }
   for (const p of permanents) {
@@ -108,18 +157,31 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
       if (!gate || (p.clueRect && p.clueRect.join(',') !== gate.rect.join(','))) throw new Error('Permanent clue/gate mismatch: ' + p.id);
     }
   }
-  return { gates, controls, gimmicks, permanents };
+  return { gates, controls, gimmicks, permanents, materials };
 }
 
 function installWorldMetadata(L: Level, rows: string[]): void {
   const m = validateWorldMetadata(L.id, L.def, rows, L.w, L.h, L.door ? L.door.col : L.w);
   L.gates = m.gates.map(g => ({ ...g, rect: g.rect.slice() as Rect4, open: false }));
   L.controls = m.controls.map(c => ({ ...c, rect: c.rect.slice() as Rect4 }));
-  L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && (g.rect.slice() as Rect4), skin: worldSkin(g, L.def.theme), state: 'grace', disabled: false }));
+  L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && (g.rect.slice() as Rect4), cells: g.cells?.map(cell => ({ ...cell, rect: cell.rect.slice() as Rect4, active: false })), skin: worldSkin(g, L.def.theme), state: 'grace', disabled: false }));
+  L.materials = m.materials.map(mat => ({ ...mat, rect: mat.rect.slice() as Rect4, shattered: false }));
+  L.debris = [];
   L.permanents = m.permanents.map(p => ({ ...(UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id], ...p, clueRect: (p.clueRect || (p.gateId && L.gates.find(g => g.id === p.gateId)?.rect) || (UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id].clueRect).slice() as Rect4 }));
   L.disabledGimmicks = new Set(); L.playAge = 0;
-  for (const gate of L.gates) for (let y = gate.rect[1]; y < gate.rect[1] + gate.rect[3]; y++) for (let x = gate.rect[0]; x < gate.rect[0] + gate.rect[2]; x++) L.t[y * L.w + x] = T_GATE;
+  for (const gate of L.gates) setTileRect(L, gate.rect, T_GATE);
+  for (const mat of L.materials) if (mat.kind !== 'coil') setTileRect(L, mat.rect, T_CRACK); // coils are nonsolid shot targets
+  for (const g of L.gimmicks) { resetWorldGimmick(L, g); g.state = 'grace'; }
   L.weaponImpact = (shot: PShot, from: unknown, to: unknown) => worldWeaponImpact(L, shot, from as ShotRect, to as ShotRect);
+}
+
+function setTileRect(L: Level, rect: Rect4, tile: number): void {
+  for (let y = rect[1]; y < rect[1] + rect[3]; y++) for (let x = rect[0]; x < rect[0] + rect[2]; x++) L.t[y * L.w + x] = tile;
+}
+// Collapse records hold pixel rects (multiples of 16); the cells follow the phase.
+function setSlabCells(L: Level, g: LevelGimmick, tile: number): void {
+  const r = g.rect!;
+  setTileRect(L, [r[0] / 16, r[1] / 16, r[2] / 16, r[3] / 16], tile);
 }
 
 function segmentRectTime(x0: number, y0: number, x1: number, y1: number, rect: Box): number | null {
@@ -165,14 +227,20 @@ function worldWeaponImpact(L: Level, shot: PShot, from: ShotRect, to: ShotRect):
     const t = sweptRectTime(from, to, worldRect(control.rect, 16), shot.kind === 'gravityField' ? 'circle' : 'box');
     if (t !== null) contacts.push({ t, type: 'control', record: control });
   }
+  for (const mat of L.materials || []) if (!mat.shattered) {
+    const t = sweptRectTime(from, to, worldRect(mat.rect, 16), shot.kind === 'gravityField' ? 'circle' : 'box');
+    if (t !== null) contacts.push({ t, type: 'material', record: mat });
+  }
   for (const e of G.ents) if (e.crusher && !e.dead && e.meta && L.gimmicks.includes(e.meta)) {
     const t = sweptRectTime(from, to, e, shot.kind === 'gravityField' ? 'circle' : 'box');
     if (t !== null) contacts.push({ t, type: 'solid', record: e.meta });
   }
-  contacts.sort((a, b) => a.t - b.t || (a.type === b.type ? a.record.id.localeCompare(b.record.id) : a.type === 'gate' ? -1 : 1));
+  const order = { gate: 0, material: 1, control: 2, solid: 3 };
+  contacts.sort((a, b) => a.t - b.t || (a.type === b.type ? a.record.id.localeCompare(b.record.id) : order[a.type] - order[b.type]));
   let passed = false;
   for (const hit of contacts) {
     if (hit.type === 'solid') return passed ? 'pass' : 'deflect';
+    if (hit.type === 'material') return impactMaterial(L, hit.record, shot, from, to, hit.t);
     const record = hit.record;
     if (hit.type === 'gate') {
       if (record.weapon !== shot.weapon) return 'deflect';
@@ -185,6 +253,49 @@ function worldWeaponImpact(L: Level, shot: PShot, from: ShotRect, to: ShotRect):
   }
   return passed ? 'pass' : 'none';
 }
+// Cracked block: a charged Buster blast or any Quake Driver shot shatters every cell of the
+// record; everything else chips and bounces off. Ice block: Blaze Arc (fireball and its floor
+// flame, weapon 1) melts it, Quake Driver (weapon 5) shatters it, everything else, including
+// the charged Buster, chips and bounces off.
+function materialBreaks(m: LevelMaterial, shot: PShot): boolean {
+  if (m.kind === 'ice') return shot.weapon === 1 || shot.weapon === 5;
+  return (shot.weapon === 0 && shot.kind === 'charge2') || shot.weapon === 5;
+}
+function impactMaterial(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect, to: ShotRect, t: number): WeaponImpactResult {
+    if (m.kind === 'coil') {
+      if (shot.weapon !== 3) return 'deflect';
+      m.powered = true;
+      const lift = L.gimmicks.find(g => g.id === 'reactor-battery-lift');
+      if (lift) lift.unpowered = false;
+      SFX('upgrade'); return 'stop';
+    }
+    if (materialBreaks(m, shot)) {
+    if (m.kind === 'ice' && shot.weapon === 1) meltMaterial(L, m); else shatterMaterial(L, m);
+    return 'stop';
+  }
+  const lerp = (a: number | undefined, b: number | undefined) => (a || 0) + ((b || 0) - (a || 0)) * t;
+  const hx = lerp(from.x, to.x) + (from.w || 0) / 2, hy = lerp(from.y, to.y) + (from.h || 0) / 2;
+  spawnFx('hit', hx, hy);
+  if (m.kind === 'ice') spawnWorldChips(L, hx, hy, 'ice', 2, 4);
+  return 'deflect';
+}
+function shatterMaterial(L: Level, m: LevelMaterial): void {
+  setTileRect(L, m.rect, T_EMPTY);
+  m.shattered = true;
+  const [c, r, w, h] = m.rect, ice = m.kind === 'ice';
+  spawnWorldDebris(L, c * 16, r * 16, w * 16, h * 16, ice ? 'ice' : 'crack', 3, /*burst=*/true);
+  SFX(ice ? 'icecrack' : 'crack');
+  if (worldOnScreen([c * 16, r * 16, w * 16, h * 16])) G.shake = Math.max(G.shake, 3);
+}
+// Melting only removes the cells; the puffs and droplets are cosmetic and never touch collision.
+function meltMaterial(L: Level, m: LevelMaterial): void {
+  setTileRect(L, m.rect, T_EMPTY);
+  m.shattered = true;
+  const [c, r, w, h] = m.rect;
+  spawnWorldChips(L, c * 16 + w * 8, r * 16 + h * 8, 'drip', 2 + w * h * 2, w * 16);
+  for (let i = 0; i < w; i++) spawnFx('dust', c * 16 + i * 16 + 8, r * 16 + 4 + (i & 1) * 3);
+  SFX('melt');
+}
 function disableWorldGimmick(L: Level, id: string, sound: string | null = 'valve'): boolean {
   if (!L || !L.gimmicks.some(g => g.id === id) || L.disabledGimmicks.has(id)) return false;
   L.disabledGimmicks.add(id);
@@ -193,14 +304,23 @@ function disableWorldGimmick(L: Level, id: string, sound: string | null = 'valve
 }
 
 function worldGraceAge(g: LevelGimmick): number { return 60 + (g.delay || 0); }
+function platformTravel(g: LevelGimmick): number { return g.travelTicks || (g.mode === 'ride' ? RIDE_TRAVEL : 75); }
+function platformDwell(g: LevelGimmick): number { return g.dwellTicks || 45; }
 function worldGimmickState(g: LevelGimmick, age: number): string {
   if (g.disabled) return 'disabled';
+  if (g.kind === 'collapse') return g.phase || 'intact';
+  if (g.kind === 'platform' && g.mode === 'ride') return worldRideState(g);
+  if (g.kind === 'pulse') return age < worldGraceAge(g) ? 'grace' : 'active';
+  if (g.kind === 'strike') {
+    const cycle = ((age - worldGraceAge(g) + (g.phaseOffset || 0)) % g.period! + g.period!) % g.period!;
+    return age < worldGraceAge(g) ? 'grace' : cycle < g.warning! ? 'warning' : cycle < g.warning! + g.active! ? 'active' : 'rest';
+  }
   const elapsed = age - worldGraceAge(g);
   if (elapsed < 0) return 'grace';
   if (g.kind === 'conveyor') return 'active';
   if (g.kind === 'platform') {
-    const cycle = elapsed % 240;
-    return cycle < 45 ? 'dwell0' : cycle < 120 ? 'travel01' : cycle < 165 ? 'dwell1' : 'travel10';
+    const travel = platformTravel(g), dwell = platformDwell(g), cycle = elapsed % (travel * 2 + dwell * 2);
+    return cycle < dwell ? 'dwell0' : cycle < dwell + travel ? 'travel01' : cycle < dwell * 2 + travel ? 'dwell1' : 'travel10';
   }
   if (g.kind === 'force' && g.always) return 'active';
   const cycle = elapsed % WORLD_GIMMICK_CYCLES[g.kind];
@@ -216,6 +336,7 @@ function advanceWorldClock(P = G.player) {
   const L = G.level;
   if (!L || G.state !== 'play' || G.phase !== 'play' || !worldPlayerAlive(P) || !['normal', 'hurt'].includes(P.state)) return false;
   L.playAge = (L.playAge || 0) + 1;
+  stepWorldMechanics(L, P);
   for (const g of L.gimmicks || []) g.state = worldGimmickState(g, L.playAge);
   return true;
 }
@@ -223,17 +344,185 @@ function resetWorldClock() {
   const L = G.level; if (!L) return;
   L.playAge = 0;
   L.worldPlatformsSpawned = false;
-  for (const g of L.gimmicks || []) { g.state = g.disabled ? 'disabled' : 'grace'; g.lastState = undefined; }
+  L.debris = [];
+  for (const g of L.gimmicks || []) resetWorldGimmick(L, g);
+}
+// Ordinary retry and fresh load both start from the authored state: slabs solid, lifts at stop 0.
+function resetWorldGimmick(L: Level, g: LevelGimmick): void {
+  g.state = g.disabled ? 'disabled' : 'grace'; g.lastState = undefined;
+  if (g.kind === 'pulse') for (const cell of g.cells || []) { cell.active = false; L.t[cell.rect[1] * L.w + cell.rect[0]] = T_EMPTY; }
+  if (g.kind === 'collapse') { g.phase = 'intact'; g.phaseT = 0; g.reformT = 0; setSlabCells(L, g, T_SLAB); }
+  if (g.kind === 'platform' && g.mode === 'ride') { g.rideStep = 0; g.rideDir = 0; g.rideTell = 0; g.rideEmpty = 0; }
+}
+function stepWorldMechanics(L: Level, P: Player): void {
+  for (const g of L.gimmicks || []) {
+    if (g.kind === 'pulse') stepPulseCells(L, P, g);
+    if (g.kind === 'collapse') stepCollapse(L, P, g);
+    if (g.kind === 'platform' && g.mode === 'ride') stepRidePlatform(L, P, g);
+  }
+}
+// Pulse windows: half-open [on, off) solid spans inside one period. `windows` lists several; `on`/`off` is the single-window shorthand.
+// Spans touching each other, or [x, period] with [0, y], are one continuous solid stretch (no blink or tell at the shared edge).
+type PulseCell = NonNullable<LevelGimmick['cells']>[number];
+function pulseCellWindows(cell: PulseCell): [number, number][] {
+  return cell.windows ? cell.windows : [[cell.on as number, cell.off as number]];
+}
+function pulseCellActive(cell: PulseCell, phase: number): boolean {
+  return pulseCellWindows(cell).some(w => phase >= w[0] && phase < w[1]);
+}
+// Ticks from `phase` to the next real rising edge (1..period), Infinity if the cell never turns on or is always solid.
+function pulseTicksToOn(cell: PulseCell, period: number, phase: number): number {
+  const ws = pulseCellWindows(cell);
+  let best = Infinity;
+  ws.forEach((w, i) => {
+    const prevOff = i > 0 ? ws[i - 1][1] : (ws[ws.length - 1][1] === period ? 0 : -1);
+    if (w[0] === prevOff) return;
+    best = Math.min(best, ((w[0] - phase) % period + period) % period || period);
+  });
+  return best;
+}
+// Ticks from `phase` to the next real falling edge (1..period), Infinity if never.
+function pulseTicksToOff(cell: PulseCell, period: number, phase: number): number {
+  const ws = pulseCellWindows(cell);
+  let best = Infinity;
+  ws.forEach((w, i) => {
+    const nextOn = i < ws.length - 1 ? ws[i + 1][0] : (ws[0][0] === 0 ? period : -1);
+    if (w[1] === nextOn) return;
+    best = Math.min(best, ((w[1] - phase) % period + period) % period || period);
+  });
+  return best;
+}
+function stepPulseCells(L: Level, P: Player, g: LevelGimmick): void {
+  const elapsed = L.playAge - worldGraceAge(g), period = g.period!;
+  for (const cell of g.cells || []) {
+    const phase = elapsed < 0 ? -1 : ((elapsed % period) + period) % period;
+    const active = phase >= 0 && pulseCellActive(cell, phase);
+    if (active === !!cell.active) continue;
+    const [x, y] = cell.rect, box = { x: x * 16, y: y * 16, w: 16, h: 16 };
+    if (active && overlap(P, box)) {
+      if (P.y + P.h <= box.y + 8) { P.y = box.y - P.h; P.vy = 0; P.onGround = true; }
+      else { P.x = cx(P) < box.x + 8 ? box.x - P.w : box.x + 16; P.dashT = 0; P.airDashT = 0; }
+    }
+    L.t[y * L.w + x] = active ? T_PULSE : T_EMPTY;
+    cell.active = active;
+    if (worldOnScreen([x * 16, y * 16, 16, 16])) SFX(active ? 'pulse' : 'pulseoff');
+  }
+}
+
+// ---- Collapsing floor ----
+// Support test: either foot sample (the groundType points) rests on a cell of this record.
+function slabSupports(L: Level, P: Player, g: LevelGimmick): boolean {
+  if (!P.onGround) return false;
+  const r = g.rect!, fy = P.y + P.h + 0.5;
+  return [P.x + 2, P.x + P.w - 2].some(x => x >= r[0] && x < r[0] + r[2] && fy >= r[1] && fy < r[1] + r[3] &&
+    tileAt2(L, Math.floor(x / 16), Math.floor(fy / 16)) === T_SLAB);
+}
+// The skin picks only the debris and the sound; shake, fall and reform timing never depend on it.
+function dropSlab(L: Level, g: LevelGimmick): void {
+  const r = g.rect!, thin = g.skin === 'thin';
+  setSlabCells(L, g, T_EMPTY);
+  g.phase = 'fallen'; g.phaseT = 0;
+  spawnWorldDebris(L, r[0], r[1], r[2], r[3], thin ? 'ice' : 'road', 2);
+  SFX(thin ? 'icecrack' : 'crumble');
+}
+function restoreSlab(L: Level, g: LevelGimmick, tell: boolean): void {
+  setSlabCells(L, g, T_SLAB);
+  g.phase = 'intact'; g.phaseT = 0; g.reformT = tell ? COLLAPSE_REFORM_TELL : 0;
+}
+function stepCollapse(L: Level, P: Player, g: LevelGimmick): void {
+  const r = g.rect!, phase = g.phase || 'intact';
+  if (g.reformT) g.reformT--;
+  const touching = overlap(P, worldRect(r));
+  if (phase === 'intact') {
+    if (slabSupports(L, P, g)) { g.phase = 'shake'; g.phaseT = 0; }
+    return;
+  }
+  const away = !touching && !worldOnScreen(r);
+  if (phase === 'shake') {
+    if (away) { restoreSlab(L, g, false); return; }
+    if (++g.phaseT! >= (g.shake || COLLAPSE_SHAKE)) dropSlab(L, g);
+    return;
+  }
+  g.phaseT = (g.phaseT || 0) + 1;
+  if (g.respawn === false || touching) return;
+  if (g.phaseT >= COLLAPSE_RESPAWN || away) restoreSlab(L, g, !away);
+}
+
+// ---- Ride lift ----
+function worldRideState(g: LevelGimmick): string {
+  const step = g.rideStep || 0;
+  const travel = platformTravel(g);
+  if (g.rideDir) return g.rideDir > 0 ? 'travel01' : 'travel10';
+  if (step >= travel) return 'dwell1';
+  return g.rideTell ? 'tell' : 'idle0';
+}
+function worldRideRidden(P: Player, g: LevelGimmick): boolean {
+  return !!P.ride && (P.ride as Entity & { meta?: LevelGimmick }).meta === g;
+}
+function worldPlatformBounds(g: LevelGimmick): Rect4 {
+  const x = Math.min(g.centerX0!, g.centerX1!) - 16, y = Math.min(g.topY0!, g.topY1!);
+  return [x, y, Math.abs(g.centerX1! - g.centerX0!) + 32, Math.abs(g.topY1! - g.topY0!) + 8];
+}
+function stepRidePlatform(L: Level, P: Player, g: LevelGimmick): void {
+  if (g.disabled || g.unpowered) return;
+  const ridden = worldRideRidden(P, g), step = g.rideStep || 0;
+  const travel = platformTravel(g);
+  if (g.rideDir) {
+    g.rideStep = step + g.rideDir;
+    if (g.rideStep >= travel) { g.rideStep = travel; g.rideDir = 0; g.rideEmpty = 0; }
+    else if (g.rideStep <= 0) { g.rideStep = 0; g.rideDir = 0; g.rideTell = 0; }
+    return;
+  }
+  if (!ridden && step > 0 && !worldOnScreen(worldPlatformBounds(g))) { g.rideStep = 0; g.rideTell = 0; return; }
+  if (step === 0) {
+    g.rideTell = ridden ? (g.rideTell || 0) + 1 : 0;
+    if (g.rideTell! > RIDE_TELL) { g.rideDir = 1; g.rideTell = 0; g.rideStep = 1; }
+    return;
+  }
+  g.rideEmpty = ridden ? 0 : (g.rideEmpty || 0) + 1;
+  if (g.rideEmpty! > RIDE_RETURN_WAIT) { g.rideDir = -1; g.rideEmpty = 0; g.rideStep = step - 1; }
+}
+
+// ---- Debris (cosmetic) ----
+// Falling chunks: `road` and `ice` (thin-ice shards) slabs drop and blink out over 20 ticks; `crack` blocks and
+// shattered ice blocks (burst) burst upward and drop.
+function spawnWorldDebris(L: Level, x: number, y: number, w: number, h: number, kind: WorldDebris['kind'], perCell: number, burst = kind === 'crack'): void {
+  if (!L.debris) L.debris = [];
+  for (let cy = 0; cy < h; cy += 16) for (let cx = 0; cx < w; cx += 16) for (let i = 0; i < perCell; i++) {
+    const v = Math.floor(hash2(x + cx + i * 7, y + cy + i * 13) * 4), side = (i & 1) * 8;
+    L.debris.push({
+      x: x + cx + side + 4 + (v & 1), y: y + cy + (i >> 1) * 6 + 4, vx: burst ? (v - 1.5) * 0.7 : (v - 1.5) * 0.15,
+      vy: burst ? -1.6 + (v >> 1) * 0.5 : 0, t: 0, life: burst ? 26 : 20, size: 6 + (v & 1) * 2, kind, v,
+    });
+  }
+}
+// A few small chips or droplets around a point (ice-block chip sparks, melt drips).
+function spawnWorldChips(L: Level, x: number, y: number, kind: WorldDebris['kind'], n: number, spread: number): void {
+  if (!L.debris) L.debris = [];
+  for (let i = 0; i < n; i++) {
+    const v = Math.floor(hash2(x + i * 5, y + i * 11) * 4), off = (v - 1.5) / 1.5 * spread * 0.5;
+    L.debris.push({ x: x + off, y: y + (i & 1) * 2, vx: kind === 'drip' ? off * 0.01 : (v - 1.5) * 0.5, vy: kind === 'drip' ? 0 : -1.2 - (v >> 1) * 0.4, t: 0, life: kind === 'drip' ? 22 + (v << 1) : 16, size: kind === 'drip' ? 3 : 4, kind, v });
+  }
+}
+function stepWorldDebris(L: Level): void {
+  if (!L.debris || !L.debris.length) return;
+  for (const d of L.debris) { d.t++; d.vy = Math.min(d.vy + 0.3, 6); d.x += d.vx; d.y += d.vy; }
+  L.debris = L.debris.filter(d => d.t < d.life);
 }
 function worldPlatformPosition(g: LevelGimmick, age: number): [number, number] {
+  if (g.unpowered) return [g.centerX0! - 16, g.topY0!];
+  if (g.mode === 'ride') {
+    const p = (g.rideStep || 0) / platformTravel(g);
+    return [g.centerX0! - 16 + (g.centerX1! - g.centerX0!) * p, g.topY0! + (g.topY1! - g.topY0!) * p];
+  }
   const elapsed = age - worldGraceAge(g);
   if (elapsed < 0) return [g.centerX0! - 16, g.topY0!];
-  const tick = elapsed % 240;
+  const travel = platformTravel(g), dwell = platformDwell(g), cycle = dwell * 2 + travel * 2, tick = elapsed % cycle;
   let p;
-  if (tick < 45) p = 0;
-  else if (tick < 120) p = (tick - 44) / 75;
-  else if (tick < 165) p = 1;
-  else p = 1 - (tick - 164) / 75;
+  if (tick < dwell) p = 0;
+  else if (tick < dwell + travel) p = (tick - dwell + 1) / travel;
+  else if (tick < dwell * 2 + travel) p = 1;
+  else p = 1 - (tick - dwell * 2 - travel + 1) / travel;
   return [g.centerX0! - 16 + (g.centerX1! - g.centerX0!) * p, g.topY0! + (g.topY1! - g.topY0!) * p];
 }
 class WorldPlatform {
@@ -310,8 +599,8 @@ function resolveWorldSolids(P: Player, prevX: number, prevY: number): void {
 }
 // Damage hazards push Nova out on every tick she overlaps them, including while
 // invulnerable, so a hit never buys a walk through.
-function worldPushOut(P: Player, box: Box): void {
-  moveX(P, cx(P) < box.x + box.w / 2 ? -HAZARD_PUSH : HAZARD_PUSH);
+function worldPushOut(P: Player, box: Box, direction?: -1 | 1): void {
+  moveX(P, direction ? direction * HAZARD_PUSH : cx(P) < box.x + box.w / 2 ? -HAZARD_PUSH : HAZARD_PUSH);
   P.dashT = 0; P.airDashT = 0;
 }
 // A scalding force zone hurts only at its source: the bottom strip over the nozzle.
@@ -322,6 +611,14 @@ function worldScaldBox(g: LevelGimmick): Box {
 function updateWorldHazards(P = G.player) {
   if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt')) return;
   for (const g of G.level.gimmicks || []) {
+    if (g.kind === 'strike') {
+      const phase = ((G.level.playAge - worldGraceAge(g) + (g.phaseOffset || 0)) % g.period! + g.period!) % g.period!;
+      if (G.level.playAge < worldGraceAge(g) || phase < g.warning! || phase >= g.warning! + g.active!) continue;
+      const beam = { x: g.rect![0], y: g.rect![1], w: 8, h: g.rect![3] };
+      for (const e of G.ents) if (e.enemy && !e.boss && !e.dead && overlap(e, beam) && e.hurt) e.hurt({ dmg: 3, weapon: 0, kind: 'charge1' } as PShot);
+      if (overlap(P, beam)) { P.damage(3, beam.x + beam.w / 2); if ((P.state as PlayerState) !== 'dead') worldPushOut(P, beam, g.pushDir); }
+      continue;
+    }
     if (g.state !== 'active') continue;
     const box = g.kind === 'thorn' ? worldRect(g.rect!) : g.kind === 'force' && g.scald ? worldScaldBox(g) : null;
     if (!box || !overlap(P, box)) continue;
@@ -336,9 +633,12 @@ function worldOnScreen(r: Rect4): boolean {
 // after ordinary entities update and before the player.
 function updateWorldActors(): void {
   const L = G.level; if (!L) return;
+  stepWorldDebris(L);
   for (const g of L.gimmicks || []) {
     const was = g.lastState; g.lastState = g.state;
     if (was === undefined || was === g.state || !g.rect || !worldOnScreen(g.rect)) continue;
+    if (g.kind === 'strike' && g.state === 'warning') SFX('arcwarn');
+    if (g.kind === 'strike' && g.state === 'active') { SFX('arcstrike'); G.shake = Math.max(G.shake, 2); }
     if (g.kind === 'crusher' && g.state === 'hold') {
       const r = g.rect, floor = r[1] + r[3];
       SFX('slam'); G.shake = Math.max(G.shake, 5);

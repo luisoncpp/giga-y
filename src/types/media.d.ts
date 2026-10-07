@@ -62,14 +62,14 @@ interface EnemyPalDef { m: string; a: string; }
 interface ProjectileArt { frames: Sprite[]; bottom: boolean; flip: boolean; localAge?: boolean; }
 interface SpriteCatalog {
   equipmentCache: Record<string, Sprite>;
-  permanent: Record<string, Sprite>;
+  permanent: Record<string, Sprite[]>;
   airDashTrail: Sprite[];
   heroCache: Record<string, Record<string, Sprite>>;
   hero: Record<string, Sprite>[];
-  lifeIcon: Sprite; oneUp: Sprite;
+  lifeIcon: Sprite; oneUp: Sprite[];
   pellet: Sprite; charge1: Sprite[]; charge2: Sprite[]; fireball: Sprite[]; flame: Sprite[]; iceOrb: Sprite; spark: Sprite[];
   ebullet: Sprite; eball: Sprite[]; missile: Sprite[]; shock: Sprite[]; icicle: Sprite; iceSpike: Sprite;
-  hpS: Sprite; hpB: Sprite; wpS: Sprite; wpB: Sprite; checkpoint: Sprite[];
+  hpS: Sprite[]; hpB: Sprite[]; wpS: Sprite[]; wpB: Sprite[]; checkpoint: Sprite[];
   boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[]; wicon: Sprite[];
   enemyCache: Record<string, EnemySpriteSet>;
   gale: Sprite[]; quakePod: Sprite[]; quakeWave: Sprite[]; tidal: Sprite[]; hive: Sprite[]; gravityOrb: Sprite[]; gravityField: Sprite[];

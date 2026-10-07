@@ -197,4 +197,382 @@ f = foundry(`age('${vent}',125); place(1040,400,940); ticks(30);`);
 assert.equal(f.run('G.player.hp'), 28, 'a resting vent is safe to stand on');
 pass('steam updraft lift, scalding nozzle push-out and safe rest');
 
+// ---- Road mechanics: collapsing slabs, ride lifts and cracked blocks, as isolated fixtures ----
+// Each fixture replaces LEVEL_DATA.intro with a tiny 14-row map (plus the shared boss room) so the
+// checks do not depend on the stage layout in progress.
+const { advance } = require('./stage-harness.cjs');
+const mapRows = (floor, extra = {}) => {
+  const rows = Array.from({ length: 14 }, () => '.'.repeat(16));
+  rows[10] = '..@.............';
+  for (let y = 11; y < 14; y++) rows[y] = floor;
+  for (const [y, row] of Object.entries(extra)) rows[y] = row;
+  return rows;
+};
+const roadFixture = (rows, gimmicks = [], materials = [], def = {}) => {
+  const game = createGame();
+  game.run(`(() => {
+    const d = LEVEL_DATA.intro;
+    d.chunks = [${JSON.stringify(rows)}, BOSS_ROOM]; d.gates = []; d.controls = []; d.permanents = [];
+    d.gimmicks = ${JSON.stringify(gimmicks)}; d.materials = ${JSON.stringify(materials)}; Object.assign(d, ${JSON.stringify(def)});
+    G.progress = defaultProgress(); G.lives = 3; Input.keyDown = {}; Input.keyHit = {}; startStage('intro');
+    window.standOn = (x, feet) => { const P = G.player; G.state = 'play'; G.phase = 'play'; P.state = 'normal'; P.hp = P.maxhp; P.x = x; P.y = feet - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.ride = null; G.camx = Math.max(0, x - 120); G.camy = 0; };
+    window.clock = n => { for (let i = 0; i < n; i++) advanceWorldClock(G.player); };
+  })()`);
+  return { game, stageId: 'intro' };
+};
+const slab = (id, x, extra = {}) => ({ id, kind: 'collapse', rect: [x, 176, 32, 16], ...extra });
+const slabCells = (g, id) => g.run(`(() => { const L = G.level, r = L.gimmicks.find(m => m.id === '${id}').rect; const out = []; for (let y = r[1] / 16; y < (r[1] + r[3]) / 16; y++) for (let x = r[0] / 16; x < (r[0] + r[2]) / 16; x++) out.push(L.t[y * L.w + x]); return out.join(','); })()`);
+const phaseOf = (g, id) => g.run(`G.level.gimmicks.find(m => m.id === '${id}').phase`);
+const GROUND_PIT = '######......####'; // pit under cols 6-11 (x 96..192)
+
+// Boundaries: trigger, shake length, fall, 180-tick respawn.
+{
+  const { game: g } = roadFixture(mapRows(GROUND_PIT), [slab('a', 96), slab('b', 160, { shake: 10 })]);
+  assert.equal(g.run('T_SLAB'), 9); assert.equal(g.run('T_CRACK'), 10);
+  assert.equal(slabCells(g, 'a'), '9,9', 'slab cells install as T_SLAB');
+  assert.equal(g.run('isSolidT(T_SLAB)&&isSolidT(T_CRACK)'), true);
+  g.run('standOn(40, 176); clock(100);');
+  assert.equal(phaseOf(g, 'a'), 'intact', 'standing off the slab does not trigger it');
+  g.run('standOn(100, 176); clock(1);');
+  assert.equal(phaseOf(g, 'a'), 'shake', 'grounded foot sample on the slab starts the shake');
+  g.run('clock(22);'); assert.equal(phaseOf(g, 'a'), 'shake', '23 ticks after the trigger is still shaking');
+  g.run('clock(1);'); assert.equal(phaseOf(g, 'a'), 'shake', 'tick 23 of 24');
+  g.run('clock(1);');
+  assert.equal(phaseOf(g, 'a'), 'fallen', 'falls after 24 shake ticks');
+  assert.equal(slabCells(g, 'a'), '0,0', 'fallen cells are empty');
+  assert.equal(g.run('G.level.debris.length>0'), true, 'falling chunks spawn');
+  g.run('standOn(200, 176); clock(179);');
+  assert.equal(phaseOf(g, 'a'), 'fallen', 'still fallen at 179 ticks');
+  g.run('clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'reforms at 180 ticks');
+  assert.equal(slabCells(g, 'a'), '9,9', 'cells restored');
+  assert.equal(phaseOf(g, 'b'), 'intact', 'neighbours are independent');
+  g.run('standOn(164, 176); clock(1);'); assert.equal(phaseOf(g, 'b'), 'shake');
+  g.run('clock(10);'); assert.equal(phaseOf(g, 'b'), 'fallen', 'record shake length is honoured');
+  assert.equal(phaseOf(g, 'a'), 'intact', 'only the stood-on record falls');
+  g.run('standOn(100, 150); G.player.onGround = false; clock(30);');
+  assert.equal(phaseOf(g, 'a'), 'intact', 'airborne over a slab does not trigger it');
+  console.log('PASS world: collapse trigger, 24-tick shake, fall, independent records, 180-tick reform');
+}
+// Respawn rules: no reform on top of Nova, offscreen reset, respawn:false, freeze, retry.
+{
+  const { game: g } = roadFixture(mapRows(GROUND_PIT), [slab('a', 96), slab('hole', 160, { respawn: false })]);
+  g.run('standOn(100, 176); clock(25);'); assert.equal(phaseOf(g, 'a'), 'fallen');
+  g.run('standOn(100, 190); G.player.onGround = false; clock(300);'); // hovering inside the rect, never grounded
+  assert.equal(phaseOf(g, 'a'), 'fallen', 'does not reform while Nova overlaps the rect');
+  assert.equal(slabCells(g, 'a'), '0,0');
+  g.run('standOn(30, 176); clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'reforms once Nova clears the rect');
+  g.run('standOn(100, 176); clock(5);'); assert.equal(phaseOf(g, 'a'), 'shake');
+  g.run('standOn(30, 176); G.camx = 3000; clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'offscreen shaking slab resets');
+  assert.equal(slabCells(g, 'a'), '9,9');
+  g.run('standOn(100, 176); clock(25);'); assert.equal(phaseOf(g, 'a'), 'fallen');
+  g.run('standOn(30, 176); G.camx = 3000; clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'offscreen fallen slab resets before 180 ticks');
+  g.run('standOn(165, 176); clock(25);'); assert.equal(phaseOf(g, 'hole'), 'fallen');
+  g.run('standOn(30, 176); G.camx = 3000; clock(600);'); assert.equal(phaseOf(g, 'hole'), 'fallen', 'respawn:false stays fallen even offscreen');
+  assert.equal(slabCells(g, 'hole'), '0,0');
+  g.run('standOn(30, 176); G.state = "pause"; window.age0 = G.level.playAge; clock(50);');
+  assert.equal(g.run('G.level.playAge === age0'), true, 'pause freezes the world clock');
+  g.run('G.state = "play"; standOn(100, 176); clock(1);'); assert.equal(phaseOf(g, 'a'), 'shake');
+  g.run('G.player.die(); spawnPlayer(false);');
+  assert.equal(phaseOf(g, 'a'), 'intact', 'retry restores a shaking slab'); assert.equal(phaseOf(g, 'hole'), 'intact', 'retry restores respawn:false slabs');
+  assert.equal(slabCells(g, 'hole'), '9,9');
+  g.run('G.level.gimmicks[1].phase = "fallen"; G.level.t[11 * G.level.w + 10] = T_EMPTY;');
+  assert.equal(g.run('(() => { const L = loadLevel("intro"); return L.t[11 * L.w + 10] === T_SLAB && L.gimmicks[1].phase === "intact"; })()'), true, 'fresh load starts intact');
+  g.run('standOn(100, 176); drawWorldMechanics(); G.level.gimmicks[0].phase = "shake"; G.level.gimmicks[0].phaseT = 5; drawWorldMechanics(); G.level.gimmicks[0].phase = "fallen"; G.level.debris.push({x:100,y:176,vx:0,vy:0,t:12,life:20,size:6,kind:"road",v:1}); drawWorldMechanics(); stepWorldDebris(G.level);');
+  console.log('PASS world: collapse respawn guard, offscreen reset, respawn:false, freeze, retry and fresh reset, draw smoke');
+}
+// Real input: a continuous walk crosses three adjacent records over a pit; stopping drops Nova.
+{
+  const gimmicks = [slab('s0', 96), slab('s1', 128), slab('s2', 160)];
+  const session = roadFixture(mapRows(GROUND_PIT), gimmicks);
+  advance(session, [], 180);
+  const state = () => session.game.run('({x: cx(G.player), feet: G.player.y + G.player.h, st: G.player.state})');
+  let ticks = 0;
+  while (state().x < 215 && ticks++ < 200) {
+    advance(session, ['right'], 1);
+    const s = state();
+    if (s.x > 100 && s.x < 190) assert.equal(s.feet, 176, 'a continuous walk never loses footing at x=' + s.x);
+  }
+  assert.ok(state().x >= 215 && state().feet === 176 && state().st === 'normal', 'walk reached the far ground');
+  assert.equal(session.game.run('G.level.gimmicks.filter(m => m.phase !== "intact").length'), 3, 'all three records were triggered');
+  const stop = roadFixture(mapRows(GROUND_PIT), gimmicks);
+  advance(stop, [], 180);
+  while (stop.game.run('cx(G.player)') < 130) advance(stop, ['right'], 1);
+  advance(stop, [], 20, { assertAlive: false });
+  assert.equal(stop.game.run('G.player.y + G.player.h'), 176, 'still standing during the shake');
+  advance(stop, [], 30, { assertAlive: false });
+  assert.ok(stop.game.run('G.player.y + G.player.h') > 176, 'stopping on a slab drops Nova when it falls');
+  console.log('PASS world: real-input walk across three 32px records and a stop that drops Nova');
+}
+// Ride lift: boarding tell, travel, dwell while ridden, return after 45 empty ticks, retry, shuttle unchanged.
+{
+  const rows = mapRows('#'.repeat(16), { 6: '..........######', 7: '..........######', 8: '..........######', 9: '..........######', 10: '..@.......######' });
+  const lift = { id: 'lift', kind: 'platform', mode: 'ride', centerX0: 136, topY0: 176, centerX1: 136, topY1: 96, width: 32, height: 8 };
+  const { game: g } = roadFixture(rows, [lift]);
+  g.run(`window.plat = G.ents.find(e => e.worldPlatform); window.lg = G.level.gimmicks[0];
+    window.step = (ridden, n = 1) => { for (let i = 0; i < n; i++) { G.player.ride = ridden ? plat : null; advanceWorldClock(G.player); plat.update(); } };
+    standOn(30, 176);`);
+  assert.equal(g.run('[plat.x, plat.y, worldGimmickState(lg, 0)].join()'), '120,176,idle0', 'starts at stop 0');
+  g.run('step(false, 300);'); assert.equal(g.run('plat.y'), 176, 'unridden platform does not leave');
+  g.run('step(true, 12);'); assert.equal(g.run('lg.state + lg.rideStep'), 'tell0', '12-tick start tell');
+  g.run('step(true, 1);'); assert.equal(g.run('lg.state + lg.rideStep + ":" + Math.round(plat.y * 100)'), 'travel011:17493', 'travel starts after the tell');
+  g.run('step(true, 73);'); assert.equal(g.run('lg.rideStep'), 74, 'step 74 of 75');
+  g.run('step(true, 1);'); assert.equal(g.run('lg.state + plat.y'), 'dwell196', 'arrives at stop 1 after 75 travel ticks');
+  g.run('step(true, 500);'); assert.equal(g.run('plat.y + lg.state'), '96dwell1', 'waits while ridden');
+  g.run('step(false, 45);'); assert.equal(g.run('plat.y + lg.state'), '96dwell1', 'still waiting after 45 empty ticks');
+  g.run('step(false, 1);'); assert.equal(g.run('lg.state'), 'travel10', 'returns after 45 consecutive empty ticks');
+  g.run('step(false, 73);'); assert.equal(g.run('lg.state + lg.rideStep'), 'travel101', 'still returning on step 1');
+  g.run('step(false, 1);'); assert.equal(g.run('plat.y + lg.state'), '176idle0', 'back at stop 0 after 75 ticks');
+  // Boarding mid-return: it finishes returning, then departs because it is ridden at stop 0.
+  g.run('step(true, 13 + 75); step(false, 46); step(true, 20);');
+  assert.equal(g.run('lg.state'), 'travel10', 'boarding while it returns does not interrupt the return');
+  g.run('step(true, 60);'); assert.equal(g.run('plat.y + ":" + lg.state'), '176:tell', 'at stop 0 it starts the tell for the rider');
+  // Leaving mid-travel: it still finishes to stop 1 and returns after 45 empty ticks.
+  g.run('step(false, 1); step(true, 13 + 30); step(false, 20);'); assert.equal(g.run('lg.rideDir'), 1, 'travelling on without a rider');
+  g.run('step(false, 24);'); assert.equal(g.run('lg.state'), 'dwell1', 'finishes to stop 1');
+  g.run('step(false, 45);'); assert.equal(g.run('lg.state'), 'dwell1'); g.run('step(false, 1);'); assert.equal(g.run('lg.state'), 'travel10');
+  // Offscreen and unridden: snaps back to stop 0.
+  g.run('step(false, 100); step(true, 13 + 75); G.camx = 5000; step(false, 1);');
+  assert.equal(g.run('lg.rideStep + ":" + plat.y'), '0:176', 'offscreen unridden lift snaps to stop 0');
+  g.run('G.camx = 0; drawWorldMechanics(); plat.draw(); lg.rideStep = 20; lg.rideDir = 1; plat.update(); plat.draw(); lg.rideDir = 0; lg.rideTell = 3; plat.draw(); lg.rideStep = 75; plat.draw(); lg.rideStep = 0; lg.rideTell = 0;');
+  g.run('step(true, 13); step(true, 5);');
+  g.run('G.player.die(); spawnPlayer(false);');
+  assert.equal(g.run('(() => { const p = G.ents.find(e => e.worldPlatform), m = G.level.gimmicks[0]; return [p.y, m.rideStep, worldGimmickState(m, 0)].join(); })()'), '176,0,idle0', 'retry resets the lift to stop 0');
+  // Real rider: walk on, ride up with the carry, walk off onto the ledge.
+  const session = roadFixture(rows, [lift]);
+  advance(session, [], 180);
+  const st = () => session.game.run('({x: cx(G.player), feet: G.player.y + G.player.h, ride: !!G.player.ride, py: G.ents.find(e => e.worldPlatform).y, step: G.level.gimmicks[0].rideStep})');
+  while (!st().ride) advance(session, ['right'], 1);
+  advance(session, [], 12); assert.equal(st().step, 0, 'tell with the real rider');
+  advance(session, [], 40); assert.ok(st().step > 30 && st().step < 50, 'real rider departs after the tell, step ' + st().step);
+  const mid = st(); assert.equal(mid.feet, mid.py, 'the rider is carried by the vertical delta');
+  advance(session, [], 35); assert.equal(st().step, 75); assert.equal(st().feet, 96, 'rider arrives flush with the ledge');
+  advance(session, ['right'], 50); assert.ok(st().x > 168 && st().feet === 96, 'Nova walks off onto the ledge ' + JSON.stringify(st()));
+  advance(session, [], 47); assert.equal(session.game.run('G.level.gimmicks[0].rideDir'), -1, 'lift returns after the empty dwell');
+  // Shuttle platforms keep their exact timings.
+  const sh = { id: 'sh', kind: 'platform', centerX0: 80, topY0: 100, centerX1: 155, topY1: 25, width: 32, height: 8 };
+  assert.equal(g.run(`worldGimmickState(${JSON.stringify({ ...sh, mode: 'shuttle' })}, 60 + 45)`), 'travel01');
+  assert.equal(g.run(`worldPlatformPosition(${JSON.stringify(sh)}, 60 + 120).join()`), '139,25');
+  console.log('PASS world: ride lift tell/travel/dwell/return, mid-return boarding, offscreen snap, real rider carry, retry, shuttle unchanged');
+}
+// Cracked block: deflect, shatter, persistence and fresh reset.
+{
+  const rows = mapRows('#'.repeat(16));
+  const mats = [{ id: 'crack', kind: 'cracked', rect: [8, 8, 1, 3] }];
+  const { game: g } = roadFixture(rows, [], mats);
+  const cells = () => g.run('[8, 9, 10].map(y => G.level.t[y * G.level.w + 8]).join()');
+  assert.equal(cells(), '10,10,10', 'cracked cells install as T_CRACK');
+  const hit = (weapon, kind) => g.run(`G.level.weaponImpact({weapon:${weapon},kind:'${kind}'}, {x:90,y:136,w:8,h:8}, {x:150,y:136,w:8,h:8})`);
+  for (const [w, k] of [[0, 'pellet'], [0, 'charge1'], [1, 'fireball'], [3, 'spark'], [4, 'gale']]) {
+    const before = g.run('G.fx.length');
+    assert.equal(hit(w, k), 'deflect', k + ' bounces off a cracked block');
+    assert.ok(g.run('G.fx.length') > before, k + ' chips with a spark');
+  }
+  assert.equal(cells(), '10,10,10', 'weak shots leave it intact');
+  assert.equal(hit(0, 'charge2'), 'stop', 'charge2 stops on the block'); assert.equal(cells(), '0,0,0', 'every cell shatters at once');
+  assert.equal(g.run('G.level.materials[0].shattered && G.level.debris.length > 0'), true, 'debris spawns');
+  assert.equal(hit(0, 'pellet'), 'none', 'shattered block no longer reacts');
+  g.run('spawnPlayer(false)'); assert.equal(cells(), '0,0,0', 'retry keeps it shattered');
+  assert.equal(g.run('(() => { const L = loadLevel("intro"); return L.t[9 * L.w + 8] === T_CRACK && !L.materials[0].shattered; })()'), true, 'fresh load restores it');
+  const real = (kind, ticks) => roadFixture(rows, [], mats).game.run(`(() => { const s = new PShot('${kind}', 112, ${kind === 'quakeWave' ? 170 : 140}, 1); for (let i = 0; i < ${ticks} && !s.dead && !s.deflected; i++) s.update(); return [s.dead, s.deflected, G.level.t[9 * G.level.w + 8]].join(); })()`);
+  assert.equal(real('quakeWave', 12), 'true,false,0', 'Quake Driver shots shatter it through the real shot update');
+  assert.equal(real('charge2', 12), 'true,false,0', 'a real charge2 shot shatters it');
+  assert.equal(real('pellet', 30), 'false,true,10', 'a real pellet deflects');
+  g.run('standOn(60, 176); drawWorldMechanics();');
+  console.log('PASS world: cracked block deflect/chip, charge2 and Quake shatter, retry persistence, fresh reset');
+}
+// Falling debris skin and metadata validation.
+{
+  const { game: g } = roadFixture(mapRows('#'.repeat(16)));
+  assert.equal(g.run(`(() => { const e = new Icicle(120, 112); G.ents.push(e); e.draw(); e.state = 1; e.draw(); e.kill(); return e.dead; })()`), true, 'city debris draws and breaks');
+  assert.equal(g.run('G.level.theme'), 'city');
+  const rejects = (label, gimmicks, materials = [], re = /./) => {
+    const game = roadFixture(mapRows(GROUND_PIT), []).game;
+    const msg = game.run(`(() => { LEVEL_DATA.intro.gimmicks = ${JSON.stringify(gimmicks)}; LEVEL_DATA.intro.materials = ${JSON.stringify(materials)}; try { loadLevel('intro'); return ''; } catch (e) { return e.message; } })()`);
+    assert.ok(re.test(msg), label + ' (got "' + msg + '")');
+  };
+  rejects('collapse rect off the 16px grid', [{ id: 'x', kind: 'collapse', rect: [100, 176, 32, 16] }], [], /16 px/);
+  rejects('collapse over static terrain', [{ id: 'x', kind: 'collapse', rect: [0, 176, 32, 16] }], [], /static/);
+  rejects('overlapping collapse records', [slab('x', 96), slab('y', 112)], [], /overlap/);
+  rejects('collapse overlapping a material', [slab('x', 96)], [{ id: 'm', kind: 'cracked', rect: [6, 11, 1, 1] }], /overlap/);
+  rejects('fractional material rect', [], [{ id: 'm', kind: 'cracked', rect: [6.5, 11, 1, 1] }], /integer|Invalid/);
+  rejects('unknown material kind', [], [{ id: 'm', kind: 'bramble', rect: [6, 11, 1, 1] }], /material kind/);
+  rejects('invalid platform mode', [{ id: 'p', kind: 'platform', mode: 'bounce', centerX0: 40, topY0: 100, centerX1: 80, topY1: 100, width: 32, height: 8 }], [], /mode/);
+  rejects('collapse past the boss arena', [{ id: 'x', kind: 'collapse', rect: [16 * 17 * 16, 176, 32, 16] }], [], /Invalid/);
+  console.log('PASS world: city debris skin and road mechanic validation');
+}
+
+// ---- Glacier mechanics: thin ice, ice block, regrowing icicles and ice floes (fixtures on the ice theme) ----
+const ICE = { theme: 'ice' };
+const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
+// Thin ice is the collapse mechanic with an ice skin: identical timing to a road slab, different debris and sound.
+{
+  const phases = (game, id, ticks) => game.run(`(() => { standOn(100, 176); const m = G.level.gimmicks.find(g => g.id === '${id}'), log = []; for (let i = 0; i < ${ticks}; i++) { clock(1); log.push(m.phase[0]); } return log.join(''); })()`);
+  const thin = roadFixture(mapRows(GROUND_PIT), [slab('t', 96, { shake: 40 }), slab('x', 160, { skin: 'road' })], [], ICE).game;
+  const road = roadFixture(mapRows(GROUND_PIT), [slab('t', 96, { shake: 40 })]).game;
+  assert.equal(thin.run('G.level.theme'), 'ice');
+  assert.equal(thin.run('G.level.gimmicks.map(g => g.skin).join()'), 'thin,road', 'ice theme resolves collapse to thin; an explicit skin wins');
+  assert.equal(road.run('G.level.gimmicks[0].skin'), 'road', 'city theme still resolves to road');
+  thin.run(sfxSpy); road.run(sfxSpy);
+  const a = phases(thin, 't', 45), b = phases(road, 't', 45);
+  assert.equal(a, b, 'thin ice and a road slab with the same shake share one timeline');
+  assert.equal(a.indexOf('f') + 1, 41, 'a foot on thin ice drops it 40 shake ticks after the trigger tick');
+  assert.equal(a.slice(0, 40), 's'.repeat(40), 'still shaking through tick 40');
+  assert.equal(thin.run('G.level.debris.length > 0 && G.level.debris.every(d => d.kind === "ice")'), true, 'thin ice falls as ice shards');
+  assert.equal(road.run('G.level.debris.every(d => d.kind === "road")'), true, 'road slabs keep road debris');
+  assert.equal(thin.run('sfx.join()'), 'icecrack', 'thin ice cracks icily');
+  assert.equal(road.run('sfx.join()'), 'crumble', 'road slabs keep the crumble');
+  assert.equal(slabCells(thin, 't'), '0,0', 'fallen thin ice leaves empty cells');
+  thin.run('standOn(30, 176); clock(175);'); assert.equal(phaseOf(thin, 't'), 'fallen');
+  thin.run('clock(1);'); assert.equal(phaseOf(thin, 't'), 'intact', 'reforms after the usual 180 ticks');
+  assert.equal(slabCells(thin, 't'), '9,9');
+  // Drawing smoke: intact, shaking, reform blink, fallen, shards and dust.
+  thin.run(`standOn(100, 176); const m = G.level.gimmicks[0]; drawWorldMechanics(); m.phase = 'shake'; m.phaseT = 7; drawWorldMechanics(); m.phaseT = 8; drawWorldMechanics();
+    m.phase = 'intact'; m.reformT = 5; drawWorldMechanics(); m.phase = 'fallen'; G.level.debris.push({x:100,y:176,vx:0,vy:0,t:3,life:20,size:6,kind:'ice',v:0},{x:104,y:176,vx:0,vy:0,t:3,life:20,size:8,kind:'ice',v:1},{x:104,y:176,vx:0,vy:0,t:3,life:20,size:6,kind:'ice',v:2},{x:104,y:176,vx:0,vy:0,t:3,life:20,size:6,kind:'ice',v:3}); drawWorldMechanics(); stepWorldDebris(G.level);`);
+  console.log('PASS world: thin ice skin, shared collapse timeline (shake 40), ice debris and icy crack sound');
+}
+// Ice block: Blaze melts, Quake shatters, everything else (even the charged Buster) chips off it.
+{
+  const mats = [{ id: 'ice', kind: 'ice', rect: [8, 8, 1, 3] }];
+  const make = () => roadFixture(mapRows('#'.repeat(16)), [], mats, ICE).game;
+  const cellsOf = g => g.run('[8, 9, 10].map(y => G.level.t[y * G.level.w + 8]).join()');
+  const hit = (g, weapon, kind) => g.run(`G.level.weaponImpact({weapon:${weapon},kind:'${kind}'}, {x:90,y:136,w:8,h:8}, {x:150,y:136,w:8,h:8})`);
+  const g = make();
+  assert.equal(cellsOf(g), '10,10,10', 'ice block cells install as solid T_CRACK');
+  g.run(sfxSpy);
+  for (const [w, k] of [[0, 'pellet'], [0, 'charge1'], [0, 'charge2'], [2, 'ice'], [3, 'spark'], [4, 'gale'], [6, 'tidal'], [7, 'hive']]) {
+    const before = g.run('G.fx.length + G.level.debris.length');
+    assert.equal(hit(g, w, k), 'deflect', k + ' deflects off an ice block');
+    assert.ok(g.run('G.fx.length + G.level.debris.length') > before, k + ' leaves a frost chip');
+  }
+  assert.equal(cellsOf(g), '10,10,10', 'only Blaze and Quake affect it'); assert.equal(g.run('sfx.length'), 0, 'chips are silent here (the shot plays its own ting)');
+  assert.equal(hit(g, 1, 'fireball'), 'stop', 'Blaze fireball is consumed by the melt');
+  assert.equal(cellsOf(g), '0,0,0', 'melting clears every cell at once');
+  assert.equal(g.run('G.level.materials[0].shattered'), true);
+  assert.equal(g.run('G.level.debris.some(d => d.kind === "drip") && G.level.debris.filter(d => d.kind === "drip").length > 3'), true, 'melt drips fall as droplets');
+  assert.equal(g.run('G.fx.some(f => f.kind === "dust")'), true, 'melt puffs steam');
+  assert.equal(g.run('sfx.join()'), 'melt');
+  assert.equal(hit(g, 1, 'fireball'), 'none', 'a melted block no longer reacts');
+  g.run('spawnPlayer(false)'); assert.equal(cellsOf(g), '0,0,0', 'retry keeps the plug melted');
+  assert.equal(g.run('(() => { const L = loadLevel("intro"); return L.t[9 * L.w + 8] === T_CRACK && !L.materials[0].shattered; })()'), true, 'fresh load restores it');
+  const q = make(); q.run(sfxSpy);
+  assert.equal(hit(q, 5, 'quakeWave'), 'stop'); assert.equal(cellsOf(q), '0,0,0', 'Quake Driver shatters it');
+  assert.equal(q.run('G.level.debris.length > 0 && G.level.debris.every(d => d.kind === "ice")'), true, 'shatter throws ice shards');
+  assert.equal(q.run('sfx.join()'), 'icecrack');
+  // Real shots through PShot.update: Buster charge, Blaze flame along the floor, Blaze fireball chain, Quake.
+  const real = (kind, x, y, ticks) => make().run(`(() => { const s = new PShot('${kind}', ${x}, ${y}, 1); for (let i = 0; i < ${ticks} && !s.dead && !s.deflected; i++) s.update(); return [s.dead, s.deflected, G.level.t[9 * G.level.w + 8]].join(); })()`);
+  assert.equal(real('charge2', 112, 140, 12), 'false,true,10', 'a real charged Buster shot deflects');
+  assert.equal(real('pellet', 112, 140, 30), 'false,true,10', 'a real pellet deflects');
+  assert.equal(real('quakeWave', 112, 170, 12), 'true,false,0', 'Quake shatters it through the real shot update');
+  assert.equal(real('flame', 112, 168, 20), 'true,false,0', 'a floor flame running into the block melts it');
+  assert.equal(real('fireball', 100, 150, 40), 'true,false,0', 'a thrown fireball melts it');
+  const chain = make().run(`(() => { const L = G.level; L.materials[0].rect = [12, 8, 1, 3]; setTileRect(L, [8, 8, 1, 3], T_EMPTY); setTileRect(L, [12, 8, 1, 3], T_CRACK);
+    G.pshots.push(new PShot('fireball', 70, 165, 1)); let flames = 0;
+    for (let i = 0; i < 160 && !L.materials[0].shattered; i++) { for (const s of G.pshots) s.update(); G.pshots = G.pshots.filter(s => !s.dead); flames = Math.max(flames, G.pshots.filter(s => s.kind === 'flame').length); }
+    return [L.materials[0].shattered, flames > 0].join(); })()`);
+  assert.equal(chain, 'true,true', 'a fireball that lands spawns floor flames and the flames melt the far block');
+  make().run('standOn(60, 176); drawWorldMechanics();');
+  console.log('PASS world: ice block deflect/chip, Blaze melt (fireball and floor flame), Quake shatter, retry persistence, fresh reset');
+}
+// Regrowing icicles: harmless and unhittable while growing, armed again at the anchor afterwards.
+{
+  const fixture = def => {
+    const g = roadFixture(mapRows('#'.repeat(16)), [], [], def).game;
+    g.run(`window.mk = () => { const L = G.level; for (const sp of L.spawns) sp.gone = true; const sp = { k: 'I', x: 120, y: 112, ent: null, seen: false }; L.spawns.push(sp); G.ents = []; G.camx = 0; G.camy = 0; G.state = 'play'; G.phase = 'play'; updateSpawns(); window.sp = sp; window.ic = sp.ent; return ic; };
+      window.hurtTest = () => { const P = G.player; P.state = 'normal'; P.inv = 0; P.hp = P.maxhp; P.x = ic.x - 3; P.y = ic.y; P.vx = 0; P.vy = 0; P.onGround = false; tick(); return P.hp < P.maxhp; };
+      window.shotTest = () => { const s = new PShot('pellet', ic.x + 4, ic.y + 8, 1); processShotTargets(s, s); return s.dead; };
+      window.drop = () => { standOn(100, 176); ic.state = 1; ic.t = 0; for (let i = 0; i < 120 && !(ic.state === 3 || ic.dead); i++) ic.update(); };`);
+    return g;
+  };
+  const g = fixture({ ...ICE, icicleRegrow: 90 });
+  assert.equal(g.run('mk() instanceof Icicle && ic.enemy && ic.y === 96 && ic.regrow === 90'), true, 'a level with icicleRegrow spawns regrowing icicles');
+  assert.equal(g.run('hurtTest()'), true, 'a hanging icicle hurts on contact (control for the checks below)');
+  g.run('mk(); window.sfx = []; SFX = n => { sfx.push(n); }; window.fxN = G.fx.length;');
+  g.run('drop();');
+  assert.equal(g.run('[ic.state, ic.dead, ic.y, ic.enemy, sp.ent === ic, G.ents.includes(ic)].join()'), '3,false,96,false,true,true', 'a landed icicle returns to its anchor, still the spawn entity, no longer an enemy');
+  assert.equal(g.run('(G.fx.length > fxN) + sfx.join()'), 'trueice', 'landing still plays the impact effect and sound');
+  assert.equal(g.run('hurtTest()'), false, 'a regrowing icicle does no contact damage');
+  assert.equal(g.run('shotTest()'), false, 'a regrowing icicle does not block or take player shots');
+  g.run('standOn(100, 176); ic.regrowT = 0; for (let i = 0; i < 80; i++) ic.update();');
+  assert.equal(g.run('ic.state'), 3, 'still growing');
+  g.run('for (let i = 0; i < 9; i++) ic.update();'); assert.equal(g.run('ic.state'), 3, 'growing through tick 89 of 90');
+  g.run('ic.update();');
+  assert.equal(g.run('[ic.state, ic.enemy, ic.y, ic.hp].join()'), '0,true,96,1', 'armed again at the anchor after icicleRegrow ticks');
+  assert.equal(g.run('hurtTest()'), true, 'the regrown icicle hurts again');
+  g.run('mk(); standOn(100, 176); ic.update(); ic.update();');
+  assert.equal(g.run('ic.state'), 1, 'and triggers again');
+  // A shot kills a hanging icicle into the same regrow state; a piercing shot is not consumed by the survivor.
+  g.run('mk(); window.s2 = new PShot("charge2", ic.x + 4, ic.y + 8, 1); processShotTargets(s2, s2);');
+  assert.equal(g.run('[ic.state, ic.dead, sp.ent === ic, ic.enemy, s2.dead].join()'), '3,false,true,false,false', 'a shot sends it into regrow (not removed) and charge2 keeps flying');
+  g.run('mk(); ic.state = 3; ic.regrowT = 0; ic.enemy = false;');
+  g.run('for (const t of [0, 1, 45, 89]) { ic.regrowT = t; ic.draw(); } G.level.theme = "city"; for (const t of [0, 45, 89]) { ic.regrowT = t; ic.draw(); } G.level.theme = "ice";');
+  // Camera despawn and respawn: a regrowing icicle despawns like any other and returns hanging.
+  g.run('mk(); ic.state = 3; ic.enemy = false; ic.regrowT = 10; G.camx = 3000; updateSpawns();');
+  assert.equal(g.run('[ic.dead, sp.ent].join()'), 'true,', 'despawns when the camera leaves');
+  g.run('G.camx = 0; sp.seen = false; updateSpawns();');
+  assert.equal(g.run('[sp.ent !== ic, sp.ent.state, sp.ent.enemy].join()'), 'true,0,true', 'a respawned icicle hangs armed');
+  // Without icicleRegrow an icicle is one-shot exactly as before; on the city stage too.
+  for (const def of [ICE, {}]) {
+    const o = fixture(def);
+    assert.equal(o.run('mk().regrow'), 0);
+    o.run('drop();');
+    assert.equal(o.run('[ic.dead, sp.ent, ic.enemy].join()'), 'true,,true', 'landing removes a one-shot icicle (' + JSON.stringify(def) + ')');
+    o.run('mk(); ic.hurt({ dmg: 1, x: ic.x, y: ic.y, w: 4, h: 4 });');
+    assert.equal(o.run('[ic.dead, sp.ent].join()'), 'true,', 'a shot removes a one-shot icicle');
+  }
+  for (const bad of [0, 1.5, '90']) {
+    assert.match(fixture(ICE).run(`(() => { LEVEL_DATA.intro.icicleRegrow = ${JSON.stringify(bad)}; try { loadLevel("intro"); return ""; } catch (e) { return e.message; } })()`), /regrow/, 'icicleRegrow ' + bad + ' is rejected');
+  }
+  console.log('PASS world: regrowing icicle is harmless/unhittable while growing, rearms at its anchor, despawns cleanly; one-shot behavior unchanged');
+}
+// Ice floe: the ice theme's default platform skin; behavior is the shared shuttle/ride platform.
+{
+  const rows = mapRows('#'.repeat(16), { 6: '..........######', 7: '..........######', 8: '..........######', 9: '..........######', 10: '..@.......######' });
+  const lift = { id: 'lift', kind: 'platform', mode: 'ride', centerX0: 136, topY0: 176, centerX1: 136, topY1: 96, width: 32, height: 8 };
+  const shuttle = { id: 'sh', kind: 'platform', centerX0: 60, topY0: 100, centerX1: 100, topY1: 100, width: 32, height: 8 };
+  const { game: g } = roadFixture(rows, [lift, shuttle], [], ICE);
+  const skin = (theme, rec = '{}') => g.run(`(() => { const keep = G.level.theme; G.level.theme = '${theme}'; const s = worldPlatformSkin(${rec}); G.level.theme = keep; return s; })()`);
+  assert.equal(skin('ice'), 'floe', 'ice theme platforms are floes');
+  assert.equal(skin('fire'), 'ladle'); assert.equal(skin('city'), 'rail', 'other themes keep their skins');
+  assert.equal(skin('ice', '{skin:"rail"}'), 'rail', 'a record skin still wins');
+  const spr = g.run('(() => { const s = [worldFloeSprite(false, false), worldFloeSprite(false, true), worldFloeSprite(true, true)]; return s.map(x => [x.w, x.h, x.ax, x.ay].join()).join("|"); })()');
+  assert.equal(spr, '32,14,16,0|32,14,16,0|32,14,16,0', 'floe sprites are 32 px wide with the deck at the top anchor and the underside below it');
+  g.run(`window.plat = G.ents.filter(e => e.worldPlatform); standOn(30, 176);
+    drawWorldMechanics(); for (const e of plat) e.draw();
+    const [ride] = G.level.gimmicks; ride.rideStep = 20; ride.rideDir = 1; plat[0].update(); plat[0].draw(); ride.rideDir = 0; ride.rideTell = 3; plat[0].draw();
+    for (const age of [60, 100, 130, 200]) { G.level.playAge = age; for (const e of plat) { e.update(); e.draw(); } drawWorldMechanics(); }
+    disableWorldGimmick(G.level, 'sh'); drawWorldMechanics(); for (const e of plat) e.draw();`);
+  assert.equal(g.run('plat.length'), 2);
+  console.log('PASS world: ice floe skin default, sprite anchors, ride/shuttle/disabled draw smoke');
+}
+
+// Pulse windows: several solid windows per period, wrapped pairs, validation.
+{
+  const cell = (x, extra) => ({ rect: [x, 9, 1, 1], ...extra });
+  const pulse = cells => ({ id: 'pw', kind: 'pulse', period: 180, cells });
+  const { game: g } = roadFixture(mapRows('#'.repeat(16)), [pulse([cell(4, { windows: [[10, 40], [100, 130]] }), cell(6, { windows: [[135, 180], [0, 45]].sort((a, b) => a[0] - b[0]) }), cell(8, { on: 20, off: 50 })])]);
+  const solid = x => g.run(`G.level.t[9 * G.level.w + ${x}] === T_PULSE`);
+  const at = phase => g.run(`(() => { G.level.playAge = 60 + ${phase}; stepWorldMechanics(G.level, G.player); })()`);
+  const tell = (x, phase) => g.run(`(() => { const c = G.level.gimmicks[0].cells[${x}]; return [pulseTicksToOn(c, 180, ${phase}), pulseTicksToOff(c, 180, ${phase})].join(); })()`);
+  g.run('Object.assign(G.player, { x: 0, y: 0 });');
+  for (const [phase, a, b, c] of [[5, 0, 1, 0], [10, 1, 1, 0], [39, 1, 1, 1], [40, 0, 1, 1], [70, 0, 0, 0], [100, 1, 0, 0], [129, 1, 0, 0], [130, 0, 0, 0], [135, 0, 1, 0], [179, 0, 1, 0], [0, 0, 1, 0], [44, 0, 1, 1], [45, 0, 0, 1]]) {
+    at(phase);
+    assert.deepEqual([solid(4), solid(6), solid(8)].map(Number), [a, b, c], 'pulse cells at phase ' + phase);
+  }
+  assert.equal(tell(0, 90), '10,40', 'inactive: next rising edge and falling edge');
+  assert.equal(tell(0, 20), '80,20', 'inside the gap before the second window');
+  assert.equal(tell(0, 100), '90,30', 'second window falls 30 ticks later');
+  assert.equal(tell(0, 40), '60,90');
+  assert.equal(tell(0, 150), '40,70', 'cyclic wrap to the first window of the next period');
+  assert.equal(g.run('pulseCellWindows(G.level.gimmicks[0].cells[2]).join()'), '20,50', 'on/off shorthand');
+  assert.equal(tell(2, 10), '10,40');
+  // Wrapped pair: continuous across the period boundary, so the only edges are 45 (off) and 135 (on).
+  assert.equal(tell(1, 140), '175,85', 'wrapped pair has no edge at the period boundary');
+  assert.equal(tell(1, 100), '35,125');
+  g.run(`for (const age of [0, 59, 60, 70, 100, 190, 225, 239, 240, 300]) { G.level.playAge = age; drawWorldPulse(G.level.gimmicks[0], age); }`);
+  const bad = ws => { const { game: h } = roadFixture(mapRows('#'.repeat(16)), []); return () => h.run(`(() => { const d = LEVEL_DATA.intro; d.gimmicks = [${JSON.stringify(pulse([cell(4, ws)]))}]; startStage('intro'); })()`); };
+  for (const ws of [{ windows: [[10, 50], [40, 60]] }, { windows: [[50, 60], [10, 20]] }, { windows: [[10, 200]] }, { windows: [[10, 10]] }, { windows: [] }, { windows: [[10, 20]], on: 1, off: 2 }])
+    assert.throws(bad(ws), /Invalid pulse window: pw/, 'rejects ' + JSON.stringify(ws));
+  console.log('PASS world: multi-window pulse cells, wrapped pair continuity, window validation');
+}
+
 console.log('World checks passed.');

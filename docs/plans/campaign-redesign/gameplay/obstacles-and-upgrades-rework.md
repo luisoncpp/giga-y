@@ -1,6 +1,6 @@
 # Weapon obstacles and upgrades rework
 
-**Status: design decided (2026-10-05), not implemented.** It supersedes the weapon gate/control model in [world mechanics](world-mechanics.md), the gate-opening behavior in [weapons and weaknesses](weapons-and-weaknesses.md), the Arms/Body/Helmet effects and access prerequisites in [player upgrades and tanks](player-upgrades-and-tanks.md), and every gated secret in the stage pages. Where those pages conflict with this one, this page wins; their banners point here. The decisions are recorded at the end.
+**Status: design decided (2026-10-05). The cracked block is implemented (2026-10-05) as `materials: [{ id, kind: 'cracked', rect }]` with tile rectangles: a charged Buster `charge2` shot or any Quake Driver shot shatters it, other shots deflect with a chip spark; see [world architecture](../../../architecture/world.md). The ice block is implemented too (2026-10-06) as `kind: 'ice'`: Blaze Arc (fireball and floor flame) melts it, Quake Driver shatters it, other shots including the charged Buster deflect with a frost chip. Gates and controls are still in place and every other material is not implemented.** It supersedes the weapon gate/control model in [world mechanics](world-mechanics.md), the gate-opening behavior in [weapons and weaknesses](weapons-and-weaknesses.md), the Arms/Body/Helmet effects and access prerequisites in [player upgrades and tanks](player-upgrades-and-tanks.md), and every gated secret in the stage pages. Where those pages conflict with this one, this page wins; their banners point here. The decisions are recorded at the end.
 
 Follows the approved [level design rework](../DESIGN-REWORK.md) and the [Foundry vertical slice](../stages/02-magma-foundry-vertical.md): main routes need only base movement and the Buster; secrets are found by exploring.
 
@@ -89,7 +89,7 @@ The user delegated the Arms, Body and Helmet choices; these are the chosen desig
 
 With gates gone, every permanent item needs new access. Target mix across the eight masters:
 
-- Most items: base-kit exploration and skill (as Foundry's Heart and Arms).
+- Most items: base-kit exploration and skill (as Foundry's Heart and Arms). In future stages this includes using hazards as routes and alcoves hidden down shaft walls; see [secret placement notes](../DESIGN-REWORK.md#secret-placement-notes-for-future-stages-2026-10-05).
 - A few items: a material interaction using a weapon from another master, introduced in that stage first.
 - A few items: an armor ability (Boots gap, Helmet ceiling, Arms reinforced block). The user confirmed armor-gated secrets are acceptable.
 - No chain longer than one step (item needs weapon or armor that itself needs another item).

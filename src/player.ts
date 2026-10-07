@@ -423,6 +423,11 @@ class PShot {
           const dx = cx(e) - cx(this), dy = cy(e) - cy(this), d = dx * dx + dy * dy;
           if (d < bd) { bd = d; best = e; }
         }
+        for (const m of G.level.materials || []) if (m.kind === 'coil' && !m.powered) {
+          const target = { x: m.rect[0] * 16, y: m.rect[1] * 16, w: 16, h: 16 } as Entity;
+          const dx = cx(target) - cx(this), dy = cy(target) - cy(this), d = dx * dx + dy * dy;
+          if (d < bd) { bd = d; best = target; }
+        }
         if (best && this.t > 6) {
           const ta = Math.atan2(cy(best) - cy(this), cx(best) - cx(this));
           let da = ta - this.ang; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
@@ -575,7 +580,7 @@ function processShotTargets(s: PShot, box: Box) {
     if (!result) continue;
     s.hitSet.add(e);
     spawnWeaponImpact(s.weapon, cx(e), cy(e));
-    const alive = !e.dead && e.state !== 'dying';
+    const alive = !e.dead && e.state !== 'dying' && !!e.enemy; // a regrowing Icicle clears `enemy` when hit, so piercing shots pass through it
     if (!s.pierce || (alive && s.kind !== 'flame' && s.kind !== 'gale' && s.kind !== 'gravityField')) { s.dead = true; break; }
   }
 }

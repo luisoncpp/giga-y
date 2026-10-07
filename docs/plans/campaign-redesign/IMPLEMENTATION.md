@@ -15,7 +15,7 @@ User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Fo
 | Interface and presentation | Complete shared interface, themes and music; stage-specific boss art follows stage plans |
 | 01 Highway Ruins | Functional checkpoint complete; level design review reopened |
 | 02 Magma Foundry | Vertical slice remade with a new layout and ungated secrets; traversal/secret/recovery checks pass; design direction approved by the user |
-| 03 Glacier Base | Verified functional checkpoint; design rework required |
+| 03 Glacier Base | Redesigned 2026-10-06 (descending 28-row layout); checks pass; awaiting user playtest; art rework pending |
 | 04 Storm Reactor | Pending |
 | 05 Sky Turbine | Pending |
 | 06 Seismic Quarry | Pending |
@@ -103,7 +103,7 @@ Real Canvas checks passed distinct warning poses, mirrors,46x46/22,46 anchors an
 
 Committed as `3d6d2c6`.
 
-### 03 Glacier Base functional checkpoint
+### 03 Glacier Base functional checkpoint (superseded 2026-10-06 by the [redesign](stages/03-glacier-base.md))
 
 Sol implemented the original twenty-screen Glacier brief, carrier, tank tunnel/shaft, Blaze Heart vault and Tortoise attack bags, warning art and safe stomp lane. Luna closed the interrupted validation and current-behavior documentation without changing production geometry or boss stats. User feedback reopened level-design acceptance before further stage expansion.
 

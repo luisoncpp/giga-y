@@ -224,19 +224,51 @@ class Roller extends Enemy {
   draw() { drawW(this.S.roller[(Math.floor(this.x / 5)) & 1], cx(this), this.y + this.h + 1, false, this.fl()); }
 }
 
+// Icicle states: 0 hanging, 1 shaking, 2 falling, 3 regrowing (only on stages whose def sets `icicleRegrow`).
+// A regrowing icicle is the same entity back at its anchor with `enemy` cleared: the contact check in game.ts,
+// player shot targeting and Spark homing all skip non-enemies, so it is harmless and cannot be hit or block a shot.
 class Icicle extends Enemy {
-  declare state: number;
-  constructor(x: number, y: number) { super(x, y - 16, 8, 16, 1); this.y = y - 16; this.state = 0; this.dmg = 3; }
+  declare state: number; declare anchorY: number; declare regrow: number; declare regrowT: number;
+  constructor(x: number, y: number) {
+    super(x, y - 16, 8, 16, 1); this.y = y - 16; this.state = 0; this.dmg = 3;
+    this.anchorY = this.y; this.regrow = G.level.def.icicleRegrow || 0; this.regrowT = 0;
+  }
   override think() {
+    if (this.state === 3) {
+      if (++this.regrowT >= this.regrow) { this.state = 0; this.enemy = true; this.t = 0; }
+      return;
+    }
     if (this.state === 0 && Math.abs(cx(G.player) - cx(this)) < 28 && G.player.y > this.y) { this.state = 1; this.t = 0; }
     if (this.state === 1 && this.t > 18) this.state = 2;
     if (this.state === 2) {
       this.vy = Math.min(this.vy + 0.3, 6);
-      if (moveY(this, this.vy)) { this.dead = true; if (this.spawn) this.spawn.ent = null; spawnFx('hit', cx(this), this.y + this.h); SFX('ice'); }
+      if (moveY(this, this.vy)) { spawnFx('hit', cx(this), this.y + this.h); this.skinSound(); this.vanish(); }
     }
   }
-  override kill() { this.dead = true; spawnFx('hit', cx(this), cy(this)); SFX('ice'); if (this.spawn) this.spawn.ent = null; }
-  draw() { drawW((SPR as SprTable).icicle, cx(this) + (this.state === 1 ? ((this.t >> 1) & 1) * 2 - 1 : 0), this.y - 1, false, this.fl()); }
+  override kill() { spawnFx('hit', cx(this), cy(this)); this.skinSound(); this.vanish(); }
+  // One-shot icicles are removed; regrowing ones return to the anchor and grow back harmlessly.
+  vanish() {
+    if (!this.regrow) { this.dead = true; if (this.spawn) this.spawn.ent = null; return; }
+    this.state = 3; this.regrowT = 0; this.y = this.anchorY; this.vy = 0; this.hp = 1; this.flash = 0;
+    this.enemy = false;
+  }
+  // The stage theme picks the skin (loose concrete on the city stage, ice elsewhere); behavior never changes.
+  skinSound() { SFX(G.level.theme === 'city' ? 'crumble' : 'ice'); }
+  draw() {
+    const art = G.level.theme === 'city' ? worldDebrisSprite() : (SPR as SprTable).icicle;
+    if (this.state === 3) { this.drawRegrow(art); return; }
+    drawW(art, cx(this) + (this.state === 1 ? ((this.t >> 1) & 1) * 2 - 1 : 0), this.y - 1, false, this.fl());
+  }
+  // Grows from the ceiling: the top rows of the sprite appear first and the tip lengthens; a drip falls from the tip.
+  drawRegrow(art: Sprite) {
+    const k = Math.min(1, this.regrowT / this.regrow), rows = Math.max(1, Math.ceil(art.h * k));
+    const x = Math.round(cx(this) - G.camx - art.ax), y = Math.round(this.y - 1 - G.camy - art.ay);
+    ctx.drawImage(art.c, 0, 0, art.w, rows, x, y, art.w, rows);
+    if (rows >= art.h) return;
+    ctx.fillStyle = G.level.theme === 'city' ? '#8c8698' : '#d8f4ff';
+    const fall = (this.regrowT % 28) >> 1;
+    if (fall < 10) ctx.fillRect(Math.round(cx(this) - G.camx), y + rows + 1 + fall, 1, fall > 7 ? 1 : 2);
+  }
 }
 
 // ---------- Moving platforms ----------
@@ -277,8 +309,8 @@ class Item {
   }
   draw() {
     if (this.drop && this.t > 330 && (G.t & 2)) return;
-    const s = { hpS: (SPR as SprTable).hpS, hpB: (SPR as SprTable).hpB, wpS: (SPR as SprTable).wpS, wpB: (SPR as SprTable).wpB, L: (SPR as SprTable).oneUp }[this.kind];
-    drawW(s, cx(this), this.y + this.h + 1);
+    const S = SPR as SprTable, frames = { hpS: S.hpS, hpB: S.hpB, wpS: S.wpS, wpB: S.wpB, L: S.oneUp }[this.kind];
+    drawW(pickupFrame(frames, this.t), cx(this), this.y + this.h + 1);
   }
   collect(P?: Player) {
     this.dead = true;

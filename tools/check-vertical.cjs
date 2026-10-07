@@ -16,7 +16,7 @@ function arenaFixture(origin = 224) {
     for(let y=0;y<BOSS_ROOM.length;y++)for(let x=0;x<16;x++)rows[y+offset][x+16]=BOSS_ROOM[y][x];
     if(offset){rows[10][8]='C';for(let x=8;x<11;x++)rows[11][x]='#';}
     LEVEL_DATA.intro.chunks=[0,16].map(x=>rows.map(row=>row.slice(x,x+16).join('')));
-    LEVEL_DATA.intro.gates=[];LEVEL_DATA.intro.controls=[];LEVEL_DATA.intro.permanents=[];LEVEL_DATA.intro.gimmicks=[];
+    LEVEL_DATA.intro.gates=[];LEVEL_DATA.intro.controls=[];LEVEL_DATA.intro.permanents=[];LEVEL_DATA.intro.gimmicks=[];LEVEL_DATA.intro.materials=[];
     G.progress=defaultProgress();G.lives=3;Math.random=srng(2026);startStage('intro');
   })()`);
   return { game, stageId: 'intro' };
@@ -58,7 +58,7 @@ const read = s => s.game.run('({phase:G.phase,player:G.player.state,x:cx(G.playe
     const rows=Array.from({length:28},(_,y)=>Array(32).fill(y>=25?'#':'.'));
     rows[24][2]='@';rows[24][5]='w';rows[5][5]='w';rows[5][8]='M';rows[6][5]='#';
     LEVEL_DATA.intro.chunks=[0,16].map(x=>rows.map(row=>row.slice(x,x+16).join('')));
-    LEVEL_DATA.intro.gimmicks=[{id:'persistent',kind:'platform',centerX0:200,centerX1:200,topY0:400,topY1:304,width:32,height:8,delay:0}];
+    LEVEL_DATA.intro.materials=[];LEVEL_DATA.intro.gimmicks=[{id:'persistent',kind:'platform',centerX0:200,centerX1:200,topY0:400,topY1:304,width:32,height:8,delay:0}];
     G.progress=defaultProgress();G.lives=3;startStage('intro');for(let i=0;i<180;i++)tick();
     const lower=G.level.spawns.find(s=>s.k==='w'&&s.y===400),upper=G.level.spawns.find(s=>s.k==='w'&&s.y===96);
     window.lowerSpawn=lower;window.upperSpawn=upper;window.firstLower=lower.ent;
@@ -108,7 +108,7 @@ const read = s => s.game.run('({phase:G.phase,player:G.player.state,x:cx(G.playe
   assert.equal(read(s).feet,400);assert.equal(read(s).camy,224);
   // A real lower road beneath a high door, not a pose inside solid terrain.
   const below=arenaFixture(0);
-  below.game.run(`(() => {const rows=Array.from({length:28},()=>Array(32).fill('.'));for(let y=0;y<14;y++)for(let x=0;x<16;x++)rows[y][x+16]=BOSS_ROOM[y][x];rows[26][2]='@';rows[27].fill('#');LEVEL_DATA.intro.chunks=[0,16].map(x=>rows.map(row=>row.slice(x,x+16).join('')));startStage('intro');})()`);
+  below.game.run(`(() => {const rows=Array.from({length:28},()=>Array(32).fill('.'));for(let y=0;y<14;y++)for(let x=0;x<16;x++)rows[y][x+16]=BOSS_ROOM[y][x];rows[26][2]='@';rows[27].fill('#');LEVEL_DATA.intro.chunks=[0,16].map(x=>rows.map(row=>row.slice(x,x+16).join('')));LEVEL_DATA.intro.gimmicks=[];LEVEL_DATA.intro.materials=[];startStage('intro');})()`);
   advance(below,[],180);advance(below,['right'],175);
   assert.equal(read(below).phase,'play');assert.equal(read(below).feet,432);
   assert.ok(read(below).x>256,'actual input passes beneath shutter without encounter entry');

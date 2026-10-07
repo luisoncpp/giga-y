@@ -14,7 +14,7 @@
 </style>
 <h1>Backdrop inspection</h1>
 <p>Renders the real stage terrain, background layers and world machinery (no actors or HUD) at fixed camera views. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
-<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option></select></label>
+<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
@@ -30,8 +30,22 @@ const VIEWS = {
     ['Ladle floor', 1000, 224], ['Ladle lake', 1340, 224], ['Press line', 1900, 176], ['Service room', 1980, 32],
     ['Furnace hall low', 2700, 224], ['Furnace hall high', 2760, 64], ['Slag bridge', 3140, 0], ['Press gantry', 3960, 0],
   ],
-  intro: [['Start', 0, 0], ['Mid', 1600, 0], ['Lift', 3560, 0], ['Late', 4300, 0]],
-  ice: [['Start', 0, 0], ['Mid', 1200, 0], ['Late', 2400, 0]],
+  intro: [
+    ['Start', 0, 0], ['Pier joint', 660, 120], ['Give-way', 930, 40], ['Underpass lift', 1320, 224],
+    ['Ruin cache', 1680, 224], ['Sinkhole slabs', 2200, 224], ['Climb', 2400, 120], ['Rebar crater', 2800, 0],
+    ['Sign gantry', 2980, 0], ['Service room', 3560, 96], ['Second gantry', 3980, 0], ['Boss approach', 4500, 0],
+  ],
+  ice: [
+    ['Snowfield', 0, 0], ['Snow bank', 480, 0], ['Pond crevasse', 820, 40], ['Heart tunnel', 780, 120],
+    ['Ice caves', 1200, 120], ['Grotto', 1500, 176], ['Lake shore', 2080, 224], ['Thin bridge', 2460, 224],
+    ['Plant', 3200, 160], ['Ridge serac', 3760, 80], ['Ridge floe', 4140, 80], ['Lair shaft', 4580, 224],
+  ],
+  elec: [
+    ['Yard start', 0, 224], ['Yard transformer', 400, 224], ['Facade door', 620, 224], ['Switch corridor', 840, 224],
+    ['Battery room', 880, 110], ['Pulse hall low', 1290, 224], ['Pulse hall high', 1290, 70], ['Relay gallery', 1900, 40],
+    ['Relay cabinet', 2130, 40], ['Storm roof', 2600, 0], ['Rod field', 3180, 0], ['Carrier trench', 3560, 0],
+    ['Core elevator', 3760, 110], ['Capacitor bank', 4100, 224], ['Capacitor vault', 2830, 200], ['Boss room', 4864, 224],
+  ],
 };
 const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), status = document.querySelector('#status');
 const btn = document.querySelector('#render');

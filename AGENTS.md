@@ -12,7 +12,7 @@ Before planning, editing, or running project commands, read:
 - `docs/flows/README.md`
 - `docs/UPDATE.md`
 
-Then read relevant feature documents. `docs/README.md` is the entry point; `docs/live/features.md` maps functionality to sources and documents. If a required document is missing, report the gap and restore it from repository evidence when documentation repair is authorized; do not invent its contents.
+For stage layout work, also read `docs/plans/campaign-redesign/level-design-guide.md`. Then read relevant feature documents. `docs/README.md` is the entry point; `docs/live/features.md` maps functionality to sources and documents. If a required document is missing, report the gap and restore it from repository evidence when documentation repair is authorized; do not invent its contents.
 
 ## Project boundaries
 

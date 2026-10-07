@@ -10,6 +10,10 @@
 <button id="gateSound" disabled>Hear gate</button><button id="valveSound" disabled>Hear valve</button>
 <pre id="result">Loading...</pre><iframe id="game" title="World mechanics fixture"></iframe>
 <canvas id="atlas" width="480" height="540"></canvas>
+<h2>Glacier skins</h2>
+<p>Thin ice, ice block, floe and regrowing icicle at full resolution (integer scale). Compare against the slippery ice terrain sample.</p>
+<button id="iceSave" disabled>Save PNG (capture server)</button> <select id="iceScale"><option>4</option><option selected>6</option><option>8</option></select>
+<canvas id="ice" width="1" height="1" style="width:auto;height:auto"></canvas>
 <script>
 const frame=document.querySelector('#game'),g=document.querySelector('canvas').getContext('2d'),result=document.querySelector('#result');
 const run=code=>frame.contentWindow.eval(code),render=()=>run('drawPlay();present();');
@@ -24,7 +28,7 @@ function resetFixture(){run(`(()=>{
     controls:[{id:'fixture-control',weapon:6,rect:[7,8,1,2],controls:'steam'}],
     gimmicks:[{id:'fan',kind:'fan',rect:[16,40,48,32],direction:1},{id:'belt',kind:'conveyor',rect:[16,176,64,8],direction:-1},
       {id:'press',kind:'crusher',skin:'forge',rect:[80,80,32,96]},{id:'steam',kind:'force',skin:'steam',dir:[0,-1],scald:true,rect:[128,96,32,80]},{id:'thorn',kind:'thorn',rect:[176,88,32,32]},
-      {id:'lift',kind:'platform',centerX0:48,topY0:136,centerX1:112,topY1:152,width:32,height:8}],permanents:[]};
+      {id:'lift',kind:'platform',centerX0:48,topY0:136,centerX1:112,topY1:152,width:32,height:8}],permanents:[],materials:[]};
   startStage('worldfixture');G.phase='play';G.player.state='normal';G.player.hp=G.player.maxhp;G.player.inv=0;G.camx=0;G.camy=0;spawnWorldPlatforms();
 })()`);render();}
 function setClock(age){run(`G.level.playAge=${age};for(const m of G.level.gimmicks)m.state=worldGimmickState(m,G.level.playAge);for(const e of G.ents)if(e.worldPlatform||e.crusher)e.update();`);render();}
@@ -85,7 +89,50 @@ document.querySelector('#check').onclick=async()=>{const button=document.querySe
   result.textContent='PASS10 gate caches/anchors/transparency; real collision opens both cells; nonsolid control; read-only draw; disabled platform freeze/retry; pause. Warning/active appearance and sound listening remain visual/manual.';
   resetFixture();drawAtlas();
 }catch(e){result.textContent='FAIL '+e.stack;}finally{button.disabled=false;}};
+
+// ---- Glacier skins sheet: drawn at 1x into a scratch canvas, then scaled by an integer for review ----
+const ICE_W = 300, ICE_H = 150;
+function drawIceSheet() {
+  const scale = Number(document.querySelector('#iceScale').value), c = document.createElement('canvas'); c.width = ICE_W; c.height = ICE_H;
+  const k = c.getContext('2d'); k.imageSmoothingEnabled = false;
+  const draw = (s, x, y) => k.drawImage(s.c, x - s.ax, y - s.ay);
+  const label = (t, x, y) => { k.fillStyle = '#dbe4f0'; k.font = '6px monospace'; k.fillText(t, x, y); };
+  // two backdrops: night sky blue (left) and a dark interior wall (right)
+  k.fillStyle = '#2450a0'; k.fillRect(0, 0, ICE_W / 2, ICE_H); k.fillStyle = '#26364e'; k.fillRect(ICE_W / 2, 0, ICE_W / 2, ICE_H);
+  const terrainFn = run('buildTheme("ice").terrain.ice');
+  const sample = (x, y, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { k.fillStyle = terrainFn(x + i, y + j, i % 16, j % 16); k.fillRect(x + i, y + j, 1, 1); } };
+  // row 1: platforms of solid mass for comparison
+  label('terrain', 4, 8); sample(4, 10, 32, 16);
+  label('thin', 44, 8); draw(run('worldThinIceSprite(32,16,false)'), 44, 10);
+  label('thin hot', 84, 8); draw(run('worldThinIceSprite(32,16,true)'), 84, 10);
+  label('thin 64', 124, 8); draw(run('worldThinIceSprite(64,16,false)'), 124, 10);
+  label('block', 196, 8); draw(run('worldIceBlockSprite(16,32)'), 196, 10);
+  label('block 2x3', 220, 8); draw(run('worldIceBlockSprite(32,48)'), 220, 10);
+  label('cracked', 258, 8); draw(run('worldCrackedSprite(16,32)'), 258, 10);
+  // row 2: floes, shards, droplets
+  label('floe', 4, 66); draw(run('worldFloeSprite(false,false)'), 20, 68);
+  label('ride', 44, 66); draw(run('worldFloeSprite(false,true)'), 60, 68);
+  label('off', 84, 66); draw(run('worldFloeSprite(true,true)'), 100, 68);
+  label('rail', 124, 66); draw(run('worldPlatformSprite(false,false)'), 140, 68);
+  label('shards, drip', 164, 66);
+  [[6, 0], [6, 1], [8, 0], [8, 1], [6, 2], [6, 3], [4, 0], [4, 1]].forEach(([size, v], i) => draw(run(`worldChunkSprite('ice',${size},${v})`), 168 + i * 11, 76));
+  draw(run("worldChunkSprite('drip',3,0)"), 168, 90);
+  // row 3: regrowing icicle (cropped from the top), over both backdrops
+  label('icicle regrow', 4, 100);
+  const ice = run('SPR.icicle');
+  [0.05, 0.25, 0.5, 0.75, 1].forEach((f, i) => { const rows = Math.max(1, Math.ceil(ice.h * f)); k.drawImage(ice.c, 0, 0, ice.w, rows, 6 + i * 20, 104, ice.w, rows); });
+  const deb = run('worldDebrisSprite()');
+  [0.25, 0.6, 1].forEach((f, i) => { const rows = Math.max(1, Math.ceil(deb.h * f)); k.drawImage(deb.c, 0, 0, deb.w, rows, 156 + i * 20, 104, deb.w, rows); });
+  // row 4: thin ice and floe in place on a ledge, with the player-height reference
+  const out = document.querySelector('#ice'); out.width = ICE_W * scale; out.height = ICE_H * scale;
+  const o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.drawImage(c, 0, 0, ICE_W * scale, ICE_H * scale);
+}
+document.querySelector('#iceScale').onchange = drawIceSheet;
+document.querySelector('#iceSave').onclick = async () => {
+  const r = await fetch('/__capture?name=glacier-skins-' + document.querySelector('#iceScale').value + 'x', { method: 'POST', body: document.querySelector('#ice').toDataURL('image/png') });
+  result.textContent = r.ok ? 'Saved .captures/glacier-skins.png' : 'Capture server not reachable (' + r.status + ')';
+};
 (async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
 frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&worldart=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
-frame.onload=()=>{try{document.querySelectorAll('button').forEach(b=>b.disabled=false);resetFixture();drawAtlas();fixtureStatus();}catch(e){result.textContent='FAIL '+e.stack;}};})();
+frame.onload=()=>{try{document.querySelectorAll('button').forEach(b=>b.disabled=false);resetFixture();drawAtlas();drawIceSheet();fixtureStatus();}catch(e){result.textContent='FAIL '+e.stack;}};})();
 </script>

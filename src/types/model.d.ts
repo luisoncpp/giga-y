@@ -96,7 +96,26 @@ interface LevelGimmick {
   /** State seen by the last updateWorldActors() call; drives one-shot sounds and impact effects. */
   lastState?: string;
   centerX0?: number; topY0?: number; centerX1?: number; topY1?: number; width?: number; height?: number;
+  /** platform: 'shuttle' (default) runs the timed cycle; 'ride' departs only while Nova stands on it. */
+  mode?: 'shuttle' | 'ride';
+  /** collapse: ticks of shaking before the slab falls (default 24); respawn false keeps it fallen until retry. */
+  shake?: number; respawn?: boolean;
+  /** pulse: one-tile cells with solid windows in the shared world clock. */
+  period?: number; cells?: { rect: Rect4; on?: number; off?: number; windows?: [number, number][]; active?: boolean }[];
+  /** strike: beam timing in ticks; phase offsets stagger beams in a shared period. */
+  warning?: number; active?: number; phaseOffset?: number; pushDir?: -1 | 1;
+  /** platform: travel duration for each shuttle leg; unpowered lifts stay at stop 0. */
+  travelTicks?: number; dwellTicks?: number; unpowered?: boolean;
+  /** Runtime collapse state: phase, ticks in phase, and the reform-tell countdown after a respawn. */
+  phase?: 'intact' | 'shake' | 'fallen'; phaseT?: number; reformT?: number;
+  /** Runtime ride-platform state: travel step 0..RIDE_TRAVEL, direction (0 waiting), start tell and empty-dwell counters. */
+  rideStep?: number; rideDir?: -1 | 0 | 1; rideTell?: number; rideEmpty?: number;
 }
+/** Breakable terrain material record (tile rectangle, like gates). */
+/** `cracked` shatters under a charged Buster or Quake Driver; `ice` melts under Blaze Arc and shatters under Quake Driver. `shattered` means removed by either. */
+interface LevelMaterial { id: string; kind: 'cracked' | 'ice' | 'coil'; rect: Rect4; shattered: boolean; powered?: boolean; }
+/** Cosmetic falling chunk spawned by collapsing slabs and materials; stepped by updateWorldActors. `ice` shards and `drip` droplets belong to the ice skins. */
+interface WorldDebris { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; kind: 'road' | 'crack' | 'ice' | 'drip'; v: number; }
 interface LevelPermanent { id: CollectibleId; stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }
 interface StageCampaign {
   category: string; clearField: ProgressField | null; rewardWeapon: number | null; nextStage: string | null;
@@ -118,6 +137,7 @@ interface Level {
   start: { x: number; y: number };
   bossRoomX: number; bossRoomY: number;
   gates: LevelGate[]; controls: LevelControl[]; gimmicks: LevelGimmick[]; permanents: LevelPermanent[];
+  materials: LevelMaterial[]; debris: WorldDebris[];
   disabledGimmicks: Set<string>; playAge: number;
   worldPlatformsSpawned?: boolean;
   weaponImpact: (shot: PShot, from: ShotRect, to: ShotRect) => WeaponImpactResult;
@@ -132,6 +152,9 @@ interface LevelDef {
   gates?: Omit<LevelGate, 'open'>[];
   controls?: LevelControl[];
   gimmicks?: Omit<LevelGimmick, 'state' | 'disabled'>[];
+  materials?: Omit<LevelMaterial, 'shattered'>[];
+  /** Icicles (marker `I`) that land or are shot grow back after this many ticks instead of vanishing; absent keeps them one-shot. */
+  icicleRegrow?: number;
   permanents?: Partial<LevelPermanent>[];
 }
 

@@ -9,7 +9,7 @@
 | Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
 | Tick | Fixed simulation step at 60 Hz; timers/velocities generally use ticks/pixels per tick. |
 | Logical screen | 256 × 224 pixel buffer, integer-scaled to the display. |
-| Tile / `TS` | 16-pixel cell; maps have at least 14 rows. Foundry uses 28. |
+| Tile / `TS` | 16-pixel cell; maps have at least 14 rows. Foundry, Highway, Glacier and Storm Reactor use 28. |
 | World coordinates | Level positions; drawing subtracts `G.camx`/`G.camy`. |
 | Chunk | Text-map segment concatenated horizontally by `loadLevel`; the tallest chunk sets map height, with a 14-row minimum. |
 | Stage ID | Target registry: `intro`, eight master IDs, and `fortress1`/`fortress2`/`final`; only definitions with map chunks are launchable. |
@@ -29,7 +29,12 @@
 | Weapon gate / `T_GATE` | Metadata-owned solid passage; matching weapon clears its cells atomically for the loaded map. Scheduled for removal ([rework proposal](../plans/campaign-redesign/gameplay/obstacles-and-upgrades-rework.md)). |
 | Control | Nonsolid weapon target that disables a linked gimmick without consuming the cast. Scheduled for removal with gates. |
 | World gimmick | Loaded conveyor, crusher, force, platform (or legacy fan/thorn) record with deterministic state independent of camera visibility; see the [hazards rework](../plans/campaign-redesign/gameplay/hazards-rework.md). |
-| Mechanic / skin | A gimmick kind owns behavior; its `skin` (from the record or stage theme) owns only art and sound, e.g. crusher `forge`, force `steam`. |
+| Collapsing floor / `T_SLAB` | `collapse` gimmick: a slab of solid cells that shakes (24 ticks by default) when Nova stands on it, then falls; reforms after 180 ticks unless `respawn: false`. The ice skin is thin ice. |
+| Pulse block / `T_PULSE` | One-tile solid cell with authored on/off windows in the shared stage clock; its energy outline warns before it appears and it blinks before vanishing. |
+| Arc beam / `strike` | Timed vertical hazard with a warning line, active beam, damage, and push-out; part of Storm Reactor. |
+| Ride lift | `platform` with `mode: 'ride'`: departs only after Nova boards (12-tick tell), returns after 45 empty ticks at the top; unlike the timed shuttle. |
+| Material / `T_CRACK` | Stage `materials` record (tile rectangle) with a fixed reaction to weapons; the cracked block shatters under a charged Buster or Quake Driver shot; the ice block melts under Blaze Arc and shatters under Quake Driver. |
+| Mechanic / skin | A gimmick kind owns behavior; its `skin` (from the record or stage theme) owns only art and sound, e.g. crusher `forge`, force `steam`, collapse `road`/`thin`, platform `floe`. |
 | Push-out | Damage hazards shove Nova out of their area every overlapping tick, even while invulnerable, so hits cannot be tanked. |
 | Checkpoint | Session respawn position acquired in traversal/boss-door entry. |
 | Spawn marker | Text-map character resolved to an entity or metadata. |

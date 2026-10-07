@@ -94,176 +94,42 @@ function bgCloud(p: Painter, cx: number, cy: number, sz: number, cols: string[],
 }
 const THEMES: Record<string, ThemeDef> = {
   city: {
-    sky: ['#1a1038', '#2c1850', '#482266', '#6e2c6e', '#a0406c', '#d06462', '#f09060', '#ffc078'],
+    sky: HIGHWAY_SKY,
     spike: ['#b8c0d0', '#ffffff', '#3a3e50'],
-    terrain: {
-      wall: blockOf({ ch: 8, bw: 24, step: 13, base: '#5e5870', light: '#78728c', dark: '#4c465e', mortar: '#2e2a42', speck1: '#6a6480', speck2: '#524c66', tone: '#645c76', crack: '#38324c', crackP: 0.12 }),
-      top: (x, y, ly) => {
-        if (ly === 0) return '#d8d0e0'; if (ly === 1) return '#a09ab2';
-        if (ly <= 4) { if (ly === 3 && (x & 31) >= 6 && (x & 31) < 18) return '#f0c040'; const n = hash2(x, y); return n < 0.12 ? '#56526a' : n > 0.93 ? '#3a364e' : '#46425a'; }
-        return ly === 5 ? '#2a2640' : ly === 6 ? '#3a3450' : null;
-      },
-      alt: (x, y, lx, ly) => {
-        if (ly === 0 || lx === 0) return '#e88a60'; if (ly === 15 || lx === 15) return '#3a1008';
-        if (ly === 1 || lx === 1) return '#c05838'; if (ly === 14 || lx === 14) return '#6a2418';
-        if ((lx === 3 || lx === 12) && (ly === 3 || ly === 12)) return '#ffd0a0';
-        const d1 = lx - ly, d2 = lx - (15 - ly);
-        if (d1 === 0 || d2 === 0) return '#e07850';
-        if (d1 === 1 || d2 === 1) return '#6a2418';
-        return '#4a1a10';
-      },
-    },
-    far(p, w, h, R) {
-      bgEll(p, 380, 150, 40, 40, '#b85a6a', 0.25); bgEll(p, 380, 150, 33, 33, '#e07868', 0.5);
-      p.circ(380, 150, 27, '#ffc890'); p.circ(380, 150, 23, '#fff0c0');
-      p.hl(340, 140, 80, '#e89078'); p.hl(330, 146, 100, '#d07070');
-      for (let x = 0; x < w;) {
-        const bw = 16 + Math.floor(R() * 26), bh = 40 + Math.floor(R() * 70), top = h - 40 - bh;
-        p.r(x, top, bw, bh + 40, '#2a1a48'); p.vl(x, top, bh + 40, '#3a2660');
-        if (R() < 0.4) { p.r(x + 3, top - 4, bw - 6, 4, '#2a1a48'); }
-        if (R() < 0.35) { const ax = x + 2 + Math.floor(R() * (bw - 4)); p.vl(ax, top - 12, 12, '#2a1a48'); p.px(ax, top - 13, '#ff4050'); }
-        for (let wy = top + 4; wy < h - 44; wy += 6) for (let wx = x + 3; wx < x + bw - 3; wx += 5) if (R() < 0.3) p.r(wx, wy, 2, 2, R() < 0.2 ? '#fff0b0' : '#e8b060');
-        x += bw + Math.floor(R() * 6);
-      }
-      p.dith(0, h - 46, w, 6, '#4a2a5a');
-    },
-    mid(p, w, h, R) {
-      for (let x = 0; x < w;) {
-        const bw = 30 + Math.floor(R() * 40), bh = 30 + Math.floor(R() * 50), top = h - 30 - bh;
-        p.r(x, top, bw, bh + 30, '#170e2c'); p.vl(x, top, bh + 30, '#241640'); p.hl(x, top, bw, '#241640');
-        const k = R();
-        if (k < 0.3) { // water tower
-          const tx = x + 4 + Math.floor(R() * (bw - 16));
-          p.r(tx, top - 14, 10, 8, '#170e2c'); p.r(tx - 1, top - 16, 12, 2, '#170e2c'); p.vl(tx + 1, top - 6, 6, '#170e2c'); p.vl(tx + 8, top - 6, 6, '#170e2c'); p.hl(tx, top - 13, 10, '#241640');
-        } else if (k < 0.6) { // antenna mast
-          const ax = x + (bw >> 1); p.vl(ax, top - 22, 22, '#170e2c'); p.hl(ax - 3, top - 16, 7, '#170e2c'); p.px(ax, top - 23, '#ff4050');
-        } else for (let n = 0; n < 3; n++) p.r(x + 3 + Math.floor(R() * (bw - 10)), top - 4, 5 + Math.floor(R() * 4), 4, '#170e2c');
-        for (let wy = top + 6; wy < h - 30; wy += 8) for (let wx = x + 4; wx < x + bw - 4; wx += 7) if (R() < 0.18) { p.r(wx, wy, 3, 3, R() < 0.3 ? '#ffd070' : '#ff9050'); p.hl(wx, wy + 3, 3, '#2a1830'); }
-        x += bw + 10 + Math.floor(R() * 30);
-      }
-      // elevated highway: deck, guard rail, lamps, pillars
-      for (let x = 0; x < w; x += 128) {
-        p.r(x + 20, h - 88, 12, 88, '#1e1434'); p.vl(x + 20, h - 88, 88, '#2c2048'); p.r(x + 16, h - 88, 20, 4, '#1e1434');
-      }
-      p.r(0, h - 96, w, 8, '#221638'); p.hl(0, h - 96, w, '#3a2a58'); p.hl(0, h - 89, w, '#140c24');
-      for (let x = 0; x < w; x += 4) p.vl(x, h - 100, 4, '#221638');
-      p.hl(0, h - 101, w, '#2e2048');
-      for (let x = 40; x < w; x += 64) { p.vl(x, h - 112, 12, '#221638'); p.hl(x, h - 112, 4, '#221638'); p.r(x + 3, h - 111, 2, 1, '#ffe8a0'); }
-    },
+    // Precast concrete, asphalt road and galvanised gantry trusses live in stage-art.ts.
+    terrain: { wall: highwayWall, top: highwayTop, alt: highwayAlt, openAlt: true },
+    // Dusk skyline, ruined blocks and the broken viaduct live in stage-art.ts.
+    far: (p, w, h) => highwayFar(p, w, h),
+    mid: (p, w, h) => highwayMid(p, w, h),
   },
   fire: {
     sky: FOUNDRY_SKY,
     spike: ['#8a4030', '#ffb040', '#2a0e08'],
-    terrain: {
-      wall: blockOf({ ch: 8, bw: 20, step: 7, base: '#3a2622', light: '#56403a', dark: '#2a1a16', mortar: '#140a08', speck1: '#48302a', speck2: '#2e1c18', tone: '#422a24', crack: '#ff5a18', crack2: '#ffb030', crackP: 0.14 }),
-      top: (x, y, ly) => {
-        if (ly === 0) return '#c0a898'; if (ly === 1) return '#8a7468';
-        if (ly === 2) return (x & 7) === 3 ? '#e0c8b8' : '#6c5c52';
-        if (ly === 3) return (x & 15) < 10 ? ((x & 3) ? '#ff7020' : '#ffb040') : '#5a4a42';
-        return ly === 4 ? '#241814' : null;
-      },
-      alt: (x, y, lx, ly) => {
-        if (ly === 0 || lx === 0) return '#8a7468'; if (ly === 15 || lx === 15) return '#140c0a';
-        if (ly === 1 || lx === 1 || ly === 14 || lx === 14) return '#4a3c38';
-        if (lx % 4 === 2) return '#2a201e';
-        const t = Math.abs(ly - 7.5); return t < 2 ? '#ffb040' : t < 4 ? '#ff6020' : '#a02c10';
-      },
-    },
-    // Foundry skyline and plant structures live in backdrop-art.ts.
+    // Gunmetal plating and brass girders live in stage-art.ts.
+    terrain: { wall: foundryWall, top: foundryTop, alt: foundryAlt, openAlt: true },
+    // Foundry skyline and plant structures live in stage-art.ts.
     far: (p, w, h) => foundryFar(p, w, h),
     mid: (p, w, h) => foundryMid(p, w, h),
   },
   ice: {
-    sky: ['#1a3c88', '#2450a0', '#3068b8', '#4484cc', '#62a0dc', '#88bce8', '#b4d8f4', '#dcecfa'],
+    sky: GLACIER_SKY,
     spike: ['#90d0f8', '#ffffff', '#1a4478'],
-    terrain: {
-      wall: blockOf({ ch: 8, bw: 16, step: 10, base: '#4a6488', light: '#7292b8', dark: '#3c5474', mortar: '#22344e', speck1: '#8aa8c8', speck2: '#40587a', tone: '#50709a', crack: '#2c3e5c', crackP: 0.1 }),
-      top: (x, y, ly) => {
-        const d = 4 + Math.round(Math.sin(x * 0.35) * 1.2 + Math.sin(x * 0.13 + 1) * 0.9);
-        if (ly === 0) return '#ffffff';
-        if (ly < d - 1) return hash2(x, y) < 0.08 ? '#dce8f6' : '#f4faff';
-        if (ly === d - 1) return '#c4daee';
-        if (ly === d) return '#6a86aa';
-        return null;
-      },
-      ice: (x, y, lx, ly) => {
-        const t = (x + y) % 22;
-        if (t === 4 || t === 5) return '#e8f8ff'; if (t === 6) return '#b8e4f8'; if (t === 14) return '#a8dcf6';
-        const n = hash2(x, y);
-        return ly < 3 ? '#9cd8f4' : n < 0.05 ? '#c8ecff' : ly > 12 ? '#5aa8dc' : '#78c4ec';
-      },
-      alt: (x, y, lx, ly) => {
-        if (ly < 2) return ly ? '#dceaf8' : '#ffffff';
-        if (ly === 15 || lx === 15) return '#26364e'; if (lx === 0) return '#8aa4c4';
-        if (ly === 14) return '#34486a';
-        return (ly === 5 || ly === 10) ? '#9ab4d0' : (ly === 6 || ly === 11) ? '#4a6488' : '#6a88a8';
-      },
-    },
-    far(p, w, h, R) {
-      // aurora ribbons
-      for (let x = 0; x < w; x++) {
-        const y1 = 22 + Math.sin(x * 0.02) * 10 + Math.sin(x * 0.051 + 1) * 5, y2 = 44 + Math.sin(x * 0.017 + 2) * 8;
-        for (let k = 0; k < 10; k++) if (((x + k) & 1) === 0 || k > 3) p.px(x, Math.round(y1 + k), k < 4 ? '#7af0d0' : '#4ab8c8');
-        for (let k = 0; k < 6; k++) if ((x + k) & 1) p.px(x, Math.round(y2 + k), '#6ad0e8');
-      }
-      for (let i = 0; i < 5; i++) {
-        const cx = i * 110 + Math.floor(R() * 40), top = 60 + Math.floor(R() * 40);
-        for (let y = top; y < h; y++) {
-          const hw = (y - top) * 1.1;
-          p.hl(cx - hw, y, hw * 2, '#7898c0'); p.hl(cx, y, hw, '#5a78a4');
-          if (y - top < 18) { p.hl(cx - hw, y, hw * 2, '#e8f4ff'); p.hl(cx + 2, y, hw - 2, '#b8cce4'); }
-          else if (y - top < 22 && (y & 1)) p.hl(cx - hw, y, hw * 2, '#c8dcf0');
-        }
-      }
-    },
-    mid(p, w, h, R) {
-      p.r(0, h - 50, w, 50, '#2a4668');
-      for (let x = 0; x < w; x += 9 + Math.floor(R() * 8)) {
-        const th = 30 + Math.floor(R() * 30), base = h - 40;
-        for (let y = 0; y < th; y++) { const hw = Math.floor(y / 2.4) + 1; p.hl(x - hw, base - th + y, hw * 2, '#1c3452'); }
-        p.px(x, base - th, '#e8f4ff'); p.hl(x - 2, base - th + 6, 4, '#c8dcf0');
-      }
-    },
+    // Glacial ice blocks, packed snow, clear sheet ice and steel trusses live in stage-art.ts.
+    terrain: { wall: glacierWall, top: glacierTop, ice: glacierIce, alt: glacierAlt, openAlt: true },
+    // Aurora, mountain ranges, seracs and the research station live in stage-art.ts.
+    far: (p, w, h) => glacierFar(p, w, h),
+    mid: (p, w, h) => glacierMid(p, w, h),
   },
   elec: {
-    sky: ['#06060e', '#0c0e1c', '#121a2e', '#1a2440', '#223050', '#2c3c5e'],
+    sky: STORM_SKY,
     spike: ['#6a7488', '#fff060', '#12161c'],
-    terrain: {
-      wall: panelOf({ base: '#262c36', light: '#3e4654', dark: '#1a1e26', seam: '#0c0f14', bolt: '#7a8494', vent: '#0e1116', trace: '#30c8f0', traceD: '#0c3040', lamp: '#ff4040', speck: '#2c323e' }),
-      top: (x, y, ly) => {
-        if (ly === 0) return '#f0e070';
-        if (ly <= 3) return ((x + ly) & 7) < 4 ? '#e0c020' : '#1a1a1a';
-        return ly === 4 ? '#0c0f14' : ly === 5 ? '#3e4654' : null;
-      },
-      alt: (x, y, lx, ly) => {
-        if (ly === 0 || lx === 0) return '#9aa4b8'; if (ly === 15 || lx === 15) return '#14181e';
-        if (ly === 1 || lx === 1 || ly === 14 || lx === 14) return '#5a6272';
-        return lx % 3 === 0 ? '#2a303c' : lx % 3 === 1 ? '#6a7282' : '#4a5262';
-      },
-    },
-    far(p, w, h, R) {
-      for (let i = 0; i < 9; i++) bgCloud(p, Math.floor(R() * w), 18 + Math.floor(R() * 70), 10 + R() * 10, ['#141c30', '#1e2a44', '#2e3e60'], R);
-      for (let x = 20; x < w; x += 128) {
-        const b = h - 30;
-        for (let y = 0; y < 110; y++) { const hw = 2 + Math.floor(y / 8); p.hl(x - hw, b - 110 + y, 2, '#0e121e'); p.hl(x + hw - 2, b - 110 + y, 2, '#0e121e'); if (y % 12 === 6) p.hl(x - hw, b - 110 + y, hw * 2, '#0e121e'); }
-        p.r(x - 18, b - 96, 36, 3, '#0e121e'); p.r(x - 12, b - 80, 24, 2, '#0e121e');
-        p.px(x - 18, b - 97, '#ff3030'); p.px(x + 17, b - 97, '#ff3030');
-        for (let k = -17; k < 18; k += 3) p.px(x + k, b - 93 + Math.round(Math.abs(k) * 0.15), '#1a2236');
-      }
-    },
-    mid(p, w, h, R) {
-      for (let x = 0; x < w;) {
-        const bw = 24 + Math.floor(R() * 40), bh = 30 + Math.floor(R() * 50), top = h - bh;
-        p.r(x, top, bw, bh, '#0a0e16'); p.hl(x, top, bw, '#161c2a');
-        if (R() < 0.5) { // tesla coil
-          const cx = x + 9;
-          p.r(cx - 3, top - 16, 6, 16, '#0a0e16'); for (let k = 0; k < 4; k++) p.hl(cx - 3, top - 14 + k * 4, 6, '#1a2436');
-          bgEll(p, cx, top - 19, 5, 3, '#0a0e16'); p.px(cx, top - 22, '#40e0ff'); p.px(cx - 1, top - 21, '#1880a0'); p.px(cx + 1, top - 21, '#1880a0');
-        }
-        for (let wy = top + 6; wy < h; wy += 8) if (R() < 0.4) { p.r(x + 4, wy, bw - 8, 1, '#123a48'); if (R() < 0.3) p.px(x + 4 + Math.floor(R() * (bw - 8)), wy, '#40e0ff'); }
-        x += bw + Math.floor(R() * 24);
-      }
-    },
+    // Charged electrode prongs on a busbar rail (stage-art.ts).
+    spikeArt: stormSpikes,
+    // Switchgear-green plating, a grating deck and zinc trusses live in stage-art.ts.
+    terrain: { wall: stormWall, top: stormTop, alt: stormAlt, openAlt: true },
+    // Thunderheads, the transmission line, the reactor complex and the substation yard live in stage-art.ts.
+    far: (p, w, h) => stormFar(p, w, h),
+    mid: (p, w, h) => stormMid(p, w, h),
   },
   fortress: {
     sky: ['#040208', '#08040e', '#0e0618', '#160a24', '#1e0e30'],
@@ -312,8 +178,8 @@ function buildTheme(name: string): BuiltTheme {
   const th = THEMES[name];
   if (th.built) return th as BuiltTheme;
   th.tiles = {
-    spike: paint(16, 16, p => spikes(p, ...th.spike), null),
-    spikeD: paint(16, 16, p => spikes(p, ...th.spike, true), null),
+    spike: paint(16, 16, p => th.spikeArt ? th.spikeArt(p, false) : spikes(p, ...th.spike), null),
+    spikeD: paint(16, 16, p => th.spikeArt ? th.spikeArt(p, true) : spikes(p, ...th.spike, true), null),
   };
   th.skyC = paint(W, H, p => bandFill(p.g, th.sky, 0, H, W), null);
   th.farC = paint(512, H, p => th.far(p, 512, H, srng(name.length * 977 + 1)), null);
@@ -338,15 +204,6 @@ const DOOR_APPROACH = (a?: string, b?: string) => [
   '####' + col(16), '####' + (a || '').padEnd(16, '.'), '####' + (b || '').padEnd(16, '.'),
   '####################', '####################', '####################',
 ];
-
-// Each authored traversal screen starts with a recovery floor; rectangles and
-// marker tuples are local tile coordinates, never generated encounter choices.
-function authoredScreen(terrain: TileRect[], markers: TileMarker[]): string[] {
-  const rows = Array.from({ length: 14 }, (_, y) => Array(16).fill(y >= 11 ? '#' : '.'));
-  for (const [x, y, w, h, tile] of terrain) for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) rows[yy][xx] = tile;
-  for (const [x, y, marker] of markers) rows[y][x] = marker;
-  return rows.map(row => row.join(''));
-}
 
 function authoredGrid(width: number, height: number): string[][] { return Array.from({ length: height }, () => Array(width).fill('.')); }
 function stampRects(grid: string[][], rects: TileRect[]) {
@@ -433,33 +290,266 @@ function foundryVerticalChunks() {
   return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
 }
 
+// Highway Ruins is a 320x28 map in two layers: the elevated deck (row 11, y176) and
+// the street underneath (row 23, y368). Global tile rects [col,row,w,h,char] apply in
+// order on an empty sky; crumbling slabs and the cracked block are metadata cells.
+const highwayRects: TileRect[] = [
+  [0, 11, 40, 17, '#'],         // on-ramp embankment
+  [40, 23, 264, 5, '#'],        // street
+  [40, 11, 112, 2, '#'],        // elevated deck over the underpass
+  [165, 11, 139, 17, '#'],      // finale embankment
+
+  // 1 Deck intro (cols 0..61)
+  [20, 9, 2, 2, '='],           // crate hop
+  [26, 11, 3, 2, '.'],          // pothole under the first slab (32px deep, dry)
+  [48, 13, 4, 10, '#'],         // service pier
+  [49, 15, 3, 3, '.'],          // alcove in the pier's east face (secret)
+  [52, 11, 2, 2, '.'],          // open deck joint beside the pier
+  [62, 11, 12, 2, '.'],         // give-way slabs
+  [74, 0, 3, 11, '#'],          // collapsed upper deck blocks the road
+  [100, 11, 2, 2, '.'], [120, 11, 2, 2, '.'],   // slabs on the cut-off deck (drop to the underpass)
+
+  // 2 Underpass (cols 62..151), street row 23
+  [92, 18, 14, 5, '#'],         // fallen deck section, reached by ride lift
+  [110, 21, 2, 2, '='],         // crate before the ruin
+  [114, 19, 6, 4, '#'],         // ruin...
+  [115, 21, 3, 2, '.'],         // ...with a cache room
+  [114, 21, 1, 2, '.'],         // cracked wall cells (material)
+  [124, 23, 3, 5, '.'],         // sinkhole (walking jump)
+  [130, 21, 4, 2, '#'],         // Roller refuge
+  [146, 23, 6, 5, '.'],         // sinkhole under three slabs
+
+  // 3 Climb (cols 152..164): ride lift and two crumbling steps, open sky
+  [165, 13, 6, 10, '.'],        // recess under the deck lip: the face cannot be wall-kicked from the street
+
+  // 4 Finale (cols 165..303), deck on the embankment
+  [182, 11, 3, 1, '.'], [182, 12, 3, 1, '^'],     // rebar crater
+  [188, 4, 8, 1, '='],                            // sign gantry
+  [200, 11, 6, 1, '.'], [200, 12, 6, 1, '^'],     // rebar crater under slabs
+  [220, 10, 2, 1, '#'],                           // turret perch
+  [228, 11, 2, 1, '.'], [228, 12, 2, 2, '.'],     // slab patch over a shaft...
+  [228, 14, 7, 2, '.'], [228, 14, 1, 2, '='],     // ...into a service room below the view, crate to climb out
+  [252, 4, 10, 1, '='],                           // second gantry
+  [254, 11, 6, 1, '.'], [254, 12, 6, 1, '^'],     // rebar crater under slabs and debris
+  [276, 9, 4, 2, '#'],                            // last rise
+];
+
+const highwayMarkers: TileMarker[] = [
+  [2, 10, '@'], [14, 10, 'w'], [27, 10, 'e'], [34, 10, 'h'], [44, 6, 'f'], [50, 17, 'L'],
+  [76, 22, 'C'], [84, 22, 'w'], [100, 17, 'h'], [116, 22, 'E'], [128, 17, 'f'], [142, 22, 'r'],
+  [152, 22, 'e'], [154, 22, 'C'],
+  [178, 10, 'w'], [190, 5, 'I'], [193, 5, 'I'], [210, 10, 'C'], [213, 10, 'e'], [221, 9, 't'],
+  [233, 15, 'L'], [78, 10, 'L'], [112, 10, 'w'], [150, 10, 'e'], [240, 10, 'h'], [246, 6, 'f'], [257, 5, 'I'], [270, 10, 'w'],
+  [294, 10, 'E'], [298, 10, 'P'],
+];
+
+// Air cells painted as solid ground: the service room stays hidden until its slabs fall.
+// The crate inside (col 228) keeps its girder art with ground behind its open gaps.
+const highwayHiddenCells: TileRect[] = [[228, 12, 2, 2, '.'], [228, 14, 7, 2, '.']];
+
+function highwayChunks() {
+  const grid = authoredGrid(320, 28);
+  stampRects(grid, highwayRects);
+  stampMarkers(grid, highwayMarkers);
+  stampRects(grid, [[304, 14, 16, 14, '#']]);
+  for (let y = 0; y < BOSS_ROOM.length; y++) for (let x = 0; x < 16; x++) grid[y][304 + x] = BOSS_ROOM[y][x];
+  return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+
+const highwayGimmicks: NonNullable<StageDef['gimmicks']> = [
+  { id: 'highway-pothole', kind: 'collapse', rect: [416, 176, 48, 16] },
+  { id: 'highway-giveway-1', kind: 'collapse', rect: [992, 176, 64, 32] },
+  { id: 'highway-giveway-2', kind: 'collapse', rect: [1056, 176, 64, 32] },
+  { id: 'highway-giveway-3', kind: 'collapse', rect: [1120, 176, 64, 32] },
+  { id: 'highway-cutoff-slab-1', kind: 'collapse', rect: [1600, 176, 32, 32] },
+  { id: 'highway-cutoff-slab-2', kind: 'collapse', rect: [1920, 176, 32, 32] },
+  { id: 'highway-ramp-lift', kind: 'platform', mode: 'ride', centerX0: 1456, topY0: 368, centerX1: 1456, topY1: 288, width: 32, height: 8 },
+  { id: 'highway-sinkhole-slab-1', kind: 'collapse', rect: [2336, 368, 32, 16] },
+  { id: 'highway-sinkhole-slab-2', kind: 'collapse', rect: [2368, 368, 32, 16] },
+  { id: 'highway-sinkhole-slab-3', kind: 'collapse', rect: [2400, 368, 32, 16] },
+  { id: 'highway-climb-lift', kind: 'platform', mode: 'ride', centerX0: 2512, topY0: 368, centerX1: 2512, topY1: 272, width: 32, height: 8 },
+  { id: 'highway-climb-step-1', kind: 'collapse', rect: [2544, 240, 32, 16], shake: 36 },
+  { id: 'highway-climb-step-2', kind: 'collapse', rect: [2592, 208, 32, 16], shake: 36 },
+  { id: 'highway-crater-slab-1', kind: 'collapse', rect: [3200, 176, 32, 16] },
+  { id: 'highway-crater-slab-2', kind: 'collapse', rect: [3232, 176, 32, 16] },
+  { id: 'highway-crater-slab-3', kind: 'collapse', rect: [3264, 176, 32, 16] },
+  // One tile each: a walker crosses before they fall, and the hole they leave stays open.
+  { id: 'highway-service-slab-1', kind: 'collapse', rect: [3648, 176, 16, 16], respawn: false },
+  { id: 'highway-service-slab-2', kind: 'collapse', rect: [3664, 176, 16, 16], respawn: false },
+  { id: 'highway-gantry-slab-1', kind: 'collapse', rect: [4064, 176, 32, 16] },
+  { id: 'highway-gantry-slab-2', kind: 'collapse', rect: [4096, 176, 32, 16] },
+  { id: 'highway-gantry-slab-3', kind: 'collapse', rect: [4128, 176, 32, 16] },
+];
+
+// Glacier Base descends through the ice: surface row 11 (y176), caves and ridge row 18 (y288),
+// lake, plant floor and the Tortoise lair row 25 (y400). Carved from a solid 320x28 mass with
+// global tile rects [col,row,w,h,char]; thin ice, ice plugs and floes are metadata.
+const glacierRects: TileRect[] = [
+  [0, 0, 320, 28, '#'],         // glacier mass
+
+  // 1 Snowfield (cols 0..49): outdoor surface
+  [0, 0, 64, 11, '.'],
+  [16, 11, 8, 1, 'i'],          // first ice sheet on flat ground
+  [34, 9, 2, 2, '#'],           // snow step
+  [38, 7, 8, 4, '#'],           // snow bank (64px) ...
+  [38, 9, 1, 2, '.'],           // ...ice block cell (material)...
+  [39, 9, 2, 2, '.'],           // ...sealing a supply niche
+
+  // 2 Pond (cols 50..63): thin ice over a 32px dry dip with a capsule visible underneath
+  [50, 11, 4, 2, '.'],
+
+
+  // 3 Crevasse (cols 64..72): open drop from the surface to row 18
+  [64, 0, 9, 18, '.'],
+
+  // 4 Ice caves (cols 73..127), floor row 18, ceiling row 12
+  [73, 13, 55, 5, '.'],
+  [82, 13, 12, 1, '#'],         // low gallery (icicles fall 48px)
+  [95, 18, 3, 1, '.'],          // ice hole into the grotto
+  [98, 18, 8, 1, '.'],          // thin ice floor cells (four 32px records)
+  [94, 19, 16, 4, '.'],         // grotto under the thin ice, floor row 23
+  [95, 20, 1, 3, '#'], [96, 21, 2, 2, '#'],   // steps back up through the hole
+  [110, 21, 11, 2, '.'],        // tank tunnel, hidden below the cave floor
+  [116, 13, 10, 1, '#'], [116, 18, 10, 1, 'i'],   // second low gallery over an ice floor
+
+  // 5 Frozen lake (cols 128..199): cavern rows 8..24, shore row 25, bottomless chasm
+  [128, 8, 72, 17, '.'],
+  [144, 25, 36, 3, '.'],
+  [154, 25, 4, 3, '#'], [166, 25, 4, 3, '#'],   // islands
+  [158, 8, 8, 13, '#'],         // ice overhang above the thin bridge (64px headroom)
+  [158, 14, 3, 2, '.'],         // notch high in the overhang's west face, reached by wall kicks from the island
+  [159, 13, 2, 1, '.'],         // ice ceiling of the notch (material): only Blaze's rising arc reaches it
+  [159, 11, 5, 2, '.'], [161, 13, 3, 1, '.'],   // Heart room above the notch, floor row 14 (32px up)
+
+  // 6 Refrigeration plant (cols 200..231): climb from row 25 to row 18
+  [201, 10, 19, 15, '.'],
+  [200, 22, 1, 3, '.'],         // door from the shore
+  [206, 23, 3, 2, '#'], [206, 23, 3, 1, 'i'],   // iced step (feet 368)
+  [214, 19, 2, 1, 'i'],         // iced ledge (feet 304) after the thin step
+  [217, 18, 3, 1, '#'],         // exit lip over a recess: the east wall cannot be kicked to skip the climb
+  [220, 14, 12, 4, '.'],        // exit tunnel
+  [226, 17, 1, 1, '#'],         // turret perch
+
+  // 7 Ridge (cols 232..287): outdoor, floor row 18
+  [232, 0, 56, 18, '.'],
+  [240, 18, 6, 1, '.'], [240, 19, 6, 1, '^'],   // thin ice over ice spikes...
+  [239, 8, 8, 2, '#'],                          // ...under a serac with icicles; an extra life on top
+  [255, 17, 1, 1, '#'],                         // turret perch
+  [262, 18, 8, 1, '.'], [262, 19, 8, 1, '^'],   // floe over ice spikes
+  [264, 9, 4, 2, '#'],                          // serac over the floe path
+
+  // 8 Lair (cols 288..303): shaft down to row 25, approach to the shutter
+  [288, 0, 4, 25, '.'],
+  [292, 22, 12, 3, '.'],
+];
+
+const glacierMarkers: TileMarker[] = [
+  [2, 10, '@'], [12, 10, 'w'], [28, 10, 'h'], [40, 10, 'P'], [47, 6, 'f'], [51, 12, 'e'],   // snowfield, pond
+  [67, 17, 'C'],                                                                           // crevasse
+  [79, 13, 'I'], [76, 17, 'w'], [84, 14, 'I'], [88, 14, 'I'], [92, 14, 'I'],               // caves
+  [104, 15, 'f'], [113, 17, 'w'], [118, 14, 'I'], [121, 14, 'I'], [124, 14, 'I'],
+  [138, 24, 'C'], [158, 15, 'p'], [160, 21, 'I'], [163, 21, 'I'], [174, 20, 'f'], [190, 24, 'w'], [195, 24, 'e'],   // lake
+  [202, 24, 'C'], [211, 14, 'f'], [226, 16, 't'],                                                 // plant
+  [236, 17, 'w'], [243, 7, 'L'], [241, 10, 'I'], [244, 10, 'I'], [250, 17, 'h'], [255, 16, 't'], [265, 11, 'I'], [278, 17, 'w'],
+  [296, 24, 'E'], [299, 24, 'P'],
+];
+
+// The arena sits at the bottom of the map: door rows 22..24, floor row 25.
+function glacierChunks() {
+  const grid = authoredGrid(320, 28);
+  stampRects(grid, glacierRects);
+  stampMarkers(grid, glacierMarkers);
+  for (let y = 14; y < 28; y++) for (let x = 0; x < 16; x++) grid[y][304 + x] = BOSS_ROOM[y - 14][x];
+  return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+
+// Thin ice shakes for 40 ticks: a walking Nova crosses 32px records safely, while a 64px pond
+// sheet always drops her. Floes chain like the Foundry carriers; waiting is always on solid ice.
+const thinIce = (id: string, col: number, row: number, cols = 2) => ({ id, kind: 'collapse', rect: [col * 16, row * 16, cols * 16, 16] as Rect4, shake: 40 });
+const glacierGimmicks: NonNullable<StageDef['gimmicks']> = [
+  thinIce('glacier-pond', 50, 11, 4),
+  thinIce('glacier-cave-ice-1', 98, 18), thinIce('glacier-cave-ice-2', 100, 18),
+  thinIce('glacier-cave-ice-3', 102, 18), thinIce('glacier-cave-ice-4', 104, 18),
+  { id: 'glacier-lake-floe-1', kind: 'platform', centerX0: 2320, topY0: 400, centerX1: 2448, topY1: 400, width: 32, height: 8, delay: 0 },
+  thinIce('glacier-bridge-1', 158, 25), thinIce('glacier-bridge-2', 160, 25),
+  thinIce('glacier-bridge-3', 162, 25), thinIce('glacier-bridge-4', 164, 25),
+  { id: 'glacier-lake-floe-2', kind: 'platform', centerX0: 2736, topY0: 400, centerX1: 2864, topY1: 400, width: 32, height: 8, delay: 0 },
+  thinIce('glacier-plant-step', 210, 21, 3),
+  thinIce('glacier-serac-ice-1', 240, 18), thinIce('glacier-serac-ice-2', 242, 18), thinIce('glacier-serac-ice-3', 244, 18),
+  { id: 'glacier-ridge-floe', kind: 'platform', centerX0: 4208, topY0: 288, centerX1: 4304, topY1: 288, width: 32, height: 8, delay: 0 },
+];
+
+// Storm Reactor follows the low-high-low route in docs/plans/campaign-redesign/stages/
+// 04-storm-reactor-redesign.md; rectangles and markers mirror its tables in order.
+const stormRects: TileRect[] = [
+  [0, 0, 320, 28, '#'],
+  [0, 0, 47, 25, '.'], [9, 23, 2, 2, '='], [19, 23, 4, 2, '#'], [27, 19, 4, 1, '='],       // yard, crate, transformer, shelf
+  [47, 21, 2, 4, '.'], [49, 18, 31, 7, '.'],                                               // facade doorway, switch corridor
+  [59, 14, 2, 4, '.'], [55, 11, 6, 3, '.'],                                                // battery shaft and room (shaft at its east end)
+  [80, 7, 32, 18, '.'], [84, 23, 2, 2, '='], [100, 15, 12, 2, '#'],                        // pulse hall, crate step, exit lip
+  [112, 9, 44, 6, '.'], [122, 15, 12, 1, '.'], [122, 16, 12, 1, '^'],                     // relay gallery and trench
+  [136, 14, 1, 1, '#'], [138, 12, 5, 3, '#'], [139, 13, 3, 2, '.'], [138, 13, 1, 2, '.'],   // cabinet step, relay cabinet, cache, seal cells
+  [144, 14, 1, 1, '#'], [153, 14, 3, 1, '#'],                                             // turret perch, stair 1
+  [156, 0, 84, 11, '.'], [156, 11, 4, 2, '.'], [156, 13, 4, 2, '#'],                       // storm roof sky, stair 2
+  [176, 11, 12, 1, '.'], [176, 12, 12, 1, '^'],                                           // rolling-bridge trench
+  [199, 11, 2, 6, '.'], [177, 17, 24, 8, '.'], [177, 25, 20, 1, '^'], [177, 21, 4, 1, '='], // cooling well and vault
+  [203, 2, 3, 1, '='], [209, 2, 3, 1, '='], [217, 10, 1, 1, '#'],                          // rod crossbars, roof turret perch
+  [224, 11, 12, 1, '.'], [224, 12, 12, 1, '^'],                                           // carrier trench
+  [240, 0, 8, 25, '.'], [248, 18, 56, 7, '.'],                                             // core elevator shaft, capacitor bank
+  [256, 25, 20, 1, '.'], [256, 26, 20, 1, '^'],                                           // capacitor pit
+];
+const stormMarkers: TileMarker[] = [
+  [2, 24, '@'], [14, 24, 'w'], [29, 18, 'e'], [36, 24, 'r'],                                              // yard
+  [57, 24, 'p'], [57, 13, 'P'], [55, 13, 'L'], [77, 20, 'f'],                                             // corridor, battery room
+  [80, 24, 'C'], [103, 14, 'e'],                                                                          // hall
+  [118, 14, 'w'], [140, 14, 'P'], [141, 11, 'e'], [142, 10, 'f'], [144, 13, 't'],                         // gallery
+  [161, 10, 'C'], [165, 10, 'p'], [171, 10, 'h'], [193, 6, 'f'], [217, 9, 't'], [220, 10, 'e'], [229, 5, 'f'], // roof
+  [244, 14, 'f'], [250, 24, 'C'], [253, 24, 'w'], [292, 24, 'E'], [296, 24, 'P'],                         // core, approach
+  [315, 24, 'B'],
+];
+function stormChunks() {
+  const grid = authoredGrid(320, 28);
+  stampRects(grid, stormRects); stampMarkers(grid, stormMarkers);
+  for (let y = 14; y < 28; y++) for (let x = 0; x < 16; x++) grid[y][304 + x] = BOSS_ROOM[y - 14][x];
+  return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+// Pulse blocks: [col, row, widthInTiles, solid windows]. Each tile of a block shares its windows.
+type StormPulseBlock = [number, number, number, [number, number][]];
+const pulseLine = (id: string, period: number, blocks: StormPulseBlock[]) => ({
+  id, kind: 'pulse', period, skin: 'energy',
+  cells: blocks.flatMap(([col, row, w, windows]) => Array.from({ length: w }, (_, i) => ({ rect: [col + i, row, 1, 1] as Rect4, windows }))),
+});
+// Arc beams: the plan gives the active window start; warning is the 45 ticks before it.
+const stormArc = (id: string, rect: Rect4, period: number, activeAt: number, pushDir?: 1 | -1) =>
+  ({ id, kind: 'strike', rect, period, warning: 45, active: 30, phaseOffset: ((45 - activeAt) % period + period) % period, ...(pushDir ? { pushDir } : {}) });
+const stormGimmicks: NonNullable<StageDef['gimmicks']> = [
+  pulseLine('reactor-yard', 120, [[24, 21, 2, [[0, 70]]]]),
+  { id: 'reactor-battery-lift', kind: 'platform', mode: 'ride', centerX0: 960, topY0: 400, centerX1: 960, topY1: 224, width: 32, height: 8, unpowered: true, travelTicks: 90 },
+  stormArc('corr-arc-1', [868, 288, 8, 112], 150, 45),
+  stormArc('corr-arc-2', [1076, 288, 8, 112], 150, 45),
+  stormArc('corr-arc-3', [1156, 288, 8, 112], 150, 120),
+  pulseLine('reactor-hall', 180, [[87, 21, 2, [[0, 90]]], [90, 19, 2, [[45, 135]]], [93, 17, 2, [[90, 180]]], [96, 15, 2, [[0, 45], [135, 180]]]]),
+  pulseLine('reactor-gallery', 150, [[124, 15, 2, [[0, 75]]], [128, 15, 2, [[50, 125]]], [132, 15, 2, [[0, 25], [100, 150]]]]),
+  stormArc('gal-arc-1', [2372, 144, 8, 96], 150, 45),
+  stormArc('gal-arc-2', [2436, 144, 8, 96], 150, 120),
+  pulseLine('reactor-roof-wave', 180, [0, 1, 2, 3, 4, 5].map(k => [176 + 2 * k, 11, 2, [[20 * k, 20 * k + 70]]] as StormPulseBlock)),
+  pulseLine('reactor-vault', 240, [[194, 24, 2, [[0, 60]]], [190, 23, 2, [[0, 20], [40, 100], [200, 240]]], [186, 22, 2, [[80, 140], [160, 220]]], [182, 21, 2, [[120, 180]]]]),
+  stormArc('rod-arc-1', [3268, 48, 8, 128], 150, 45),
+  stormArc('rod-arc-2', [3364, 48, 8, 128], 150, 100),
+  { id: 'reactor-roof-carrier', kind: 'platform', mode: 'shuttle', centerX0: 3600, topY0: 176, centerX1: 3760, topY1: 176, width: 32, height: 8, travelTicks: 100, dwellTicks: 45 },
+  { id: 'reactor-core-elevator', kind: 'platform', mode: 'ride', centerX0: 3856, topY0: 176, centerX1: 3856, topY1: 400, width: 32, height: 8, travelTicks: 120 },
+  pulseLine('reactor-core', 200, [[257, 25, 2, [[0, 70]]], [261, 25, 2, [[40, 110]]], [265, 25, 2, [[80, 150]]], [269, 25, 2, [[120, 190]]], [273, 25, 2, [[0, 30], [160, 200]]]]),
+  stormArc('core-arc-1', [4188, 288, 8, 112], 200, 85, 1),
+  stormArc('core-arc-2', [4316, 288, 8, 112], 200, 165, 1),
+];
+
 const LEVEL_DATA: Record<string, StageDef> = {
   intro: {
     name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
     campaign: { category: 'intro', clearField: 'intro', rewardWeapon: null, nextStage: null },
-    gimmicks: [{ id: 'highway-lift', kind: 'platform', centerX0: 3688, topY0: 160, centerX1: 3688, topY1: 64, width: 32, height: 8 }],
-    chunks: [
-      authoredScreen([], [[2, 10, '@'], [13, 10, 'w']]), // 1: first clear approach
-      authoredScreen([[11, 9, 3, 2, '=']], [[6, 10, 'w']]), // 2: jumpable crate
-      authoredScreen([[6, 11, 3, 3, '.']], [[13, 10, 'e']]), // 3: first road break
-      authoredScreen([[4, 9, 3, 2, '#'], [7, 7, 3, 4, '#']], [[12, 5, 'f']]), // 4: two steps
-      authoredScreen([[4, 11, 3, 3, '.'], [11, 11, 3, 3, '.']], []), // 5: paired gaps
-      authoredScreen([], [[10, 10, 'h'], [14, 10, 'e']]), // 6: Hopper approach
-      authoredScreen([], [[0, 10, 'C'], [10, 10, 'w']]), // 7: sanctuary
-      authoredScreen([[4, 9, 4, 2, '#'], [10, 9, 4, 2, '#']], [[12, 8, 't']]), // 8: shelf fight
-      authoredScreen([[4, 9, 4, 2, '#']], [[12, 10, 'r']]), // 9: Roller refuge
-      authoredScreen([[3, 6, 10, 1, '=']], [[11, 10, 'w'], [14, 10, 'E']]), // 10: overpass
-      authoredScreen([[5, 9, 4, 2, '#'], [10, 7, 4, 1, '=']], [[12, 6, 'P']]), // 11: optional supply
-      authoredScreen([], [[5, 3, 'I'], [12, 3, 'I']]), // 12: two timed Icicles
-      authoredScreen([[4, 11, 3, 3, '.'], [7, 9, 6, 2, '#']], [[12, 5, 'f']]), // 13: raised arrival
-      authoredScreen([], [[0, 10, 'C'], [3, 10, 'e'], [12, 10, 'h']]), // 14: sanctuary
-      authoredScreen([[10, 6, 4, 1, '=']], []), // 15: shared-clock lift and recovery road
-      authoredScreen([[4, 9, 4, 2, '#'], [8, 8, 4, 3, '#']], [[10, 7, 't']]), // 16: short rises
-      authoredScreen([[2, 9, 4, 2, '#']], [[7, 10, 'r']]), // 17: early refuge
-      authoredScreen([], [[5, 10, 'w'], [12, 10, 'h']]), // 18: separated fights
-      authoredScreen([], [[6, 10, 'E'], [10, 10, 'P']]), // 19: preparation
-      BOSS_ROOM, // 20: shutter304, boss315
-    ],
+    gimmicks: highwayGimmicks,
+    materials: [{ id: 'highway-cache-wall', kind: 'cracked', rect: [114, 21, 1, 2] }],
+    chunks: highwayChunks(),
   },
   fire: {
     name: 'MAGMA FOUNDRY', theme: 'fire', music: 'fire', boss: 'mantis',
@@ -494,34 +584,17 @@ const LEVEL_DATA: Record<string, StageDef> = {
   ice: {
     name: 'GLACIER BASE', theme: 'ice', music: 'ice', boss: 'tortoise',
     campaign: { category: 'master', clearField: 'tortoise', rewardWeapon: 2, nextStage: null },
-    gates: [{ id: 'heart-ice-gate', weapon: 1, rect: [181, 4, 1, 2], style: 'frozen-valve' }],
     permanents: [
-      { id: 'heart-ice', kind: 'heart', col: 185, floorRow: 6, gateId: 'heart-ice-gate', clueRect: [181, 4, 1, 2] },
-      { id: 'tank-health-1', kind: 'healthTank', col: 150, floorRow: 11, clueRect: [146, 9, 1, 2] },
+      { id: 'heart-ice', kind: 'heart', col: 163, floorRow: 14 },
+      { id: 'tank-health-1', kind: 'healthTank', col: 119, floorRow: 23 },
     ],
-    gimmicks: [{ id: 'glacier-carrier', kind: 'platform', centerX0: 3144, topY0: 160, centerX1: 3272, topY1: 160, width: 32, height: 8 }],
-    chunks: [
-      authoredScreen([[9, 11, 4, 1, 'i']], [[2, 10, '@'], [13, 10, 'w']]), // 1: first stopping pad
-      authoredScreen([[2, 11, 7, 1, 'i']], [[12, 10, 'h']]), // 2: normal combat pad
-      authoredScreen([[6, 11, 3, 3, '.']], []), // 3: dry three-tile road break
-      authoredScreen([[4, 9, 3, 2, '#'], [4, 9, 3, 1, 'i'], [7, 7, 5, 4, '#'], [7, 7, 5, 1, 'i']], [[12, 5, 'f'], [3, 10, 'e']]), // 4: ice loading shelves
-      authoredScreen([], [[5, 3, 'I'], [12, 3, 'I']]), // 5: safe pads outside triggers
-      authoredScreen([[3, 6, 10, 1, '#'], [10, 9, 4, 2, '#']], [[12, 8, 't']]), // 6: refrigeration ceiling
-      authoredScreen([[8, 11, 6, 1, 'i']], [[0, 10, 'C'], [3, 10, 'E']]), // 7: sanctuary
-      authoredScreen([[4, 11, 8, 1, 'i'], [2, 9, 4, 2, '#']], [[13, 10, 'r']]), // 8: normal refuge
-      authoredScreen([[4, 9, 3, 2, '#'], [7, 7, 4, 4, '#'], [14, 9, 2, 2, '#']], [[12, 10, 'w']]), // 9: raised supply seam
-      authoredScreen([[0, 9, 2, 2, '#'], [5, 8, 7, 1, '=']], []), // 10: shaft146..148 and32px tank tunnel
-      authoredScreen([[11, 8, 3, 1, '='], [14, 7, 2, 1, '=']], [[4, 10, 'p']]), // 11: floating heart approach
-      authoredScreen([[0, 7, 1, 1, '='], [1, 6, 12, 1, '='], [5, 3, 8, 1, '#'], [12, 4, 1, 2, '#']], [[13, 10, 'h']]), // 12: sealed heart/recovery road
-      authoredScreen([[5, 11, 8, 3, '.']], []), // 13: world-clock carrier
-      authoredScreen([], [[0, 10, 'C'], [3, 10, 'e'], [12, 10, 'w']]), // 14: sanctuary
-      authoredScreen([[2, 11, 2, 1, 'i']], [[5, 3, 'I'], [12, 3, 'I']]), // 15: sheltered Icicle approach
-      authoredScreen([[6, 11, 3, 3, '.'], [12, 9, 4, 2, '#']], [[14, 8, 't']]), // 16: stable gap launch
-      authoredScreen([[4, 9, 4, 2, '#'], [4, 9, 4, 1, 'i'], [8, 7, 4, 4, '#'], [8, 7, 4, 1, 'i']], [[12, 5, 'f'], [3, 10, 'p']]), // 17: ice steps above recovery
-      authoredScreen([[9, 9, 3, 2, '#']], [[5, 10, 'h'], [13, 10, 'r']]), // 18: dry split encounters
-      authoredScreen([], [[6, 10, 'E'], [10, 10, 'P']]), // 19: dry preparation
-      BOSS_ROOM,
+    gimmicks: glacierGimmicks,
+    materials: [
+      { id: 'glacier-cache-ice', kind: 'ice', rect: [38, 9, 1, 2] },
+      { id: 'glacier-heart-ice', kind: 'ice', rect: [159, 13, 2, 1] },
     ],
+    icicleRegrow: 150,
+    chunks: glacierChunks(),
   },
   elec: {
     name: 'STORM REACTOR', theme: 'elec', music: 'elec', boss: 'serpent',
@@ -561,6 +634,16 @@ const LEVEL_DATA: Record<string, StageDef> = {
     ],
   },
 };
+
+Object.assign(LEVEL_DATA.elec, {
+  permanents: [{ id: 'heart-elec', stage: 'elec', kind: 'heart', col: 178, floorRow: 21, clueRect: [199, 11, 2, 3] }],
+  gimmicks: stormGimmicks,
+  materials: [
+    { id: 'reactor-cabinet-seal', kind: 'cracked', rect: [138, 13, 1, 2] },
+    { id: 'reactor-battery-coil', kind: 'coil', rect: [58, 23, 1, 1] },
+  ],
+  chunks: stormChunks(), bossRoomY: 224,
+});
 
 // Campaign identity is available before maps arrive; only entries with chunks can launch.
 Object.assign(LEVEL_DATA, {
@@ -623,23 +706,45 @@ function loadLevel(id: string): Level {
     }
     return v;
   };
-  const isS = (x: number, y: number) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7; };
+  // Hidden rooms are air painted as ground: they count as solid mass for exposure and depth,
+  // so no cap, edge or shading change outlines them before their slabs fall.
+  const hiddenRects = id === 'intro' ? highwayHiddenCells : id === 'elec' ? stormHiddenCells : [];
+  const hidden = (x: number, y: number) => hiddenRects.some(([hx, hy, hw, hh]) => x >= hx && x < hx + hw && y >= hy && y < hy + hh);
+  const isS = (x: number, y: number) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7 || hidden(x, y); };
+  // 4-neighbour tile distance to open air, capped at 3 (map edges count as solid).
+  const depth = new Uint8Array(LW * LH);
+  // Alternate tiles may be open girders, so they count as air here (not for exposed tops);
+  // intact slabs and cracked blocks look like solid road and wall, so they count as mass.
+  for (let i = 0; i < depth.length; i++) { const x = i % LW, y = Math.floor(i / LW); depth[i] = (isS(x, y) && (t[i] !== T_ALT || hidden(x, y))) || t[i] === T_SLAB || t[i] === T_CRACK ? 3 : 0; }
+  for (let pass = 1; pass < 3; pass++) for (let ty = 0; ty < LH; ty++) for (let tx = 0; tx < LW; tx++) {
+    const i = ty * LW + tx;
+    if (!depth[i]) continue;
+    let m = 3;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = tx + dx, y = ty + dy;
+      if (x >= 0 && y >= 0 && x < LW && y < LH) m = Math.min(m, depth[y * LW + x]);
+    }
+    depth[i] = Math.min(depth[i], m + 1);
+  }
   for (let ty = 0; ty < LH; ty++) for (let tx = 0; tx < LW; tx++) {
-    const v = t[ty * LW + tx];
-    if (v !== 1 && v !== 2 && v !== 6) continue;
-    const up = ty > 0 && !isS(tx, ty - 1), dn = ty < LH - 1 && !isS(tx, ty + 1), lf = !isS(tx - 1, ty), rt = !isS(tx + 1, ty);
+    const v = t[ty * LW + tx], masked = hidden(tx, ty);
+    if (v !== 1 && v !== 2 && v !== 6 && !(masked && v === T_EMPTY)) continue;
+    const exposed = (x: number, y: number) => !masked && !isS(x, y);
+    const up = ty > 0 && exposed(tx, ty - 1), dn = ty < LH - 1 && exposed(tx, ty + 1), lf = exposed(tx - 1, ty), rt = exposed(tx + 1, ty);
     const kind = v === 2 ? 'alt' : v === 6 && T.ice ? 'ice' : 'wall';
+    const cap = up || (!!T.openAlt && ty > 0 && t[(ty - 1) * LW + tx] === T_ALT && !hidden(tx, ty - 1));
     for (let ly = 0; ly < 16; ly++) for (let lx = 0; lx < 16; lx++) {
       const X = tx * 16 + lx, Y = ty * 16 + ly;
       let col: string | null = null;
-      if (kind === 'alt') col = T.alt(X, Y, lx, ly);
+      if (kind === 'alt') col = T.alt(X, Y, lx, ly) || (masked ? T.wall(X, Y, depth[ty * LW + tx]) : null);
       else if (kind === 'ice') col = T.ice!(X, Y, lx, ly);
-      else { if (up) col = T.top(X, Y, ly); if (!col) col = T.wall(X, Y); }
+      else { if (cap) col = T.top(X, Y, ly); if (!col) col = T.wall(X, Y, depth[ty * LW + tx]); }
+      if (!col) continue;
       let f = 1;
-      if (lf && lx === 0 && !(up && ly < 6)) f = 1.22;
+      if (lf && lx === 0 && !(cap && ly < 6)) f = 1.22;
       if (rt && lx === 15) f = 0.68;
       if (dn && ly >= 14) f = ly === 15 ? 0.52 : 0.74;
-      px[Y * PW + X] = C(col!, f);
+      px[Y * PW + X] = C(col, f);
     }
     const cut = (x: number, y: number) => { px[(ty * 16 + y) * PW + tx * 16 + x] = 0; };
     if (up && lf && !isS(tx - 1, ty - 1)) { cut(0, 0); cut(1, 0); cut(0, 1); }
@@ -648,11 +753,15 @@ function loadLevel(id: string): Level {
     if (dn && rt && !isS(tx + 1, ty + 1)) { cut(15, 15); cut(14, 15); cut(15, 14); }
     // icicles hanging under exposed ice-stage ledges
     if (def.theme === 'ice' && dn && tileAt2(L, tx, ty + 1) === T_EMPTY) {
-      for (let lx = 2; lx < 14; lx++) {
+      // tapered icicles on a 5 px rhythm, hashed per slot for presence and length
+      for (const lx of [2, 7, 12]) {
         const X = tx * 16 + lx, r = hash2(X, ty * 3 + 1);
-        if (r > 0.2) continue;
-        const len = 2 + Math.floor(r * 22);
-        for (let k = 0; k < len; k++) px[(ty * 16 + 16 + k) * PW + X] = C(k === 0 ? '#e8f8ff' : k < len - 1 ? '#a8d8f8' : '#6aa8e0');
+        if (r > 0.55) continue;
+        const len = 4 + Math.floor(hash2(X, ty) * 6) * 2;
+        for (let k = 0; k < len; k++) for (let dx = 0; dx < 3; dx++) {
+          const c = glacierIciclePx(dx, k, len);
+          if (c) px[(ty * 16 + 16 + k) * PW + X + dx] = C(c);
+        }
       }
     }
   }
@@ -662,33 +771,82 @@ function loadLevel(id: string): Level {
     if (v === T_SPIKE) g.drawImage(th.tiles.spike, tx * 16, ty * 16);
     if (v === T_SPIKED) g.drawImage(th.tiles.spikeD, tx * 16, ty * 16);
   }
-  if (id === 'intro') paintHighwayDetails(g, L);
+  if (id === 'intro') paintHighwayRuins(g, L);
   if (id === 'fire') paintFoundryDetails(g, L);
   if (id === 'ice') paintGlacierDetails(g, L);
+  if (id === 'elec') paintStormDetails(g, L);
   return L;
 }
 
-// Rear guardrails are decoration, not support. Broken spans point toward road
-// gaps; cracks sit below the support top so the landing edge remains readable.
-function paintHighwayDetails(g: CanvasRenderingContext2D, L: Level) {
-  const art = highwaySprites();
-  for (let screen = 0; screen < 19; screen++) {
-    const base = screen * 256;
-    for (const c of [1, 8, 14]) {
-      const gap = tileAt2(L, screen * 16 + c, 11) === T_EMPTY;
-      g.drawImage((gap ? art.brokenRail : art.rail).c, base + c * 16 - 8, 156);
-    }
+// Highway Ruins static details; modules and ramps live in stage-art.ts. Back walls are painted
+// first; piers, girders and gantry posts go behind terrain (destination-over fills only air
+// pixels); rails, edges and fittings go in front.
+const highwayInteriors: Rect4[] = [[49, 15, 3, 3], [115, 21, 3, 2], [165, 13, 6, 10]];
+function paintHighwayRuins(g: CanvasRenderingContext2D, L: Level) {
+  const art = highwaySprites(), R = HIGHWAY_RIG;
+  const fill = (col: string, x: number, y: number, w: number, h: number) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  const empty = (col: number, row: number) => tileAt2(L, col, row) === T_EMPTY;
+  const solid = (col: number, row: number) => isSolidT(tileAt2(L, col, row));
+  paintHighwayBackWall(g, L);
+  // Rear structures are painted normally on their own layer, then composited behind the terrain.
+  const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d')!;
+  // Underpass: girders under the remaining deck, round piers every 12 columns.
+  for (let col = 40; col < 152; col++) if (solid(col, 12) && empty(col, 13)) paintHighwayGirder(b, col * 16, col * 16 + 16, 208);
+  for (let col = 44; col < 152; col += 12) paintHighwayPier(b, col * 16 + 4, 208, 368);
+  // Sign gantry lattice posts stand under both ends of each beam.
+  for (const [col, w] of [[188, 8], [252, 10]]) for (const x of [col * 16 + 2, (col + w) * 16 - 10]) paintHighwayGantryPost(b, x, 66, 176);
+  g.globalCompositeOperation = 'destination-over';
+  g.drawImage(back, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  // Guardrails on the deck; broken spans point at the open joints and gaps.
+  for (let col = 1; col < 303; col += 6) {
+    if (!isSolidT(tileAt2(L, col, 11)) || !empty(col, 10) || !empty(col + 1, 10)) continue;
+    const broken = !isSolidT(tileAt2(L, col + 2, 11)) || !isSolidT(tileAt2(L, col - 1, 11));
+    g.drawImage((broken ? art.brokenRail : art.rail).c, col * 16 - 8, 156);
   }
-  for (let x = 1; x < 304; x++) {
-    if (!isSolidT(tileAt2(L, x, 11))) continue;
-    const left = tileAt2(L, x - 1, 11) === T_EMPTY, right = tileAt2(L, x + 1, 11) === T_EMPTY;
-    if (left || right) g.drawImage((left ? art.edge.f : art.edge.c), x * 16, 176);
+  for (const row of [11, 23]) for (let x = 1; x < 304; x++) {
+    if (tileAt2(L, x, row) !== T_SOLID || !empty(x, row - 1)) continue;
+    const left = empty(x - 1, row), right = empty(x + 1, row);
+    if (left || right) g.drawImage((left ? art.edge.f : art.edge.c), x * 16, row * 16);
   }
-  // Actual lift center/top anchors are 3688/160 and3688/64.
-  for (const x of [3667, 3708]) {
-    g.fillStyle = '#374650'; g.fillRect(x, 64, 2, 106);
-    for (let y = 68; y < 168; y += 12) { g.fillStyle = '#b89c70'; g.fillRect(x, y, 2, 3); }
+  // Maintenance rungs and a lamp on the pier face, visible through the open joint.
+  for (let y = 210; y < 238; y += 6) { fill(R.k, 822, y + 1, 8, 1); fill(R.l, 822, y, 8, 1); fill(R.h, 822, y, 1, 1); }
+  rigLamp(g, 826, 199, R);
+  // Free-standing ride lift guide rails from the upper stop down to the street, capped, with buffers.
+  for (const lift of L.gimmicks.filter((item): item is PlatformGimmick => item.kind === 'platform')) {
+    const top = Math.min(lift.topY0, lift.topY1) - 24, bottom = Math.max(lift.topY0, lift.topY1);
+    const left = lift.centerX0 - 22, right = lift.centerX0 + 18;
+    rigRod(g, left, top, bottom, 4, R); rigRod(g, right, top, bottom, 4, R);
+    for (const x of [left - 1, right - 1]) rigHazard(g, x, bottom - 6, 6, 6, R);
+    for (const x of [left - 2, right - 2]) { fill(R.k, x, top - 3, 8, 3); fill(R.l, x, top - 3, 8, 1); }
   }
+}
+
+// Interiors carved into the deck and embankment read as indoors: tiled back wall, a lintel under
+// ceilings, a kerb over floors, dithered terrain shadows and a jamb where the room opens outside.
+function paintHighwayBackWall(g: CanvasRenderingContext2D, L: Level) {
+  const art = highwayWallArt(), C = HIGHWAY_WALL;
+  const solid = (col: number, row: number) => isSolidT(tileAt2(L, col, row));
+  const inside = (col: number, row: number) => highwayInteriors.some(([x, y, w, h]) => col >= x && col < x + w && row >= y && row < y + h);
+  const dither = (x: number, y: number, w: number, h: number) => {
+    g.fillStyle = C.k;
+    for (let j = 0; j < h; j++) for (let i = j & 1; i < w; i += 2) g.fillRect(x + i, y + j, 1, 1);
+  };
+  for (const [x0, y0, w, h] of highwayInteriors) for (let row = y0; row < y0 + h; row++) for (let col = x0; col < x0 + w; col++) {
+    if (tileAt2(L, col, row) !== T_EMPTY) continue;
+    const x = col * 16, y = row * 16, variant = Math.floor(hash2(col >> 1, row >> 1) * 4);
+    g.drawImage(art.panels[variant], (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
+    if (solid(col, row - 1)) g.drawImage(art.lintel, x, y);
+    if (solid(col, row + 1)) g.drawImage(art.kerb, x, y);
+    if (solid(col, row - 1)) dither(x, y + 11, 16, 2);
+    if (solid(col - 1, row)) dither(x, y, 2, 16);
+    // jambs where the room opens to the outside
+    if (!solid(col + 1, row) && !inside(col + 1, row)) { g.fillStyle = C.l; g.fillRect(x + 13, y, 1, 16); g.fillStyle = C.k; g.fillRect(x + 14, y, 2, 16); }
+    if (!solid(col - 1, row) && !inside(col - 1, row)) { g.fillStyle = C.k; g.fillRect(x, y, 2, 16); g.fillStyle = C.h; g.fillRect(x + 2, y, 1, 16); }
+  }
+  // one caged lamp under each ceiling, and a junction box in the deck recess
+  for (const [x0, y0, w] of highwayInteriors) g.drawImage(art.lamp, (x0 + (w >> 1)) * 16 + 4, y0 * 16 + 10);
+  g.drawImage(art.box, 168 * 16 + 3, 18 * 16 + 4);
 }
 
 // Interior air cells (below the roof, inside the furnace mass) get a dark rear
@@ -702,18 +860,28 @@ function paintFoundryBackWall(g: CanvasRenderingContext2D, L: Level) {
     for (let j = 0; j < h; j++) for (let i = (j & 1) * (step >> 1); i < w; i += step) g.fillRect(x + i, y + j, 1, 1);
   };
   const air = (col: number, row: number) => tileAt2(L, col, row) === T_EMPTY && foundryInterior(col, row);
+  // Wall gauges stay clear of steam stations, which carry their own pressure gauge.
+  const nearStation = (x: number, y: number) => L.gimmicks.some(s => s.kind === 'force' && !!s.rect && x > s.rect[0] - 48 && x < s.rect[0] + s.rect[2] + 16 && y > s.rect[1] + s.rect[3] - 48 && y < s.rect[1] + s.rect[3] + 16);
   // Structural frame: columns every 12 tiles, beams every 6 rows; panels fill between and
   // furnace ports/gauges keep the same rhythm instead of scattering at random.
   for (let row = 0; row < L.h; row++) for (let col = 0; col < 304; col++) {
+    if (tileAt2(L, col, row) === T_ALT && foundryInterior(col, row)) {
+      // open girders: panel and column drawn behind the truss pixels already in place
+      g.globalCompositeOperation = 'destination-over';
+      if (col % 12 === 0) g.drawImage(art.lattice, col * 16, row * 16);
+      g.drawImage(art.panels[foundryPanelVariant(col, row)], (col & 1) * 16, (row & 1) * 16, 16, 16, col * 16, row * 16, 16, 16);
+      g.globalCompositeOperation = 'source-over';
+      continue;
+    }
     if (!air(col, row)) continue;
     const x = col * 16, y = row * 16, column = col % 12 === 0, bay = col % 12;
     const ceiling = solid(col, row - 1) && solid(col, row - 2), floor = solid(col, row + 1);
     g.drawImage(art.panels[foundryPanelVariant(col, row)], (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
-    if (row % 6 === 3 && !ceiling) g.drawImage(art.beam, x, y);
+    if ((row % 6 === 3 && !ceiling) || air(col, row) && tileAt2(L, col, row - 1) === T_EMPTY && !foundryInterior(col, row - 1)) g.drawImage(art.beam, x, y);
     if (column) g.drawImage(art.lattice, x, y);
     else if (ceiling) g.drawImage(art.pipes, x, y);
     else if (bay === 6 && row % 6 === 1 && !floor) g.drawImage(art.grate, x, y);
-    else if ((bay === 3 || bay === 9) && row % 6 === 5 && !floor && hash2(col, row) < 0.5) g.drawImage(art.gauge, x + 4, y + 2);
+    else if ((bay === 3 || bay === 9) && row % 6 === 5 && !floor && hash2(col, row) < 0.5 && !nearStation(x, y)) g.drawImage(art.gauge, x + 4, y + 2);
     if (floor) g.drawImage(art.skirt, x, y);
     // terrain and columns cast a short dithered shadow down and to the right
     if (solid(col, row - 1)) dither(x, y, 16, 3, C.k);
@@ -757,130 +925,281 @@ function paintFoundryDetails(g: CanvasRenderingContext2D, L: Level) {
     if (station.kind === 'crusher') paintFoundryPress(g, L, station.rect!);
     if (station.kind === 'force') paintFoundrySteam(g, station.rect!);
   }
-  // Dry rehearsal and lava test share the same carrier markings.
-  const art = foundrySprites();
-  const rail = (x: number, y: number, w: number) => {
-    g.fillStyle = '#342f3e'; g.fillRect(x, y, w, 2);
-    g.fillStyle = '#a96542'; g.fillRect(x, y + 2, w, 1);
-    for (let bolt = x + 8; bolt < x + w; bolt += 16) { g.fillStyle = '#ffca78'; g.fillRect(bolt, y - 1, 2, 3); }
-  };
-  // Service rails frame vertical lifts without adding collision.
+  const R = FOUNDRY_RIG;
+  // Lift guide rails rise from the bottom stop to the hoist beam drawn above the top stop
+  // (world-art.ts), with wall brackets on a 32 px rhythm, buffers and amber landing lamps.
   for (const lift of L.gimmicks.filter((item): item is PlatformGimmick => item.kind === 'platform' && item.topY0 !== item.topY1)) {
-    const left = lift.centerX0 - 20, right = lift.centerX0 + 18;
-    const top = Math.min(lift.topY0, lift.topY1), bottom = Math.max(lift.topY0, lift.topY1) + lift.height;
-    for (const x of [left, right]) {
-      g.fillStyle = '#343447'; g.fillRect(x, top, 2, bottom - top);
-      g.fillStyle = '#b58bcf'; for (let y = top + 4; y < bottom; y += 12) g.fillRect(x, y, 2, 3);
-    }
-    rail(lift.centerX0 - 16, lift.topY0 - 4, 32);
+    const top = Math.min(lift.topY0, lift.topY1) - 34, bottom = Math.max(lift.topY0, lift.topY1) + lift.height + 4;
+    const left = lift.centerX0 - 22, right = lift.centerX0 + 18;
+    rigRod(g, left, top, bottom); rigRod(g, right, top, bottom);
+    for (let y = Math.ceil(top / 32) * 32 + 8; y < bottom - 6; y += 32) { rigBracket(g, left - 5, y, 6); rigBracket(g, right + 3, y, 6); }
+    for (const x of [left - 1, right - 1]) { rigHazard(g, x, bottom - 6, 6, 6); rigFill(g, R.k, x, bottom, 6, 1); }
+    for (const stop of [lift.topY0, lift.topY1]) { rigLamp(g, left - 5, stop - 10); rigLamp(g, right + 9, stop - 10); }
   }
-
-  // Route rails retain dry carrier guidance and endpoint lamps.
+  // Ladle carriers ride a track beam under the deck, with end buffers and lamp posts.
   for (const carrier of L.gimmicks.filter((item): item is PlatformGimmick => item.kind === 'platform' && item.topY0 === item.topY1)) {
     const start = carrier.centerX0, travel = carrier.centerX1 - start;
-    const railY = carrier.topY0 + carrier.height - 1;
-    g.fillStyle = '#522d2c'; g.fillRect(start - 24, railY, travel + 48, 2);
-    for (let x = start - 8; x <= start + travel + 8; x += 16) { g.fillStyle = '#a96542'; g.fillRect(x, railY + 2, 1, 3); }
+    const y = carrier.topY0 + carrier.height + 3, x0 = start - 24, w = travel + 48;
+    rigFill(g, R.k, x0, y - 1, w, 6); rigFill(g, R.h, x0, y, w, 1); rigFill(g, R.l, x0, y + 1, w, 1); rigFill(g, R.m, x0, y + 2, w, 1); rigFill(g, R.d, x0, y + 3, w, 1);
+    for (let x = x0 + 6; x < x0 + w - 4; x += 16) { rigFill(g, R.s, x, y + 2, 1, 1); rigFill(g, R.k, x + 1, y + 3, 1, 1); }
+    for (const x of [x0 - 4, x0 + w]) rigHazard(g, x, y - 3, 4, 8);
     for (const x of [start - 20, start + travel + 20]) {
-      g.fillStyle = '#382b32'; g.fillRect(x - 3, carrier.topY0 - 24, 6, 8);
-      g.fillStyle = '#ffca78'; g.fillRect(x - 1, carrier.topY0 - 23, 2, 3);
-      g.fillStyle = '#a96542'; g.fillRect(x - 4, carrier.topY0 - 16, 8, 2);
+      rigRod(g, x - 1, carrier.topY0 - 18, y - 1, 3);
+      rigLamp(g, x, carrier.topY0 - 24);
     }
   }
 }
 
-// Rear machinery is deliberately open and darker than the collision surfaces.
-// All mounting feet and feed manifolds terminate inside existing solid terrain.
+// Rear machinery is open and sits between the back wall and terrain in contrast.
+// A riveted crown mounts each press to the ceiling; polished guide columns reach the
+// nearest support below; a hazard-striped die plate marks the crush zone in the floor.
 function paintFoundryPress(g: CanvasRenderingContext2D, L: Level, rect: Rect4) {
-  const [x, y, w, h] = rect, floor = y + h;
-  for (const X of [x - 8, x + w + 5]) {
+  const [x, y, w, h] = rect, floor = y + h, R = FOUNDRY_RIG;
+  for (const X of [x - 9, x + w + 5]) {
     let support = floor;
     while (support < L.h * 16 && !isSolidT(tileAt2(L, Math.floor(X / 16), Math.floor(support / 16)))) support += 16;
-    g.fillStyle = '#352b30'; g.fillRect(X, y - 14, 3, support - y + 17);
-    g.fillStyle = '#69443a'; g.fillRect(X, y - 12, 1, support - y + 12);
-    g.fillStyle = '#8e5b42'; g.fillRect(X - 3, support + 1, 9, 3);
-    for (let Y = y - 5; Y < support; Y += 12) {
-      g.fillStyle = '#30252b'; g.fillRect(X - 1, Y, 5, 3);
-      g.fillStyle = '#9b694a'; g.fillRect(X, Y, 1, 1);
-    }
+    rigRod(g, X, y, support);
+    for (let Y = y + 14; Y < support - 6; Y += 24) { rigFill(g, R.k, X - 1, Y, 6, 3); rigFill(g, R.l, X - 1, Y, 6, 1); rigFill(g, R.m, X, Y + 1, 4, 1); }
+    rigFill(g, R.k, X - 2, support - 3, 8, 3); rigFill(g, R.l, X - 2, support - 3, 8, 1);
   }
-  g.fillStyle = '#302830'; g.fillRect(x - 8, y - 14, w + 16, 10);
-  g.fillStyle = '#785040'; g.fillRect(x - 7, y - 14, w + 14, 1);
-  g.fillStyle = '#4c3433'; g.fillRect(x - 6, y - 11, w + 12, 4);
-  g.fillStyle = '#97674a'; g.fillRect(x - 4, y - 9, w + 8, 1);
-  g.fillStyle = '#51404a'; g.fillRect(x + w / 2 - 6, y - 19, 12, 13);
-  g.fillStyle = '#9b8070'; g.fillRect(x + w / 2 - 4, y - 18, 8, 1);
-  g.fillStyle = '#b4784b'; g.fillRect(x - 5, y - 8, 3, 10);
-  g.fillStyle = '#31272b'; g.fillRect(x - 6, floor + 4, w + 12, 5);
-  g.fillStyle = '#865541'; g.fillRect(x - 4, floor + 4, w + 8, 1);
-  for (let X = x; X < x + w; X += 8) { g.fillStyle = '#ad7849'; g.fillRect(X, floor + 6, 3, 1); }
+  // crown housing over the ram, bolted into the ceiling
+  const cx0 = x - 12, cw = w + 24;
+  rigFill(g, R.k, cx0, y - 12, cw, 14); rigFill(g, R.b, cx0 + 1, y - 11, cw - 2, 8);
+  rigFill(g, R.l, cx0 + 1, y - 11, cw - 2, 1); rigFill(g, R.m, cx0 + 1, y - 10, cw - 2, 1); rigFill(g, R.d, cx0 + 1, y - 4, cw - 2, 1);
+  for (let X = cx0 + 3; X < cx0 + cw - 3; X += 8) { rigFill(g, R.h, X, y - 8, 1, 1); rigFill(g, R.k, X + 1, y - 7, 1, 1); }
+  rigHazard(g, cx0 + 1, y - 3, cw - 2, 4);
+  // die plate set into the floor below the tread
+  rigFill(g, R.k, x - 4, floor + 5, w + 8, 6); rigHazard(g, x - 3, floor + 6, w + 6, 4);
 }
 
 function paintFoundrySteam(g: CanvasRenderingContext2D, rect: Rect4) {
-  const [x, y, w, h] = rect, floor = y + h;
-  // A buried heat exchanger feeds the grate; its pressure line stays beside the jet.
-  g.fillStyle = '#30272c'; g.fillRect(x - 6, floor + 3, w + 12, 12);
-  g.fillStyle = '#865540'; g.fillRect(x - 5, floor + 4, w + 10, 2);
-  for (let X = x - 2; X < x + w + 3; X += 6) {
-    g.fillStyle = '#b37145'; g.fillRect(X, floor + 7, 2, 5);
-    g.fillStyle = '#4b3030'; g.fillRect(X + 2, floor + 7, 2, 6);
+  const [x, y, w, h] = rect, floor = y + h, R = FOUNDRY_RIG;
+  // A buried finned heat exchanger feeds the grate; its pressure line and gauge stand beside the jet.
+  rigFill(g, R.k, x - 6, floor + 3, w + 12, 12); rigFill(g, R.b, x - 5, floor + 4, w + 10, 10);
+  rigFill(g, R.h, x - 5, floor + 4, w + 10, 1); rigFill(g, R.m, x - 5, floor + 5, w + 10, 1);
+  for (let X = x - 3; X < x + w + 3; X += 4) { rigFill(g, R.l, X, floor + 7, 1, 6); rigFill(g, R.k, X + 2, floor + 7, 1, 6); }
+  for (const X of [x - 4, x + w + 2]) { rigFill(g, R.s, X, floor + 5, 1, 1); rigFill(g, R.k, X + 1, floor + 6, 1, 1); }
+  // pressure line: riser, elbow and feed into the exchanger
+  rigRod(g, x - 16, floor - 18, floor + 12);
+  rigFill(g, R.k, x - 16, floor + 7, 12, 5); rigFill(g, R.h, x - 15, floor + 8, 11, 1); rigFill(g, R.m, x - 15, floor + 9, 11, 1); rigFill(g, R.d, x - 15, floor + 10, 11, 1);
+  for (const Y of [floor - 12, floor - 2]) rigBracket(g, x - 18, Y, 8);
+  // round pressure gauge: light face, dark needle, red limit mark
+  const gx = x - 14, gy = floor - 23;
+  for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) {
+    const d = i * i + j * j;
+    if (d > 20) continue;
+    rigFill(g, d > 12 ? R.k : d > 9 ? (i + j < 0 ? R.h : R.d) : R.s, gx + i, gy + j, 1, 1);
   }
-  g.fillStyle = '#382b30'; g.fillRect(x - 16, floor - 23, 4, 34); g.fillRect(x - 16, floor + 8, 14, 4);
-  g.fillStyle = '#8d5b43'; g.fillRect(x - 15, floor - 21, 1, 31); g.fillRect(x - 14, floor + 8, 12, 1);
-  for (const Y of [floor - 19, floor - 5]) {
-    g.fillStyle = '#28242b'; g.fillRect(x - 18, Y, 8, 3);
-    g.fillStyle = '#b27d53'; g.fillRect(x - 17, Y, 6, 1);
-  }
-  g.fillStyle = '#44353a'; g.fillRect(x - 20, floor - 25, 12, 9);
-  g.fillStyle = '#a78462'; g.fillRect(x - 18, floor - 24, 8, 6);
-  g.fillStyle = '#1f292c'; g.fillRect(x - 17, floor - 23, 6, 4);
-  g.fillStyle = '#96c2b5'; g.fillRect(x - 14, floor - 22, 2, 1);
-  g.fillStyle = '#64443a'; g.fillRect(x - 3, floor - 2, 3, 5); g.fillRect(x + w, floor - 2, 3, 5);
+  rigFill(g, R.k, gx, gy - 1, 1, 2); rigFill(g, R.k, gx + 1, gy - 2, 1, 1); rigFill(g, '#c03020', gx + 2, gy - 2, 1, 1);
+  rigFill(g, R.k, gx - 1, gy + 1, 3, 1);
+  // grate mounting lugs
+  for (const X of [x - 3, x + w]) { rigFill(g, R.k, X, floor - 2, 3, 5); rigFill(g, R.l, X, floor - 2, 2, 1); }
 }
 
+// Ceiling trim: a riveted lip under every exposed underside, with hanger clips every 32 px.
 function paintFoundryShelves(g: CanvasRenderingContext2D, L: Level) {
+  const R = FOUNDRY_RIG;
   for (let row = 1; row < L.h - 1; row++) for (let col = 1; col < 304; col++) {
-    if (![T_SOLID, T_ALT].includes(tileAt2(L, col, row)) || tileAt2(L, col, row + 1) !== T_EMPTY) continue;
+    if (tileAt2(L, col, row) !== T_SOLID || tileAt2(L, col, row + 1) !== T_EMPTY) continue;
     const x = col * 16, y = (row + 1) * 16;
-    // Narrow I-beam and recessed conduit connect vent panels without filling their underpass.
-    g.fillStyle = '#29252c'; g.fillRect(x, y - 5, 16, 4);
-    g.fillStyle = '#79513e'; g.fillRect(x, y - 5, 16, 1);
-    g.fillStyle = '#533833'; g.fillRect(x, y - 2, 16, 1);
-    g.fillStyle = '#b17d54'; g.fillRect(x + 2, y - 4, 2, 1);
-    if (col % 2 === 0) {
-      g.fillStyle = '#35292f'; g.fillRect(x + 4, y, 7, 2); g.fillRect(x + 6, y + 2, 3, 3);
-      g.fillStyle = '#75503e'; g.fillRect(x + 5, y, 5, 1);
+    rigFill(g, R.k, x, y - 5, 16, 1); rigFill(g, R.m, x, y - 4, 16, 1); rigFill(g, R.d, x, y - 3, 16, 1); rigFill(g, R.k, x, y - 2, 16, 1);
+    for (const X of [x + 3, x + 11]) rigFill(g, R.l, X, y - 4, 1, 1);
+    if (col % 2 === 0) { rigFill(g, R.k, x + 5, y, 6, 3); rigFill(g, R.m, x + 6, y, 4, 1); rigFill(g, R.d, x + 6, y + 1, 4, 1); }
+  }
+}
+
+// The relay cabinet's cache is air painted as cabinet until its seal is shot open.
+const stormHiddenCells: TileRect[] = [[139, 13, 3, 2, '.']];
+// Carved interiors paint a back wall; the yard, roof and the shaft above the roof show the storm sky.
+const stormInteriors: Rect4[] = [
+  [47, 21, 2, 4], [49, 18, 31, 7], [59, 14, 2, 4], [55, 11, 6, 3],    // doorway, corridor, battery shaft and room
+  [80, 7, 32, 18], [112, 9, 44, 7],                                   // hall, gallery and trench
+  [199, 12, 2, 5], [177, 17, 24, 9],                                   // cooling well below the roof, vault
+  [240, 11, 8, 14], [248, 18, 56, 8],                                  // elevator shaft, capacitor bank and pit
+];
+// Ceiling-mounted arc emitters as [x, ceiling y]; roof rods use their crossbars instead.
+const stormEmitters: [number, number][] = [[868, 288], [1076, 288], [1156, 288], [2372, 144], [2436, 144], [4188, 288], [4316, 288]];
+const stormWithin = ([x, y, w, h]: Rect4 | TileRect, col: number, row: number) => col >= x && col < x + w && row >= y && row < y + h;
+// Indoor rects: the carved interiors plus the arena behind the boss door.
+function stormRooms(L: Level): Rect4[] {
+  return L.door ? [...stormInteriors, [L.door.col + 1, L.bossRoomY / 16, L.w - L.door.col - 1, H / 16]] : stormInteriors;
+}
+// Rain falls only outdoors: never over terrain, interiors, the arena or the hidden cabinet.
+function stormSheltered(L: Level, x: number, y: number) {
+  const col = Math.floor(x / 16), row = Math.floor(y / 16), v = tileAt2(L, col, row);
+  if (v !== T_EMPTY && v !== T_SPIKE && v !== T_SPIKED) return true;
+  return stormRooms(L).some(r => stormWithin(r, col, row)) || stormHiddenCells.some(r => stormWithin(r, col, row));
+}
+// From this column east (capacitor bank and arena) the back wall carries capacitor cans.
+const stormCoreCol = 248;
+// Back walls, rod masts and lift rails are painted on a scratch layer and drawn behind the terrain
+// once; emitter sockets and ground terminals then go in front. Modules and ramps live in stage-art.ts.
+function paintStormDetails(g: CanvasRenderingContext2D, L: Level) {
+  const open = (col: number, row: number) => { const v = tileAt2(L, col, row); return v === T_EMPTY || v === T_CRACK; };
+  const solid = (col: number, row: number) => !open(col, row) && isSolidT(tileAt2(L, col, row));
+  const within = stormWithin, rooms = stormRooms(L);
+  const outside = (col: number, row: number) => open(col, row) && !rooms.some(r => within(r, col, row));
+  const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d')!, C = STORM_WALL;
+  const fill = (col: string, x: number, y: number, w: number, h: number) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
+  const dither = (x: number, y: number, w: number, h: number, col: string) => {
+    b.fillStyle = col;
+    for (let j = 0; j < h; j++) for (let i = j & 1; i < w; i += 2) b.fillRect(x + i, y + j, 1, 1);
+  };
+  const done = new Set<number>(), glows: number[][] = [];
+  for (const [x0, y0, w, h] of rooms) for (let row = y0; row < y0 + h; row++) for (let col = x0; col < x0 + w; col++) {
+    if (!open(col, row) || done.has(row * L.w + col) || stormHiddenCells.some(r => within(r, col, row))) continue;
+    done.add(row * L.w + col);
+    const x = col * 16, y = row * 16, ceiling = solid(col, row - 1), floor = solid(col, row + 1);
+    paintStormWallCell(b, col, row, ceiling, floor, col >= stormCoreCol, glows);
+    // terrain casts a short dithered shadow down and to the right
+    if (ceiling) dither(x, y, 16, 3, C.k);
+    if (solid(col - 1, row)) dither(x, y, 2, 16, C.k);
+    // where a room opens to the outside it ends in a member: a beam above, jambs at the sides
+    if (outside(col, row - 1)) b.drawImage(stormWallArt().beam, x, y);
+    if (outside(col + 1, row)) { fill(C.l, x + 13, y, 1, 16); fill(C.k, x + 14, y, 2, 16); }
+    if (outside(col - 1, row)) { fill(C.k, x, y, 2, 16); fill(C.h, x + 2, y, 1, 16); }
+  }
+  stormCapacitorLight(b, L.w * 16, L.h * 16, glows);
+  for (const gm of L.gimmicks) {
+    // roof lightning rods: lattice legs under each alternate-tile crossbar
+    if (gm.kind === 'strike' && gm.rect && tileAt2(L, gm.rect[0] >> 4, (gm.rect[1] >> 4) - 1) === T_ALT) {
+      const row = (gm.rect[1] >> 4) - 1;
+      let c0 = gm.rect[0] >> 4, c1 = c0;
+      while (tileAt2(L, c0 - 1, row) === T_ALT) c0--;
+      while (tileAt2(L, c1 + 1, row) === T_ALT) c1++;
+      paintStormRodMast(b, c0 * 16 + 2, (c1 + 1) * 16 - 2, gm.rect[1], gm.rect[1] + gm.rect[3]);
+    }
+    // vertical ride lifts run between guide rails
+    if (gm.kind === 'platform' && gm.centerX0 === gm.centerX1 && gm.topY0 !== gm.topY1) {
+      paintStormLiftRails(b, gm.centerX0!, Math.min(gm.topY0!, gm.topY1!) - 8, Math.max(gm.topY0!, gm.topY1!) + 8);
     }
   }
+  g.globalCompositeOperation = 'destination-over';
+  g.drawImage(back, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  for (const [x, ceiling] of stormEmitters) paintStormEmitter(g, x, 8, ceiling);
+  // ground terminals where a beam lands on dry floor
+  for (const gm of L.gimmicks) if (gm.kind === 'strike' && gm.rect) {
+    const [x, y, w, h] = gm.rect;
+    if (tileAt2(L, x >> 4, (y + h) >> 4) === T_SOLID && tileAt2(L, (x + w - 1) >> 4, (y + h) >> 4) === T_SOLID) paintStormTerminal(g, x, w, y + h);
+  }
 }
 
+// Interiors carved into the glacier read as indoors. Ice caves, the plant and the lair each paint
+// a back wall into air and metadata cells (thin ice and plugs leave cave wall behind when gone).
+const glacierInteriors: [Rect4, 'cave' | 'plant' | 'lair'][] = [
+  [[38, 9, 3, 2], 'cave'], [[50, 12, 4, 1], 'cave'],
+  [[73, 13, 55, 11], 'cave'],                // caves, hole, grotto and tank tunnel
+  [[128, 8, 72, 20], 'cave'],                // frozen lake cavern and chasm
+  [[200, 10, 20, 15], 'plant'], [[220, 14, 12, 4], 'plant'],
+  [[288, 18, 4, 7], 'lair'], [[292, 22, 12, 3], 'lair'], [[305, 16, 14, 9], 'lair'],
+];
 function paintGlacierDetails(g: CanvasRenderingContext2D, L: Level) {
+  paintGlacierBackWall(g, L);
   // Bright seams label slippery support without repainting its entire surface.
-  for (let y = 0; y < 14; y++) for (let x = 1; x < 319; x++) {
+  const C = GLACIER_CLEAR;
+  for (let y = 0; y < L.h; y++) for (let x = 1; x < L.w - 1; x++) {
     if (tileAt2(L, x, y) !== T_ICE) continue;
     for (const dir of [-1, 1]) if (tileAt2(L, x + dir, y) !== T_ICE) {
-      g.fillStyle = '#ffffff'; g.fillRect(x * 16 + (dir < 0 ? 0 : 14), y * 16, 2, 3);
-      g.fillStyle = '#2c719d'; g.fillRect(x * 16 + (dir < 0 ? 0 : 15), y * 16 + 3, 1, 5);
+      g.fillStyle = C.s; g.fillRect(x * 16 + (dir < 0 ? 0 : 14), y * 16, 2, 3);
+      g.fillStyle = C.d; g.fillRect(x * 16 + (dir < 0 ? 0 : 15), y * 16 + 3, 1, 5);
     }
   }
-  // The supply cable enters the open shaft, then follows the tunnel ceiling.
-  g.fillStyle = '#344b69'; g.fillRect(142 * 16, 139, 65, 2); g.fillRect(146 * 16 + 1, 140, 2, 23); g.fillRect(146 * 16 + 1, 162, 66, 2);
-  g.fillStyle = '#c8faff'; for (const x of [146 * 16 + 2, 149 * 16 + 4]) g.fillRect(x, 160, 3, 2);
-  g.fillStyle = '#3b6b93'; g.fillRect(177 * 16 + 3, 69, 30, 4); g.fillRect(177 * 16 + 3, 69, 4, 23);
-  g.fillStyle = '#d2f8ff'; g.fillRect(177 * 16 + 4, 70, 27, 1); g.fillRect(177 * 16 + 4, 71, 1, 19);
-  g.drawImage((SPR as { wicon: Sprite[] }).wicon[1].c, 178 * 16 + 3, 78);
-  for (const x of [3132, 3284]) { g.fillStyle = '#344b69';g.fillRect(x - 3, 155, 6, 10);g.fillStyle = '#c8faff';g.fillRect(x - 1, 156, 2, 3); }
+}
+// Back walls are painted on a scratch layer and drawn behind the terrain once, so icicles and cut
+// corners already in the level canvas stay in front. Structure first (pillars or lattice columns
+// every 12 tiles, strata or beams every 6 rows), then fringes, drifts and the sparse lamps/crystals.
+function paintGlacierBackWall(g: CanvasRenderingContext2D, L: Level) {
+  const open = (col: number, row: number) => { const v = tileAt2(L, col, row); return v === T_EMPTY || v === T_SLAB || v === T_CRACK; };
+  const solid = (col: number, row: number) => !open(col, row) && isSolidT(tileAt2(L, col, row));
+  const kindAt = (col: number, row: number) => glacierInteriors.find(([[x, y, w, h]]) => col >= x && col < x + w && row >= y && row < y + h)?.[1];
+  const outside = (col: number, row: number) => open(col, row) && !kindAt(col, row);
+  const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d')!;
+  const fill = (col: string, x: number, y: number, w: number, h: number) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
+  const dither = (x: number, y: number, w: number, h: number, col: string) => {
+    b.fillStyle = col;
+    for (let j = 0; j < h; j++) for (let i = j & 1; i < w; i += 2) b.fillRect(x + i, y + j, 1, 1);
+  };
+  const done = new Set<number>(), glows: number[][] = [];
+  for (const [[x0, y0, w, h], kind] of glacierInteriors) for (let row = y0; row < y0 + h; row++) for (let col = x0; col < x0 + w; col++) {
+    if (!open(col, row) || done.has(row * L.w + col)) continue;
+    done.add(row * L.w + col);
+    const x = col * 16, y = row * 16, ceiling = solid(col, row - 1), floor = solid(col, row + 1);
+    const R = kind === 'cave' ? GLACIER_CAVE : kind === 'plant' ? GLACIER_PLANT : GLACIER_LAIR;
+    if (kind !== 'cave') paintGlacierSteelCell(b, kind, col, row, ceiling, floor);
+    else {
+      paintGlacierCaveCell(b, col, row, ceiling, floor);
+      if (floor && col % 12 === 9) glows.push([x + 8, y + 12]);
+    }
+    // terrain casts a short dithered shadow down and to the right
+    if (ceiling) dither(x, y, 16, 3, R.k);
+    if (solid(col - 1, row)) dither(x, y, 2, 16, R.k);
+    // where a room opens to the outside it ends in a member: a cap above, jambs at the sides
+    if (outside(col, row - 1)) {
+      if (kind === 'cave') b.drawImage(glacierCaveArt().strata, x, y - 4);
+      else b.drawImage(glacierSteelArt(kind).beam, x, y);
+    }
+    if (outside(col + 1, row)) { fill(R.l, x + 13, y, 1, 16); fill(R.k, x + 14, y, 2, 16); }
+    if (outside(col - 1, row)) { fill(R.k, x, y, 2, 16); fill(R.h, x + 2, y, 1, 16); }
+  }
+  glacierCrystalLight(b, L, glows);
+  g.globalCompositeOperation = 'destination-over';
+  g.drawImage(back, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+}
+// Crystals light the cave wall around them by remapping cave colours to a teal tier with a
+// checker-dithered edge (a palette swap, not alpha).
+function glacierCrystalLight(b: CanvasRenderingContext2D, L: Level, glows: number[][]) {
+  const C = GLACIER_CAVE as Record<string, string>;
+  const map = new Map(Object.entries(GLACIER_CAVE_GLOW).map(([k, v]) => [hexRGB(C[k]), hexRGB(v)]));
+  for (const [cx, cy] of glows) {
+    const x0 = Math.max(0, cx - 24), y0 = Math.max(0, cy - 22), w = Math.min(L.w * 16 - x0, 48), h = Math.min(L.h * 16 - y0, 30);
+    const img = b.getImageData(x0, y0, w, h), d = img.data;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const dx = x0 + i - cx, dy = (y0 + j - cy) * 1.4, r = Math.sqrt(dx * dx + dy * dy);
+      if (r > 22 || (r > 15 && ((i + j) & 1))) continue;
+      const o = (j * w + i) * 4, to = map.get((d[o] << 16) | (d[o + 1] << 8) | d[o + 2]);
+      if (to !== undefined && d[o + 3]) { d[o] = to >> 16; d[o + 1] = (to >> 8) & 255; d[o + 2] = to & 255; }
+    }
+    b.putImageData(img, x0, y0);
+  }
+}
+// Ice cave: flowstone flutes, fused ice pillars every 12 columns (flared into ceilings and floors),
+// darker strata every 6 rows, stalactite fringes under ceilings, drifts over floors, sparse bubble
+// pockets, and a crystal cluster on the drift once per bay.
+function paintGlacierCaveCell(b: CanvasRenderingContext2D, col: number, row: number, ceiling: boolean, floor: boolean) {
+  const art = glacierCaveArt(), x = col * 16, y = row * 16, bay = col % 12;
+  b.drawImage(art.flows[Math.floor(hash2((col >> 1) * 31 + 7, 3) * 4)], (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
+  if (row % 6 === 3 && !ceiling && !floor) b.drawImage(art.strata, x, y);
+  else if (!ceiling && !floor && bay !== 4 && hash2(col * 5 + 1, row * 3) < 0.08) b.drawImage(art.bubbles, x, y);
+  if (bay === 4) b.drawImage(art.pillars[ceiling ? 1 : floor ? 2 : 0], x, y);
+  else if (ceiling) b.drawImage(art.fringe, x, y);
+  if (floor && bay !== 4) b.drawImage(art.drift, x, y);
+  if (floor && bay === 9) b.drawImage(art.crystal, x, y);
+}
+// Refrigeration plant and lair: frosted panels between lattice columns, beams, ceiling pipe runs,
+// skirting over floors, and a status lamp or thermometer on the bay rhythm.
+function paintGlacierSteelCell(b: CanvasRenderingContext2D, kind: 'plant' | 'lair', col: number, row: number, ceiling: boolean, floor: boolean) {
+  const art = glacierSteelArt(kind), x = col * 16, y = row * 16, bay = col % 12;
+  b.drawImage(art.panels[foundryPanelVariant(col, row)], (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
+  if (row % 6 === 3 && !ceiling) b.drawImage(art.beam, x, y);
+  if (bay === 0) b.drawImage(art.lattice, x, y);
+  else if (ceiling) b.drawImage(art.pipes, x, y);
+  else if (bay === 6 && row % 6 === 1 && !floor) b.drawImage(art.lamp, x + 4, y + 5);
+  else if ((bay === 3 || bay === 9) && row % 6 === 5 && !floor && hash2(col, row) < 0.6) b.drawImage(art.gauge, x + 5, y + 1);
+  if (floor) b.drawImage(art.skirt, x, y);
 }
 
+// Beyond the side edges and above the top is solid (no climbing off-screen); below is open, so falls kill.
 function tileAt2(L: Level, tx: number, ty: number): number {
-  if (tx < 0 || tx >= L.w) return 1;
-  if (ty < 0 || ty >= L.h) return 0;
+  if (tx < 0 || tx >= L.w || ty < 0) return 1;
+  if (ty >= L.h) return 0;
   return L.t[ty * L.w + tx];
 }
 
 // ---------- Collision helpers ----------
 function tileAt(tx: number, ty: number) { return tileAt2(G.level, tx, ty); }
-const isSolidT = (v: number) => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE;
+const isSolidT = (v: number) => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE || v === T_SLAB || v === T_CRACK || v === T_PULSE;
 function solidAt(px: number, py: number) { return isSolidT(tileAt(Math.floor(px / 16), Math.floor(py / 16))); }
 function boxTouches(x: number, y: number, w: number, h: number, pred: (t: number) => boolean) {
   const x0 = Math.floor(x / 16), x1 = Math.floor((x + w - 0.01) / 16);
@@ -983,6 +1302,13 @@ function drawLevelTiles() {
   const d = L.door;
   if (d && d.h > 0) {
     const sx = d.col * 16 - cx, sy = d.top * 16 - cy;
+    if (L.theme === 'elec') { // blast shutter (stage-art.ts): the slats retract from the top
+      const art = stormShutterArt(48);
+      ctx.drawImage(art, 0, 48 - d.h, 16, d.h, sx, sy, 16, d.h);
+      ctx.fillStyle = (G.t >> 3) & 1 ? '#ff4040' : '#ffa040';
+      if (d.h >= 10) ctx.fillRect(sx + 6, sy + d.h - 9, 4, 3);
+      return;
+    }
     ctx.fillStyle = '#2a2a3a'; ctx.fillRect(sx, sy, 16, d.h);
     for (let y = 0; y < d.h; y += 6) {
       ctx.fillStyle = '#8a90a8'; ctx.fillRect(sx + 1, sy + y, 14, 4);

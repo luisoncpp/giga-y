@@ -114,23 +114,113 @@ function equipmentSprite(kind: string, owned = true, amount = 0, capacity = 28) 
   }, null), 6, tank ? 16 : 12);
   return SPR.equipmentCache[key] = sprite;
 }
+// ---- pickups ----
+// Named pickup ramps, [darkest .. highlight]. Health is warm red, ammo cool blue, tanks match their pause-menu fill.
+const PICKUP_RAMPS = {
+  steel: SILVER,
+  health: ['#5a0c22', '#c41e3e', '#ff5a5a', '#ffaa8c', '#fff4e0'],
+  ammo: ['#0c2466', '#1c66d6', '#40b4ff', '#a8ecff', '#ffffff'],
+  glass: ['#101634', '#1e2a5c', '#34509a', '#6a9ad8', '#c8e8ff'],
+  heart: ['#7a1238', '#d42a5c', '#ff5a82', '#ffc4d4', '#ffffff'],
+  heal: ['#0b4a40', '#16907a', '#3ccfaa', '#9cf8dc', '#f0fff8'],
+  amber: ['#5a3a08', '#b07a10', '#f0b820', '#ffe070', '#fffbe0'],
+};
+// Animation cadence shared by every pickup: frame index from an actor age in ticks.
+const PICKUP_FRAME_TICKS = 5;
+const pickupFrame = (frames: Sprite[], age: number) => frames[Math.floor(age / PICKUP_FRAME_TICKS) % frames.length];
+// Four-point glint painted after outlining so it never gains a dark rim.
+function pickupGlint(c: HTMLCanvasElement, x: number, y: number, size: number) {
+  const g = c.getContext('2d')!, tip = PICKUP_RAMPS.ammo[3];
+  g.fillStyle = '#ffffff'; g.fillRect(x, y, 1, 1);
+  for (let i = 1; i <= size; i++) {
+    g.fillStyle = i === size && size > 1 ? tip : '#ffffff';
+    g.fillRect(x - i, y, 1, 1); g.fillRect(x + i, y, 1, 1); g.fillRect(x, y - i, 1, 1); g.fillRect(x, y + i, 1, 1);
+  }
+  return c;
+}
+// Horizontal energy capsule: steel end caps, dark seams and an emissive core that brightens on odd frames.
+function energyCapsule(w: number, h: number, core: string[], frame: number) {
+  const S = PICKUP_RAMPS.steel, capW = h <= 6 ? 3 : 4, body = SH.rect(1, 1, w, h, h <= 6 ? 2 : 3);
+  const sprite = paint(w + 2, h + 2, p => tint(p, body, (x, y) => {
+    const lx = x - 1, ly = y - 1;
+    if (lx === capW - 1 || lx === w - capW) return ly === 0 ? S[1] : S[0];
+    if (lx < capW - 1 || lx > w - capW) {
+      if (lx === 1 && ly === 1) return S[4];
+      return S[clamp(Math.round(3.6 - 3.6 * ly / (h - 1)) - (lx === w - 1 ? 1 : 0), 0, 4)];
+    }
+    if (ly === 1 && lx <= capW + 1) return core[4];
+    const d = Math.abs(ly - (h - 1) * 0.4) / (h / 2), v = 3 - Math.round(d * 2) - (ly === h - 1 ? 1 : 0);
+    return core[clamp(v + (frame & 1 && v >= 3 ? 1 : 0), 0, 4)];
+  }), OL);
+  return mkSpr(sprite, (w + 2) >> 1, h + 2);
+}
+// Extra life: Nova's head with a periodic glint above the helmet.
+function oneUpFrames() {
+  return [0, 0, 0, 0, 0, 1, 2, 0].map(size => {
+    const c = selout(paint(15, 13, p => p.map(HERO_ART.headS, 0, 4, heroPal(HERO_PALS[0])), null));
+    return mkSpr(size ? pickupGlint(c, 11, 2, size) : c, 5, 13);
+  });
+}
+const HEART_ART = [
+  '............', '.oooo..oooo.', 'oWddcoocccbo', 'oWdccccccbbo', 'odcccccccbbo', 'odccccccbbao',
+  'occcccccbbao', '.occcccbbao.', '..occcbbao..', '...occbao...', '....obao....', '.....oo.....',
+];
+// Heart: faceted gem whose shadow facets light up on the beat, then a glint.
+function heartFrames() {
+  const R = PICKUP_RAMPS.heart;
+  return [1, 1, 0, 0, 0, 0, 0, 0].map((beat, frame) => {
+    const pal = { o: OL, W: R[4], d: R[3 + beat], c: R[2], b: R[1 + beat], a: R[beat] };
+    const c = paint(12, 12, p => p.map(HEART_ART, 0, 0, pal), null);
+    return mkSpr(frame === 4 ? pickupGlint(c, 3, 3, 1) : frame === 5 ? pickupGlint(c, 3, 3, 2) : c, 6, 12);
+  });
+}
+// Armor capsule: steel dome and pedestal, lit glass with a scan band, and the part floating inside.
+function armorCapsuleFrames(kind: string) {
+  const S = PICKUP_RAMPS.steel, Gl = PICKUP_RAMPS.glass, A = PICKUP_RAMPS.amber, icon = heroPal(HERO_PALS[0]);
+  const bob = [0, 0, -1, -1, -1, -1, 0, 0];
+  return bob.map((dy, frame) => {
+    const c = paint(20, 28, p => {
+      p.hl(6, 1, 8, S[3]); p.hl(4, 2, 12, S[3]); p.px(5, 2, S[4]); p.hl(3, 3, 14, S[2]); p.hl(2, 4, 16, S[1]);
+      p.r(9, 1, 2, 2, frame < 4 ? Gl[4] : Gl[2]);
+      p.vl(1, 4, 18, S[3]); p.vl(2, 4, 18, S[2]); p.vl(17, 4, 18, S[1]); p.vl(18, 4, 18, S[0]);
+      p.r(3, 5, 14, 17, Gl[1]); p.vl(3, 5, 17, Gl[3]); p.vl(4, 5, 17, Gl[2]); p.vl(16, 5, 17, Gl[0]);
+      p.dith(5, 18, 11, 2, Gl[2], 0); p.r(5, 20, 11, 2, Gl[2]);
+      p.hl(5, 6 + ((frame * 2) % 12), 11, Gl[2]);
+      p.map(EQUIPMENT_ICONS[kind], 4, 8 + dy, icon);
+      p.hl(1, 22, 18, frame & 2 ? Gl[4] : Gl[3]);
+      p.hl(1, 23, 18, S[3]); p.hl(1, 24, 18, S[2]); p.hl(1, 25, 18, S[1]); p.hl(2, 26, 16, S[0]);
+      p.px(4, 24, A[3]); p.px(15, 24, A[3]);
+    }, OL);
+    return mkSpr(frame === 6 ? pickupGlint(c, 15, 6, 2) : c, 10, 28);
+  });
+}
+// Tank pickup: colored cylinder with steel neck and bands, and its glowing symbol in a glass window.
+const TANK_SYMBOLS: Record<string, string[]> = {
+  healthTank: ['.##.', '.##.', '####', '####', '.##.', '.##.'],
+  ammoTank: ['..##', '.##.', '####', '.##.', '##..'],
+};
+function tankPickupFrames(kind: string) {
+  const S = PICKUP_RAMPS.steel, Gl = PICKUP_RAMPS.glass, R = kind === 'ammoTank' ? PICKUP_RAMPS.amber : PICKUP_RAMPS.heal;
+  const shades = [R[2], R[3], R[2], R[2], R[2], R[1], R[1], R[0]];
+  return [0, 0, 0, 0, 1, 1, 0, 0].map((dim, frame) => {
+    const c = paint(12, 16, p => {
+      p.hl(4, 1, 4, S[3]); p.hl(4, 2, 4, S[2]); p.px(4, 1, S[4]);
+      for (let x = 0; x < 8; x++) p.vl(2 + x, 3, 12, shades[x]);
+      p.hl(2, 4, 8, S[2]); p.px(3, 4, S[3]); p.hl(2, 13, 8, S[1]); p.hl(2, 14, 8, R[0]);
+      p.r(4, 6, 4, 6, Gl[0]); p.vl(4, 6, 6, Gl[1]);
+      const sym = TANK_SYMBOLS[kind];
+      p.map(sym, 4, 6 + Math.floor((6 - sym.length) / 2), { '#': R[4 - dim] });
+    }, OL);
+    return mkSpr(frame === 7 ? pickupGlint(c, 9, 3, 1) : c, 6, 16);
+  });
+}
 function buildEquipmentSprites() {
   SPR.equipmentCache = Object.create(null);
   SPR.permanent = {};
-  SPR.permanent.heart = mkSpr(paint(12, 12, p => p.map([
-    '............', '..ooo..ooo..', '.odddoodddo.', 'odddccccbbbo', 'odccccbbbbao', 'occccbbbbaao', '.ocbbbbbaao.', '..obbbbaao..', '...obbaao...', '....oao.....', '.....o......', '............',
-  ], 0, 0, { o: OL, d: '#ffe6ec', c: '#ff829e', b: '#e9416c', a: '#972746' }), null), 6, 12);
-  for (const kind of ARMOR_IDS.map(id => UPGRADE_DATA[id].kind)) {
-    SPR.permanent[kind] = mkSpr(paint(20, 28, p => {
-      p.r(4, 0, 12, 2, OL); p.r(2, 2, 16, 24, OL); p.r(3, 3, 14, 21, '#4a596e');
-      p.r(4, 4, 12, 18, '#142e42'); p.hl(5, 4, 10, '#9cd4e6'); p.vl(4, 5, 16, '#75b7cf');
-      p.map(EQUIPMENT_ICONS[kind], 4, 7, heroPal(HERO_PALS[0]));
-      p.hl(6, 6, 8, '#305774'); p.hl(6, 20, 8, '#305774');
-      p.r(1, 23, 18, 4, OL); p.r(3, 24, 14, 2, '#d6deee'); p.hl(7, 25, 6, '#ffd85a'); p.hl(4, 27, 12, OL);
-    }, null), 10, 28);
-  }
-  SPR.permanent.healthTank = equipmentSprite('healthTank');
-  SPR.permanent.ammoTank = equipmentSprite('ammoTank');
+  SPR.permanent.heart = heartFrames();
+  for (const kind of ARMOR_IDS.map(id => UPGRADE_DATA[id].kind)) SPR.permanent[kind] = armorCapsuleFrames(kind);
+  SPR.permanent.healthTank = tankPickupFrames('healthTank');
+  SPR.permanent.ammoTank = tankPickupFrames('ammoTank');
   SPR.airDashTrail = [0, 1].map(frame => mkSpr(paint(27, 16, p => {
     for (let i = 0; i < 3; i++) {
       const y = 2 + i * 5 + ((frame + i) & 1), x = 2 + ((i + frame) % 3) * 4;
@@ -176,7 +266,7 @@ function buildSprites() {
   buildEquipmentSprites();
   const head = selout(paint(11, 9, p => p.map(HERO_ART.headS, 0, 0, heroPal(HERO_PALS[0])), null));
   SPR.lifeIcon = mkSpr(head, 5, 4);
-  SPR.oneUp = mkSpr(head, 5, 9);
+  SPR.oneUp = oneUpFrames();
 
   // ---- player shots ----
   const GOLD = ['#6a2400', '#ff9a10', '#ffd848', '#fff6c0', '#ffffff'];
@@ -241,17 +331,11 @@ function buildSprites() {
   }, null), 7, 5);
 
   // ---- items ----
-  const capsule = (w: number, h: number, col: string) => mkSpr(selout(paint(w + 2, h + 2, p => {
-    const R = rampOf(col, 0.4, 1.6), Wt = ['#6a7090', '#a8b0c8', '#dfe6f2', '#f4f8ff', '#ffffff'];
-    const pill = SH.rect(1, 1, w, h, h / 2), half = 1 + Math.floor(w / 2);
-    blob(p, pill, R, { gloss: '#ffffff' });
-    blob(p, SH.and(pill, (x) => x >= half), Wt, { ol: null });
-    p.vl(half, 2, h - 2, R[0]);
-  }, null)), (w + 2) >> 1, h + 2);
-  SPR.hpS = capsule(9, 6, '#e83838');
-  SPR.hpB = capsule(14, 10, '#e83838');
-  SPR.wpS = capsule(9, 6, '#2890f0');
-  SPR.wpB = capsule(14, 10, '#2890f0');
+  const capsuleFrames = (w: number, h: number, core: string[]) => [0, 1].map(frame => energyCapsule(w, h, core, frame));
+  SPR.hpS = capsuleFrames(10, 6, PICKUP_RAMPS.health);
+  SPR.hpB = capsuleFrames(14, 10, PICKUP_RAMPS.health);
+  SPR.wpS = capsuleFrames(10, 6, PICKUP_RAMPS.ammo);
+  SPR.wpB = capsuleFrames(14, 10, PICKUP_RAMPS.ammo);
   SPR.checkpoint = [0, 1].map(on => mkSpr(selout(paint(12, 31, p => {
     const GR = rampOf('#8890a0', 0.36, 1.55);
     blob(p, SH.rect(4, 9, 4, 18), GR);
@@ -559,17 +643,21 @@ function zap(p: Painter, x0: number, y0: number, x1: number, y1: number, Y: stri
 // Highway rear hardware and fractured road lips; no collision is generated.
 function highwaySprites() {
   if (SPR.highway) return SPR.highway;
+  const R = HIGHWAY_RIG, C = HIGHWAY_CONC, A = HIGHWAY_ROAD;
+  // W-beam guardrail on two posts (rig steel), with amber reflectors; the broken span is torn and bent.
   const rail = (broken: boolean) => mkSpr(paint(32, 20, p => {
-    for (const x of [3, 26]) { p.r(x, 4, 3, 16, '#202c39'); p.vl(x, 4, 14, '#71808b'); }
+    for (const x of [3, 26]) { p.r(x, 5, 3, 15, R.k); p.vl(x, 5, 14, R.l); p.vl(x + 1, 5, 14, R.m); }
+    const beam = (x: number, y: number, w: number) => { p.hl(x, y, w, R.h); p.hl(x, y + 1, w, R.l); p.hl(x, y + 2, w, R.d); p.hl(x, y + 3, w, R.k); };
     if (broken) {
-      p.hl(1, 4, 11, '#b9a489'); p.hl(20, 9, 11, '#b9a489'); p.hl(11, 5, 3, '#b9a489'); p.hl(18, 8, 3, '#b9a489');
-      p.hl(1, 7, 10, '#394a58'); p.hl(22, 12, 9, '#394a58');
-    } else { p.hl(1, 4, 30, '#b9a489'); p.hl(1, 5, 30, '#202c39'); p.hl(1, 10, 30, '#627382'); }
-    for (const x of [4, 27]) p.px(x, 6, '#ecd0a0');
+      beam(1, 4, 10); p.hl(11, 5, 2, R.l); p.px(13, 6, R.d);
+      beam(21, 9, 10); p.hl(18, 8, 3, R.l); p.px(17, 7, R.d);
+    } else { beam(1, 4, 30); p.hl(1, 9, 30, R.d); }
+    for (const x of [4, 27]) p.px(x, broken && x > 20 ? 11 : 6, R.lamp);
   }, null), 0, 0);
+  // Fractured road lip at deck edges over gaps: torn asphalt and a dark break line.
   const edge = mkSpr(paint(16, 16, p => {
-    p.hl(7, 0, 8, '#eee0b6'); p.hl(12, 1, 3, '#d89957');
-    for (const [x,y,w] of [[12,3,4],[10,4,3],[9,5,2],[10,6,2],[8,7,3],[7,8,2],[9,9,3],[10,10,3]]) p.hl(x,y,w,'#202633');
+    p.hl(7, 0, 8, C.s); p.hl(12, 1, 3, A.paint);
+    for (const [x, y, w] of [[12, 3, 4], [10, 4, 3], [9, 5, 2], [10, 6, 2], [8, 7, 3], [7, 8, 2], [9, 9, 3], [10, 10, 3]]) p.hl(x, y, w, C.k);
   }, null), 0, 0);
   return SPR.highway = { rail: rail(false), brokenRail: rail(true), edge };
 }

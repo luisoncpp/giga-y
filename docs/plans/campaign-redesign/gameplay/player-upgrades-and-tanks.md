@@ -11,8 +11,8 @@ Exactly fifteen permanent pickups exist. Coordinates name global tile column and
 | Stable ID | Stage | Column / support row | Prerequisite |
 | --- | --- | --- | --- |
 | `heart-fire` | `fire` | 166 / 6 | Cryo coolant gate |
-| `heart-ice` | `ice` | 185 / 6 | Blaze frozen valve |
-| `heart-elec` | `elec` | 171 / 6 | Boots-only upper gap |
+| `heart-ice` | `ice` | 163 / 14 | Hidden notch in the lake overhang (wall kicks); Blaze arc melts its ice ceiling |
+| `heart-elec` | `elec` | 178 / 21 | Cooling Well vault; pulse wave |
 | `heart-wind` | `wind` | 152 / 8 | Cryo fan grille |
 | `heart-earth` | `earth` | 168 / 8 | Tidal sediment seal |
 | `heart-water` | `water` | 184 / 8 | Quake drain cap |
@@ -22,7 +22,7 @@ Exactly fifteen permanent pickups exist. Coordinates name global tile column and
 | `armor-arms` | `fire` | 236 / 8 | Gravity magnetic latch |
 | `armor-body` | `earth` | 232 / 7 | Blaze slag seal |
 | `armor-helmet` | `nature` | 232 / 7 | Gale leaf screen |
-| `tank-health-1` | `ice` | 150 / 11 | Base-access supply tunnel |
+| `tank-health-1` | `ice` | 119 / 23 | Tunnel off the grotto under the thin cave floor |
 | `tank-health-2` | `water` | 72 / 9 | Base-access maintenance inlet |
 | `tank-ammo` | `gravity` | 248 / 9 | Hive mesh |
 

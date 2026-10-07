@@ -168,6 +168,9 @@ function drawWeather() {
       ctx.fillStyle = (G.t + p.p * 10) % 20 < 10 ? '#ffa030' : '#ff5010'; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     } else if (th === 'elec') {
       y = (p.y + G.t * p.s * 4) % H; x = ((p.x - G.camx * p.s * 0.5 - G.t * 0.8) % W + W) % W;
+      // outdoors only: a streak is dropped where either end is over terrain or inside the reactor
+      const wx = Math.round(x) + G.camx, wy = Math.round(y) + G.camy;
+      if (stormSheltered(G.level, wx, wy) || stormSheltered(G.level, wx, wy + 3)) continue;
       ctx.fillStyle = '#4a5a80'; ctx.fillRect(Math.round(x), Math.round(y), 1, 4);
     } else if (th === 'fortress') {
       y = ((p.y - G.t * p.s * 0.2) % H + H) % H; x = ((p.x - G.camx * p.s * 0.3) % W + W) % W;

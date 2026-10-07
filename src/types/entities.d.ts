@@ -24,7 +24,7 @@ interface SprTable {
   boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[];
   ebullet: Sprite; eball: Sprite[]; missile: Sprite[]; shock: Sprite[]; icicle: Sprite; iceSpike: Sprite;
   fireball: Sprite[]; flame: Sprite[]; spark: Sprite[]; iceOrb: Sprite;
-  hpS: Sprite; hpB: Sprite; wpS: Sprite; wpB: Sprite; oneUp: Sprite;
+  hpS: Sprite[]; hpB: Sprite[]; wpS: Sprite[]; wpB: Sprite[]; oneUp: Sprite[];
   airDashTrail: Sprite[];
   projectile: Record<string, ProjectileArt | undefined>;
   weaponImpact: Record<number, Sprite[] | undefined>;
@@ -64,8 +64,9 @@ interface WorldMetadata {
   controls: NonNullable<LevelDef['controls']>;
   gimmicks: NonNullable<LevelDef['gimmicks']>;
   permanents: LevelPermanent[];
+  materials: NonNullable<LevelDef['materials']>;
 }
 type WorldContact =
   { t: number; type: 'gate'; record: LevelGate } | { t: number; type: 'control'; record: LevelControl } |
-  { t: number; type: 'solid'; record: LevelGimmick };
+  { t: number; type: 'solid'; record: LevelGimmick } | { t: number; type: 'material'; record: LevelMaterial };
 interface UpgradeDataEntry { stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }

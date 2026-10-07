@@ -44,7 +44,7 @@ class SerpentSeg {
   draw() {}
 }
 // Narrows the optional Boss.segs/bolts (declared on the base for game.ts and onWeak) to always-present on Serpent.
-interface Serpent { segs: SerpentSeg[]; bolts: number[]; }
+interface Serpent { segs: SerpentSeg[]; bolts: number[]; launchX: number; launchY: number; targetX: number; targetY: number; }
 class Serpent extends Boss {
   declare S: SerpentSprites; declare ph: number; declare hist: [number, number][];
   declare dvx: number; declare dvy: number;
@@ -55,10 +55,11 @@ class Serpent extends Boss {
     for (let i = 0; i < 90; i++) this.hist.push([cx(this) + i * 2, cy(this) - i]);
     this.segs = [];
     for (let i = 0; i < 9; i++) this.segs.push(new SerpentSeg(this, i));
-    this.bolts = [];
+    this.bolts = []; this.launchX = this.launchY = this.targetX = this.targetY = 0;
   }
   override physics() {}
   override onDie() { for (const s of this.segs) { s.dead = true; spawnFx('boom', cx(s), cy(s)); } }
+  override onWeak() { this.stun = 30; this.vx = 0; this.vy = 0; this.bolts = []; this.setAI('idle'); }
   override enter() {
     const R = ROOM();
     this.moveTo(R.mid + 50, R.top + 48, 0.035);
@@ -83,6 +84,7 @@ class Serpent extends Boss {
       while (acc >= want && seg < this.segs.length) { this.segs[seg].x = b[0] - 6; this.segs[seg].y = b[1] - 6; seg++; want += 11; }
     }
     for (; seg < this.segs.length; seg++) { const l = this.hist[this.hist.length - 1]; this.segs[seg].x = l[0] - 6; this.segs[seg].y = l[1] - 6; }
+    for (const s of this.segs) s.dmg = this.state === 'fight' ? 3 : 0;
   }
   fight() {
     const P = G.player, R = ROOM();
@@ -92,28 +94,29 @@ class Serpent extends Boss {
         this.ph += this.hp < 14 ? 0.028 : 0.022;
         this.moveTo(R.mid + Math.sin(this.ph * 0.9) * 92, R.top + 86 + Math.sin(this.ph * 1.7) * 40, 0.07);
         if (++this.aiT > (this.hp < 14 ? 80 : 120)) {
-          const r = Math.random();
-          this.setAI(r < 0.4 ? 'spread' : r < 0.7 ? 'bolt' : 'dive');
+          this.setAI(nextBossAttack(this, ['spread', 'bolt', 'dive']));
         }
         break;
       case 'spread':
         this.vx *= 0.9; this.vy *= 0.9; this.x += this.vx; this.y += this.vy;
         this.face = cx(P) < cx(this) ? -1 : 1;
-        if (this.aiT === 22 || (this.hp < 14 && this.aiT === 46)) {
+        if (this.aiT === 22 || this.aiT === 24 || (this.hp < 14 && (this.aiT === 46 || this.aiT === 48))) {
           const mx = cx(this) + this.face * 12, my = cy(this) + 4;
           const base = Math.atan2(cy(P) - my, cx(P) - mx);
           for (let i = -2; i <= 2; i++) G.eshots.push(new EShot('spark', mx, my, Math.cos(base + i * 0.3) * 2.4, Math.sin(base + i * 0.3) * 2.4, { w: 10, h: 10, dmg: 3 }));
           SFX('spark');
         }
-        if (++this.aiT > 64) this.setAI('swim');
+        if (++this.aiT > 66) this.setAI('swim');
         break;
       case 'bolt':
         if (this.aiT < 30) this.moveTo(R.mid, R.top + 20, 0.08);
         if (this.aiT === 30) {
           const px = cx(P);
-          this.bolts = [px, px - 56, px + 56].map(x => clamp(x, R.l + 8, R.r - 8));
-          if (this.hp < 14) this.bolts.push(clamp(px + (Math.random() < 0.5 ? -112 : 112), R.l + 8, R.r - 8));
-          SFX('charge' in SFX_DEFS ? 'spark' : 'spark');
+          const choices = [px, px - 56, px + 56];
+          if (this.hp < 14) choices.push(px + (Math.random() < 0.5 ? -112 : 112));
+          this.bolts = [...new Set(choices.map(x => Math.round(clamp(x, R.l + 8, R.r - 8))))]
+            .filter(x => Math.abs(x - px) >= 40).slice(0, this.hp < 14 ? 4 : 3);
+          SFX('spark');
         }
         if (this.aiT === 66) {
           for (const x of this.bolts) G.eshots.push(new EShot('bolt', x, (R.top + R.floor) / 2, 0, 0, { w: 12, h: R.floor - R.top, dmg: 4, life: 22, big: true, pierce: true, upd: () => {}, drw: drawBolt }));
@@ -122,10 +125,18 @@ class Serpent extends Boss {
         if (++this.aiT > 100) this.setAI('swim');
         break;
       case 'dive':
-        if (this.aiT < 22) { this.x -= (cx(P) < cx(this) ? -1 : 1) * 0.6; }
-        if (this.aiT === 22) { const [vx, vy] = aimAt(cx(this), cy(this), 4.6); this.dvx = vx; this.dvy = vy; SFX('dash'); }
-        if (this.aiT > 22) { this.x += this.dvx; this.y += this.dvy; this.face = sign(this.dvx) || this.face; }
-        if (++this.aiT > 56 || (this.aiT > 24 && (this.y + this.h >= R.floor - 3 || this.x <= R.l + 3 || this.x + this.w >= R.r - 3))) this.setAI('swim');
+        if (this.aiT === 0) {
+          this.launchX = cx(this); this.launchY = cy(this);
+          this.targetX = clamp(cx(P), Math.max(R.l + 12, this.launchX - 64), Math.min(R.r - 12, this.launchX + 64));
+          this.targetY = R.floor - this.h / 2 - 3; this.vx = 0; this.vy = 0;
+        }
+        if (this.aiT < 24) { this.x = this.launchX - this.w / 2; this.y = this.launchY - this.h / 2; }
+        if (this.aiT === 24) {
+          const dx = this.targetX - this.launchX, dy = this.targetY - this.launchY, len = Math.hypot(dx, dy) || 1;
+          this.dvx = dx / len * 4.6; this.dvy = dy / len * 4.6; SFX('dash');
+        }
+        if (this.aiT >= 24) { this.x += this.dvx; this.y += this.dvy; this.face = sign(this.dvx) || this.face; }
+        if (++this.aiT > 58 || (this.aiT > 26 && (this.y + this.h >= R.floor - 3 || this.x <= R.l + 3 || this.x + this.w >= R.r - 3))) this.setAI('swim');
         break;
     }
     clampIn();
@@ -145,6 +156,11 @@ class Serpent extends Boss {
       const sx = Math.round(x - G.camx);
       ctx.fillStyle = '#ffe040'; ctx.fillRect(sx - 6, ROOM().floor - 3 - G.camy, 12, 3);
       ctx.fillStyle = '#ffffff'; ctx.fillRect(sx - 1, ROOM().top - G.camy, 2, 6);
+    }
+    if (this.ai === 'dive' && this.aiT < 24 && this.state === 'fight') {
+      const x = Math.round(this.targetX - G.camx), y = Math.round(this.targetY - G.camy);
+      ctx.fillStyle = '#ffe040'; ctx.fillRect(x - 8, y - 1, 17, 2); ctx.fillRect(x - 1, y - 8, 2, 17);
+      ctx.strokeStyle = '#fff3a0'; ctx.strokeRect(x - 5, y - 5, 10, 10);
     }
   }
 }

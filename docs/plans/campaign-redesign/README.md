@@ -4,6 +4,8 @@
 
 The user's level-design feedback supersedes the repeated route/secret templates in the original manifests. Follow the [design rework direction](DESIGN-REWORK.md) and [Foundry vertical layout](stages/02-magma-foundry-vertical.md) before implementing further stages; existing playable checkpoints still require that review.
 
+- [Level design guide](level-design-guide.md): measurements, rules and review checklist for stage layouts.
+
 ## Reading order
 
 Read the gameplay contracts before an individual stage. Each stage owns its route, placement, secrets, encounter, and acceptance scenarios; shared rules belong to the six gameplay specifications.
@@ -18,6 +20,7 @@ Read the gameplay contracts before an individual stage. Each stage owns its rout
 | [Implementation and validation](gameplay/implementation-and-validation.md) | Ownership, dependencies, traceability, acceptance |
 | [Hazards rework](gameplay/hazards-rework.md) | Replaces piston/steam/thorn/fan behavior with distinct hazards (solid crushers, updrafts, crumbling floors, pulse blocks...) and one signature hazard per master. Overrides the pages above where they conflict |
 | [Obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md) | Removes weapon gates; material-based weapon obstacles; Arms/Body/Helmet review. Overrides the pages above where they conflict |
+| [Upgrade feedback](gameplay/upgrade-feedback.md) | Proposal: acquisition beat, names and how-to banners, HUD growth and tank gauges, per-ability use cues, proving grounds and collection record |
 
 ## Stage specifications
 
@@ -69,8 +72,8 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 | Permanent ID | Stage | Column / support | Access |
 | --- | --- | --- | --- |
 | `heart-fire` | fire |9/25 | Cellar behind the drop shaft; dash jump over lava |
-| `heart-ice` | ice |185/6 | Blaze frozen valve |
-| `heart-elec` | elec |171/6 | Boots upper gap; safe floor13 below |
+| `heart-ice` | ice |163/14 | Hidden notch in the lake overhang (wall kicks); Blaze arc melts its ice ceiling |
+| `heart-elec` | elec |178/21 | Cooling Well vault; pulse wave |
 | `heart-wind` | wind |152/8 | Cryo fan grille |
 | `heart-earth` | earth |168/8 | Tidal sediment |
 | `heart-water` | water |184/8 | Quake drain |
@@ -80,7 +83,7 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 | `armor-arms` | fire |129/9 | Press Line ceiling chimney; wall-kick climb |
 | `armor-body` | earth |232/7 | Blaze slag |
 | `armor-helmet` | nature |232/7 | Gale leaf screen |
-| `tank-health-1` | ice |150/11 | Base supply tunnel |
+| `tank-health-1` | ice |119/23 | Tunnel off the grotto under the thin cave floor |
 | `tank-health-2` | water |72/9 | Base maintenance inlet |
 | `tank-ammo` | gravity |248/9 | Hive mesh |
 

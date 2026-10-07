@@ -7,8 +7,11 @@ const { startFresh, advance, drive } = require('./stage-harness.cjs');
 const TARGETS = ['intro', 'fire', 'ice', 'elec', 'wind', 'earth', 'water', 'nature', 'gravity', 'fortress1', 'fortress2', 'final'];
 const SAFE = new Set(['.', '@', 'C', '#', '=', 'i']);
 const fail = (id, message) => { throw new Error(`${id}: ${message}`); };
-function verifyExpanded(game, id) {
-  const expectedHeight = id === 'fire' ? 28 : 14;
+const TALL = { fire: [[53, 24], [112, 24], [193, 10]], intro: [[76, 22], [154, 22], [210, 10]], ice: [[67, 17], [138, 24], [202, 24]], elec: [[80, 24], [161, 10], [250, 24]] };
+// Rows the boss room is shifted down by (the Glacier lair sits at the bottom of the map).
+const ARENA_ROW = { ice: 14, elec: 14 };
+function verifyExpanded(game, id, layout = TALL[id]) {
+  const expectedHeight = layout ? 28 : 14;
   const { rows, width, loaded, themeOk, musicOk, bossOk, chunksOk } = game.run(`(() => {const d=LEVEL_DATA[${JSON.stringify(id)}];const h=Math.max(14,...d.chunks.map(ch=>ch.length));const r=Array.from({length:h},()=> '');let chunksOk=h===${expectedHeight}&&d.chunks.every(ch=>ch.length===h&&ch.every(x=>typeof x==='string'&&x.length===16));for(const ch of d.chunks){for(let y=0;y<h;y++)r[y]+=ch[y];}startStage(${JSON.stringify(id)});return {rows:r,width:G.level.w,loaded:{width:G.level.w,height:G.level.h,id:G.level.id},chunksOk,themeOk:!!d.theme&&!!THEMES[d.theme],musicOk:!!d.music&&!!SONGS[d.music],bossOk:!!d.boss&&typeof BOSS_TYPES[d.boss]==='function'}})()`);
   const expectedWidth = ['fortress1', 'fortress2', 'final'].includes(id) ? 384 : 320;
   if (width !== expectedWidth) fail(id, `expanded width ${width}, expected ${expectedWidth}`);
@@ -16,13 +19,13 @@ function verifyExpanded(game, id) {
   const starts = rows.join('').split('@').length - 1, bosses = rows.join('').split('B').length - 1;
   if (starts !== 1) fail(id, `expected one start marker, found ${starts}`);
   if (bosses !== 1) fail(id, `expected one boss marker, found ${bosses}`);
-  const startRow = 10;
+  const startRow = id === 'elec' ? 24 : 10;
   if (rows[startRow][2] !== '@') fail(id, `start marker must be at column 2, row ${startRow}`);
-  const doorCol = width - 16 === 304 ? 304 : 368, bossCol = doorCol + 11;
+  const doorCol = width - 16 === 304 ? 304 : 368, bossCol = doorCol + 11, arena = (layout && ARENA_ROW[id]) || 0;
   if (rows.join('').split('D').length - 1 !== 3) fail(id, 'expected exactly three shutter cells');
-  for (const row of [8, 9, 10]) if (rows[row][doorCol] !== 'D') fail(id, `shutter missing at ${doorCol},${row}`);
-  if (rows[10][bossCol] !== 'B') fail(id, `boss marker missing at ${bossCol},10`);
-  const checkpoints = id === 'fire' ? [[53, 24], [112, 24], [193, 10]] : (width === 320 ? [[96, 10], [208, 10]] : [[80, 10], [176, 10], [272, 10]]);
+  for (const row of [8, 9, 10]) if (rows[arena + row][doorCol] !== 'D') fail(id, `shutter missing at ${doorCol},${arena + row}`);
+  if (rows[arena + 10][bossCol] !== 'B') fail(id, `boss marker missing at ${bossCol},${arena + 10}`);
+  const checkpoints = layout || (width === 320 ? [[96, 10], [208, 10]] : [[80, 10], [176, 10], [272, 10]]);
   for (const [col, row] of checkpoints) {
     if (rows[row][col] !== 'C') fail(id, `checkpoint missing at ${col},${row}`);
     for (let x = col; x < col + 3; x++) {
@@ -44,8 +47,8 @@ function verifyExpandedFixture() {
   for (const y of [8, 9, 10]) rows[y][304] = 'D';
   rows[10][315] = 'B';
   const chunks = Array.from({ length: 20 }, (_, c) => rows.map(row => row.slice(c * 16, (c + 1) * 16).join('')));
-  game.run(`LEVEL_DATA.intro.chunks=${JSON.stringify(chunks)};`);
-  verifyExpanded(game, 'intro');
+  game.run(`LEVEL_DATA.intro.chunks=${JSON.stringify(chunks)};LEVEL_DATA.intro.gimmicks=[];LEVEL_DATA.intro.materials=[];`);
+  verifyExpanded(game, 'intro', null);
   game.run("G.progress=defaultProgress();G.lives=3;startStage('intro');for(let i=0;i<180;i++)tick();");
   assert.equal(game.run("G.state==='play'&&G.phase==='play'&&G.player.state==='normal'&&G.player.hp===G.player.maxhp&&G.player.weapon===0"), true, 'temporary expanded map actual-runtime boot');
   console.log('PASS stages: isolated expanded-map structure and actual boot fixture');
@@ -83,5 +86,5 @@ for (const id of TARGETS) {
   const s = session.game.run('({phase:G.phase,state:G.state,player:G.player.state,hp:G.player.hp,maxhp:G.player.maxhp,weapon:G.player.weapon})');
   assert.equal(s.state, 'play'); assert.equal(s.phase, 'play'); assert.equal(s.player, 'normal');
   assert.equal(s.hp, s.maxhp); assert.equal(s.weapon, 0);
-  console.log('PASS stages: expanded map structure and actual baseline boot', id, `${width}x${id === 'fire' ? 28 : 14}`);
+  console.log('PASS stages: expanded map structure and actual baseline boot', id, `${width}x${TALL[id] ? 28 : 14}`);
 }

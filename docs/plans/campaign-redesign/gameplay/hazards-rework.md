@@ -1,6 +1,6 @@
 # Environmental hazards rework
 
-**Status: design decided (2026-10-05). Build steps 1–2 implemented for the Foundry (2026-10-05): push-out, crusher (`forge`), steam updraft (`force` + `steam`), 0.8 belts that carry enemies and items; see [world architecture](../../../architecture/world.md). Cryo capping steam and everything from step 3 on are not implemented.** Companion to the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md). It supersedes the *Gimmick contracts* in [world mechanics](world-mechanics.md) and the hazard choices in stage pages wherever they conflict. The world clock, 60-tick retry grace, `delay` rule and platform rider contract stay. The user delegated the choices below; they can be revised before implementation.
+**Status: design decided (2026-10-05). Build steps 1–2 implemented for the Foundry (2026-10-05): push-out, crusher (`forge`), steam updraft (`force` + `steam`), 0.8 belts that carry enemies and items; see [world architecture](../../../architecture/world.md). Build step 3 is partly implemented (2026-10-05): the collapsing floor with the `road` skin (`kind: 'collapse'`), ride platforms (`mode: 'ride'`) and the city skin of the falling Icicle (hanging concrete debris); the dropper is not built. Cryo capping steam and steps 4 on are not implemented.** Companion to the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md). It supersedes the *Gimmick contracts* in [world mechanics](world-mechanics.md) and the hazard choices in stage pages wherever they conflict. The world clock, 60-tick retry grace, `delay` rule and platform rider contract stay. The user delegated the choices below; they can be revised before implementation.
 
 ## 1. Review of the current hazards
 
@@ -82,6 +82,17 @@ Thin ice and rockfall, listed separately in the first draft, are now skins of th
 
 Highway and Glacier share a mechanic but not a set: Highway pairs it with lifts and debris on a flat road, Glacier with slippery floors and Icicles, and their shake times differ. Fortress stages remix these: Ramparts uses portcullis crushers and gusts, Core Works uses hard-light bridges, thin ice and gravity wells, Zenith Citadel combines them in short sequences.
 
+### Hazards as routes to secrets (user note, 2026-10-05)
+
+The user noticed that the implemented Foundry hazards can already carry Nova to places the route never uses (steam updrafts lift her, a raised crusher top is a platform, belts change jump distance). They asked for this to be used to hide upgrades in **future stages, not the Foundry**. The user wants to discover these placements in play, so stage pages record them for implementers and the user does not review them in advance.
+
+- Hide some optional items where a hazard is the way in: an updraft or geyser that lifts Nova past a ledge she cannot jump to, a crusher top that rises to a hidden opening, a belt that adds the extra distance a jump needs, a bounce pad hit with jump held, a collapsing floor that drops into a room below, pulse blocks that briefly bridge to an alcove.
+- The stage must show the hazard doing it first. Teach the effect on the main route (an updraft that safely lifts Nova to the next floor), then hide a second use where the player has to think of it.
+- Prefer the stage's signature hazard or one of its featured mechanics, so the secret grows out of the stage's own mechanics.
+- Hazard-route secrets count toward the "base-kit exploration and skill" share in the [access mix](obstacles-and-upgrades-rework.md#access-dependencies). The one-step chain limit still applies: a hazard route may not also need an armor part or weapon material.
+- Safety rules stay: missing the timing lands Nova somewhere she can retry from, never in an unseen lethal fall, and the push-out on scalding sources or crusher edges must not push her into a pit.
+- Each hazard-route secret needs a positioned fixture in the stage check (like the Foundry secret recordings), because changes to hazard strength or timing break it without any visible error.
+
 ## 4. Things to change (implementation notes, not done)
 
 Runtime, when implementation is authorized:
@@ -104,8 +115,8 @@ Build first what the playable reworks need, so each can be tested in real play n
 
 1. **Damage push-out** for all damage hazards (small, fixes tanking everywhere).
 2. **Crusher** and **steam updraft** (Foundry, the approved stage, re-verified after the change).
-3. **Collapsing floor** with the road skin, and **dropper/ride platforms** (Highway rework).
-4. **Thin ice** and **regrowing Icicles**: new skins and parameters of the collapsing floor and falling object, so mostly art (Glacier rework).
+3. **Collapsing floor** with the road skin, and **dropper/ride platforms** (Highway rework). *Built: collapsing floor (road skin), ride platforms, city debris skin; dropper not built.*
+4. **Thin ice** and **regrowing Icicles**: new skins and parameters of the collapsing floor and falling object, so mostly art (Glacier rework). *Built (2026-10-06): `collapse` skin `thin` (ice theme default; stages set `shake: 40` per record), stage field `icicleRegrow` (ticks), `floe` platform skin on the ice theme; Glacier stage content still to author.*
 5. **Force zone** with vertical wind and **pulse blocks** (needed before Storm Reactor and Sky Turbine).
 
 Strike zones (snappers, arcs), bounce pads and physics zones arrive with their stages; every later stage then mostly adds skins.

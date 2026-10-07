@@ -15,7 +15,8 @@ interface PanelOpts {
   trace: string; traceD: string; lamp: string; speck: string;
 }
 
-type TerrainWallFn = (x: number, y: number) => string;
+/** depth: tiles to the nearest open cell (1 = exposed edge), capped at 3. */
+type TerrainWallFn = (x: number, y: number, depth?: number) => string;
 type TerrainTopFn = (x: number, y: number, ly: number) => string | null;
 type TerrainTileFn = (x: number, y: number, lx: number, ly: number) => string;
 type BgLayerFn = (p: Painter, w: number, h: number, R: () => number) => void;
@@ -23,12 +24,17 @@ type BgLayerFn = (p: Painter, w: number, h: number, R: () => number) => void;
 interface ThemeTerrain {
   wall: TerrainWallFn;
   top: TerrainTopFn;
-  alt: TerrainTileFn;
+  /** null leaves the pixel transparent (open girders). */
+  alt: (x: number, y: number, lx: number, ly: number) => string | null;
   ice?: TerrainTileFn;
+  /** Alternate tiles are open girders: surfaces below them keep their top cap. */
+  openAlt?: boolean;
 }
 /** Authored theme (THEMES entry); canvases are filled lazily by buildTheme(). */
 type ThemeDef = {
   sky: string[]; spike: [string, string, string];
+  /** Optional authored spike tile painter; replaces the generic spikes() drawn from `spike`. */
+  spikeArt?: (p: Painter, down: boolean) => void;
   terrain: ThemeTerrain;
   far: BgLayerFn; mid: BgLayerFn;
   built?: boolean;

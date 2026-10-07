@@ -1,5 +1,7 @@
 # Storm Reactor — stage and Volt Serpent specification
 
+> **Superseded layout (2026-10-06):** the stage layout, secrets and hazards below are replaced by the [Storm Reactor redesign](04-storm-reactor-redesign.md) (320×28, now implemented). The Volt Serpent attack contract below remains the encounter reference; current runtime lives in `src/bosses2.ts`.
+
 > **Rework note (2026-10-05):** `heart-elec` needs Boots (an armor-ability secret, not a weapon door). Armor-gated secrets are allowed, so this can stay; candidate material for this stage: unpowered machines that Spark switches on. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
 >
 > **Hazards (2026-10-05):** signature hazard is pulse (appearing) blocks and arc beams; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.

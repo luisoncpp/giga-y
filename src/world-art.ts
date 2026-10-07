@@ -98,6 +98,7 @@ function worldGimmickSprite(gimmick: LevelGimmick, age: number): Sprite {
 }
 function drawWorldGimmick(gimmick: LevelGimmick, age: number) {
   const g = gimmick as WorldGimmick;
+  if (g.kind === 'pulse' || g.kind === 'strike') return;
   if (g.kind === 'conveyor') { drawWorldBelt(g, age); return; }
   if (g.kind === 'crusher') { drawWorldCrusherTell(g, age); return; }
   if (g.kind === 'force') { drawWorldSteam(g, age); return; }
@@ -109,7 +110,7 @@ function drawWorldGimmick(gimmick: LevelGimmick, age: number) {
     for (let X = x + 16; X < x + w - 2; X += 24) worldArrow(X, y + h / 2, { x: g.direction, y: 0 });
   }
 }
-function worldPlatformSkin(g: LevelGimmick): string { return g.skin || (G.level.theme === 'fire' ? 'ladle' : 'rail'); }
+function worldPlatformSkin(g: LevelGimmick): string { return g.skin || (G.level.theme === 'fire' ? 'ladle' : G.level.theme === 'ice' ? 'floe' : 'rail'); }
 // Ladle carrier: riveted deck over a glowing slag trough; carriers roll on wheels, lifts hang from a hoist.
 function worldLadleSprite(disabled: boolean, wheels: boolean): Sprite {
   const key = `ladle:${disabled}:${wheels}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
@@ -123,50 +124,166 @@ function worldLadleSprite(disabled: boolean, wheels: boolean): Sprite {
     else { p.r(13, 7, 6, 3, '#140d11'); p.hl(14, 8, 4, '#8a6a5c'); }
   }, null), 16, 0);
 }
-function worldPlatformSprite(disabled: boolean): Sprite {
-  const key = 'platform:' + disabled; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+// Ice floe: packed-snow top over a slab of glacial ice with a ragged underside and small hanging icicles. The
+// 32x8 deck is the collision box; the icy underside hangs a few px below it. Lamps sit in dark recesses so the
+// ride (amber) and shuttle (teal) cues stay readable on blue ice.
+const WORLD_FLOE = {
+  k: '#173a78', d: '#2f6cb8', b: '#4a8cd0', m: '#5aa8dc', l: '#78c4ec', h: '#9cd8f4', g: '#d8f4ff',
+  snow: '#ffffff', snowM: '#f4faff', snowS: '#c4daee', snowD: '#8aa8c8',
+};
+const FLOE_ICICLES: [number, number][] = [[3, 5], [8, 3], [13, 6], [19, 4], [24, 5], [28, 3]]; // [centre x, length]
+function worldFloeSprite(disabled: boolean, ride = false): Sprite {
+  const key = 'floe:' + disabled + (ride ? ':ride' : ''); if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  return WORLD_ART_CACHE[key] = mkSpr(paint(32, 14, p => {
+    const F = WORLD_FLOE, lamp = ride ? '#ffb040' : '#87e5d7', spec = ride ? '#fff0b0' : '#ffffff';
+    const snowDepth = (x: number) => 2 + (hash2(x, 3) < 0.35 ? 1 : 0);
+    const bottom = (x: number) => 7 + (hash2(x + 9, 4) < 0.3 ? 1 : 0);
+    const ice: Record<number, [number, number]> = {}; // hanging icicle per column: [length below row 7, offset from its centre]
+    for (const [cx0, len] of FLOE_ICICLES) for (const dx of [-1, 0, 1]) ice[cx0 + dx] = [dx ? len - 2 : len, dx];
+    for (let x = 0; x < 32; x++) {
+      const hang = ice[x], last = Math.max(bottom(x), hang ? 7 + hang[0] : 0), sd = snowDepth(x);
+      for (let y = 0; y <= last; y++) {
+        let c: string;
+        if (y < sd) c = y === 0 ? (hash2(x, 8) < 0.15 ? F.snowM : F.snow) : y === 1 ? F.snowM : F.snowS;
+        else if (y === last) c = F.k;
+        else if (y > 7) c = hang![1] < 0 ? F.h : hang![1] > 0 ? F.d : F.l;
+        else c = y <= sd ? F.h : y <= 4 ? F.l : y <= 5 ? F.m : y === 6 ? F.b : F.d;
+        if (y >= sd && y <= 7 && y < last && ((x + y * 2) % 11 === 3)) c = F.g; // glint
+        p.px(x, y, c);
+      }
+    }
+    for (const x of [0, 31]) for (let y = 2; y <= 7; y++) p.px(x, y, F.k);
+    p.px(1, 7, F.k); p.px(30, 7, F.k);
+    for (const x of [3, 26]) {
+      p.r(x - 1, 3, 5, 4, '#0f2a58'); p.r(x, 3, 3, 3, disabled ? '#475362' : lamp); p.px(x, 3, disabled ? '#939da7' : spec);
+    }
+    p.hl(11, 5, 10, F.b); p.hl(13, 5, 6, F.h);
+  }, null), 16, 0);
+}
+function worldPlatformSprite(disabled: boolean, ride = false): Sprite {
+  const key = 'platform:' + disabled + (ride ? ':ride' : ''); if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   return WORLD_ART_CACHE[key] = mkSpr(paint(32, 8, p => {
+    // Ride lifts wear amber lamps (the "step on" colour) where timed shuttles show teal.
+    const lamp = ride ? '#ffb040' : '#87e5d7', spec = ride ? '#fff0b0' : '#ffffff';
     p.r(0, 0, 32, 8, '#101a2b'); p.hl(1, 0, 30, '#d0e9e7'); p.r(1, 2, 30, 4, '#647e8d'); p.hl(3, 6, 26, '#344254');
-    for (const x of [3, 26]) { p.r(x, 2, 3, 3, disabled ? '#475362' : '#87e5d7'); p.px(x, 2, disabled ? '#939da7' : '#ffffff'); }
+    for (const x of [3, 26]) { p.r(x, 2, 3, 3, disabled ? '#475362' : lamp); p.px(x, 2, disabled ? '#939da7' : spec); }
     p.hl(10, 3, 12, '#283f54');
   }, null), 16, 0);
 }
+// Ride lift cue: an amber arrow bobbing over the deck says "step on" at stop 0; lamps flash during the
+// start tell; direction arrows show travel. A timed shuttle never shows the amber arrow.
+function drawWorldRideCue(actor: { x: number; y: number }, g: WorldGimmick, state: string) {
+  const x = Math.round(actor.x + 16 - G.camx), y = Math.round(actor.y - G.camy);
+  if (state === 'idle0' || state === 'tell') worldArrow(x, y - 7 + ((G.t >> 3) & 1), { x: 0, y: 1, color: '#ffb040' });
+  if (state === 'tell' && (G.t >> 1) & 1) { ctx.fillStyle = '#fff0b0'; for (const X of [x - 13, x + 10]) ctx.fillRect(X, y + 2, 3, 3); }
+  if (state === 'travel01' || state === 'travel10') {
+    const dir = state === 'travel01' ? 1 : -1;
+    worldArrow(x, y - 6, { x: dir * (g.centerX1 - g.centerX0), y: dir * (g.topY1 - g.topY0), color: '#c6f7ff' });
+  }
+}
 function drawWorldPlatform(actor: { x: number; y: number; meta: LevelGimmick }) {
-  const g = actor.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age);
+  const g = actor.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age), ride = g.mode === 'ride';
   if (worldPlatformSkin(g) === 'ladle') {
     const vertical = g.topY0 !== g.topY1;
     if (vertical) {
       // Hoist cable from a pulley above the highest stop.
-      const x = Math.round(actor.x + 16 - G.camx), top = Math.round(Math.min(g.topY0, g.topY1) - 30 - G.camy), y = Math.round(actor.y - G.camy);
-      ctx.fillStyle = '#140d11'; ctx.fillRect(x - 1, top, 3, y - top);
-      ctx.fillStyle = '#8a7a72'; ctx.fillRect(x, top, 1, y - top);
-      for (let Y = y - 4 - ((age >> 1) & 3); Y > top; Y -= 4) { ctx.fillStyle = '#c9b8a8'; ctx.fillRect(x, Y, 1, 1); }
-      ctx.fillStyle = '#140d11'; ctx.fillRect(x - 21, top - 7, 43, 5);
-      ctx.fillStyle = '#5e4c4f'; ctx.fillRect(x - 20, top - 6, 41, 3);
-      ctx.fillStyle = '#a7897a'; ctx.fillRect(x - 20, top - 6, 41, 1);
-      worldDisc(x, top, 4, '#140d11'); worldDisc(x, top, 3, '#6a5a5c'); ctx.fillStyle = '#d9b48a'; ctx.fillRect(x, top, 1, 1);
+      const R = FOUNDRY_RIG, x = Math.round(actor.x + 16 - G.camx), top = Math.round(Math.min(g.topY0, g.topY1) - 30 - G.camy), y = Math.round(actor.y - G.camy);
+      ctx.fillStyle = R.k; ctx.fillRect(x - 1, top, 3, y - top);
+      ctx.fillStyle = R.l; ctx.fillRect(x, top, 1, y - top);
+      for (let Y = y - 4 - ((age >> 1) & 3); Y > top; Y -= 4) { ctx.fillStyle = R.h; ctx.fillRect(x, Y, 1, 1); }
+      ctx.fillStyle = R.k; ctx.fillRect(x - 21, top - 7, 43, 5);
+      ctx.fillStyle = R.m; ctx.fillRect(x - 20, top - 6, 41, 3);
+      ctx.fillStyle = R.h; ctx.fillRect(x - 20, top - 6, 41, 1);
+      worldDisc(x, top, 4, R.k); worldDisc(x, top, 3, R.l); ctx.fillStyle = R.s; ctx.fillRect(x, top, 1, 1);
     }
-    drawW(worldLadleSprite(g.disabled, !vertical), actor.x + 16, actor.y);
-  } else drawW(worldPlatformSprite(g.disabled), actor.x + 16, actor.y);
+    drawW(worldLadleSprite(!!(g.disabled || g.unpowered), !vertical), actor.x + 16, actor.y);
+  } else if (worldPlatformSkin(g) === 'floe') drawW(worldFloeSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
+  else drawW(worldPlatformSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
+  if (ride) { if (!g.disabled && !g.unpowered) drawWorldRideCue(actor, g, state); return; }
   if (state === 'dwell0' || state === 'dwell1') {
     const next = state === 'dwell0' ? 1 : -1;
     worldArrow(Math.round(actor.x + 16 - G.camx), Math.round(actor.y - 6 - G.camy), { x: next * (g.centerX1 - g.centerX0), y: next * (g.topY1 - g.topY0), color: '#fff09c' });
+  }
+}
+// Floe endpoint stop mark: a frost bar of pale dashes under the stop, in place of the steel rail mark.
+function drawWorldFrostMark(x: number, y: number) {
+  ctx.fillStyle = '#4a8cd0'; ctx.fillRect(x - 18, y + 7, 36, 1);
+  ctx.fillStyle = '#d8f4ff'; for (let i = -18; i < 18; i += 4) ctx.fillRect(x + i, y + 7, 2, 1);
+  ctx.fillStyle = '#2f6cb8'; ctx.fillRect(x - 17, y + 8, 34, 1);
+}
+function worldCoilSprite(powered: boolean): Sprite {
+  const key = 'storm-coil:' + powered;
+  if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  return WORLD_ART_CACHE[key] = mkSpr(paint(16, 16, p => {
+    p.r(2, 2, 12, 12, '#111b2b'); p.hl(3, 3, 10, '#6b8098'); p.r(4, 5, 8, 7, '#24364d');
+    p.vl(6, 5, 7, powered ? '#69fff0' : '#71839a'); p.vl(9, 5, 7, powered ? '#d9ffff' : '#39495e');
+    p.hl(5, 12, 6, powered ? '#7dfff0' : '#45556b');
+    if (powered) { p.px(7, 1, '#ffffff'); p.px(8, 0, '#9afff4'); }
+    else { p.px(7, 1, '#ffce69'); p.px(8, 0, '#ffedb1'); }
+  }, null), 0, 0);
+}
+function drawWorldPulse(g: LevelGimmick, age: number) {
+  const elapsed = age - 60 - (g.delay || 0), period = g.period || 1;
+  for (const cell of g.cells || []) {
+    const [col, row] = cell.rect, phase = ((elapsed % period) + period) % period;
+    const active = elapsed >= 0 && pulseCellActive(cell, phase);
+    const warningIn = elapsed >= 0 ? pulseTicksToOn(cell, period, phase) : Infinity, warningOut = active ? pulseTicksToOff(cell, period, phase) : Infinity;
+    const x = col * 16 - G.camx, y = row * 16 - G.camy;
+    if (active) {
+      const blink = warningOut <= 20 && warningOut > 0 && (G.t >> 1) % 2 === 0;
+      ctx.fillStyle = blink ? '#6b7594' : '#243953'; ctx.fillRect(x, y, 16, 16);
+      ctx.fillStyle = blink ? '#d8e7ff' : '#55e9ff'; ctx.fillRect(x + 1, y + 1, 14, 2);
+      ctx.fillStyle = '#87f7ff'; ctx.fillRect(x + 2, y + 4, 12, 1); ctx.fillRect(x + 2, y + 11, 12, 1);
+      ctx.fillStyle = '#243953'; ctx.fillRect(x + 3, y + 6, 10, 4);
+    } else if (warningIn > 0 && warningIn <= 30) {
+      const a = Math.max(0.12, (30 - warningIn) / 30);
+      ctx.globalAlpha = a; ctx.strokeStyle = '#8df8ff'; ctx.strokeRect(Math.round(x) + 1.5, Math.round(y) + 1.5, 13, 13);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+function drawWorldStrike(g: LevelGimmick, age: number) {
+  const rect = g.rect!, x = Math.round(rect[0] - G.camx), y = Math.round(rect[1] - G.camy), w = rect[2], h = rect[3];
+  const elapsed = age - 60 - (g.delay || 0), period = g.period || 1;
+  const phase = ((elapsed + (g.phaseOffset || 0)) % period + period) % period;
+  const warning = elapsed >= 0 && phase < (g.warning || 0), active = elapsed >= 0 && phase >= (g.warning || 0) && phase < (g.warning || 0) + (g.active || 0);
+  const blink = (G.t >> 1) & 1;
+  for (const nx of [x - 5, x + w - 3]) {
+    ctx.fillStyle = active ? '#f4ffff' : warning && blink ? '#ffd66b' : '#768ba6'; ctx.fillRect(nx, y, 8, 7);
+    ctx.fillStyle = active ? '#83faff' : '#26394e'; ctx.fillRect(nx + 2, y + 2, 4, 3);
+  }
+  if (warning) {
+    ctx.fillStyle = blink ? '#ffe68b' : '#7395b7';
+    for (let py = y + 8; py < y + h - 3; py += 8) ctx.fillRect(x + 3, py, 2, 3);
+  } else if (active) {
+    ctx.fillStyle = '#dfffff'; ctx.fillRect(x + 1, y, 6, h);
+    ctx.fillStyle = '#54dfff'; ctx.fillRect(x, y, 1, h); ctx.fillRect(x + 7, y, 1, h);
   }
 }
 function drawWorldMechanics() {
   const L = G.level; if (!L) return;
   for (const gate of L.gates || []) drawW(worldGateSprite(gate), gate.rect[0] * 16, gate.rect[1] * 16);
   for (const control of L.controls || []) drawW(worldControlSprite(control, L.disabledGimmicks.has(control.controls)), (control.rect[0] + control.rect[2] / 2) * 16, (control.rect[1] + control.rect[3] / 2) * 16);
+  for (const m of L.materials || []) if (!m.shattered) {
+    if (m.kind === 'coil') drawW(worldCoilSprite(!!m.powered), m.rect[0] * 16, m.rect[1] * 16);
+    else drawW(m.kind === 'ice' ? worldIceBlockSprite(m.rect[2] * 16, m.rect[3] * 16) : worldCrackedSprite(m.rect[2] * 16, m.rect[3] * 16), m.rect[0] * 16, m.rect[1] * 16);
+  }
   for (const g of L.gimmicks || []) {
+    if (g.kind === 'pulse') { drawWorldPulse(g, L.playAge); continue; }
+    if (g.kind === 'strike') { drawWorldStrike(g, L.playAge); continue; }
+    if (g.kind === 'collapse') { drawWorldSlab(g as WorldGimmick); continue; }
     if (g.kind !== 'platform') { drawWorldGimmick(g, L.playAge); continue; }
     if (worldPlatformSkin(g) === 'ladle') continue; // the Foundry paints its own rails and stops
     const state = worldGimmickState(g, L.playAge);
     for (const endpoint of [0, 1]) {
       const x = Math.round((g as WorldGimmick)[('centerX' + endpoint) as 'centerX0'] - G.camx), y = Math.round((g as WorldGimmick)[('topY' + endpoint) as 'topY0'] - G.camy);
+      const lit = !g.unpowered && (g.mode === 'ride' ? (endpoint === 0 ? state === 'idle0' || state === 'tell' : state === 'dwell1') : state === 'dwell' + endpoint);
+      if (worldPlatformSkin(g) === 'floe') { drawWorldFrostMark(x, y); ctx.fillStyle = lit ? '#fff09c' : g.disabled ? '#738091' : '#d8f4ff'; ctx.fillRect(x - 2, y + 8, 4, 2); continue; }
       ctx.fillStyle = '#28384d'; ctx.fillRect(x - 18, y + 7, 36, 2);
-      ctx.fillStyle = state === 'dwell' + endpoint ? '#fff09c' : g.disabled ? '#738091' : '#77b5bf'; ctx.fillRect(x - 2, y + 8, 4, 2);
+      ctx.fillStyle = lit ? '#fff09c' : g.disabled || g.unpowered ? '#738091' : '#77b5bf'; ctx.fillRect(x - 2, y + 8, 4, 2);
     }
   }
+  drawWorldDebris(L);
 }
 
 // ---- Mechanic art (hazards-rework.md): the tell belongs to the mechanic, the look to the skin ----
@@ -282,7 +399,7 @@ function worldGrateSprite(w: number, glow: number): Sprite {
   const key = `grate:${w}:${glow}`;
   if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   return WORLD_ART_CACHE[key] = mkSpr(paint(w, 5, p => {
-    p.r(0, 0, w, 5, '#140d11'); p.hl(1, 0, w - 2, '#a07a62'); p.hl(1, 4, w - 2, '#3a2a2a');
+    p.r(0, 0, w, 5, FOUNDRY_RIG.k); p.hl(1, 0, w - 2, FOUNDRY_RIG.h); p.hl(1, 4, w - 2, FOUNDRY_RIG.d);
     for (let x = 2; x < w - 2; x += 3) p.r(x, 1, 2, 3, ['#3a2622', '#c0502a', '#ffb860'][glow]);
   }, null), 0, 0);
 }
@@ -319,4 +436,245 @@ function drawWorldSteam(g: WorldGimmick, age: number) {
   }
   const glow = state === 'active' ? 2 : state === 'warning' ? ((age >> 3) & 1 ? 2 : 1) : 0;
   drawSpr(worldGrateSprite(w, glow), x, floor - 4);
+}
+
+// ---- Road skin: collapsing slabs, falling debris and cracked blocks (city) ----
+// Named ramps: asphalt/concrete reuse the Highway terrain ramps (stage-art.ts) so slabs read as the same
+// road; crack and rebar are the "breakable" cues, so they read the same on every stage that uses these mechanics.
+const WORLD_ROAD = {
+  k: HIGHWAY_CONC.k, d: HIGHWAY_CONC.d, m: HIGHWAY_CONC.m, b: HIGHWAY_CONC.b, l: HIGHWAY_CONC.l, top: HIGHWAY_ROAD.c, hi: HIGHWAY_CONC.h,
+  asph: HIGHWAY_ROAD.b, asphD: HIGHWAY_ROAD.a, paint: HIGHWAY_ROAD.paint, crack: '#1c1a2a', hot: '#e6e0ff',
+  rustD: '#6a3a28', rust: '#b8683a', rustL: '#f0a860',
+};
+// Cracked block concrete: paler and warmer than the brick wall so it never reads as terrain.
+const WORLD_CRACKED = { k: '#14121e', d: '#625c74', b: '#8c8698', l: '#b4aec4', fracture: '#fff6d8', fractureD: '#2a2236' };
+
+// Deterministic crack through one 16 px cell column: enters the top row, drifts down and out the bottom.
+function worldCrackPath(cell: number, h: number): [number, number][] {
+  const pts: [number, number][] = []; let x = 4 + Math.floor(hash2(cell, 7) * 8);
+  for (let y = 0; y < h; y++) {
+    pts.push([x, y]);
+    const r = hash2(cell * 31 + y, 3);
+    if (r < 0.28) x = Math.max(2, x - 1); else if (r > 0.72) x = Math.min(13, x + 1);
+    if (y % 5 === 4) pts.push([x + (hash2(cell, y) < 0.5 ? -1 : 1), y]);
+  }
+  return pts;
+}
+const SLAB_MARGIN = 3; // rebar ends stick out this far on each side (decoration only)
+function worldSlabSprite(w: number, h: number, hot: boolean): Sprite {
+  const key = `slab:${w}:${h}:${hot}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const R = WORLD_ROAD, M = SLAB_MARGIN;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w + M * 2, h, p => {
+    const at = (x: number, y: number, c: string) => p.px(M + x, y, c);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      // same layers as the road top (kerb, asphalt with a lane dash, slab lip), then plain concrete
+      let c: string;
+      if (y === 0) c = R.hi; else if (y === 1) c = R.top;
+      else if (y === 2) c = (x & 7) === 3 ? R.top : R.asph;
+      else if (y === 3) c = (x & 15) >= 4 && (x & 15) < 12 ? R.paint : R.asph;
+      else if (y === 4) c = R.asphD; else if (y === 5) c = R.k; else if (y === 6) c = R.l; else if (y === 7) c = R.d;
+      else c = y < 10 ? R.m : y === 10 ? ((x + y) & 1 ? R.m : R.b) : R.b;
+      if (x === 0 || x === w - 1) c = R.k; else if (y === h - 1) c = R.k; else if (y === h - 2) c = R.d;
+      else if (x === 1 && y > 4) c = R.l; else if (x === w - 2 && y > 4) c = R.d;
+      at(x, y, c);
+    }
+    // Chipped corners and underside.
+    for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [1, h - 1], [w - 2, h - 1]]) p.g.clearRect(M + x, y, 1, 1);
+    for (let x = 4; x < w - 4; x++) if (hash2(x, h) < 0.22 && hash2(x + 5, h) < 0.7) p.g.clearRect(M + x, h - 1, 1, 1);
+    // Crack network: one fissure per 16 px cell, dark when idle and pale while shaking.
+    const crack = hot ? R.hot : R.crack;
+    for (let cell = 0; cell < w / 16; cell++) for (const [x, y] of worldCrackPath(cell, h)) {
+      const X = cell * 16 + x; if (X > 1 && X < w - 2) at(X, y, y < 2 && !hot ? R.k : crack);
+    }
+    // Broken rebar ends: bent stubs on both sides, one bright pixel each.
+    for (let y = 9; y < h - 3; y += 8) {
+      for (const [side, dir] of [[0, -1], [w - 1, 1]] as const) {
+        const yy = y + (side ? 2 : 0);
+        for (let i = 1; i <= 2; i++) p.px(M + side + dir * i, yy, R.rust);
+        p.px(M + side + dir * 3, yy - 1, R.rustL); p.px(M + side + dir * 2, yy + 1, R.rustD);
+      }
+    }
+  }, null), M, 0);
+}
+// Shake tell: +-1 px jitter, brighter cracks, dust specks drifting from the underside; the reform tell blinks.
+function drawWorldSlab(g: WorldGimmick) {
+  const phase = g.phase || 'intact';
+  if (phase === 'fallen') return;
+  const [rx, ry, w, h] = g.rect, shaking = phase === 'shake', t = g.phaseT || 0;
+  if (!shaking && g.reformT && ((g.reformT >> 1) & 1)) return;
+  const jitter = shaking ? ((t >> 1) & 1 ? 1 : -1) : 0;
+  const x = Math.round(rx - G.camx) + jitter, y = Math.round(ry - G.camy);
+  const thin = g.skin === 'thin', hot = shaking || !!g.reformT;
+  if (thin) drawSpr(worldThinIceSprite(w, h, hot), x, y); else drawSpr(worldSlabSprite(w, h, hot), x - SLAB_MARGIN, y);
+  if (!shaking) return;
+  ctx.fillStyle = thin ? WORLD_THIN.dust : WORLD_ROAD.l;
+  for (let i = 0; i < 4; i++) {
+    const fall = (t * 1.2 + i * 5) % 16, px = x + 3 + Math.floor(hash2(i, w) * (w - 6));
+    if (fall < 14) ctx.fillRect(px, y + h + Math.floor(fall), 1, 1 + (i & 1));
+  }
+}
+// ---- Thin-ice skin: collapsing slabs on the ice theme ----
+// Pale, frosted sheet ice (every pixel is an opaque ramp colour; "translucent" comes from dithered light/mid bands),
+// deliberately paler and less saturated than the blue slippery-ice terrain and the cobalt ice block.
+const WORLD_THIN = {
+  k: '#27487a', d: '#6f9ccb', s: '#9cc4e6', m: '#c4e2f6', l: '#e2f4fd', h: '#f8fdff', w: '#ffffff', snowD: '#d4e6f4',
+  crack: '#7aa6d0', crackHot: '#ffffff', crackSh: '#2f5488', dust: '#e8f8ff',
+};
+function worldThinIceSprite(w: number, h: number, hot: boolean): Sprite {
+  const key = `thin:${w}:${h}:${hot}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => {
+    const T = WORLD_THIN;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let c: string;
+      if (y === 0) c = hash2(x, h) < 0.62 ? T.w : T.h;            // snow dusting over the lit edge
+      else if (y === 1) c = hash2(x + 7, h) < 0.3 ? T.w : T.h;
+      else if (y === 2) c = hash2(x + 3, h + 1) < 0.18 ? T.snowD : T.l;
+      else if (y === h - 1) c = T.k;
+      else if (y === h - 2) c = T.d;
+      else if (y === h - 3) c = (x + y) & 1 ? T.d : T.s;
+      else if (y === h - 4) c = T.s;
+      else if (y === h - 5) c = (x + y) & 1 ? T.s : T.m;
+      else if (y < 5) c = T.l;
+      else if (y === 5) c = (x + y) & 1 ? T.l : T.m;
+      else c = T.m;
+      if (y > 3 && y < h - 5 && (x * 2 + y * 3) % 19 === 0) c = T.h;  // glints
+      if (y > 3 && y < h - 5 && (x * 2 + y * 3) % 19 === 1) c = T.l;
+      if (x === 0 || x === w - 1) c = y > 1 ? T.k : c;
+      else if (x === 1 && y > 2 && y < h - 2) c = T.h;
+      else if (x === w - 2 && y > 2 && y < h - 2) c = T.s;
+      p.px(x, y, c);
+    }
+    // Chipped corners and a ragged underside.
+    for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) p.g.clearRect(x, y, 1, 1);
+    for (let x = 2; x < w - 2; x++) if (hash2(x, h + 3) < 0.25) { p.g.clearRect(x, h - 1, 1, 1); p.px(x, h - 2, T.k); }
+    // Hairline cracks from the top edge; white with a dark shadow while shaking or reforming.
+    for (let cell = 0; cell < w / 16; cell++) for (const [x, y] of worldCrackPath(cell + 5, h - 3)) {
+      const X = cell * 16 + x; if (X <= 1 || X >= w - 2 || y < (hot ? 2 : 3)) continue;
+      if (hot) { p.px(X, y, T.crackSh); if (X + 1 < w - 2) p.px(X + 1, y, T.crackHot); } else p.px(X, y, T.crack);
+    }
+  }, null), 0, 0);
+}
+
+const WORLD_CHUNK_ART: Record<string, Sprite> = Object.create(null);
+function worldChunkSprite(kind: WorldDebris['kind'], size: number, v: number): Sprite {
+  const key = `chunk:${kind}:${size}:${v}`; if (WORLD_CHUNK_ART[key]) return WORLD_CHUNK_ART[key];
+  if (kind === 'ice') return WORLD_CHUNK_ART[key] = worldIceShard(size, v);
+  if (kind === 'drip') return WORLD_CHUNK_ART[key] = worldDrip();
+  const R = WORLD_ROAD, C = WORLD_CRACKED, road = kind === 'road';
+  return WORLD_CHUNK_ART[key] = mkSpr(paint(size, size, p => {
+    p.r(0, 0, size, size, road ? R.k : C.k);
+    p.r(1, 1, size - 2, size - 2, road ? R.b : C.b);
+    if (road) { p.hl(1, 1, size - 2, R.hi); p.hl(1, 2, size - 2, R.asph); } else { p.hl(1, 1, size - 2, C.l); p.vl(1, 1, size - 2, C.l); }
+    p.hl(1, size - 2, size - 2, road ? R.d : C.d);
+    p.g.clearRect(0, 0, 1, 1); p.g.clearRect(v & 1 ? size - 1 : 0, size - 1, 1, 1);
+    p.px(2 + (v & 1), 3 + (v >> 1), road ? R.crack : C.d);
+    if (!road && v > 1) p.px(size - 2, 2, R.rustL);
+  }, null), size >> 1, size >> 1);
+}
+// Ice shard: a wedge (tip down) or a skewed sliver, lit from the top-left, outlined in the ramp's dark.
+function worldIceShard(size: number, v: number): Sprite {
+  const T = WORLD_THIN, B = WORLD_ICEBLOCK, keep = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return false;
+    if (v & 1) { const half = (size - 1 - y) * 0.55 + 0.5; return Math.abs(x - (size - 1) / 2) <= half; }
+    const lo = y * 0.45; return x >= lo && x <= lo + size * 0.6;
+  };
+  return mkSpr(paint(size, size, p => {
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      if (!keep(x, y)) continue;
+      const edge = !keep(x - 1, y) || !keep(x + 1, y) || !keep(x, y + 1);
+      p.px(x, y, edge ? B.k : !keep(x, y - 1) || !keep(x - 1, y) ? T.h : x + y > size ? T.s : v > 1 ? T.l : T.m);
+    }
+  }, null), size >> 1, size >> 1);
+}
+// Water droplet from a melting block.
+function worldDrip(): Sprite {
+  return mkSpr(paint(3, 4, p => p.map(['.g.', '.b.', 'bmb', '.d.'], 0, 0, { g: '#d8f4ff', b: '#4a98e0', m: '#8cd0ff', d: '#2f6cb8' }), null), 1, 2);
+}
+function drawWorldDebris(L: Level) {
+  for (const d of L.debris || []) {
+    if (d.t > d.life - 8 && (d.t & 1)) continue; // blink out over the last 8 ticks
+    drawW(worldChunkSprite(d.kind, d.size, d.v), d.x, d.y);
+  }
+}
+
+// Cracked block: pale cracked concrete with a bright fracture line and exposed rebar. Reads as "breakable".
+function worldCrackedSprite(w: number, h: number): Sprite {
+  // Storm Reactor: a fractured switchgear seal plate in the stage's ramps (stage-art.ts).
+  if (G.level?.theme === 'elec') {
+    const key = `cracked-storm:${w}:${h}`;
+    return WORLD_ART_CACHE[key] || (WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => paintStormSeal(p, w, h), null), 0, 0));
+  }
+  const key = `cracked:${w}:${h}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const C = WORLD_CRACKED, R = WORLD_ROAD;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let c = hash2(x, y + 99) < 0.08 ? C.d : hash2(x + 3, y + 5) > 0.93 ? C.l : C.b;
+      if (x === 0 || y === 0) c = C.l; else if (x === w - 1 || y === h - 1) c = C.d;
+      p.px(x, y, c);
+    }
+    p.g.clearRect(0, 0, 1, 1); p.g.clearRect(w - 1, 0, 1, 1); p.g.clearRect(0, h - 1, 1, 1); p.g.clearRect(w - 1, h - 1, 1, 1);
+    // One bright fracture per 16 px column, with a shadow line beside it and rebar poking out at the break.
+    for (let cell = 0; cell < w / 16; cell++) {
+      let x = 3 + Math.floor(hash2(cell, h) * 8);
+      for (let y = 0; y < h; y++) {
+        const r = hash2(cell * 17 + y, 11);
+        p.px(cell * 16 + x + 1, y, C.fractureD); p.px(cell * 16 + x, y, C.fracture);
+        if (r < 0.3) x = Math.max(2, x - 1); else if (r > 0.7) x = Math.min(12, x + 1);
+        if (y % 8 === 5) { p.hl(cell * 16 + x - 2, y, 2, R.rustL); p.px(cell * 16 + x - 3, y + 1, R.rust); p.px(cell * 16 + x + 2, y, R.rustD); }
+      }
+    }
+  }, null), 0, 0);
+}
+
+// Ice block: a frozen plug. Cobalt glass with internal fracture planes (bright edge plus dark lee side), a frost rim
+// and trapped bubbles, so it reads as solid, breakable ice and not as slippery terrain or thin ice.
+const WORLD_ICEBLOCK = {
+  k: '#102c64', r: ['#244e9c', '#3470c8', '#4a90e4', '#7cc0fa', '#b8e6ff'], h: '#f0fbff', w: '#ffffff', frost: '#d8f0ff',
+};
+function worldIceBlockSprite(w: number, h: number): Sprite {
+  const key = `iceblock:${w}:${h}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const I = WORLD_ICEBLOCK, R = I.r;
+  // Fracture planes: wide diagonal bands (one direction across the block). A pixel on a band boundary is a plane edge.
+  const band = (x: number, y: number) => Math.floor((x * 3 + y * 2) / 21);
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const lit = (x + y) / (w + h), b = band(x, y);
+      let idx = lit < 0.22 ? 3 : lit < 0.5 ? 2 : lit < 0.78 ? 1 : 0;
+      if (Math.abs(lit - 0.22) < 0.03 || Math.abs(lit - 0.5) < 0.03 || Math.abs(lit - 0.78) < 0.03) idx += (x + y) & 1 ? 0 : -1;
+      idx += b % 3 === 0 ? 1 : b % 3 === 1 ? 0 : -1;
+      let c = R[clamp(idx, 0, 4)];
+      if (x > 0 && band(x - 1, y) !== b) c = I.h;                      // lit fracture edge
+      else if (y > 0 && band(x, y - 1) !== b) c = I.h;
+      else if (x < w - 1 && band(x + 1, y) !== b) c = R[0];            // lee-side shadow
+      if (x === 0 || y === 0 || x === w - 1 || y === h - 1) c = I.k;
+      else if (x === 1 || y === 1) c = I.w;                            // frost rim, lit edges
+      else if (x === w - 2 || y === h - 2) c = R[0];
+      else if ((x === 2 || y === 2) && hash2(x, y + 41) < 0.4) c = I.frost;
+      p.px(x, y, c);
+    }
+    // One internal hairline fracture per 16 px column, pale with a dark lee pixel.
+    for (let cell = 0; cell < w / 16; cell++) for (const [x, y] of worldCrackPath(cell + 11, h - 4)) {
+      const X = cell * 16 + x; if (X < 3 || X > w - 4 || y < 3 || y % 3 === 2) continue;
+      p.px(X, y + 1, I.frost); p.px(X + 1, y + 1, R[0]);
+    }
+    for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) p.g.clearRect(x, y, 1, 1);
+    for (let cy = 0; cy < h / 16; cy++) for (let cx = 0; cx < w / 16; cx++) {
+      const bx = cx * 16 + 4 + Math.floor(hash2(cx, cy + 13) * 8), by = cy * 16 + 4 + Math.floor(hash2(cx + 9, cy) * 8);
+      p.px(bx, by, R[4]); p.px(bx + 1, by, R[3]); p.px(bx, by + 1, R[1]);
+    }
+  }, null), 0, 0);
+}
+
+// Hanging concrete debris: the city skin of the Icicle (same 12x21 footprint, anchor at the ceiling).
+function worldDebrisSprite(): Sprite {
+  const key = 'debris-hanging'; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const R = WORLD_ROAD;
+  const rows = [
+    'kkkkkkkkkkkk', 'khhllbbbbbbk', 'klbbbbmbbbdk', 'klbbbcbbbbdk', 'kbbbbcbbbddk', 'kbbbbbcbbdkk',
+    'klbbbbcbbdk.', 'klbbbbbbddk.', 'kbbbbmbbdkk.', '.kbbkkbbdk..', '.kbk..kbdk..', '.kk...kdk...',
+    '.R....R.....', '.r....r.....', '.r....Rr....', '......rr....', '......R.....', '.......r....',
+  ];
+  return WORLD_ART_CACHE[key] = mkSpr(paint(12, 21, p => {
+    p.map(rows, 0, 0, { k: R.k, d: R.d, m: R.m, b: R.b, l: R.l, h: R.hi, c: R.crack, r: R.rust, R: R.rustL, s: R.rustD });
+  }, null), 6, 1);
 }

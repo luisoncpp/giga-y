@@ -1,6 +1,8 @@
 # Art direction
 
-Nova Vanguard targets the look of 16-bit (SNES-era) action platformers: dense, mechanical, believable places drawn on a 16 px grid with hard pixel shading. This page states the rules all stage art follows. It is a style contract, not a description of every theme. The [Magma Foundry pilot](#magma-foundry-pilot) is the first stage that meets it; other themes still use the earlier shape-drawn backgrounds described in [graphics](graphics.md).
+Nova Vanguard targets the look of 16-bit (SNES-era) action platformers: dense, mechanical, believable places drawn on a 16 px grid with hard pixel shading. This page states the rules all stage art follows. It is a style contract, not a description of every theme.
+
+**Status:** approved by the project owner on 2026-10-05. The [Magma Foundry](#magma-foundry-reference) is the reference implementation; [Highway Ruins](#highway-ruins) follows it: new or reworked stage art must meet the same [validation checklist](#validation-checklist) and should look like it belongs beside it. See [theme status](#theme-status) for which stages still use the earlier shape-drawn art described in [graphics](graphics.md).
 
 ## Principles
 
@@ -40,11 +42,78 @@ Non-colliding art must never look like a solid surface the player could stand on
 - **Wrap-safe parallax.** Parallax strips are 512 × 224 and wrap horizontally; modules that cross x = 512 are drawn twice.
 - **Review the pixels.** Use [the backdrop inspector](../../tools/backdrop-visuals.html) to render fixed camera views of a stage. Served through `tools/capture-server.py` (the `art-capture` launch configuration), its *Save PNGs* button writes 1× frames to `.captures/`, and `python tools/contact-sheet.py <stage>-<tag>` tiles them into one sheet for before/after comparison.
 
-## Magma Foundry pilot
+## Validation checklist
 
-[`src/backdrop-art.ts`](../../src/backdrop-art.ts) owns the Foundry's backdrop modules and ramps; [`src/levels.ts`](../../src/levels.ts) calls them from the `fire` theme's `far`/`mid` painters and from `paintFoundryBackWall()`.
+A stage's art is accepted when every item holds, judged on full-resolution captures (not browser screenshots):
+
+- [ ] **Construction:** no finished object is a lone flat ellipse or rectangle; scenery is built from repeated modules on the 16 px grid.
+- [ ] **Ramps:** every material draws from a named ramp in `src/stage-art.ts`; no ad-hoc hex values in drawing code except documented gameplay cue colours.
+- [ ] **Light:** top/left edges lit and bottom/right shaded on every layer; accent light only via palette-remap tiers, never alpha.
+- [ ] **Depth budget:** sky < far < mid < back wall < rear machinery < terrain in contrast; the back wall differs from terrain in hue as well as value.
+- [ ] **Structure:** large structural lines (columns, beams, courses) form a regular frame; details (ports, gauges, lamps) follow that rhythm instead of random scatter, and no two similar details collide.
+- [ ] **Clean pixels:** no screen-door dither overlays, stray single pixels or speckle noise; dithering only between two shades of one ramp.
+- [ ] **Readability:** with actors drawn, Nova, enemies, shots and hazard tells read first; walkable tops are unmistakable, non-colliding art never looks walkable, and gameplay cues (warning glows, amber endpoint lamps, hazard stripes on crush/stop zones only) keep their meaning.
+- [ ] **Material semantics:** orange/yellow glow means heat or danger only; safe platforms use a distinct material (Foundry: brass girders).
+- [ ] **Seams:** parallax strips wrap at 512 px; interior/exterior boundaries end in a structural member (beam or cap), not a flat cut.
+- [ ] **Evidence:** a before/after sheet is saved under [docs/references](../references/), an actor smoke capture shows no console errors, `node tools/check-presentation.cjs` and the stage's `check-*.cjs` pass, and this page's theme status is updated.
+
+## Theme status
+
+| Theme | Stage | Status |
+| --- | --- | --- |
+| `fire` | Magma Foundry | Approved reference (terrain, back wall, rear machinery, sky/far/mid). The ladle platform deck keeps its warm sprite by choice. |
+| `city` | Highway Ruins | Reworked to the Foundry standard (terrain, interiors, piers/girders/gantry posts, sky/far/mid); awaiting the project owner's review. |
+| `ice` | Glacier Base | Reworked to the Foundry standard (terrain, slippery ice, icicles, cave/plant/lair back walls, sky/far/mid); awaiting the project owner's review. The thin-ice, ice-block and floe skins keep their earlier sprites. |
+| `elec` | Storm Reactor | Reworked to the Foundry standard (terrain, alternate trusses, switch-room and capacitor back walls, arc emitters, rod masts, lift rails, sky/far/mid); awaiting the project owner's review. Pulse cells, arc beams and the Spark coil keep their mechanic art in `world-art.ts`; spikes, the boss shutter and the cracked cabinet seal have Storm skins. |
+| `fortress`, `wind`, `earth`, `water`, `nature`, `gravity` | Remaining stages | Earlier shape-drawn art; rework with each stage's implementation. |
+
+Known shared limitation: parallax layers are screen-anchored vertically, so tall stages show no vertical parallax yet.
+
+## Magma Foundry reference
+
+[`src/stage-art.ts`](../../src/stage-art.ts) owns the Foundry's terrain functions, backdrop modules and ramps; [`src/levels.ts`](../../src/levels.ts) uses them as the `fire` theme's terrain and `far`/`mid` painters and from `paintFoundryBackWall()`.
 
 - **Sky:** soot-maroon at the top to a furnace-orange horizon, with dithered band edges.
 - **Far:** a desaturated plum refinery skyline (cooling towers, stacks with flare caps, gas holders, pipe racks) rim-lit orange from the horizon glow, with dithered smoke banks.
 - **Mid:** riveted tanks, lattice girder towers with X-bracing, pipe runs with flanges and a gantry crane in a steel ramp with orange underglow.
-- **Interior back wall:** cool steel-violet riveted wall panels between structural columns, horizontal pipe bundles at fixed heights, and sparse furnace grates whose glow is the only warm element. The wall stays darker and cooler than the brick terrain.
+- **Terrain:** warm gunmetal plates with full-contrast bevels, rivets and a near-white tread edge on walkable tops, so collision reads first against the cool wall; interiors of large masses step one shade darker. Alternate tiles are brass open trusses with transparent gaps, a distinct safe-platform material.
+- **Rear machinery:** press frames, lift rails, carrier tracks, the hoist, steam stations (finned exchanger, pressure line and gauge), vent grate frames and the riveted trim under ceilings share a neutral rig-steel ramp (`FOUNDRY_RIG`) between the wall and terrain in contrast. Yellow/black hazard bands appear only on crush zones and travel buffers; amber lamps remain the landing/endpoint cue, and vent grates keep their warning glow.
+- **Before/after evidence:** [backdrops](../references/foundry-backdrop-before-after.png), [terrain](../references/foundry-terrain-before-after.png), [press frames and lift rails](../references/foundry-rig-before-after.png), [steam stations and ceiling trim](../references/foundry-steam-before-after.png).
+- **Interior back wall:** cool steel-violet riveted wall panels between structural columns, horizontal pipe bundles at fixed heights, and sparse furnace grates whose glow is the only warm element. Wall gauges are skipped near steam stations, which carry their own. The wall stays darker and cooler than the gunmetal terrain.
+
+## Highway Ruins
+
+[`src/stage-art.ts`](../../src/stage-art.ts) owns the `city` theme's ramps (`HIGHWAY_*`), terrain functions and backdrop modules; `paintHighwayRuins()` in [`src/levels.ts`](../../src/levels.ts) places them. The shared truss (`trussPx`), cloud-bank and rig helpers take a ramp, so both stages draw the same constructions in their own materials.
+
+- **Sky:** indigo zenith to a low rose horizon with dithered band edges.
+- **Far:** a dusk downtown skyline (setback towers, spires and antenna masts with small red beacons) in a desaturated violet ramp, rim-lit on the left; window grids light in floor runs, not scattered dots. A banded sun sliced by haze sits low behind it, with stratus banks and a distant freeway along the horizon.
+- **Mid:** ruined blocks whose roofs step down toward a broken side with floor slabs and rebar sticking out, a tower crane, a water tower and billboard frame, and a viaduct on hammerhead piers with one collapsed span; warm windows stay small.
+- **Terrain:** pale warm precast concrete, distinct in hue from the violet sky and cool rear structures: an 8 px precast band every 64 px (aligned with both road levels), staggered 32×28 board-formed panels with form-tie holes, and hashed rain-stain, spalled-rebar, repair-patch and weep-pipe variants, one shade darker at depth 3. Walkable tops are an asphalt road: a near-white kerb edge, lane dashes and the slab lip. Collapsing slabs (`WORLD_ROAD`) reuse these ramps so they read as the same road, while their crack network and the pale cracked block keep the "breakable" cue. Alternate tiles are galvanised teal sign-gantry trusses with transparent gaps, the safe-platform material.
+- **Rear structures:** round piers with hammerhead caps, bearing pads, lift lines, a clamped drain pipe and footings (`HIGHWAY_PIER`), steel girders under the remaining deck, lattice gantry posts, free-standing lift rails with capped tops and hazard buffers, and W-beam guardrails share the cool `HIGHWAY_RIG`/pier ramps between the interiors and the terrain. Amber reflectors and the pier lamp keep their cue colour.
+- **Interiors:** the pier alcove, ruin cache and the recess under the deck lip get a cool blue-violet back wall of tie-holed panels (conduit, stain and rust variants), a lintel under ceilings, a kerb over floors, dithered terrain shadows, jambs where a room opens outside, and one small caged lamp each.
+- **Before/after evidence:** [backdrops](../references/highway-backdrop-before-after.png), [terrain, piers and interiors](../references/highway-terrain-before-after.png).
+
+## Glacier Base
+
+[`src/stage-art.ts`](../../src/stage-art.ts) owns the `ice` theme's ramps (`GLACIER_*`), terrain functions and back-wall modules; `paintGlacierBackWall()` in [`src/levels.ts`](../../src/levels.ts) places them.
+
+- **Sky:** polar night, navy zenith to a slate-teal horizon with dithered band edges.
+- **Far:** stars and two aurora curtains broken into folds by an envelope; two faceted mountain ranges (lit west faces, shaded east faces, stepped snowlines and gullies) rim-lit teal by the aurora, valley fog banks, a distant radome and mast with a red beacon, and an ice shelf on the horizon.
+- **Mid:** seracs of slanted-top ice facets with snow on each cut, a research station (radome, comms mast with dish, stilted huts with cool lit windows, pipeline on a trestle), snowed-in pines and a drift field. Windows are cool because warm glow means heat or danger.
+- **Terrain:** desaturated steel-blue glacier ice: an 8 px grey-violet firn stratum with pebbles every 64 px, then staggered 32×28 cleaved blocks with a lit fracture facet and shaded corner, with bubble-trail, frozen-stone and fracture variants, one shade darker at depth 3. Walkable tops are packed snow whose depth drifts per 8 px segment. Slippery `i` tiles are saturated clear ice with sheen streaks and no snow, so they stay distinct from terrain, pale thin ice and the cobalt ice block. Ledges over air carry tapered icicles on a 5 px rhythm.
+- **Interiors:** ice caves get low-contrast indigo flowstone flutes, fused ice pillars every 12 columns (flared into ceilings and floors), darker strata every 6 rows (no lit tops, so they never read as ledges), stalactite fringes under ceilings, low drifts over floors and a cyan crystal cluster per bay whose light is a teal palette-remap tier. The refrigeration plant uses frosted teal-grey panels (rib, fan grille, coolant risers with a sight glass, hatch) between lattice columns, beams, ceiling pipes with frost drips, cyan status lamps and thermometers; the lair uses the same modules in darker navy with red alert lamps. Openings to the outside end in a strata band or beam above and jambs at the sides.
+- **Before/after evidence:** [backdrops](../references/glacier-backdrop-before-after.png), [terrain and interiors](../references/glacier-terrain-before-after.png).
+
+## Storm Reactor
+
+[`src/stage-art.ts`](../../src/stage-art.ts) owns the `elec` theme's ramps (`STORM_*`), terrain functions, parallax painters, rear-machinery painters and back-wall modules; `paintStormDetails()` in [`src/levels.ts`](../../src/levels.ts) places them from the stage's `stormInteriors`, `stormEmitters` and gimmick records. Cyan and near-white stay reserved for pulse cells and arc beams, so no static art uses them.
+
+- **Sky:** storm night, violet-black zenith to a bruised violet horizon with dithered band edges.
+- **Far:** an overcast shelf with a wavy, lightning-rimmed underside over flat-based cumulus rolls (billows lit top-left, shaded creases, a lavender rim on the base); a transmission line of lattice pylons every 128 px with sagging conductors and red beacons, in front of a reactor complex (containment dome, cooling towers, beaconed stacks, turbine halls with window runs).
+- **Mid:** the substation yard: busbar gantries with hanging insulator strings, transformers (radiator fin bank, conservator drum, three bushings), breaker poles on lattice stands, lightning masts, a control house with two cool windows and the yard wall. Insulators use a dark porcelain ramp (`STORM_PORCELAIN`).
+- **Terrain:** switchgear-green painted steel, distinct in hue from the violet sky, the navy pulse cells and the blue-violet interiors: an 8 px cable-tray course (three jacketed cables, clamps every 16 px) every 64 px, then staggered 32×28 plates with louvre, breaker-lever, conduit and label variants, one shade darker at depth 3. Walkable tops are a grating deck with a near-white nosing. Alternate tiles are zinc trusses (`STORM_GIRDER`), the safe-platform material; the roof rod crossbars use them too.
+- **Rear machinery** (`STORM_RIG`): porcelain-capped emitter sockets in the ceiling above each arc beam's dynamic nodes, strike plates set into dry floor where a beam lands, lattice rod-mast legs under each roof crossbar, and guide rails with brackets, a head beam and a bottom buffer for both ride lifts.
+- **Interiors:** dark blue-violet switch rooms: 32 px panels (rib, switchgear cabinet, cable run, louvre) between bus-duct risers every 12 columns, beams every 6 rows with a caged violet lamp mid-bay, ceiling cable trays, cabled skirting and panel voltmeters above floors. From the capacitor bank east (including the arena) capacitor cans stand on the floor every 4 columns, and their charge bands light the wall through a violet palette-remap tier (`STORM_WALL_GLOW`). Openings to the outside end in a beam above and jambs at the sides.
+- **Gameplay skins:** spikes are a charged needle bed (tapered electrode prongs with gaps, pale-yellow tips, on a busbar rail with porcelain studs); the boss shutter is a riveted blast door of 8 px slats between guide channels with a hazard band on its closing edge and a housing for the live red/amber lamp; the relay cabinet's cracked seal is a pale strapped seal plate split by an open fracture, distinct from the darker terrain plating so it still reads as breakable.
+- **Weather:** rain falls only outdoors; streaks over terrain, the carved interiors, the arena and the hidden cabinet are dropped.
+- **Before/after evidence:** [backdrops](../references/storm-backdrop-before-after.png), [interiors](../references/storm-interiors-before-after.png), [shutter, seal and spikes](../references/storm-skins-before-after.png).

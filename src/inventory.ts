@@ -2,8 +2,8 @@
 // Permanent content contract shared by pickups, Player abilities and the world loader.
 const UPGRADE_DATA: Record<CollectibleId, UpgradeItem> = {
   'heart-fire': { stage: 'fire', kind: 'heart', col: 9, floorRow: 25 },
-  'heart-ice': { stage: 'ice', kind: 'heart', col: 185, floorRow: 6 },
-  'heart-elec': { stage: 'elec', kind: 'heart', col: 171, floorRow: 6, clueRect: [158, 4, 1, 2] },
+  'heart-ice': { stage: 'ice', kind: 'heart', col: 163, floorRow: 14, clueRect: [159, 13, 2, 1] },
+  'heart-elec': { stage: 'elec', kind: 'heart', col: 178, floorRow: 21, clueRect: [199, 11, 2, 3] },
   'heart-wind': { stage: 'wind', kind: 'heart', col: 152, floorRow: 8 },
   'heart-earth': { stage: 'earth', kind: 'heart', col: 168, floorRow: 8 },
   'heart-water': { stage: 'water', kind: 'heart', col: 184, floorRow: 8 },
@@ -13,14 +13,14 @@ const UPGRADE_DATA: Record<CollectibleId, UpgradeItem> = {
   'armor-arms': { stage: 'fire', kind: 'arms', col: 129, floorRow: 9 },
   'armor-body': { stage: 'earth', kind: 'body', col: 232, floorRow: 7 },
   'armor-helmet': { stage: 'nature', kind: 'helmet', col: 232, floorRow: 7 },
-  'tank-health-1': { stage: 'ice', kind: 'healthTank', col: 150, floorRow: 11, clueRect: [146, 9, 1, 2] },
+  'tank-health-1': { stage: 'ice', kind: 'healthTank', col: 119, floorRow: 23, clueRect: [110, 21, 1, 2] },
   'tank-health-2': { stage: 'water', kind: 'healthTank', col: 72, floorRow: 9, clueRect: [66, 10, 1, 2] },
   'tank-ammo': { stage: 'gravity', kind: 'ammoTank', col: 248, floorRow: 9 },
 };
 for (const [id, item] of Object.entries(UPGRADE_DATA) as [CollectibleId, UpgradeItem][]) {
   item.id = id;
   if (!item.clueRect) item.clueRect = [item.col, item.floorRow - 2, 1, 2];
-  if (id !== 'heart-fire' && id !== 'armor-arms' && id !== 'heart-elec' && id !== 'tank-health-1' && id !== 'tank-health-2') item.gateId = id + '-gate';
+  if (id !== 'heart-fire' && id !== 'heart-ice' && id !== 'armor-arms' && id !== 'heart-elec' && id !== 'tank-health-1' && id !== 'tank-health-2') item.gateId = id + '-gate';
 }
 const HEART_IDS = COLLECTIBLE_IDS.filter(id => id.startsWith('heart-'));
 const ARMOR_IDS: CollectibleId[] = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];
@@ -149,7 +149,7 @@ class PermanentPickup {
     if (P === G.player) collectPermanent(this.id);
   }
   draw() {
-    drawW(SPR.permanent[this.kind], this.anchorX, this.anchorY);
+    drawW(pickupFrame(SPR.permanent[this.kind], G.t), this.anchorX, this.anchorY);
   }
 }
 function updateHelmetDetector(P: Player) {

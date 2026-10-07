@@ -1,74 +1,97 @@
-# Glacier Base — stage and Glacier Tortoise specification
+# Glacier Base: stage and Glacier Tortoise specification
 
-> **Rework note (2026-10-05):** `heart-ice` sits behind a Blaze `frozen-valve` gate (implemented in `src/levels.ts`). Remove the gate; candidates: an ice-block plug that Blaze melts in natural crevasse geometry (introduce a harmless ice block on the main route first), or base-kit access. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
->
-> **Hazards (2026-10-05):** signature hazard is thin ice that cracks under Nova, plus regrowing Icicles; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+Status: redesigned 2026-10-06 to the approved [Foundry direction](02-magma-foundry-vertical.md) and the [level design guide](../level-design-guide.md), and implemented in the working tree. Actual-input route, secret, negative and recovery checks pass. Awaiting user playtest. This replaces the earlier twenty-screen 14-row manifest and its Blaze `frozen-valve` gate. The Tortoise, the `ice` music and the Cryo reward are unchanged. The `ice` theme art (terrain, backdrop, interior back walls) has been reworked to the Foundry standard and awaits review; see [art direction](../../../architecture/art-direction.md). Return to the [campaign plan](../README.md).
 
-Status: a functional implementation checkpoint exists, but its level design is pending user-directed rework. The original brief below is retained for traceability; completed functional checks do not establish level-design acceptance. See current behavior in [world architecture](../../../architecture/world.md), [boss architecture](../../../architecture/bosses.md), and the [Glacier check](../../../../tools/check-glacier.cjs). Return to the [campaign plan](../README.md).
+## Identity
 
-Shared contracts: [world mechanics](../gameplay/world-mechanics.md), [weapons and weaknesses](../gameplay/weapons-and-weaknesses.md), [upgrades and refillable tanks](../gameplay/player-upgrades-and-tanks.md), and [campaign saving](../gameplay/campaign-and-saving.md). This stage owns its exact secret geometry and boss timelines.
-
-## Identity and geometry
-
-| Field | Target |
+| Field | Value |
 | --- | --- |
-| Stage ID / display name | `ice` / GLACIER BASE |
-| Theme / music / boss music | `ice` / `ice` / `boss` |
-| Boss / reward | `tortoise` / GLACIER TORTOISE; clear unlocks Cryo Shield |
-| Difficulty | Medium; slippery acceleration, sheltered Icicle timing, optional exploration |
-| Size / baseline |320×14 tiles; twenty16-tile screens; current152, target2.105× |
-| Permanent IDs | `heart-ice`, `tank-health-1` |
+| Stage ID / name | `ice` / GLACIER BASE |
+| Theme / music / boss | `ice` / `ice` / `tortoise`; clear unlocks Cryo Shield |
+| Size | 320×28 tiles, carved from a solid mass in `glacierRects`/`glacierMarkers` ([levels.ts](../../../../src/levels.ts)); the boss room is copied at rows 14–27 |
+| Hazards | Signature: collapsing floor, `thin` skin (40-tick shake). Also: regrowing Icicles (`icicleRegrow: 150`), ice floes (shuttle platforms, `floe` skin), slippery ice floors, ice spikes. Material: ice block (Blaze melts, Quake shatters). See the [hazards rework](../gameplay/hazards-rework.md). |
+| Secrets | `heart-ice`, `tank-health-1`, one Extra Life, and a supply cache that only Blaze opens |
 
-Use a256×224 logical screen and horizontal camera. Tile rows/columns are zero-based; screen numbers one-based. Local `c` means global`16*(screen-1)+c`. Floor11 has top y176 and filled rows11–13 beneath. Start is global2,row10. Ground enemy markers and supplies stand at support row−1; Drones use row5 and Icicles row3. Ice is a solid slippery tile, not a visual-only coating.
+## Design rules
 
-Every traversal screen starts/ends with two normal floor11 tiles except the explicit upper tank-approach seam142–145 at floor9. Required rises are at most two tiles, gaps at most three, landings at least five. Put a normal-terrain stopping pad before each gap and checkpoint, preventing a required launch from depending on a perfect ice brake. Elevated shelves sit above safe lower terrain unless a gap is explicitly listed. No optional upgrade is needed for main progression. Existing Walker/Drone/Turret/Hopper/Roller/Icicle stats and AI remain unchanged. The six types do not gain cold-specific immunities.
+- The stage descends: surface row 11 (y176), caves and ridge row 18 (y288), and row 25 (y400) for the lake, the plant floor and the lair. It is the first stage whose boss arena sits at the bottom of the map.
+- Main route: run, jump and the Nova Buster only. No weapon-keyed doors. Ice blocks are an environmental material: the one on the main route only guards a supply, and the other is the hidden ceiling of the Heart room, opened only by a non-obvious use of Blaze (user playtest, 2026-10-06: a visible plug that only asks for the weapon is not a secret).
+- Thin ice is taught in four steps:
+  1. The pond: a 64 px sheet that always drops a walking Nova 32 px into a dry dip, with a capsule visible underneath.
+  2. The cave floor over the grotto: a fall costs progress, because Nova has to climb back up through the ice hole.
+  3. The plant step: a missed jump drops Nova to the dry floor, and the step reforms.
+  4. The lethal crossings: the bridge over the bottomless lake chasm and the ice over the ridge spikes.
 
-## Twenty-screen manifest
+  The rule the player learns: thin ice holds for a moment, so keep moving. Records 32 px wide always hand a walking Nova to the next record before they fall.
+- Icicles are taught in three steps:
+  1. On plain floor at the cave mouth, where they land behind a steady walker.
+  2. In the low galleries.
+  3. Over the lake bridge and the ridge ice.
 
-| Screen / tiles | Terrain, encounters, and authored supplies |
-| --- | --- |
-| 1 /0–15 | Spawn c2; normal floor11 c0–8, ice c9–12, normal c13–15. Walker c13 on normal floor demonstrates stopping before combat. |
-| 2 /16–31 | Ice c2–8, normal c9–15; Hopper c12. First two tiles remain normal join; stop on c9–11 before the enemy. |
-| 3 /32–47 | Three-tile gap c6–8; normal c1–5 launch and c9–13 arrival. No enemy fire or slippery surface at either edge. |
-| 4 /48–63 | Shelves c4–6 floor9 and c7–11 floor7 use ice; normal floor11 catches misses. Drone c12,row5; small health c3,row10. |
-| 5 /64–79 | Normal floor11; Icicles c5/c12,row3. Waiting pads c1–2 and c8–9 lie outside28px horizontal triggers; no forced slippery approach. |
-| 6 /80–95 | Refrigeration ceiling row6 across c3–12; normal floor11. Turret c12 on floor9 shelf c10–13, approached from stable floor. |
-| 7 /96–111 | Checkpoint c0,row10 with safe c0–2; large health c3,row10. Ice c8–13, then normal exit; no enemy in checkpoint sanctuary. |
-| 8 /112–127 | Ice c4–11, Roller c13 on normal c12–15. Raised normal refuge c2–5 floor9 supplies a safe early jump target. |
-| 9 /128–143 | Normal r9/r7 shelves above lower r11 route; Walker c12 below. Normal floor9 approach spans global142–145 across the screen seam; show supply cable toward screen10. |
-| 10 /144–159 | Main floor9 at144–145 jumps across open shaft146–148 to shelf149–155 floor8, then drops to floor11 at156. Optional shaft leads to32px lower tunnel and tank150; unobstructed lower exit156. |
-| 11 /160–175 | Main floor11; optional one-layer floating heart approach171–173 floor8 then174–176 floor7. At least32px remains beneath it. Small ammo c4,row10; no enemy in the climb. |
-| 12 /176–191 | Lower main floor11, Hopper c13; optional Blaze-gated heart185 above floor6. Upper seam from screen11 is documented below. |
-| 13 /192–207 | Horizontal platform c4 crosses gap c5–12; normal departure/arrival pads; no enemy covering waits or dismount. |
-| 14 /208–223 | Checkpoint c0,row10, safe c0–2; small health c3,row10. Walker c12 on normal floor11; no ice inside sanctuary. |
-| 15 /224–239 | Ice approach c2–3 then normal stopping floor; Icicles c5/c12,row3, with shelters c1–2/c8–9 outside trigger ranges. |
-| 16 /240–255 | Normal floor before gap c6–8; arrival c9–15 has at least five dry tiles. Turret c14 on r9 shelf; visible from launch. |
-| 17 /256–271 | Ice shelves c4–7 floor9 and c8–11 floor7 over normal recovery floor11. Drone c12,row5; small ammo c3,row10. |
-| 18 /272–287 | Normal floor11; Hopper c5 then Roller c13. Normal r9 refuge c9–11 splits the two encounters; exit returns floor11. |
-| 19 /288–303 | Enemy-free normal floor11; large health c6,row10 and large ammo c10,row10; no final slippery launch into shutter. |
-| 20 /304–319 | Shared arena: door304 rows8–10, boss315,row10, ordinary solid floor11 and fixed ceiling. Arena has no ice tiles. |
+  Walking steadily also answers "keep moving" on thin ice, so the two hazards combine cleanly.
+- Lethal falls only into visible hazards:
+  - The lake chasm is open to the map bottom, where the camera clamps.
+  - The ridge craters show ice spikes 16 px under the thin ice and under the floe.
+  - The crevasse, the lake rim and the lair shaft are blind drops onto dry floor.
+- Turrets stand on one-tile perches.
 
-Acts are snowy approach1–4, refrigeration5–8, supply/heart exploration9–12, combined machinery13–16, and grounded preparation17–20. Icicle shelters are waiting locations, not promises that all projectiles collide with scenery. Baseline Buster on flat floor11 cannot reach the hanging row3 Icicles before their triggers. The implemented checks trigger them, then destroy them during their falling phase.
+## Route
 
-## Platform and tunnel construction
+| Section | Columns | Purpose |
+| --- | --- | --- |
+| Snowfield | 0–49 | Outdoor start. A Walker, the first ice sheet on flat ground and a Hopper on dry floor. Then a snow step and a 64 px bank whose face holds an ice block over a large-energy niche (visible and harmless; Blaze opens it), and a Drone. |
+| Pond | 50–63 | 64 px of thin ice over a 32 px dry dip; a small capsule sits visible under the ice. |
+| Crevasse | 64–72 | Walk off the rim for a 112 px drop to dry floor. CP 67. |
+| Ice caves | 73–127 | An icicle at the mouth, a Walker and a low gallery with three icicles. Then an ice hole (48 px jump), four 32 px thin-ice records over the grotto with a Drone above, and a Walker. Last, a low gallery over an ice floor with three icicles. |
+| Frozen lake | 128–199 | Blind drop to the shore. CP 138. A floe carries Nova over the bottomless chasm to an island. Four thin-ice records lead on under an ice overhang with two icicles (64 px headroom). A second island and floe lead to the far shore, which has a Walker and a capsule. |
+| Refrigeration plant | 200–231 | CP 202 inside the door. Iced step, 48 px thin step, iced ledge, then the exit lip. The lip overhangs a recess so the east wall cannot be kicked to skip the climb. A Drone, then an exit tunnel with a perched Turret. |
+| Ridge | 232–287 | Outdoor at row 18. A Walker, then three thin-ice records over ice spikes under a serac with two icicles. A Hopper and a perched Turret. A floe over an 8-tile spike crater, with an icicle on the serac above its path. A last Walker. |
+| Lair | 288–303 | A shaft drops to row 25, then supplies and the shared `BOSS_ROOM` shutter at column 304, rows 22–24. |
 
-The screen13 horizontal platform is32×8px. Starting center x3144 (`196*16+8`), top160; endpoint center3272, top160. Travel right128px. Its240-tick cycle is departure wait45, travel75, arrival wait45, return75. A world record derives phase from shared stage `playAge` and advances offscreen; camera entry or entity recreation never resets it. Stage load and normal retry reset that age, hold the departure endpoint for60-tick shared safe grace, then begin the first45-tick departure wait. Pause freezes the age. The legacy marker global196,row10 supplies foot-style y176; the current constructor subtracts16, so actual top is160. Explicit metadata must not subtract again. Dry pads c0–4/c13–15 allow unlimited waiting. Keep the carrier alive while carrying Nova.
+Rhythm:
+1. Calm snowfield with the slide lesson, then the pond lesson.
+2. The crevasse drop, then a checkpoint.
+3. Icicle caves and the thin cave floor (a fall costs progress), then the drop into the lake cavern and a checkpoint.
+4. Floes and the lethal bridge, a rest on the far shore, then a checkpoint.
+5. The plant climb.
+6. The ridge, combining thin ice, icicles, a turret and a floe.
+7. The lair and the Tortoise.
 
-The carrier's three-tile arrival pad c13–15 continues into the checkpoint sanctuary's first three safe tiles, yielding six dry landing tiles across the join. This explicit carrier exception satisfies the five-tile landing requirement without shortening its authored gap.
+## Secrets (implementer notes; the user wants to discover these in play)
 
-The tank's upper main shelf is a single solid row8 at149–155, with floor11 beneath, leaving rows9–10 open:32px for Nova's26px body. Main approach support142–145 is floor9; this explicitly raised seam connects screens9/10. Its jump to149 crosses three open columns146–148 and rises only one tile. Those three columns have no floor9 steps or overhead solids: they form the optional descent shaft onto lower floor11. Enter the lower tunnel from shaft146 without crouching. At156 the row8 ceiling ends, leaving an unobstructed lower exit on floor11; do not put a floor9 step there. The main route may jump onto the upper shelf and avoid the tank, while the optional lower route passes underneath. All edges are axis-aligned; decorative ice and supply cables must not accidentally become collision tiles.
+- **Heart in the lake overhang (hidden; dexterity and a clever Blaze use; `heart-ice` col 163, row 14).**
+  - Replaces the first version (an ice plug in the crevasse wall), which the user rejected in playtest: it was visible from the route and only asked for the weapon.
+  - Clue: a notch high in the overhang's west face (cols 158–160, rows 14–15) holds a small energy capsule. From the first island it shows as a ledge with a capsule near the top of the screen; the ice ceiling and the room above are off-screen.
+  - Access: the face starts above the bridge's headroom, so Nova grabs it with a straight-up jump at the island's east edge, then wall-kicks up into the notch. A careless kick can carry her over the visible bottomless chasm.
+  - Opening: the notch's ceiling (cols 159–160, row 13) is an ice block. Straight shots cannot reach it; Blaze fired from the notch mouth arcs up into it and melts it. The notch is 32 px tall, so a closed ceiling also blocks any jump.
+  - Inside: a 32 px hop through the melted ceiling reaches the room (floor row 14) and the Heart. The room is shown only from the notch.
+  - Exit: drop back down the hole and off the notch onto the island.
+- **Tank under the thin ice (hazard as route; `tank-health-1` col 119, row 23).**
+  - Clue: the four thin-ice records at cols 98–105 cover a grotto (rows 19–22, floor row 23) that shows as a dark void under the ice. The pond already taught that thin ice drops you into what lies below.
+  - Access: standing still drops Nova in. She can also drop through the ice hole at cols 95–97.
+  - Hidden reward: a tunnel leaves the grotto's east end at rows 21–22, below every row visible from the cave floor. The tank sits farther than the camera's 128 px from the grotto.
+  - Exit: back west, then up the steps under the ice hole (32 px, 16 px, 32 px).
+- **Serac Extra Life (col 243, row 7).**
+  - Clue: it shows at the top of the screen from the ridge's first thin-ice crossing.
+  - Access: jump straight up beside the plant mass above the exit tunnel mouth, wall-kick up its face to the map top, then dash-kick east onto the serac.
+  - Added after the reachability audit found the serac top reachable.
+- **Snowfield cache (Blaze; large energy at col 40).** The ice block in the bank face (col 38, rows 9–10) introduces the material harmlessly. The supply is visible in the niche beside it.
 
-## Permanent secret specification
+## Metadata
 
-`tank-health-1` sits global150,row10 on floor11. It grants one of the campaign's two refillable health tanks; tank capacity, refill routing, and pause-menu use follow the shared resource specification. A blue glint and supply cable lead to descent entrance146. No weapon or armor gate applies. Collect and return through the open shaft146 using base wall movement, or walk through unobstructed exit156 onto main floor11. Both exits remain ungated and safe. The player can discover this on a first visit in any master order. A collected tank cannot respawn on normal death or stage reentry.
+`LEVEL_DATA.ice` has no gates or controls.
 
-`heart-ice` sits global185,row5, supported by row6; grants2 maxHP once. Its optional floating approach uses single-layer floor8 at171–173, floor7 at174–176, then outside floor6 at177–180. The initial48px rise allows a full base jump or side-wall kick; later rises are16px. This optional upper seam connects screens11/12 independently from the lower main route. The vault's one-tile-thick floor is181–188,row6; its one-tile-thick ceiling is181–188,row3; its sealed back wall is188,rows3–6. Chamber interior is182–187,rows4–5. Gate181 fills the complete front opening,rows4–5. Blaze Arc opens this tagged frozen valve on valid weapon impact; show a flame emblem and frozen pipe. Neither melting arbitrary ice terrain nor creating lava is part of the mechanic. The chamber has no rear, roof or underside entrance: return only left through the opened gate, then back along the floating approach and drop outside the vault. Do not put another permanent item here or require the tank to reach the heart.
-
-Make vault support row6 one tile thick, leaving64px above the lower floor11 path. Its front/back enclosure walls stop at row6 and cannot seal the main route below. The optional heart entry begins at floor8 and stays one layer thick, leaving at least32px beneath every approach slab. Do not add a floor9 slab there: Nova must walk continuously along main floor11 below the closed gate and approach without needing an escape shaft. The separate floor9 tank-main seam142–145 is intentional and retains its explicit descent shaft146–148. The tank's32px tunnel remains ungated. Normal death preserves an opened valve in the loaded map; fresh entry reconstructs it according to permanent acquisition and shared gate rules.
+- **Permanents:** match `UPGRADE_DATA` in [inventory.ts](../../../../src/inventory.ts). The `heart-ice` clue rect is the notch's ice ceiling; the `tank-health-1` clue rect is the tunnel mouth.
+- **Materials:** `glacier-cache-ice` and `glacier-heart-ice`, both kind `ice`.
+- **Gimmicks (`glacierGimmicks`):**
+  - Fourteen thin-ice collapse records with `shake: 40`: the 64 px pond, four in the cave, four on the bridge, the 48 px plant step and three under the serac.
+  - Three floes: `glacier-lake-floe-1`, `glacier-lake-floe-2` and `glacier-ridge-floe`.
+- **Icicles:** `icicleRegrow: 150`.
+- **Back walls:** `paintGlacierBackWall()` paints cave, plant and lair back walls into interior air and metadata cells.
 
 ## Glacier Tortoise state and damage
 
-Keep maxHP28, shell identity, and Cryo reward. Hive Needle and Spark Seeker are equal weaknesses:4 damage,30-tick invulnerability/stun, but only while unshelled. Closed shell deflects all shots including both weaknesses. Base Buster damage1/2/3; arms-upgraded maximum charge deals4; other weapon hits1; nonweak invulnerability12. Contact4 and spikes/Icicles3. A weakness hit cancels the active AI and future unreleased attacks/warning records, then returns to idle after30-tick stun rather than resuming the old timeline. Already emitted projectiles remain alive; delayed Icicle entities retain their own existing delay and warning until release.
+Unchanged by the redesign; the fight now takes place in the lair at the bottom of the map (`bossRoomY` 224). Keep maxHP28, shell identity, and Cryo reward. Hive Needle and Spark Seeker are equal weaknesses:4 damage,30-tick invulnerability/stun, but only while unshelled. Closed shell deflects all shots including both weaknesses. Base Buster damage1/2/3; arms-upgraded maximum charge deals4; other weapon hits1; nonweak invulnerability12. Contact4 and spikes/Icicles3. A weakness hit cancels the active AI and future unreleased attacks/warning records, then returns to idle after30-tick stun rather than resuming the old timeline. Already emitted projectiles remain alive; delayed Icicle entities retain their own existing delay and warning until release.
 
 Choose `spikes/spin/stomp` from shuffled bags with no repeat across bag boundaries. Initial idle50; subsequent40 above14HP or22 below. Preserve normal entry/pose/fill and100-tick death lifecycle. Timelines below distinguish added warnings from the original state clock.
 
@@ -80,14 +103,29 @@ Choose `spikes/spin/stomp` from shuffled bags with no repeat across bag boundari
 
 Choose the stomp safe lane on the side opposite Nova at landing, within arena interior. Allocate Icicle columns outside that lane; if an extra column cannot fit, omit it rather than destroy the guaranteed route. Mark positions until their drops start. Low HP retains faster spin/additional eligible Icicle/shorter idle; warning durations and30-tick unshelled recovery remain fixed.
 
-## Recovery, presentation, and acceptance
+## Verification
 
-Traversal checkpoints global96/208,row10 have three safe normal floor tiles; door304 stores x`304*16-40`,y176. Normal retry restores health and Buster while retaining ammo, collected map supply flags, and checkpoint activation. Game-over Continue sets lives2 and loads a fresh stage with full ammo and ordinary supplies; permanent heart/tank acquisition survives, while session checkpoint resets. Persist permanent collection immediately, not only on boss clear. Clear routes through Cryo weapon-get to selection.
+`node tools/check-glacier.cjs` runs the routes in [glacier-route.cjs](../../../../tools/glacier-route.cjs) with real input. Those routes reuse the Foundry route driver. The check covers:
 
-Future acceptance must cover baseline-health/Buster completion, ice acceleration/stopping before every gap, both platform endpoints, all hanging Icicle triggers and destruction, the32px tank tunnel, both heart gate hits/return paths, repeated acquisition prevention, save/reload, shell deflection of both weakness weapons, unshelled damage/stun, safe stomp lane at each arena edge, and deaths at all checkpoints. Verify no main route secretly needs Blaze, Hive, Spark, or armor.
+- **Whole stage:** the route without enemies and without damage. Then the seeded actual-enemy run with baseline Buster through the door and the Tortoise in the translated arena (22 HP left in the scripted run), the Cryo reward and selection.
+- **Secrets:** the cache with Blaze, the Heart by the notch climb and a Blaze arc into the ice ceiling, the tank through the thin ice and back out, and the serac Extra Life by kicks and a dash kick. Each is followed by save, retry (melted ice stays open) and a fresh revisit.
+- **Negatives:**
+  - Blaze fired from the island never reaches the notch ice, a full Buster charge from the notch misses it, and while it is closed a jump cannot rise into the room.
+  - Standing still on the lake bridge or the serac thin ice is lethal.
+  - Kicking the recess wall cannot skip the plant climb.
+  - The climb up the crevasse's east cliff stops at the map top.
+- **Recovery:** the missed plant step lands on dry floor and the step reforms, and a fallen icicle regrows harmlessly at its anchor.
+- **Retries:** all three checkpoint retries restore the thin ice. GameOver/Continue reloads the stage and keeps earned equipment.
+- **Static checks:** structure, dry blind landings, the bottomless chasm and visible spikes. The Tortoise attack fixtures are translated to the lair.
 
-Also cover offscreen platform phase continuity,60-tick retry grace before the first45-tick wait, base traversal below the closed heart vault, opened-valve persistence on normal death, arms maximum-charge4 damage, and weakness cancellation before unreleased attacks while existing delayed Icicle entities retain their own timing. Attempt closed-vault entry by base jump, wall kick and dash-wall kick against the right wall188, roof and underside; none may enter. Verify heart return passes through gate181 only. Test the main jump145→149, optional shaft146,32px tank tunnel, wall-movement return146, and unobstructed exit156 with no weapon or armor.
+`node tools/glacier-route.cjs [--isolate]` runs the main route alone. Mechanic contracts (thin-ice skin, regrow, ice material, floe skin) are in `tools/check-world.cjs`.
 
-Walk continuously on floor11 below the heart approach171–173 without ascending it while gate181 is closed; verify32px minimum clearance. Separately test its optional48px full jump/side-wall kick. Keep the tank's intentional raised floor9 seam and descent shaft unchanged in this check.
+Limits:
+- Scripted routes prove the layout is completable, not that it is fun.
+- The camera audit used full-resolution game frames at twenty viewpoints (cache, pond, rim, crevasse floor, caves, grotto, lake, plant, ridge and lair) plus six for the reworked Heart: both island ends, floe arrival, mid-bridge, the notch and the room.
+- The scripted actual-enemy run took no damage before the boss, so encounter pressure needs the user's playtest.
+- The reworked ice theme art awaits the project owner's review ([before/after](../../../references/glacier-backdrop-before-after.png)).
 
-Generate distinct normal/ice transition edges, supply cable clues, frozen valve/flame emblem, shell flash, and clear falling-Icicle floor marks. Extend ice music with a refrigeration phrase and a return to its snowy melody near17; preserve seamless looping and boss/clear transitions. Sources: [levels](../../../../js/levels.js), [enemies/platforms](../../../../js/enemies.js), [Tortoise](../../../../js/bosses.js), [weapons](../../../../js/player.js), [campaign](../../../../js/game.js), [audio](../../../../js/audio.js).
+## Music
+
+The existing ice song is retained; boss and clear transitions are unchanged.
