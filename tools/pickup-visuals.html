@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova Vanguard — pickup inspection</title>
+<style>
+  body{background:#151421;color:#eee;font:14px system-ui;margin:12px}
+  h1{font-size:20px;margin:6px 0}p{margin:6px 0;max-width:900px}
+  select,button{padding:6px;margin:2px;font:inherit}
+  #grid{display:flex;flex-wrap:wrap;gap:10px}
+  figure{margin:0}figcaption{font-size:12px;color:#bcb4d0}
+  canvas{display:block;image-rendering:pixelated;border:1px solid #444}
+  iframe{display:none}
+</style>
+<h1>Pickup inspection</h1>
+<p>Draws every ordinary and permanent pickup through its real actor <code>draw()</code> on stage terrain, at several animation ticks, with Nova for scale. Order: Nova, small/large health, small/large ammo, extra life, Heart, Boots, Arms, Body, Helmet, health tank, ammo tank. Isolated in-memory game; saves are untouched.</p>
+<label>Scale <select id="scale"><option>1</option><option>2</option><option selected>3</option></select></label>
+<button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
+<p id="status">Loading…</p>
+<div id="grid"></div>
+<iframe id="game" src="../index.html" title="Hidden game instance"></iframe>
+<script>
+'use strict';
+// [stage, camx, camy] views with a readable floor across the screen.
+const VIEWS = [['intro', 0, 224], ['fire', 1000, 224], ['ice', 0, 0]];
+const TICKS = [0, 6, 12, 18, 24, 30];
+const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), status = document.querySelector('#status');
+// Builds the actors once per stage, then draws them at a fixed tick.
+const SCENE = `(stage, camx, camy, tick) => {
+  if (G.stageId !== stage || !window.__pickups) {
+    G.progress = defaultProgress(); G.progress.intro = true; G.lives = 3; startStage(stage);
+    G.phase = 'play'; G.ents = []; G.fx = [];
+    const kinds = ['hpS', 'hpB', 'wpS', 'wpB', 'L'], ids = ['heart-fire', 'armor-boots', 'armor-arms', 'armor-body', 'armor-helmet', 'tank-health-1', 'tank-ammo'];
+    window.__pickups = [...kinds.map(k => ({ k })), ...ids.map(id => ({ id }))];
+  }
+  G.camx = clamp(camx, 0, G.level.w * 16 - W); G.camy = clamp(camy, 0, G.level.h * 16 - H); G.t = tick;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  drawBackground(); drawLevelTiles(); drawWorldMechanics();
+  const floorUnder = x => { for (let y = G.camy + 40; y < G.camy + H; y++) if (solidAt(x, y)) return y; return G.camy + 180; };
+  let x = G.camx + 12;
+  drawW(SPR.hero[0].idle, x, floorUnder(x));
+  x += 20;
+  for (const p of window.__pickups) {
+    const fy = floorUnder(x);
+    const a = p.k ? new Item(p.k, x, fy, false) : new PermanentPickup(p.id, x, fy, [0, 0, 1, 1]);
+    a.t = tick; a.draw();
+    x += p.id && p.id.startsWith('armor-') ? 21 : 16;
+  }
+  return buf;
+}`;
+function draw(stage, x, y, tick) { return frame.contentWindow.eval('(' + SCENE + ')')(stage, x, y, tick); }
+function render() {
+  const s = +document.querySelector('#scale').value;
+  grid.textContent = '';
+  try {
+    for (const [stage, x, y] of VIEWS) for (const tick of TICKS) {
+      const src = draw(stage, x, y, tick);
+      const c = document.createElement('canvas'); c.width = 256 * s; c.height = 224 * s;
+      const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, 256 * s, 224 * s);
+      const f = document.createElement('figure'), cap = document.createElement('figcaption');
+      cap.textContent = `${stage} — tick ${tick}`;
+      f.append(c, cap); grid.append(f);
+    }
+    status.textContent = 'Rendered ' + VIEWS.length * TICKS.length + ' frames.';
+  } catch (e) { status.textContent = 'Render failed: ' + e.stack; }
+}
+frame.addEventListener('load', () => {
+  frame.contentWindow.requestAnimationFrame = () => 0;
+  document.querySelector('#render').disabled = false; document.querySelector('#save').disabled = false; render();
+});
+document.querySelector('#render').onclick = render;
+document.querySelector('#scale').onchange = render;
+// With tools/capture-server.py, each frame is posted at 1x as .captures/pickups-<tag>-<n>.png.
+document.querySelector('#save').onclick = async () => {
+  const tag = document.querySelector('#tag').value, shots = [];
+  for (const [stage, x, y] of VIEWS) for (const tick of TICKS)
+    shots.push([`pickups-${tag}-${String(shots.length).padStart(2, '0')}`, draw(stage, x, y, tick).toDataURL('image/png')]);
+  for (const [name, url] of shots) await fetch('/__capture?name=' + name, { method: 'POST', body: url });
+  status.textContent = 'Saved ' + shots.length + ' PNGs to .captures/.';
+};
+</script>

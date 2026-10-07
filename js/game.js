@@ -469,9 +469,18 @@ function drawWorld() {
         s.draw();
     for (const f of G.fx)
         f.draw();
+    drawFakeWalls();
     drawHelmetDetector(P);
     ctx.restore();
     drawWeather();
+}
+function drawFakeWalls() {
+    const L = G.level;
+    for (const [x, y, w, h] of L.fakeWalls) {
+        if (w <= 0 || h <= 0)
+            continue;
+        ctx.drawImage(L.canvas, x, y, w, h, x - G.camx, y - G.camy, w, h);
+    }
 }
 function drawHUD() {
     const P = G.player;

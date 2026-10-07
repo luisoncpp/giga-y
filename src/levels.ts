@@ -710,6 +710,10 @@ function loadLevel(id: string): Level {
   // so no cap, edge or shading change outlines them before their slabs fall.
   const hiddenRects = id === 'intro' ? highwayHiddenCells : id === 'elec' ? stormHiddenCells : [];
   const hidden = (x: number, y: number) => hiddenRects.some(([hx, hy, hw, hh]) => x >= hx && x < hx + hw && y >= hy && y < hy + hh);
+  L.fakeWalls = [
+    ...hiddenRects.map(([x, y, w, h]) => [x * 16, y * 16, w * 16, h * 16] as Rect4),
+    ...(def.fakeWalls || []),
+  ];
   const isS = (x: number, y: number) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7 || hidden(x, y); };
   // 4-neighbour tile distance to open air, capped at 3 (map edges count as solid).
   const depth = new Uint8Array(LW * LH);

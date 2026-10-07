@@ -138,6 +138,7 @@ interface Level {
   bossRoomX: number; bossRoomY: number;
   gates: LevelGate[]; controls: LevelControl[]; gimmicks: LevelGimmick[]; permanents: LevelPermanent[];
   materials: LevelMaterial[]; debris: WorldDebris[];
+  fakeWalls: Rect4[];
   disabledGimmicks: Set<string>; playAge: number;
   worldPlatformsSpawned?: boolean;
   weaponImpact: (shot: PShot, from: ShotRect, to: ShotRect) => WeaponImpactResult;
@@ -149,6 +150,8 @@ interface LevelDef {
   campaign: StageCampaign;
   chunks: string[][];
   bossRoomY?: number;
+  /** Pixel-space terrain rectangles redrawn in front of actors to conceal fake passages/items. */
+  fakeWalls?: Rect4[];
   gates?: Omit<LevelGate, 'open'>[];
   controls?: LevelControl[];
   gimmicks?: Omit<LevelGimmick, 'state' | 'disabled'>[];
