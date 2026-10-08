@@ -9,7 +9,7 @@
 | Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
 | Tick | Fixed simulation step at 60 Hz; timers/velocities generally use ticks/pixels per tick. |
 | Logical screen | 256 × 224 pixel buffer, integer-scaled to the display. |
-| Tile / `TS` | 16-pixel cell; maps have at least 14 rows. Foundry, Highway, Glacier and Storm Reactor use 28. |
+| Tile / `TS` | 16-pixel cell; maps have at least 14 rows. Foundry, Highway, Glacier, Storm Reactor, Seismic Quarry and Tidal Aqueduct use 28. |
 | World coordinates | Level positions; drawing subtracts `G.camx`/`G.camy`. |
 | Chunk | Text-map segment concatenated horizontally by `loadLevel`; the tallest chunk sets map height, with a 14-row minimum. |
 | Stage ID | Target registry: `intro`, eight master IDs, and `fortress1`/`fortress2`/`final`; only definitions with map chunks are launchable. |
@@ -30,6 +30,13 @@
 | Control | Nonsolid weapon target that disables a linked gimmick without consuming the cast. Scheduled for removal with gates. |
 | World gimmick | Loaded conveyor, crusher, force, platform (or legacy fan/thorn) record with deterministic state independent of camera visibility; see the [hazards rework](../plans/campaign-redesign/gameplay/hazards-rework.md). |
 | Collapsing floor / `T_SLAB` | `collapse` gimmick: a slab of solid cells that shakes (24 ticks by default) when Nova stands on it, then falls; reforms after 180 ticks unless `respawn: false`. The ice skin is thin ice. |
+| Tremor / rubble / `T_RUBBLE` | `tremor` gimmick: Nova entering its zone shakes the screen for a tell, then hanging rocks and boulders fall; a landing boulder settles into a solid rubble cell that crumbles after 360 world-clock ticks (never over an actor); see [world architecture](../architecture/world.md). |
+| Boulder ram | `crusher` with skin `ram`: Seismic Quarry's solid head, used as a lift and a hazard. |
+| Water / physics zone | `physics` gimmick (skin `water`): while Nova's centre point is inside its rect her gravity is ×0.6, her fall cap 2.5 and her horizontal speed ×0.75; jumps are as strong, so they rise much higher. No swimming and no effect on enemies; see [world architecture](../architecture/world.md). |
+| Geyser / current | `force` skins of the Tidal Aqueduct: an updraft that lifts Nova (always on or timed) and an always-on eastward push through the culvert. |
+| Sluice gate | `crusher` with skin `sluice`: a 32 px head in a roof slot whose slammed top is a lift (it carries a rider 80 px up) and whose slam crushes. |
+| Raft | `platform` shuttle with skin `raft`, riding 8 px above the waterline. |
+| Water jet / frozen jet | Material `kind: 'jet'`: a nonsolid falling column that a Cryo Shield orb freezes into solid ice for 240 ticks (flashing for the last 60), never while Nova or an enemy overlaps it. |
 | Pulse block / `T_PULSE` | One-tile solid cell with authored on/off windows in the shared stage clock; its energy outline warns before it appears and it blinks before vanishing. |
 | Arc beam / `strike` | Timed vertical hazard with a warning line, active beam, damage, and push-out; part of Storm Reactor. |
 | Ride lift | `platform` with `mode: 'ride'`: departs only after Nova boards (12-tick tell), returns after 45 empty ticks at the top; unlike the timed shuttle. |

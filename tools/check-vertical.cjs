@@ -90,7 +90,7 @@ const read = s => s.game.run('({phase:G.phase,player:G.player.state,x:cx(G.playe
   draw.game.run(`window.blitCalls=[];window.rectCalls=[];ctx.drawImage=(...a)=>blitCalls.push(a.slice(1));ctx.fillRect=(...a)=>rectCalls.push(a);G.level.lava=[[5,26]];G.camx=0;G.camy=224;drawLevelTiles();`);
   assert.deepEqual(Array.from(draw.game.run('blitCalls[0]')),[0,224,256,224,0,0,256,224]);
   assert.equal(draw.game.run('rectCalls.some(r=>r[0]===80&&r[1]===192&&r[2]===16&&r[3]===16)'),true,'lava matches lower collision rows');
-  assert.equal(draw.game.run('rectCalls.some(r=>r[0]===256&&r[1]===128&&r[2]===16&&r[3]===48)'),true,'translated shutter draws relative to camera');
+  assert.equal(draw.game.run('blitCalls.some(r=>r.length===8&&r[4]===256&&r[5]===128&&r[6]===16&&r[7]===48)'),true,'translated shutter draws relative to camera (the shutter art is blitted, cropped from its bottom)');
   pass('valid offscreen floor, world-bottom death and translated terrain/lava/shutter drawing');
 }
 

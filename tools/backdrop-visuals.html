@@ -14,11 +14,11 @@
 </style>
 <h1>Backdrop inspection</h1>
 <p>Renders real terrain, background layers and machinery at fixed camera views, with optional actors. Sky Turbine uses its production map and art; actor fixtures include the HUD. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
-<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option></select></label>
+<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option><option value="earth">earth — Seismic Quarry</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
-<button id="rotor" disabled>Step rotors (Sky Turbine)</button>
+<button id="rotor" disabled>Step rotors (Sky Turbine)</button> <button id="quarry">Save Quarry mechanic scenes</button>
 <p id="status">Loading…</p>
 <div id="grid"></div>
 <iframe id="game" title="Hidden game instance"></iframe>
@@ -52,6 +52,13 @@ const VIEWS = {
     ['Battery room', 880, 110], ['Pulse hall low', 1290, 224], ['Pulse hall high', 1290, 70], ['Relay gallery', 1900, 40],
     ['Relay cabinet', 2130, 40], ['Storm roof', 2600, 0], ['Rod field', 3180, 0], ['Carrier trench', 3560, 0],
     ['Core elevator', 3760, 110], ['Capacitor bank', 4100, 224], ['Capacitor vault', 2830, 200], ['Boss room', 4864, 224],
+  ],
+  earth: [
+    ['Rim start', 0, 0], ['Rim crag', 300, 0], ['Rim Fault', 520, 0], ['Bench 1', 600, 48],
+    ['Benches', 960, 112], ['Gully bridge', 1250, 176], ['Pit ram', 1640, 224], ['Fault floor', 560, 224],
+    ['Boulder chamber', 370, 224], ['Mine drift', 2050, 224], ['Ore bin', 2300, 224], ['Winze', 2520, 224],
+    ['Ram gallery', 2830, 224], ['Deep Cut floor', 3040, 224], ['Deep Cut lifts', 3200, 120], ['Deep Cut tier 2', 3420, 24],
+    ['Lamp cave', 2920, 40], ['Crater A', 3800, 0], ['Gantry rams', 4150, 0], ['Crater B', 4440, 0], ['Arena', 4864, 0],
   ],
 };
 const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), status = document.querySelector('#status');
@@ -127,6 +134,58 @@ document.querySelector('#save').onclick = async () => {
 document.querySelector('#stage').onchange = render;
 document.querySelector('#scale').onchange = render;
 document.querySelector('#actors').onchange = render;
+// ---- Seismic Quarry mechanic scenes: real stage loading with tremor, rubble, ledge and ram states posed for review ----
+// Each scene restarts the stage, applies its state through the same fields the runtime uses, places Nova for scale and
+// draws the full world. Saved as .captures/earthm-<tag>-NN.png (python tools/contact-sheet.py earthm-<tag> 2 3).
+const QUARRY_SCENES = [
+  ['Rim tremor tell', 300, 0, [338, 176], "tremor('quarry-rim-tremor','tell',12)"],
+  ['Rim rockfall', 300, 0, [330, 176], "tremor('quarry-rim-tremor','fall',44,[1,1,1,0]);stone('rock',23,124);stone('rock',25,150);stone('boulder',28,128)"],
+  ['Rubble pillar', 300, 0, [420, 176], "tremor('quarry-rim-tremor','spent',90,[1,1,1,1]);rubble(28,10,20,'quarry-rim-tremor');rubble(28,9,0,'quarry-rim-tremor')"],
+  ['Rubble crumbling', 300, 0, [420, 176], "tremor('quarry-rim-tremor','spent',90,[1,1,1,1]);rubble(28,10,312,'quarry-rim-tremor');rubble(28,9,342,'quarry-rim-tremor')"],
+  ['Chimney stones', 370, 224, [400, 400], ''],
+  ['Rim dip ledge', 60, 0, [150, 176], "ledge('quarry-dip-ledge','shake',14)"],
+  ['Gully ledges', 1250, 176, [1355, 320], "ledge('quarry-gully-ledge-2','shake',12);ledge('quarry-gully-ledge-3','fallen');ledge('quarry-gully-ledge-4','intact',0,20)"],
+  ['Ram A warning', 1640, 224, [1720, 368], 'age(90)'],
+  ['Ram A slam', 1640, 224, [1720, 368], 'age(110)'],
+  ['Ram A rise', 1640, 224, [1720, 368], 'age(180)'],
+  ['Drift tell', 2050, 224, [2100, 400], "tremor('quarry-drift-tremor','tell',16)"],
+  ['Ore bin seal', 2300, 224, [2380, 400], ''],
+  ['Winze rockfall', 2520, 224, [2660, 400], "tremor('quarry-winze-tremor','fall',60,[1,0,0,0]);ledge('quarry-winze-ledge-1','shake',20);stone('rock',167,372)"],
+  ['Ram gallery', 2830, 224, [2900, 400], 'age(96)'],
+  ['Lift ram', 3200, 120, [3280, 304], 'age(175)'],
+  ['Crater A tell', 3800, 0, [3955, 176], "tremor('quarry-crag-tremor','tell',10);ledge('quarry-crater-a-ledge-1','shake',8)"],
+  ['Gantry rams', 4150, 0, [4228, 176], 'age(160)'],
+  ['Crater B', 4440, 0, [4470, 176], "ledge('quarry-crater-b-ledge-2','shake',16)"],
+];
+function poseQuarry(name, camx, camy, nova, setup) {
+  frame.contentWindow.eval(`(()=>{
+    G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage('earth');
+    const L=G.level, find=id=>L.gimmicks.find(g=>g.id===id);
+    const tremor=(id,phase,t,rel)=>{const g=find(id);g.tremor={phase,t,released:g.drops.map((_,i)=>!!(rel&&rel[i])),regrowT:0};};
+    const stone=(kind,col,y)=>{const e=new TremorStone(kind,col,0,'fixture');e.y=y;G.ents.push(e);};
+    const rubble=(col,row,age,id)=>{L.t[row*L.w+col]=T_RUBBLE;L.rubble.push({col,row,age,id});};
+    const ledge=(id,phase,t,reform)=>{const g=find(id);g.phase=phase;g.phaseT=t||0;g.reformT=reform||0;};
+    const age=a=>{L.playAge=a;for(const m of L.gimmicks)m.state=worldGimmickState(m,a);for(const e of G.ents)if(e.crusher)e.update();};
+    ${setup};
+    const P=G.player;G.phase='play';P.state='normal';P.onGround=true;P.x=${nova[0]}-7;P.y=${nova[1]}-P.h;P.face=1;
+    G.shake=0;G.camx=clamp(${camx},0,L.w*16-W);G.camy=clamp(${camy},0,L.h*16-H);
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawWorld();
+  })()`);
+}
+async function saveQuarryMechanics() {
+  const tag = document.querySelector('#tag').value.replace(/[^\w.-]/g, '');
+  grid.textContent = '';
+  for (const [i, scene] of QUARRY_SCENES.entries()) {
+    poseQuarry(...scene);
+    const url = frame.contentWindow.eval('buf').toDataURL('image/png');
+    await fetch('/__capture?name=earthm-' + tag + '-' + String(i).padStart(2, '0'), { method: 'POST', body: url });
+    const c = document.createElement('canvas'); c.width = 512; c.height = 448; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(frame.contentWindow.eval('buf'), 0, 0, 512, 448);
+    const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = scene[0]; f.append(c, cap); grid.append(f);
+  }
+  status.textContent = 'Saved ' + QUARRY_SCENES.length + ' Seismic Quarry mechanic scenes. Browser errors: ' + frame.contentWindow.eval('JSON.stringify(validationErrors)');
+}
+document.querySelector('#quarry').onclick = () => saveQuarryMechanics().catch(e => status.textContent = 'Quarry scenes failed: ' + e);
 (async()=>{
   const html=await(await fetch('../index.html')).text();
   const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;

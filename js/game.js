@@ -300,8 +300,8 @@ function updatePlay() {
                 e.collect(P);
                 continue;
             }
-            if (e.enemy && !(e.boss && e.state !== 'fight') && overlap(hb, e))
-                P.damage(e.dmg, cx(e));
+            if (e.enemy && !e.faller && !(e.boss && e.state !== 'fight') && overlap(hb, e))
+                P.damage(e.dmg, cx(e)); // falling stones hurt through TremorStone.update
         }
         for (const s of G.eshots)
             if (!s.dead && overlap(hb, s)) {
@@ -469,6 +469,7 @@ function drawWorld() {
     for (const f of G.fx)
         f.draw();
     drawFakeWalls();
+    drawWorldWater();
     ctx.restore();
     drawWeather();
 }

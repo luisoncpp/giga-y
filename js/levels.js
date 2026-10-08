@@ -650,6 +650,188 @@ const windGimmicks = [
     windZone('crown-lift', [271, 3, 2, 7], UP, { delay: 135 }),
     windZone('kite-gust', [233, 0, 14, 6], W_),
 ];
+// Seismic Quarry follows docs/plans/campaign-redesign/stages/06-seismic-quarry-redesign.md: a 320x28 valley carved from a
+// solid mass (rim, three benches, gully, open pit, mine, climb out up the far wall, far rim and arena at the top of the
+// map). Rectangles, markers and records mirror its tables in order. Crumbling ledge cells, the cracked seal and hanging
+// stones are metadata over air cells.
+const quarryRects = [
+    [0, 0, 320, 28, '#'],
+    [0, 0, 42, 11, '.'], [9, 11, 4, 2, '.'], [20, 0, 12, 5, '#'], [30, 7, 2, 1, '='], // 1 Rim: sky, dip, crag, shelf
+    [42, 0, 2, 25, '.'], [38, 23, 4, 2, '.'], [24, 19, 14, 6, '.'], [30, 16, 2, 3, '.'], [12, 14, 20, 2, '.'], // the Fault, drift, chamber, chimney, heart gallery
+    [44, 0, 14, 14, '.'], [58, 0, 16, 17, '.'], [74, 0, 30, 19, '.'], [74, 19, 10, 1, '.'], [79, 19, 1, 1, '#'], // 2 Benches
+    [84, 19, 12, 6, '.'], [84, 22, 1, 3, '#'], [85, 23, 1, 2, '#'], [96, 20, 6, 5, '.'], // gully, recovery steps, recess
+    [104, 0, 24, 23, '.'], [115, 17, 3, 1, '='], // 3 Pit floor, ram A lip
+    [128, 21, 50, 4, '.'], [164, 25, 14, 3, '.'], [146, 19, 18, 2, '.'], // 4 Mine drift, winze, cache headroom
+    [149, 24, 1, 1, '='], [151, 22, 4, 3, '#'], [152, 23, 2, 2, '.'], [151, 23, 1, 2, '.'], // ore crate, bin, cache room, seal cells
+    [178, 19, 18, 6, '.'], [187, 7, 9, 2, '.'], // 5 Ram gallery, lamp cave
+    [196, 0, 10, 25, '.'], [206, 0, 16, 19, '.'], [206, 20, 6, 5, '.'], [222, 0, 11, 13, '.'], [222, 14, 6, 5, '.'], // 6 Deep Cut: floor, tier 1, recess, tier 2, recess
+    [233, 0, 71, 11, '.'], [246, 0, 18, 5, '#'], [248, 11, 14, 1, '.'], [248, 12, 14, 1, '^'], // 7 Far rim, finale crag, crater A
+    [243, 10, 1, 1, '#'], [272, 2, 2, 1, '='], [278, 11, 14, 1, '.'], [278, 12, 14, 1, '^'], // perch, gantry ledge, crater B
+];
+const quarryMarkers = [
+    [2, 10, '@'], [10, 12, 'e'], [15, 10, 'w'], [30, 6, 'p'], [36, 10, 'h'], // Rim
+    [51, 13, 'w'], [64, 12, 'f'], [68, 16, 'h'], [79, 18, 't'], [99, 24, 'e'], // Benches, gully recess
+    [106, 22, 'C'], [116, 16, 'p'], [122, 16, 'f'], // Pit floor
+    [147, 24, 'w'], [152, 24, 'P'], [153, 21, 'e'], [157, 24, 'h'], // Mine
+    [180, 24, 'C'], [183, 24, 'e'], // Ram gallery
+    [209, 24, 'e'], [215, 18, 'h'], [217, 12, 'f'], [225, 18, 'p'], // Deep Cut
+    [236, 10, 'C'], [240, 10, 'w'], [243, 9, 't'], [273, 1, 'L'], [285, 6, 'f'], [295, 10, 'E'], [299, 10, 'P'], // Far rim, approach
+];
+function quarryChunks() {
+    const grid = authoredGrid(320, 28);
+    stampRects(grid, quarryRects);
+    stampMarkers(grid, quarryMarkers);
+    for (let y = 0; y < BOSS_ROOM.length; y++)
+        for (let x = 0; x < 16; x++)
+            grid[y][304 + x] = BOSS_ROOM[y][x];
+    return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+// Crumbling ledges shake for 30 ticks: records are 32 px wide (a walking Nova is handed on before one falls), except the
+// 64 px rim dip ledge, which always drops a walker 32 px into a dry dip.
+const quarryLedge = (id, col, row, cols = 2) => ({ id, kind: 'collapse', rect: [col * 16, row * 16, cols * 16, 16], shake: 30 });
+const quarryLedges = (name, col, row, n) => Array.from({ length: n }, (_, i) => quarryLedge(`quarry-${name}-ledge-${i + 1}`, col + 2 * i, row));
+const quarryRam = (id, rect, delay = 0) => ({ id, kind: 'crusher', rect, delay });
+// Tremor drops are [kind, col, row, ticks after the tell]. The winze and crag `at` values are the design page's plus 10: the
+// design timed a walker from the zone's west edge, but the trigger fires as her box first touches the zone, about 9 ticks
+// earlier, and a steady walker must clear each lane 8 ticks before its rock lands.
+const quarryTremor = (id, rect, drops) => ({ id, kind: 'tremor', rect, tell: 24, drops: drops.map(([kind, col, row, at]) => ({ kind, col, row, at })) });
+const quarryGimmicks = [
+    quarryLedge('quarry-dip-ledge', 9, 11, 4),
+    quarryTremor('quarry-rim-tremor', [272, 80, 240, 96], [['rock', 23, 5, 0], ['rock', 25, 5, 8], ['boulder', 28, 5, 16], ['boulder', 28, 5, 40]]),
+    quarryTremor('quarry-chimney-tremor', [384, 304, 224, 96], [['boulder', 30, 18, 0], ['boulder', 30, 17, 30], ['boulder', 30, 16, 60]]),
+    ...quarryLedges('gully', 86, 20, 5),
+    quarryRam('quarry-ram-a', [1808, 244, 32, 124]),
+    quarryTremor('quarry-drift-tremor', [2080, 336, 256, 64], [['rock', 133, 21, 0], ['rock', 136, 21, 16], ['rock', 139, 21, 32], ['rock', 142, 21, 48], ['rock', 145, 21, 64]]),
+    ...quarryLedges('winze', 164, 25, 7),
+    quarryTremor('quarry-winze-tremor', [2608, 336, 240, 64], [['rock', 167, 21, 28], ['rock', 170, 21, 60], ['rock', 173, 21, 92], ['rock', 176, 21, 124]]),
+    quarryRam('quarry-ram-b', [2944, 304, 32, 96]), quarryRam('quarry-ram-c', [3040, 304, 32, 96], 90),
+    quarryRam('quarry-lift-ram-1', [3264, 276, 32, 124]), quarryRam('quarry-lift-ram-2', [3520, 180, 32, 124], 90),
+    ...quarryLedges('crater-a', 248, 11, 7),
+    quarryTremor('quarry-crag-tremor', [3936, 80, 288, 96], [['rock', 251, 5, 33], ['rock', 254, 5, 65], ['rock', 257, 5, 97], ['rock', 260, 5, 129]]),
+    quarryRam('quarry-gantry-ram-1', [4256, 80, 32, 96]), quarryRam('quarry-gantry-ram-2', [4320, 32, 32, 144], 60), quarryRam('quarry-gantry-ram-3', [4384, 80, 32, 96], 120),
+    ...quarryLedges('crater-b', 278, 11, 7),
+];
+// Tidal Aqueduct follows docs/plans/campaign-redesign/stages/07-tidal-aqueduct-redesign.md: a 320x28 sawtooth route carved from a
+// solid mass (Channel A, the Settling Cistern, the Sluice Gallery, the Raft Reservoir, Channel C on broken spans, the intake and the
+// arena at the bottom of the map). Rectangles, markers and records mirror its tables in order. Water, geysers, currents, sluice gates,
+// rafts, the cracked valve door and the water jet are metadata over air cells (aqueductGimmicks below).
+const aqueductRects = [
+    [0, 0, 320, 28, '#'], // 1 Aqueduct mass; every space below is carved from it
+    [0, 0, 48, 11, '.'], // 2 Spillway Head sky over Channel A (floor row 11, y176)
+    [25, 9, 2, 2, '='], // 3 Crate hop (32 px)
+    [48, 0, 6, 25, '.'], // 4 Spillway drop shaft, open to the sky
+    [54, 14, 36, 11, '.'], // 5 Settling Cistern hall (ceiling row 13, y224; floor row 25, y400)
+    [60, 21, 2, 4, '#'], // 6 Lesson pillar (top y336, 64 px above the floor)
+    [68, 21, 2, 4, '#'], // 7 Weir (top y336, 64 px; forced water jump)
+    [44, 23, 4, 2, '.'], // 8 Sump culvert mouth (2 rows, underwater)
+    [28, 18, 16, 7, '.'], // 9 Sump room (fully flooded, ceiling row 17, y288)
+    [34, 20, 2, 1, '='], // 10 Sump girder (top y320, 80 px above the sump floor)
+    [88, 11, 2, 3, '.'], // 11 Geyser 1 shaft through the gallery floor
+    [88, 6, 56, 5, '.'], // 12 Sluice Gallery (ceiling row 5, y96; floor row 11, y176)
+    [98, 3, 2, 3, '.'], // 13 Gate 1 roof slot
+    [106, 3, 2, 3, '.'], // 14 Gate 2 roof slot
+    [108, 3, 2, 2, '.'], // 15 Gate 2 roof niche (floor row 5, y80), visible
+    [118, 3, 2, 3, '.'], // 16 Gate 3 roof slot
+    [124, 3, 2, 3, '.'], // 17 Gate 4 roof slot
+    [132, 3, 2, 3, '.'], // 18 Gate 5 roof slot
+    [134, 3, 9, 2, '.'], // 19 Heart tunnel (floor row 5, y80), painted as ground
+    [138, 10, 1, 1, '#'], // 20 Gallery turret perch
+    [144, 0, 56, 17, '.'], // 21 Reservoir sky (quay and piers top row 17, y272)
+    [150, 17, 18, 8, '.'], // 22 Basin 1 (safe: dry floor row 25 under water)
+    [150, 19, 2, 6, '#'], // 23 Boat landing (top y304, at the waterline)
+    [152, 22, 2, 3, '#'], // 24 Submerged step (top y352)
+    [174, 17, 18, 8, '.'], // 25 Basin 2
+    [174, 22, 18, 1, '^'], // 26 Basin 2 urchin bed (spikes row 22, y352)
+    [174, 23, 18, 2, '#'], // 27 Basin 2 bed footing
+    [200, 0, 64, 11, '.'], // 28 Broken Spans sky over Channel C (floor row 11, y176)
+    [207, 11, 11, 1, '.'], // 29 Breach 1 (176 px)
+    [207, 12, 11, 1, '^'], // 30 Breach 1 spike grate
+    [230, 10, 1, 1, '#'], // 31 Spans turret perch
+    [220, 3, 6, 1, '='], // 32 Overhead pipe (floating, top y48)
+    [240, 8, 4, 3, '#'], // 33 Valve house (top y128)
+    [240, 9, 3, 2, '.'], // 34 Valve-house cache; col 240 rows 9-10 are the cracked door
+    [250, 0, 2, 3, '#'], // 35 Gate 6 gantry (reaches the map top)
+    [254, 11, 3, 1, '.'], // 36 Breach 2 (48 px)
+    [254, 12, 3, 1, '^'], // 37 Breach 2 spike grate
+    [253, 15, 11, 2, '.'], // 38 Intake alcove (floor row 17, y272), pit-wall secret
+    [264, 0, 6, 25, '.'], // 39 Intake shaft, open to the sky
+    [270, 18, 18, 7, '.'], // 40 Intake culvert (ceiling row 17, y288)
+    [274, 25, 2, 1, '^'], // 41 Culvert urchins 1 (floor)
+    [283, 25, 2, 1, '^'], // 42 Culvert urchins 2 (floor)
+    [272, 18, 6, 1, 'v'], // 43 Culvert ceiling urchins 1
+    [281, 18, 6, 1, 'v'], // 44 Culvert ceiling urchins 2
+    [288, 18, 16, 7, '.'], // 45 Dry approach (ceiling row 17, floor row 25)
+];
+const aqueductMarkers = [
+    [2, 10, '@'], // Start
+    [15, 10, 'w'], // Channel A Walker
+    [34, 10, 'h'], // Channel A Hopper (after the crate)
+    [60, 20, 'p'], // Pillar top: water-jump lesson reward
+    [46, 24, 'p'], // Sump mouth: pickup trail (clue)
+    [74, 15, 'f'], // Cistern Drone above the water, after the weir
+    [80, 24, 'w'], // Cistern Walker on the flooded floor
+    [92, 10, 'C'], // CP 1, gallery entry after Geyser 1
+    [109, 4, 'e'], // Gate 2 niche (ride lesson reward)
+    [112, 10, 'w'], // Gallery Walker (the current carries it into Gate 3)
+    [128, 7, 'f'], // Gallery Drone after the gate pair
+    [134, 4, 'p'], // Heart tunnel mouth (clue, seen beside Gate 5 slot)
+    [138, 9, 't'], // Gallery Turret on its perch
+    [146, 16, 'C'], // CP 2, quay
+    [170, 16, 'e'], // Pier 1
+    [182, 13, 'f'], // Drone over Basin 2
+    [194, 16, 'p'], // Pier 2
+    [202, 10, 'C'], // CP 3, Channel C
+    [205, 10, 'e'], // Before the geyser bridge (design page col 204: moved one column so the checkpoint keeps three clear columns)
+    [221, 10, 'h'], // Spans Hopper
+    [230, 9, 't'], // Spans Turret on its perch
+    [221, 2, 'L'], // Extra Life on the pipe (Cryo jet climb)
+    [241, 10, 'E'], // Valve-house cache (cracked door)
+    [242, 7, 'p'], // Valve-house roof
+    [258, 10, 'w'], // Walker after Breach 2
+    [254, 16, 'E'], // Intake alcove
+    [255, 16, 'P'], // Intake alcove
+    [266, 24, 'C'], // CP 4, intake shaft floor (underwater)
+    [292, 24, 'E'], // Approach
+    [296, 24, 'P'], // Approach
+    [315, 24, 'B'], // From BOSS_ROOM
+];
+function aqueductChunks() {
+    const grid = authoredGrid(320, 28);
+    stampRects(grid, aqueductRects);
+    stampMarkers(grid, aqueductMarkers);
+    // The arena sits at the bottom of the map: door rows 22..24, floor row 25, bossRoomY 224.
+    for (let y = 14; y < 28; y++)
+        for (let x = 0; x < 16; x++)
+            grid[y][304 + x] = BOSS_ROOM[y - 14][x];
+    return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+// Water zones (physics, skin water), geysers and the culvert current (force, skins geyser and current), channel currents
+// (conveyors), sluice gates (crushers, skin sluice, each a 32 x 128 column whose roof slot holds the raised head) and rafts
+// (shuttle platforms, skin raft). Rects are world pixels; the page's tables give the delays and timings.
+const aqueductWater = (id, rect) => ({ id: `aqueduct-${id}-water`, kind: 'physics', skin: 'water', rect });
+const aqueductGeyser = (id, rect, extra) => ({ id: `aqueduct-geyser-${id}`, kind: 'force', skin: 'geyser', dir: [0, -1], rect, ...extra });
+const aqueductBelt = (id, rect) => ({ id: `aqueduct-${id}`, kind: 'conveyor', rect, direction: 1, delay: 0 });
+const aqueductGate = (n, col, delay) => ({ id: `aqueduct-gate-${n}`, kind: 'crusher', rect: [col * 16, 48, 32, 128], delay });
+const aqueductRaft = (n, x0, x1, travelTicks) => ({ id: `aqueduct-raft-${n}`, kind: 'platform', mode: 'shuttle', skin: 'raft', centerX0: x0, topY0: 296, centerX1: x1, topY1: 296, width: 32, height: 8, travelTicks, dwellTicks: 60, delay: 0 });
+const aqueductGimmicks = [
+    aqueductWater('cistern', [768, 272, 672, 128]), aqueductWater('sump', [448, 288, 320, 112]),
+    aqueductWater('basin-1', [2400, 304, 288, 96]), aqueductWater('basin-2', [2784, 304, 288, 48]),
+    aqueductWater('intake', [4224, 272, 384, 128]),
+    aqueductBelt('head-current', [96, 176, 256, 16]),
+    aqueductGeyser('1', [1408, 160, 32, 240], { always: true }),
+    aqueductBelt('gallery-current-1', [1792, 176, 128, 16]), aqueductBelt('gallery-current-2', [1984, 176, 64, 16]),
+    aqueductGate(1, 98, 0), aqueductGate(2, 106, 60), aqueductGate(3, 118, 0), aqueductGate(4, 124, 90), aqueductGate(5, 132, 30),
+    aqueductRaft(1, 2448, 2672, 140), aqueductRaft(2, 2800, 3056, 160),
+    aqueductGeyser('2', [3168, 160, 32, 112], { delay: 0 }),
+    aqueductGeyser('a', [3360, 112, 32, 80], { delay: 0 }), aqueductGeyser('b', [3424, 112, 32, 80], { delay: 45 }),
+    aqueductBelt('spans-current', [3920, 176, 144, 16]), aqueductGate(6, 250, 0),
+    { id: 'aqueduct-culvert-current', kind: 'force', skin: 'current', dir: [1, 0], rect: [4320, 288, 288, 112], always: true },
+];
+// Cache of the cracked valve door and the pipe jet, in global tile rects.
+const aqueductMaterials = [
+    { id: 'aqueduct-valve-door', kind: 'cracked', rect: [240, 9, 1, 2] },
+    { id: 'aqueduct-pipe-jet', kind: 'jet', rect: [225, 4, 1, 7] },
+];
 const LEVEL_DATA = {
     intro: {
         name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
@@ -756,9 +938,27 @@ Object.assign(LEVEL_DATA, {
     earth: { name: 'SEISMIC QUARRY', theme: 'earth', music: 'earth', boss: 'rhino', campaign: { category: 'master', clearField: 'rhino', rewardWeapon: 5, nextStage: null } },
     water: { name: 'TIDAL AQUEDUCT', theme: 'water', music: 'water', boss: 'manta', campaign: { category: 'master', clearField: 'manta', rewardWeapon: 6, nextStage: null } },
     nature: { name: 'OVERGROWN BIOFORGE', theme: 'nature', music: 'nature', boss: 'hornet', campaign: { category: 'master', clearField: 'hornet', rewardWeapon: 7, nextStage: null } },
-    gravity: { name: 'ORBITAL ARRAY', theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
+    gravity: { name: 'JACKPOT ORBIT', theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
     fortress1: { name: 'CITADEL RAMPARTS', theme: 'fortress', music: 'fortress1', boss: 'warden', campaign: { category: 'fortress', clearField: 'fortress1', rewardWeapon: null, nextStage: 'fortress2' } },
     fortress2: { name: 'CORE WORKS', theme: 'fortress', music: 'fortress2', boss: 'architect', campaign: { category: 'fortress', clearField: 'fortress2', rewardWeapon: null, nextStage: 'final' } },
+});
+Object.assign(LEVEL_DATA.earth, {
+    permanents: [
+        { id: 'heart-earth', stage: 'earth', kind: 'heart', col: 13, floorRow: 16, clueRect: [30, 16, 2, 3] },
+        { id: 'armor-body', stage: 'earth', kind: 'body', col: 188, floorRow: 9, clueRect: [195, 7, 1, 2] },
+    ],
+    gimmicks: quarryGimmicks,
+    materials: [{ id: 'quarry-bin-seal', kind: 'cracked', rect: [151, 23, 1, 2] }],
+    chunks: quarryChunks(), bossRoomY: 0,
+});
+Object.assign(LEVEL_DATA.water, {
+    permanents: [
+        { id: 'heart-water', stage: 'water', kind: 'heart', col: 142, floorRow: 5, clueRect: [132, 3, 2, 3] },
+        { id: 'tank-health-2', stage: 'water', kind: 'healthTank', col: 34, floorRow: 20, clueRect: [44, 23, 4, 2] },
+    ],
+    gimmicks: aqueductGimmicks,
+    materials: aqueductMaterials,
+    chunks: aqueductChunks(), bossRoomY: 224,
 });
 Object.assign(LEVEL_DATA.wind, {
     permanents: [
@@ -832,10 +1032,10 @@ function loadLevel(id) {
     };
     // Hidden rooms are air painted as ground: they count as solid mass for exposure and depth,
     // so no cap, edge or shading change outlines them before their slabs fall.
-    const hiddenRects = id === 'intro' ? highwayHiddenCells : id === 'elec' ? stormHiddenCells : [];
+    const hiddenRects = id === 'intro' ? highwayHiddenCells : id === 'elec' ? stormHiddenCells : id === 'earth' ? quarryHiddenCells : id === 'water' ? aqueductHiddenCells : [];
     const hidden = (x, y) => hiddenRects.some(([hx, hy, hw, hh]) => x >= hx && x < hx + hw && y >= hy && y < hy + hh);
     L.fakeWalls = [
-        ...hiddenRects.map(([x, y, w, h]) => [x * 16, y * 16, w * 16, h * 16]),
+        ...(id === 'water' ? aqueductFakeCells : hiddenRects).map(([x, y, w, h]) => [x * 16, y * 16, w * 16, h * 16]),
         ...(def.fakeWalls || []),
     ];
     const isS = (x, y) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7 || hidden(x, y); };
@@ -952,6 +1152,10 @@ function loadLevel(id) {
         paintStormDetails(g, L);
     if (id === 'wind')
         paintWindDetails(g, L);
+    if (id === 'earth')
+        paintQuarryDetails(g, L);
+    if (id === 'water')
+        paintAqueductDetails(g, L);
     return L;
 }
 // Highway Ruins static details; modules and ramps live in stage-art.ts. Back walls are painted
@@ -1398,6 +1602,289 @@ function paintStormDetails(g, L) {
                 paintStormTerminal(g, x, w, y + h);
         }
 }
+// The heart gallery is air painted as ground until Nova walks into it, like the Highway service room.
+const quarryHiddenCells = [[12, 14, 18, 2, '.']];
+// Carved interiors and their back walls: `rock` pockets (the Fault below the rim's view, the drift, boulder chamber and
+// chimney up to the painted-over gallery, the lip recesses and the lamp cave) are natural rock; `mine` rooms (the mine drift, cache headroom, winze, ram
+// gallery and the arena) add timber sets, track and lamps; the ore bin is plank-lined. The rim, benches, pit, Deep Cut and
+// far rim show the sky.
+const quarryInteriors = [
+    [[38, 23, 4, 2], 'rock'], [[24, 19, 14, 6], 'rock'], [[30, 14, 2, 5], 'rock'], [[42, 14, 2, 11], 'rock'],
+    [[128, 21, 50, 4], 'mine'], [[146, 19, 18, 2], 'mine'], [[164, 25, 14, 3], 'mine'], [[151, 23, 4, 2], 'bin'],
+    [[178, 19, 18, 6], 'mine'], [[187, 7, 9, 2], 'rock'], [[96, 20, 6, 5], 'rock'], [[206, 20, 6, 5], 'rock'], [[222, 14, 6, 5], 'rock'],
+];
+// Clue dressing (design page, Secrets): maintenance rungs down the Fault's west face with an amber lamp at row 13, and a
+// mine cable down the mountain face above the ram gallery portal ending in an amber lamp.
+const quarryFault = { x: 42 * 16, top: 11 * 16 + 6, bottom: 25 * 16, lampY: 13 * 16 + 2 };
+const quarryCable = { x: 196 * 16 + 2, top: 9 * 16, lampY: 15 * 16 };
+// Back walls, the gantry frame and the cable go on a scratch layer drawn behind the terrain once; the rungs, the ore bin
+// and lamp fittings are painted in front. Modules and ramps live in stage-art.ts.
+function paintQuarryDetails(g, L) {
+    const hidden = (col, row) => quarryHiddenCells.some(([x, y, w, h]) => col >= x && col < x + w && row >= y && row < y + h);
+    // crumbling ledges and the cracked seal are metadata over air: the wall is painted behind them for when they are gone
+    const open = (col, row) => { const v = tileAt2(L, col, row); return (v === T_EMPTY || v === T_SLAB || v === T_CRACK) && !hidden(col, row); };
+    const solid = (col, row) => !open(col, row) && (isSolidT(tileAt2(L, col, row)) || hidden(col, row));
+    const rooms = L.door ? [...quarryInteriors, [[L.door.col + 1, L.bossRoomY / 16, L.w - L.door.col - 1, H / 16], 'mine']] : quarryInteriors;
+    const inRoom = (col, row) => rooms.some(([[x, y, w, h]]) => col >= x && col < x + w && row >= y && row < y + h);
+    const outside = (col, row) => open(col, row) && !inRoom(col, row);
+    const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d'), C = QUARRY_MINE, art = quarryMineArt();
+    const fill = (col, x, y, w, h) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
+    const dither = (x, y, w, h, col) => { b.fillStyle = col; for (let j = 0; j < h; j++)
+        for (let i = j & 1; i < w; i += 2)
+            b.fillRect(x + i, y + j, 1, 1); };
+    const done = new Set(), glows = [[quarryFault.x + 10, quarryFault.lampY + 4]];
+    for (const [[x0, y0, w, h], style] of rooms)
+        for (let row = y0; row < y0 + h; row++)
+            for (let col = x0; col < x0 + w; col++) {
+                if (!open(col, row) || done.has(row * L.w + col))
+                    continue;
+                done.add(row * L.w + col);
+                const x = col * 16, y = row * 16, ceiling = solid(col, row - 1), floor = solid(col, row + 1), mine = style !== 'rock';
+                if (style === 'bin') {
+                    b.drawImage(art.planks, x, y);
+                    if (ceiling)
+                        dither(x, y, 16, 3, C.k);
+                    continue;
+                }
+                paintQuarryWallCell(b, col, row, { mine, ceiling, floor, capAbove: open(col, row - 1) && solid(col, row - 2) }, glows);
+                // terrain casts a short dithered shadow down and to the right
+                if (ceiling && !mine)
+                    dither(x, y, 16, 3, C.k);
+                if (solid(col - 1, row))
+                    dither(x, y, 2, 16, C.k);
+                // where a room opens to the outside it ends in a member: a timber cap or rock lintel above, posts or rock jambs at the sides
+                // (natural rock instead breaks off in a ragged edge with a dark rim, so it recedes rather than ending in a flat cut)
+                const ragged = (i) => 1 + Math.floor(hash2(col * 16 + i, row * 7 + 3) * 4);
+                if (outside(col, row - 1)) {
+                    if (mine)
+                        b.drawImage(art.cap, 0, 4, 16, 10, x, y, 16, 10);
+                    else
+                        for (let i = 0; i < 16; i++) {
+                            const r = ragged(i >> 1);
+                            b.clearRect(x + i, y, 1, r);
+                            fill(C.k, x + i, y + r, 1, 1);
+                        }
+                }
+                if (outside(col + 1, row)) {
+                    if (mine)
+                        b.drawImage(art.post, 3, 0, 10, 16, x + 6, y, 10, 16);
+                    else
+                        for (let j = 0; j < 16; j++) {
+                            const r = ragged(16 + (j >> 1));
+                            b.clearRect(x + 16 - r, y + j, r, 1);
+                            fill(C.k, x + 15 - r, y + j, 1, 1);
+                        }
+                }
+                if (outside(col - 1, row)) {
+                    if (mine)
+                        b.drawImage(art.post, 3, 0, 10, 16, x, y, 10, 16);
+                    else
+                        for (let j = 0; j < 16; j++) {
+                            const r = ragged(32 + (j >> 1));
+                            b.clearRect(x, y + j, r, 1);
+                            fill(C.h, x + r, y + j, 1, 1);
+                        }
+                }
+            }
+    quarryLampLight(b, L.w * 16, L.h * 16, glows);
+    paintQuarryGantry(b, L);
+    // the mine cable: clamped to the mountain face every 24 px, sagging a pixel between clamps, down to the lamp
+    const K = quarryCable, R = QUARRY_RIG;
+    for (let y = K.top; y < K.lampY; y++) {
+        const sag = ((y - K.top) % 24) > 6 && ((y - K.top) % 24) < 18 ? 1 : 0;
+        fill(R.k, K.x + sag, y, 2, 1);
+        fill(R.l, K.x + sag, y, 1, 1);
+    }
+    for (let y = K.top + 2; y < K.lampY; y += 24) {
+        fill(R.k, K.x - 2, y, 6, 3);
+        fill(R.m, K.x - 2, y, 5, 1);
+    }
+    g.globalCompositeOperation = 'destination-over';
+    g.drawImage(back, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    rigLamp(g, K.x + 1, K.lampY, R);
+    // the Fault: iron staple rungs down the west face every 10 px and the amber lamp on its bracket
+    const F = quarryFault;
+    for (let y = F.top; y < F.bottom - 4; y += 10) {
+        rigFill(g, R.k, F.x, y, 7, 3);
+        rigFill(g, R.h, F.x, y, 6, 1);
+        rigFill(g, R.m, F.x + 5, y + 1, 1, 2);
+        rigFill(g, R.d, F.x, y + 1, 5, 1);
+    }
+    rigFill(g, R.k, F.x, F.lampY - 3, 12, 2);
+    rigFill(g, R.l, F.x, F.lampY - 3, 11, 1);
+    rigLamp(g, F.x + 10, F.lampY, R);
+    paintQuarryOreBin(g);
+    // a strike plate set into the floor under each boulder ram: an iron sill with a hazard band (the crush zone)
+    for (const gm of L.gimmicks)
+        if (gm.kind === 'crusher' && gm.rect) {
+            const [x, y, w, h] = gm.rect, fy = y + h;
+            rigFill(g, R.k, x - 2, fy, w + 4, 5);
+            rigFill(g, R.h, x - 2, fy, w + 4, 1);
+            rigHazard(g, x, fy + 1, w, 3, R);
+        }
+}
+// The ore bin: a planked timber box with an iron-strapped lid (walkable, so its top edge is lit) around the cracked
+// sandstone seal at col 151; the crate step west of it is the alternate-tile trestle.
+function paintQuarryOreBin(g) {
+    const T = QUARRY_TIMBER, S = QUARRY_STEEL, x0 = 151 * 16, y0 = 22 * 16, w = 64;
+    rigFill(g, T.k, x0, y0, w, 16);
+    for (let i = 0; i < 4; i++) {
+        const y = y0 + 4 + i * 3;
+        rigFill(g, i & 1 ? T.b : T.m, x0 + 1, y, w - 2, 2);
+        rigFill(g, T.k, x0 + 1, y + 2, w - 2, 1);
+    }
+    rigFill(g, T.h, x0, y0, w, 1);
+    rigFill(g, T.l, x0, y0 + 1, w, 2);
+    rigFill(g, T.d, x0, y0 + 3, w, 1);
+    for (const x of [x0 + 2, x0 + 28, x0 + w - 6]) {
+        rigFill(g, S.k, x, y0 + 3, 4, 13);
+        rigFill(g, S.m, x, y0 + 4, 3, 11);
+        rigFill(g, S.l, x, y0 + 4, 1, 11);
+        rigFill(g, S.h, x + 1, y0 + 6, 1, 1);
+        rigFill(g, S.h, x + 1, y0 + 12, 1, 1);
+    }
+    // east wall: a corner post and vertical planks down to the floor
+    const ex = x0 + 48, ey = y0 + 16;
+    rigFill(g, T.k, ex, ey, 16, 32);
+    for (let x = ex + 1; x < ex + 15; x += 4) {
+        rigFill(g, T.m, x, ey, 3, 32);
+        rigFill(g, T.l, x, ey, 1, 32);
+    }
+    rigFill(g, T.l, ex + 12, ey, 3, 32);
+    rigFill(g, T.h, ex + 12, ey, 1, 32);
+    rigFill(g, T.d, ex + 14, ey, 1, 32);
+    for (const y of [ey + 6, ey + 24]) {
+        rigFill(g, S.k, ex, y, 16, 3);
+        rigFill(g, S.m, ex, y, 15, 1);
+        rigFill(g, S.h, ex + 13, y, 1, 1);
+    }
+}
+// The gantry frame over the far rim ram row: two braced timber legs and a head beam that carries the ram frames and the
+// ledge; its top edge stays darker than terrain caps so it never reads as walkable.
+function paintQuarryGantry(b, L) {
+    const T = QUARRY_PROP, R = QUARRY_RIG, rams = L.gimmicks.filter(gm => gm.id && gm.id.startsWith('quarry-gantry-ram'));
+    if (!rams.length)
+        return;
+    const fill = (col, x, y, w, h) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
+    // legs stand on the solid rest floor and refuge either side of the row, never on a crater ledge
+    const x0 = Math.min(...rams.map(r => r.rect[0])) - 24, x1 = Math.max(...rams.map(r => r.rect[0] + r.rect[2])) + 32, top = 16, floor = 176;
+    for (const x of [x0, x1 - 8]) {
+        fill(T.k, x, top, 8, floor - top);
+        fill(T.h, x + 1, top, 1, floor - top);
+        fill(T.l, x + 2, top, 1, floor - top);
+        fill(T.m, x + 3, top, 3, floor - top);
+        fill(T.d, x + 6, top, 1, floor - top);
+        for (let y = top + 24; y < floor - 8; y += 40) {
+            fill(R.k, x, y, 8, 3);
+            fill(R.l, x, y, 7, 1);
+        }
+        fill(T.k, x - 3, floor - 5, 14, 5);
+        fill(T.l, x - 3, floor - 5, 14, 1);
+    }
+    // head beam with blocking and two knee braces
+    fill(T.k, x0 - 4, top, x1 - x0 + 8, 9);
+    fill(T.l, x0 - 4, top + 1, x1 - x0 + 8, 1);
+    fill(T.m, x0 - 4, top + 2, x1 - x0 + 8, 5);
+    fill(T.d, x0 - 4, top + 7, x1 - x0 + 8, 1);
+    for (let x = x0 + 8; x < x1 - 8; x += 24) {
+        fill(R.k, x, top + 2, 4, 5);
+        fill(R.m, x + 1, top + 3, 2, 1);
+    }
+    for (let t = 0; t < 22; t++) {
+        fill(T.l, x0 + 8 + t, top + 30 - t, 1, 1);
+        fill(T.k, x0 + 8 + t, top + 31 - t, 1, 2);
+        fill(T.l, x1 - 9 - t, top + 30 - t, 1, 1);
+        fill(T.k, x1 - 9 - t, top + 31 - t, 1, 2);
+    }
+    // hanger rods from the head beam down to each ram frame's top beam
+    for (const r of rams)
+        if (r.rect[1] > top + 9)
+            for (const x of [r.rect[0] - 4, r.rect[0] + r.rect[2] + 2]) {
+                fill(R.k, x, top + 9, 2, r.rect[1] - top - 9);
+                fill(R.l, x, top + 9, 1, r.rect[1] - top - 9);
+            }
+}
+// ---- Tidal Aqueduct static details (placeholder pass: readable interiors and the two shaft clues; the theme art pass refines them) ----
+// The Heart tunnel is air painted as ground. The camera must show only the capsule glinting at its mouth (134,4), so the fake wall that
+// conceals actors inside it leaves that one cell out.
+const aqueductHiddenCells = [[134, 3, 9, 2, '.']];
+const aqueductFakeCells = [[134, 3, 9, 1, '.'], [135, 4, 8, 1, '.']];
+// Carved interiors that get a tiled cistern wall: the shafts below the sky line, the cistern, sump and culvert mouth, the geyser shaft,
+// the gallery with its roof slots and niche, the basins below the waterline, the valve-house cache, the intake alcove, shaft base,
+// culvert and approach. Everything above the sky line of a shaft or reservoir keeps the outdoor backdrop.
+const aqueductInteriors = [
+    [48, 11, 6, 14], [54, 14, 36, 11], [44, 23, 4, 2], [28, 18, 16, 7], [88, 11, 2, 3], [88, 6, 56, 5],
+    [98, 3, 2, 3], [106, 3, 2, 3], [108, 3, 2, 2], [118, 3, 2, 3], [124, 3, 2, 3], [132, 3, 2, 3],
+    [150, 17, 18, 8], [174, 17, 18, 8], [240, 9, 3, 2], [253, 15, 11, 2], [264, 11, 6, 14], [270, 18, 18, 7], [288, 18, 16, 7],
+];
+const AQUEDUCT_WALL = { base: '#1a4553', light: '#2c6672', dark: '#10303c', mortar: '#0a2029', stain: '#27565f', lamp: '#ffb040', lampL: '#fff0b0', rung: '#9aa8ae', rungD: '#2c3a42' };
+const AQUEDUCT_WALL_CACHE = {};
+function aqueductWallTile(wet) {
+    const C = AQUEDUCT_WALL, key = wet ? 'wet' : 'dry';
+    if (AQUEDUCT_WALL_CACHE[key])
+        return AQUEDUCT_WALL_CACHE[key];
+    const o = { ch: 8, bw: 16, step: 8, base: wet ? shade(C.base, .8) : C.base, light: wet ? shade(C.light, .8) : C.light, dark: C.dark, mortar: C.mortar,
+        speck1: shade(C.base, 1.12), speck2: shade(C.base, .85), crack: C.dark, crackP: .08 };
+    return AQUEDUCT_WALL_CACHE[key] = paint(32, 32, p => { for (let y = 0; y < 32; y++)
+        for (let x = 0; x < 32; x++)
+            p.px(x, y, blockPx(x, y, o)); }, null);
+}
+// A waterline stain runs along row 16 of the hall and the shafts (the reservoir basins and the sump are full to the ceiling).
+const AQUEDUCT_WATERLINE_ROW = 17;
+function paintAqueductDetails(g, L) {
+    const C = AQUEDUCT_WALL;
+    const hidden = (col, row) => aqueductHiddenCells.some(([x, y, w, h]) => col >= x && col < x + w && row >= y && row < y + h);
+    const open = (col, row) => { const v = tileAt2(L, col, row); return (v === T_EMPTY || v === T_CRACK) && !hidden(col, row); };
+    const solid = (col, row) => !open(col, row) && (isSolidT(tileAt2(L, col, row)) || hidden(col, row));
+    const rooms = L.door ? [...aqueductInteriors, [L.door.col + 1, L.bossRoomY / 16, L.w - L.door.col - 1, H / 16]] : aqueductInteriors;
+    const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d');
+    const fill = (col, x, y, w, h) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
+    const dither = (x, y, w, h, col) => { b.fillStyle = col; for (let j = 0; j < h; j++)
+        for (let i = j & 1; i < w; i += 2)
+            b.fillRect(x + i, y + j, 1, 1); };
+    const done = new Set();
+    for (const [x0, y0, w, h] of rooms)
+        for (let row = y0; row < y0 + h; row++)
+            for (let col = x0; col < x0 + w; col++) {
+                if (!open(col, row) || done.has(row * L.w + col))
+                    continue;
+                done.add(row * L.w + col);
+                const x = col * 16, y = row * 16, wet = row >= AQUEDUCT_WATERLINE_ROW;
+                b.drawImage(aqueductWallTile(wet), (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
+                if (row === AQUEDUCT_WATERLINE_ROW - 1)
+                    dither(x, y + 10, 16, 6, C.stain);
+                if (col >= 44 && col < 48 && row >= 23)
+                    dither(x, y, 16, 16, '#04121a'); // the culvert mouth reads dark beside the lit hall wall
+                if (solid(col, row - 1))
+                    dither(x, y, 16, 3, C.dark);
+                if (solid(col - 1, row))
+                    dither(x, y, 2, 16, C.dark);
+                // a member where a room opens onto the outdoor backdrop
+                if (open(col, row - 1) && !rooms.some(([rx, ry, rw, rh]) => col >= rx && col < rx + rw && row - 1 >= ry && row - 1 < ry + rh)) {
+                    fill(C.dark, x, y, 16, 2);
+                    fill(C.light, x, y + 2, 16, 1);
+                }
+            }
+    g.globalCompositeOperation = 'destination-over';
+    g.drawImage(back, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    // The clue at each shaft lip: iron staple rungs down the west face, rows 12-13, and an amber lamp on a bracket.
+    for (const sx of [48 * 16, 264 * 16]) {
+        for (let y = 12 * 16 + 4; y < 14 * 16 - 2; y += 6) {
+            g.fillStyle = C.rungD;
+            g.fillRect(sx, y, 7, 3);
+            g.fillStyle = C.rung;
+            g.fillRect(sx, y, 6, 1);
+        }
+        g.fillStyle = C.rungD;
+        g.fillRect(sx, 12 * 16 - 1, 10, 2);
+        g.fillStyle = C.lamp;
+        g.fillRect(sx + 7, 12 * 16 + 1, 4, 4);
+        g.fillStyle = C.lampL;
+        g.fillRect(sx + 8, 12 * 16 + 1, 2, 1);
+    }
+}
 // Interiors carved into the glacier read as indoors. Ice caves, the plant and the lair each paint
 // a back wall into air and metadata cells (thin ice and plugs leave cave wall behind when gone).
 const glacierInteriors = [
@@ -1552,7 +2039,7 @@ function tileAt2(L, tx, ty) {
 }
 // ---------- Collision helpers ----------
 function tileAt(tx, ty) { return tileAt2(G.level, tx, ty); }
-const isSolidT = (v) => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE || v === T_SLAB || v === T_CRACK || v === T_PULSE;
+const isSolidT = (v) => v === 1 || v === 2 || v === 6 || v === 7 || v === T_GATE || v === T_SLAB || v === T_CRACK || v === T_PULSE || v === T_RUBBLE || v === T_FROZEN;
 function solidAt(px, py) { return isSolidT(tileAt(Math.floor(px / 16), Math.floor(py / 16))); }
 function boxTouches(x, y, w, h, pred) {
     const x0 = Math.floor(x / 16), x1 = Math.floor((x + w - 0.01) / 16);

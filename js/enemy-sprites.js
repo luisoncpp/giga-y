@@ -9,6 +9,8 @@ const ENEMY_PALS = {
     ice: { m: '#c42a40', t: '#dfe8f2', a: '#ffbe1a' },
     elec: { m: '#e6b21e', t: '#4a5c8c', a: '#ff2e4c' },
     fortress: { m: '#bc2c6e', t: '#e6b63c', a: '#3cff8c' },
+    earth: { m: '#8048d0', t: '#e4dccb', a: '#ff3a2a' },
+    water: { m: '#d85a3c', t: '#f0e4be', a: '#ffd23a' }, // coral armour and sandstone trim read against the teal masonry (placeholder pass)
 };
 const ENEMY_STEEL = ['#262a42', '#4c5476', '#868fb0', '#c2c9de', '#f0f3ff'];
 const ENEMY_GLASS = ['#0a0a16', '#181a30', '#2a3054', '#56689c', '#b4c6f0'];

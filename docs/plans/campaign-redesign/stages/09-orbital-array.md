@@ -1,8 +1,10 @@
-# Orbital Array — Graviton Beetle
+# Jackpot Orbit — Graviton Beetle
 
 > **Rework note (2026-10-05):** `heart-gravity` (Spark socket) and `tank-ammo` (Hive mesh) use gated sealed chambers. Candidates: loose magnetic crates the Gravity field pulls into a gap, and unpowered lifts Spark switches on. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
 >
 > **Hazards (2026-10-05):** signature hazard is gravity wells and low-gravity bays; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.
+
+> **Theme (2026-10-07):** the user chose a casino theme for this stage; see [Casino theme](#casino-theme-2026-10-07). It replaces the presentation under *Generated presentation*. The layout is not redesigned yet; the route below still follows the original manifest.
 
 **Status: proposed implementation specification; no gameplay change is implemented by this document.** This is one of eight independently selectable master missions after Highway Ruins. The stage ID is `gravity`, the boss registry/progress key is `beetle`, and theme/music key is `gravity`. Clearing it grants **Gravity Anchor**. It has 320 columns and 14 rows, or twenty 16-tile screens: 304 traversal columns plus the 16-column arena. The horizontal camera remains 256×224 with `G.camy = 0`.
 
@@ -109,7 +111,64 @@ On checkpoint death, preserve acquired hearts/armor/tanks, current special ammo,
 
 Exiting/re-entering this stage reloads its map and clears traversal checkpoints, restores ordinary stage-start weapon energy, and suppresses previously acquired uniques. Tank contents stay carried and do not automatically refill. Continue follows campaign flags rather than saving Nova's exact position. A clear records `beetle`, writes progress, and shows the weapon reward; collection itself must already have saved the unique flags, even if Nova exits or dies before the boss. Cleared missions remain replayable for missed secrets.
 
+## Casino theme (2026-10-07)
+
+**Status: theme direction chosen by the user; layout, art and code are not started.** The array is a casino resort in orbit that Zenith has taken over: a neon Las Vegas strip built on a station, with Earth and stars behind the windows. The theme reskins existing mechanics and enemy classes only. It adds no betting, currency or chance-based rewards, and no real casino names or branding.
+
+Identifiers stay the same: stage `gravity`, theme/music key `gravity`, boss `beetle`, reward Gravity Anchor. The display name is `JACKPOT ORBIT` (renamed from Orbital Array on 2026-10-07; `name` in the `gravity` entry of `src/levels.ts`). The page file keeps its old name so links stay valid.
+
+### Zones
+
+Gravity is the stage's subject, so the zones lean on things that fall, spin and roll. When the layout is redesigned, these can replace the five acts of the old manifest:
+
+| Zone | Setting | Natural mechanic fit |
+| --- | --- | --- |
+| Arrival | Shuttle dock and a neon promenade under a giant marquee sign | Teach repulsor plates safely |
+| Casino floor | Rows of slot machines, card tables, chandeliers, red carpet | Hologram panels, chip conveyors |
+| Pachinko shafts | Tall vertical shafts lined with pins and ball chutes; the 28-row vertical layout fits here | Descending through bumpers; pit-wall secrets |
+| Exterior marquee | Scaffolding behind a huge neon sign on the outer hull, open to space | Low-gravity bay, chasing bulb lights as pulse rhythm |
+| High-roller vault | Gold vault corridors leading to a penthouse roulette arena | Gravity wells at full strength before the boss |
+
+### Hazard and material skins
+
+The behavior of each mechanic stays as written in the [hazards rework](../gameplay/hazards-rework.md); only art and sound change.
+
+| Mechanic | Casino skin |
+| --- | --- |
+| Gravity well (signature) | A spinning roulette wheel set into the floor or wall that pulls Nova toward its hub; the tell is the ball rattling round the rim |
+| Low-gravity bay | Zero-g lounge with drifting chips and cards as particles |
+| Pulse blocks (hologram panels) | Giant holographic playing cards that flip in and out; the fade-in tell is a card turning face up |
+| Bounce pad (repulsor plate) | Pinball bumper that lights and dings on contact |
+| Conveyor (magnetic track) | Chip-sorting conveyor belt |
+| Collapsing floor (decaying hull panel) | Stacked chip tower or card-house floor that wobbles and then scatters |
+| Gravity material: magnetic crate | Steel coin cart or vault safe that the Gravity field drags into a gap |
+| Spark material: unpowered machine | Dark slot machine or dead marquee lift that Spark switches on |
+
+### Enemies
+
+Use palette and sprite variants of existing classes, keeping their hitboxes and anchors.
+
+| Class | Skin |
+| --- | --- |
+| Walker | Security bot in a waistcoat and visor |
+| Drone | Ceiling camera drone (eye in the sky) |
+| Turret | Slot-machine turret; its shots look like coins |
+| Hopper | Dice bot |
+| Roller | Rolling roulette ball or poker chip |
+
+### Graviton Beetle
+
+The boss becomes a gold, jewelled scarab, a nod to Egyptian-themed casinos without copying a real one. Same 30×26 body and attack table. Shell roll: it spins like a roulette ball. Orbit bolts: thrown chips. Gravity patch: a roulette-wheel circle appears on the floor. The arena is a roulette table under chandeliers, with the existing room bounds and floor.
+
+### Palette, backdrop and music
+
+- Palette: deep navy space, magenta and cyan neon, gold trim, felt green, crimson carpet. Neon stays in its own ramps and must not blur the boundary between solid terrain and backdrop; follow the [art direction](../../../architecture/art-direction.md) and the stage-art skill.
+- Backdrop: far layer of stars with Earth below; mid layer of strip towers and marquee signs with chasing bulbs; interior back walls with slot-machine rows and drapes.
+- Music: keep the 146 BPM `gravity` song and its eight-bar structure. A lounge or swing feel (walking bass, bell phrases like a jackpot chime) suits the theme; any change to the song goes through the [shared music specification](../gameplay/interface-and-presentation.md#music-and-sound-specification).
+
 ## Generated presentation
+
+> Superseded by the [casino theme](#casino-theme-2026-10-07) for art, enemy skins and boss poses; the pose list and audio API constraints still apply.
 
 Generate violet instrument panels, cream magnet rails, star parallax, subtle orbital machinery, and high-contrast polarity arrows. Decorative rails never imply wall-walking collision. Beetle poses: entry, idle, shell warning, roll, exposed recovery, antenna warning, bolt release, patch command, stun, death. Music uses an alternating bass figure with descending belllike phrases; platform reversal and boss patch warnings use distinguishable tones.
 

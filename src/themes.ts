@@ -69,6 +69,12 @@ for (const [kind, data] of Object.entries(EXPANSION_THEMES) as [ExpansionKind, E
   sky: data.sky, spike: [data.accent, '#ffffff', shade(data.base, .35)], terrain: expansionTerrain(data.base, data.accent, kind),
   far: (p, w, h, R) => expansionFar(kind, p, { w, h, R }), mid: (p, w, h, R) => expansionMid(kind, p, { w, h, R }),
 };
+// Seismic Quarry: stratified sandstone, timber trestles, drill-steel spikes and the quarry backdrops (stage-art.ts).
+THEMES.earth = {
+  sky: QUARRY_SKY, spike: [QUARRY_STEEL.l, QUARRY_STEEL.s, QUARRY_STEEL.k], spikeArt: quarrySpikes,
+  terrain: { wall: quarryWall, top: quarryTop, alt: quarryAlt, openAlt: true },
+  far: (p, w, h) => quarryFar(p, w, h), mid: (p, w, h) => quarryMid(p, w, h),
+};
 THEMES.fortress.terrain.ice = (x, y, lx, ly) => {
   if (ly === 0) return '#f1fcff'; if (ly < 3) return '#b8e9f6';
   return (x + y * 2) % 21 < 2 ? '#e0f8ff' : ly > 12 ? '#527aaf' : '#78b9d9';

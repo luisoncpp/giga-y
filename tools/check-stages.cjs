@@ -7,11 +7,11 @@ const { startFresh, advance, drive } = require('./stage-harness.cjs');
 const TARGETS = ['intro', 'fire', 'ice', 'elec', 'wind', 'earth', 'water', 'nature', 'gravity', 'fortress1', 'fortress2', 'final'];
 const SAFE = new Set(['.', '@', 'C', '#', '=', 'i']);
 const fail = (id, message) => { throw new Error(`${id}: ${message}`); };
-const TALL = { fire: [[53, 24], [112, 24], [193, 10]], intro: [[76, 22], [154, 22], [210, 10]], ice: [[67, 17], [138, 24], [202, 24]], elec: [[80, 24], [161, 10], [250, 24]], wind: [[89, 31], [143, 31], [178, 17], [244, 17]] };
+const TALL = { fire: [[53, 24], [112, 24], [193, 10]], intro: [[76, 22], [154, 22], [210, 10]], ice: [[67, 17], [138, 24], [202, 24]], elec: [[80, 24], [161, 10], [250, 24]], wind: [[89, 31], [143, 31], [178, 17], [244, 17]], earth: [[106, 22], [180, 24], [236, 10]], water: [[92, 10], [146, 16], [202, 10], [266, 24]] };
 // Map height in rows for the tall stages (the rest use 28).
 const MAP_ROWS = { wind: 42 };
 // Rows the boss room is shifted down by (the Glacier lair sits at the bottom of the map).
-const ARENA_ROW = { ice: 14, elec: 14 };
+const ARENA_ROW = { ice: 14, elec: 14, water: 14 };
 function verifyExpanded(game, id, layout = TALL[id]) {
   const expectedHeight = layout ? MAP_ROWS[id] || 28 : 14;
   const { rows, width, loaded, themeOk, musicOk, bossOk, chunksOk } = game.run(`(() => {const d=LEVEL_DATA[${JSON.stringify(id)}];const h=Math.max(14,...d.chunks.map(ch=>ch.length));const r=Array.from({length:h},()=> '');let chunksOk=h===${expectedHeight}&&d.chunks.every(ch=>ch.length===h&&ch.every(x=>typeof x==='string'&&x.length===16));for(const ch of d.chunks){for(let y=0;y<h;y++)r[y]+=ch[y];}startStage(${JSON.stringify(id)});return {rows:r,width:G.level.w,loaded:{width:G.level.w,height:G.level.h,id:G.level.id},chunksOk,themeOk:!!d.theme&&!!THEMES[d.theme],musicOk:!!d.music&&!!SONGS[d.music],bossOk:!!d.boss&&typeof BOSS_TYPES[d.boss]==='function'}})()`);

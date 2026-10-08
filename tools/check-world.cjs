@@ -787,4 +787,339 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   }
 }
 
+// ---- Seismic Quarry mechanics: tremor rockfall, boulder rubble, the earth skins (fixtures on the 14-row intro map) ----
+// Zone [96,96,64,80] is cols 6-9, rows 6-10 over the flat floor (row 11, y176). Drops hang in row 5; col 7 is the lane x112-128.
+{
+  const tremor = (extra = {}) => ({ id: 't', kind: 'tremor', skin: 'rockfall', rect: [96, 96, 64, 80], tell: 24, drops: [{ kind: 'rock', col: 7, row: 5, at: 0 }], ...extra });
+  const fixture = (gimmicks, rows = mapRows('#'.repeat(16)), def = {}) => {
+    const { game } = roadFixture(rows, gimmicks, [], def);
+    // one world-and-actors tick, without player physics: the clock, then every actor
+    game.run(`window.sim = n => { for (let i = 0; i < n; i++) { advanceWorldClock(G.player); for (const e of G.ents.slice()) if (!e.dead && e.update) e.update(); G.ents = G.ents.filter(e => !e.dead); } };
+      window.tr = () => G.level.gimmicks.find(g => g.id === 't').tremor;
+      window.stones = () => G.ents.filter(e => e.faller && !e.dead);
+      window.rubble = () => G.level.rubble.map(c => c.col + ',' + c.row + ':' + c.age).join(' ');`);
+    return game;
+  };
+  const rejects = (label, gimmick, re) => {
+    const game = roadFixture(mapRows('#'.repeat(16)), []).game;
+    const msg = game.run(`(() => { LEVEL_DATA.intro.gimmicks = ${JSON.stringify([gimmick])}; try { loadLevel('intro'); return ''; } catch (e) { return e.message; } })()`);
+    assert.ok(re.test(msg), label + ' (got "' + msg + '")');
+  };
+
+  // Metadata validation.
+  rejects('a tremor needs a skin on the city theme', { id: 't', kind: 'tremor', rect: [96, 96, 64, 80], drops: tremor().drops }, /Unknown tremor skin/);
+  rejects('no drops', tremor({ drops: [] }), /at least one drop/);
+  rejects('bad drop kind', tremor({ drops: [{ kind: 'pebble', col: 7, row: 5, at: 0 }] }), /Invalid tremor drop/);
+  rejects('fractional drop tick', tremor({ drops: [{ kind: 'rock', col: 7, row: 5, at: 1.5 }] }), /Invalid tremor drop/);
+  rejects('stone wedged in solid terrain', tremor({ drops: [{ kind: 'rock', col: 7, row: 11, at: 0 }] }), /empty cell/);
+  rejects('stone inside the boss arena', tremor({ drops: [{ kind: 'rock', col: 18, row: 5, at: 0 }] }), /arena/);
+  rejects('zero-tick tell', tremor({ tell: 0 }), /tell/);
+  const earthSkin = roadFixture(mapRows(GROUND_PIT), [{ id: 't', kind: 'tremor', rect: [96, 96, 64, 80], drops: tremor().drops }, { id: 'c', kind: 'collapse', rect: [96, 176, 32, 16] }, { id: 'r', kind: 'crusher', rect: [0, 32, 32, 144] }], [], { theme: 'earth' }).game;
+  assert.equal(earthSkin.run('G.level.gimmicks.map(g => g.skin).join()'), 'rockfall,ledge,ram', 'the earth theme resolves tremor, collapse and crusher skins');
+
+  // Trigger rules: only Nova, only in traversal, only inside the zone; enemies never trigger it.
+  {
+    const g = fixture([tremor()]);
+    g.run('standOn(20, 176); sim(200);'); assert.equal(g.run('tr().phase'), 'armed', 'outside the zone it stays armed');
+    g.run('G.ents.push(new Walker(120, 176)); sim(200);'); assert.equal(g.run('tr().phase'), 'armed', 'an enemy in the zone never triggers it');
+    g.run('G.ents = []; standOn(120, 176); G.phase = "ready"; sim(5);'); assert.equal(g.run('tr().phase'), 'armed', 'not before traversal starts');
+    g.run('G.phase = "play"; G.player.state = "dead"; sim(5);'); assert.equal(g.run('tr().phase'), 'armed', 'a dead Nova never triggers it');
+    g.run('standOn(120, 176); G.player.x = 90; sim(1);'); assert.equal(g.run('tr().phase'), 'tell', 'Nova touching the zone edge starts the tell');
+    assert.equal(g.run('G.shake >= 2'), true, 'the tell shakes the screen');
+    g.run('sim(22);'); assert.equal(g.run('tr().t + ":" + stones().length'), '22:0', 'no stone before the tell ends');
+    g.run('sim(1);'); assert.equal(g.run('tr().t + ":" + stones().length'), '23:0');
+    g.run('sim(1);'); assert.equal(g.run('tr().t + ":" + stones().length + ":" + tr().phase'), '24:1:spent', 'the drop releases tell + at ticks after the trigger');
+    assert.equal(g.run('tr().released.join()'), 'true');
+    console.log('PASS world: tremor validation, only Nova in traversal triggers it, 24-tick tell, release at tell + at');
+  }
+  // A rock: falls like the Icicle, 3 damage to Nova, gone on landing; any shot breaks it; the record regrows and re-arms.
+  {
+    const g = fixture([tremor()]);
+    g.run('standOn(120, 176); G.player.hp = G.player.maxhp; sim(25);');
+    const y0 = g.run('stones()[0].y');
+    g.run('sim(1);'); assert.ok(Math.abs(g.run('stones()[0].y') - y0 - 0.6) < 1e-9, 'falls 0.3 px/tick squared');
+    g.run('sim(25);'); // it reaches Nova's head and shatters on her
+    assert.equal(g.run('G.player.hp'), 25, 'a rock deals 3'); assert.equal(g.run('stones().length'), 0, 'and is destroyed');
+    assert.equal(g.run('G.level.debris.length > 0'), true, 'it leaves chips');
+    const f2 = fixture([tremor()]);
+    f2.run('standOn(90, 176); sim(24 + 40);'); assert.equal(f2.run('stones().length + ":" + G.level.rubble.length + ":" + G.player.hp'), '0:0:28', 'a rock lands on the floor beside Nova and leaves nothing');
+    f2.run('standOn(20, 176); sim(1);'); assert.equal(f2.run('tr().phase'), 'regrow', 'once everything has landed and Nova is outside, the stones regrow');
+    f2.run('sim(89);'); assert.equal(f2.run('tr().phase + ":" + tr().regrowT'), 'regrow:89');
+    f2.run('sim(1);'); assert.equal(f2.run('tr().phase + ":" + tr().released.join()'), 'armed:false', 'armed again after 90 ticks');
+    f2.run('standOn(120, 176); sim(1);'); assert.equal(f2.run('tr().phase'), 'tell', 'and it fires again');
+    // shots: any shot breaks a rock in flight
+    const f3 = fixture([tremor()]);
+    f3.run('standOn(90, 176); sim(24 + 6);');
+    assert.equal(f3.run('(() => { const e = stones()[0], s = new PShot("pellet", cx(e), cy(e), 1); processShotTargets(s, s); return [e.dead, s.dead, s.deflected].join(); })()'), 'true,true,false', 'a pellet breaks a rock');
+    const f4 = fixture([tremor()]);
+    f4.run('standOn(90, 176); sim(24 + 6);');
+    assert.equal(f4.run('(() => { const e = stones()[0], s = new PShot("fireball", cx(e), cy(e), 1); processShotTargets(s, s); return e.dead; })()'), true, 'a special shot breaks a rock');
+    // the Helmet shatters it on contact
+    const f5 = fixture([tremor()]);
+    f5.run('G.progress.collectibles = ["armor-helmet"]; standOn(120, 176); G.player.hp = G.player.maxhp; sim(24 + 24);');
+    assert.equal(f5.run('G.player.hp + ":" + stones().length'), '28:0', 'Ram Crest shatters a rock before it lands on Nova');
+    console.log('PASS world: rock fall, 3 damage, shot and Helmet breaks, regrow over 90 ticks and re-arm');
+  }
+  // A boulder: pellets deflect, a charged Buster blast or Quake Driver shatters it; on landing it settles into rubble.
+  {
+    const boulder = (extra = {}) => tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }], ...extra });
+    const g = fixture([boulder()]);
+    g.run('standOn(90, 176); sim(24 + 4);');
+    const hit = (weapon, kind) => g.run(`(() => { const e = stones()[0]; if (!e) return 'none'; const s = new PShot('${kind}', cx(e), cy(e), 1); s.weapon = ${weapon}; processShotTargets(s, s); return [e.dead, s.deflected].join(); })()`);
+    assert.equal(hit(0, 'pellet'), 'false,true', 'a pellet deflects'); assert.equal(hit(0, 'charge1'), 'false,true', 'a small charge deflects');
+    assert.equal(hit(1, 'fireball'), 'false,true', 'a special shot deflects');
+    assert.equal(hit(0, 'charge2'), 'true,false', 'a level-two charge shatters it');
+    for (const [weapon, kind] of [[0, 'charge3'], [5, 'quakePod']]) {
+      const f = fixture([boulder()]); f.run('standOn(90, 176); sim(24 + 4);');
+      assert.equal(f.run(`(() => { const e = stones()[0], s = new PShot('${kind}', cx(e), cy(e), 1); s.weapon = ${weapon}; processShotTargets(s, s); return e.dead; })()`), true, kind + ' shatters a boulder');
+    }
+    const s = fixture([boulder()]);
+    s.run('standOn(90, 176); sim(24 + 40);');
+    assert.equal(s.run('rubble()'), '7,10:' + s.run('G.level.rubble[0].age'), 'a boulder settles into the empty cell it rests in');
+    assert.equal(s.run('G.level.t[10 * G.level.w + 7]'), 12); assert.equal(s.run('T_RUBBLE'), 12);
+    assert.equal(s.run('isSolidT(T_RUBBLE) && stones().length === 0'), true);
+    // it is solid: Nova walks into it and stands on it
+    s.run('standOn(95, 176);');
+    assert.equal(s.run('(() => { const P = G.player; for (let i = 0; i < 40; i++) moveX(P, 1.5); return P.x + P.w; })()'), 112, 'rubble blocks a walker');
+    s.run('standOn(120, 140); G.player.onGround = false; for (let i = 0; i < 20; i++) G.player.update();');
+    assert.equal(s.run('G.player.y + 26 + ":" + G.player.onGround'), '160:true', 'and carries her at the cell top');
+    // lifetime: 360 ticks, cracking over the last 60
+    const age0 = s.run('G.level.rubble[0].age');
+    s.run(`sim(${359 - age0});`); assert.equal(s.run('G.level.rubble.length + ":" + G.level.rubble[0].age'), '1:359');
+    s.run('drawWorldMechanics(); sim(0);');
+    s.run('sim(1);'); assert.equal(s.run('G.level.rubble.length + ":" + G.level.t[10 * G.level.w + 7]'), '0:0', 'crumbles to nothing at 360 ticks');
+    // charged shots shatter rubble early like a cracked block; a pellet bounces
+    const f = fixture([boulder()]); f.run('standOn(90, 176); sim(24 + 40);');
+    const rhit = (weapon, kind) => f.run(`G.level.weaponImpact({weapon:${weapon},kind:'${kind}'}, {x:90,y:164,w:8,h:8}, {x:150,y:164,w:8,h:8})`);
+    assert.equal(rhit(0, 'pellet'), 'deflect', 'a pellet bounces off rubble'); assert.equal(rhit(0, 'charge1'), 'deflect');
+    assert.equal(f.run('G.level.rubble.length'), 1);
+    assert.equal(rhit(0, 'charge2'), 'stop', 'a charged blast stops on it and shatters it'); assert.equal(f.run('G.level.rubble.length + ":" + G.level.t[10 * G.level.w + 7]'), '0:0');
+    const q = fixture([boulder()]); q.run('standOn(90, 176); sim(24 + 40);');
+    assert.equal(q.run(`G.level.weaponImpact({weapon:5,kind:'quakePod'}, {x:90,y:164,w:8,h:8}, {x:150,y:164,w:8,h:8})`), 'stop', 'Quake Driver shatters rubble');
+    console.log('PASS world: boulder deflects pellets, shatters to charge2/Quake, settles into solid T_RUBBLE, 360-tick lifetime, early shatter');
+  }
+  // Rubble never forms over an actor; a boulder landing on one shatters instead.
+  {
+    const g = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
+    g.run('standOn(90, 176);');
+    assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), true, 'an empty cell with nobody in it accepts rubble');
+    g.run('G.level.t[10 * G.level.w + 7] = 0; G.level.rubble = [];');
+    g.run('standOn(120, 176);'); assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), false, 'never over Nova');
+    g.run('standOn(90, 176); G.ents.push(new Walker(120, 176));'); assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), false, 'never over an enemy');
+    assert.equal(g.run('G.level.rubble.length + ":" + G.level.t[10 * G.level.w + 7]'), '0:0');
+    const f = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
+    f.run('standOn(120, 176); G.player.hp = G.player.maxhp; sim(24 + 40);');
+    assert.equal(f.run('G.player.hp + ":" + G.level.rubble.length + ":" + stones().length'), '25:0:0', 'a boulder landing on Nova hurts for 3 and shatters');
+    const e = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
+    e.run('standOn(90, 176); const w = new Walker(120, 176); w.think = function () { this.physics(); }; G.ents.push(w); sim(24 + 40);');
+    assert.equal(e.run('G.level.rubble.length + ":" + G.ents.filter(x => x.enemy && !x.faller && !x.dead).length'), '0:0', 'a boulder landing on a Walker (3 HP) kills it and leaves no rubble');
+    console.log('PASS world: rubble never forms on Nova or an enemy; a boulder landing on one shatters and hurts for 3');
+  }
+  // Stacking, the offscreen/retry/crumble resets and re-arm.
+  {
+    const two = tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }, { kind: 'boulder', col: 7, row: 5, at: 30 }, { kind: 'boulder', col: 7, row: 4, at: 60 }] });
+    const g = fixture([two]);
+    g.run('standOn(90, 176); sim(24 + 60 + 30);');
+    assert.equal(g.run('G.level.rubble.map(c => c.col + "," + c.row).join(" ")'), '7,10 7,9 7,8', 'later boulders of one column settle on top of the earlier rubble');
+    g.run('resetWorldClock();'); assert.equal(g.run('G.level.rubble.length + ":" + G.level.t[10 * G.level.w + 7] + ":" + tr().phase + ":" + tr().released.join()'), '0:0:armed:false,false,false', 'retry clears rubble and re-arms');
+    g.run('standOn(90, 176); sim(24 + 60 + 30);'); assert.equal(g.run('G.level.rubble.length'), 3);
+    g.run('spawnPlayer(false);'); assert.equal(g.run('G.level.rubble.length + ":" + tr().phase + ":" + G.ents.filter(e => e.faller).length'), '0:armed:0', 'checkpoint respawn clears rubble, stones and re-arms');
+    g.run('standOn(90, 176); sim(24 + 10);'); assert.equal(g.run('stones().length'), 1);
+    g.run('G.player.x = 2000; G.camx = 2000 - 120; sim(1);');
+    assert.equal(g.run('tr().phase + ":" + G.ents.filter(e => e.faller && !e.dead).length + ":" + G.level.rubble.length'), 'armed:0:0', 'the zone leaving the screen resets the record');
+    // crumble then re-arm: after the rubble is gone and Nova is outside, the stones regrow and the record re-arms
+    const h = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
+    h.run('standOn(90, 176); sim(24 + 40);'); assert.equal(h.run('G.level.rubble.length'), 1);
+    h.run('standOn(20, 176); sim(100);'); assert.equal(h.run('tr().phase + ":" + G.level.rubble.length'), 'spent:1', 'rubble keeps the record spent while it stands');
+    h.run('sim(300);'); assert.equal(h.run('G.level.rubble.length'), 0);
+    h.run('sim(1);'); assert.equal(h.run('tr().phase'), 'regrow'); h.run('sim(90);'); assert.equal(h.run('tr().phase'), 'armed');
+    // freezes with the world clock
+    h.run('standOn(120, 176); sim(3); G.state = "pause";'); const t1 = h.run('tr().t');
+    h.run('sim(50);'); assert.equal(h.run('tr().t'), t1, 'pause freezes the tremor');
+    console.log('PASS world: stacking, retry/respawn/offscreen resets, crumble then regrow and re-arm, pause freeze');
+  }
+  // Earth skins: sounds and draw smoke.
+  {
+    const g = fixture([tremor({ drops: [{ kind: 'rock', col: 7, row: 5, at: 0 }, { kind: 'boulder', col: 9, row: 5, at: 4 }] }), { id: 'r', kind: 'crusher', skin: 'ram', rect: [0, 32, 32, 144] }]);
+    g.run(sfxSpy);
+    g.run('standOn(90, 176); sim(24 + 60);');
+    const sfx = g.run('sfx.join()');
+    for (const name of ['rumble', 'rockhit', 'settle']) assert.ok(sfx.includes(name), name + ' sound plays');
+    g.run('standOn(120, 176); G.camx = 0; G.camy = 0; for (const age of [60, 90, 104, 106, 114, 150, 200]) { G.level.playAge = age; for (const gm of G.level.gimmicks) gm.state = worldGimmickState(gm, age); spawnWorldPlatforms(); drawWorldMechanics(); for (const e of G.ents) if (e.draw) e.draw(); }');
+    g.run('tr().phase = "tell"; tr().t = 10; drawWorldMechanics(); tr().phase = "regrow"; tr().regrowT = 40; drawWorldMechanics(); G.level.rubble.push({ col: 3, row: 10, age: 345, id: "t" }); drawWorldMechanics();');
+    assert.equal(g.run('worldStoneSprite("rock").w + "," + worldStoneSprite("boulder").w + "," + worldRamHeadSprite(32, 0).h'), '12,16,20', 'stone and ram head sprite sizes match their collision boxes');
+    const l = fixture([{ id: 'c', kind: 'collapse', skin: 'ledge', rect: [96, 176, 32, 16], shake: 30 }], mapRows(GROUND_PIT));
+    l.run(sfxSpy + 'standOn(90, 176); clock(31);');
+    assert.ok(l.run('sfx.join()').includes('ledgefall'), 'a ledge falls with its own crumble sound');
+    assert.equal(l.run('G.level.debris.some(d => d.kind === "rock")'), true, 'ledges drop rock debris');
+    l.run('drawWorldMechanics(); G.level.gimmicks[0].phase = "shake"; drawWorldMechanics();');
+    console.log('PASS world: earth skins resolve, rumble/rockhit/settle/ledgefall sounds, rock debris, draw smoke');
+  }
+}
+
+// ---- Tidal Aqueduct mechanics: the physics zone (water), the jet material and the water skins (fixtures on the 14-row intro map) ----
+// Water zone [0,64,256,112] covers rows 4-10 over the flat floor (row 11, y176): the surface is y64 and the floor is 112 px below it.
+{
+  const water = (extra = {}) => ({ id: 'w', kind: 'physics', skin: 'water', rect: [0, 64, 256, 112], ...extra });
+  const wet = (gimmicks = [water()], rows = mapRows('#'.repeat(16)), mats = []) => roadFixture(rows, gimmicks, mats, { theme: 'water' }).game;
+  const rejects = (label, gimmicks, re, mats = [], theme = 'water') => {
+    const game = roadFixture(mapRows('#'.repeat(16)), []).game;
+    const msg = game.run(`(() => { LEVEL_DATA.intro.theme = ${JSON.stringify(theme)}; LEVEL_DATA.intro.gimmicks = ${JSON.stringify(gimmicks)}; LEVEL_DATA.intro.materials = ${JSON.stringify(mats)}; try { loadLevel('intro'); return ''; } catch (e) { return e.message; } })()`);
+    assert.ok(re.test(msg), label + ' (got "' + msg + '")');
+  };
+
+  // Validation and skins.
+  rejects('a physics zone needs a skin its theme knows', [{ id: 'w', kind: 'physics', rect: [0, 64, 256, 112] }], /Unknown physics skin/, [], 'city');
+  rejects('a physics zone rejects another kind\'s skin', [water({ skin: 'steam' })], /Unknown physics skin/);
+  rejects('a physics zone needs a rectangle', [{ id: 'w', kind: 'physics', skin: 'water' }], /Invalid gimmick rectangle/);
+  rejects('a physics zone cannot reach into the arena', [water({ rect: [0, 64, 400, 112] })], /Invalid gimmick rectangle/);
+  rejects('current is a force skin only', [{ id: 'c', kind: 'crusher', skin: 'current', rect: [0, 32, 32, 144] }], /Unknown crusher skin/);
+  {
+    const g = wet([water(), { id: 'g', kind: 'force', dir: [0, -1], rect: [0, 100, 32, 76], always: true }, { id: 'c', kind: 'force', skin: 'current', dir: [1, 0], rect: [64, 100, 32, 76], always: true },
+      { id: 's', kind: 'crusher', rect: [96, 32, 32, 144] }, { id: 'r', kind: 'platform', centerX0: 160, centerX1: 200, topY0: 120, topY1: 120, width: 32, height: 8 }]);
+    assert.equal(g.run('G.level.gimmicks.map(m => m.skin).join()'), 'water,geyser,current,sluice,', 'the water theme resolves water, geyser and sluice by default, current on request; a platform has no skin record');
+    assert.equal(g.run('G.level.gimmicks[0].state + ":" + worldGimmickState(G.level.gimmicks[0], 0) + ":" + worldGimmickState(G.level.gimmicks[0], 5000)'), 'active:active:active', 'water is always on, even through the grace');
+    assert.equal(g.run('worldPlatformSkin(G.level.gimmicks[4])'), 'raft');
+  }
+
+  // Which positions are in the water: Nova's centre point (x + 7, y + 13), half-open rect.
+  {
+    const g = wet();
+    const at = (x, y) => g.run(`worldWater({ x: ${x}, y: ${y}, w: 14, h: 26 })`);
+    assert.equal(at(100, 51), true, 'centre exactly on the surface line (y64) is inside');
+    assert.equal(at(100, 50.99), false, 'a hair above is out');
+    assert.equal(at(100, 150), true); assert.equal(at(100, 163), false, 'centre below the zone bottom (y176) is out');
+    assert.equal(at(-7, 100), true, 'left edge'); assert.equal(at(249, 100), false, 'centre at x256 is outside the half-open rect');
+    assert.equal(g.run('worldWater({ x: 100, y: 38, w: 14, h: 26 }) + ":" + worldWater({ x: 100, y: 63, w: 14, h: 26 })'), 'false:true', 'feet in the water do not count: only the centre does');
+    pass('physics zone validation, skins, always-on state and the centre-point rule');
+  }
+
+  // Movement numbers through the real player: scaled gravity 0.15, fall cap 2.5, walk 1.125, dash 2.625; unchanged outside.
+  {
+    const g = wet(), dryGame = wet([]);
+    for (const game of [g, dryGame]) game.run('window.setNova = (x, top) => { standOn(x, top + 26); const P = G.player; P.onGround = false; P.vy = 0; P.wet = undefined; }; window.fall = (top, n) => { setNova(100, top); let m = 0; for (let i = 0; i < n; i++) { G.player.update(); m = Math.max(m, G.player.vy); } return m; };');
+    g.run('setNova(100, 70); G.player.update();');
+    assert.equal(g.run('G.player.vy'), 0.15, 'gravity scale 0.6 inside water (0.25 -> 0.15)');
+    assert.equal(g.run('fall(70, 60)'), 2.5, 'the fall is capped at 2.5 px/tick');
+    dryGame.run('setNova(100, 70); G.player.update();');
+    assert.equal(dryGame.run('G.player.vy'), 0.25, 'normal gravity without water');
+    assert.equal(dryGame.run('fall(0, 60)'), 5.5, 'the dry fall cap stays 5.5');
+    // a splash fixture is covered below; walking speed now
+    const walk = (buttons, wetNow) => {
+      const s = roadFixture(mapRows('#'.repeat(16)), wetNow ? [water()] : [], [], { theme: 'water' });
+      advance(s, [], 180);
+      s.game.run('standOn(60, 176);');
+      const x0 = s.game.run('G.player.x'); advance(s, buttons, 1);
+      return Math.round((s.game.run('G.player.x') - x0) * 1000) / 1000;
+    };
+    assert.equal(walk(['right'], false), 1.5, 'walk 1.5 dry'); assert.equal(walk(['right'], true), 1.125, 'walk 1.5 x 0.75 in water');
+    assert.equal(walk(['right', 'dash'], false), 3.5, 'dash 3.5 dry'); assert.equal(walk(['right', 'dash'], true), 2.625, 'dash 3.5 x 0.75 in water');
+    pass('water gravity 0.15, fall cap 2.5, walk 1.125 and dash 2.625; dry values unchanged');
+  }
+
+  // Jump and wall-kick numbers are unchanged in strength: a full jump from the water floor rises 87.5 px, a hop 9 px, and the
+  // jump-release cut still caps upward speed at 1.2. Nothing else (enemies, shots, items) feels the water.
+  {
+    const s = roadFixture(mapRows('#'.repeat(16)), [water()], [], { theme: 'water' });
+    advance(s, [], 180);
+    s.game.run('standOn(60, 176);');
+    let min = 176; for (let i = 0; i < 100; i++) { advance(s, ['jump'], 1); min = Math.min(min, s.game.run('G.player.y + G.player.h')); }
+    assert.ok(Math.abs(176 - min - 87.55) < 0.1, 'full-hold jump rises about 87.5 px under 112 px of water: ' + (176 - min));
+    s.game.run('standOn(60, 176);'); advance(s, [], 3);
+    min = 176; advance(s, ['jump'], 1); for (let i = 0; i < 60; i++) { advance(s, [], 1); min = Math.min(min, s.game.run('G.player.y + G.player.h')); }
+    assert.ok(176 - min > 8 && 176 - min < 11, 'a tap hop rises about 9 px: ' + (176 - min));
+    // enemies, items and shots ignore the water
+    const g = wet();
+    g.run('G.ents = []; const w = new Walker(120, 20); G.ents.push(w); window.w = w; G.player.state = "dead"; for (let i = 0; i < 20; i++) w.update();');
+    const dry = wet([]); dry.run('G.ents = []; const w = new Walker(120, 20); G.ents.push(w); window.w = w; G.player.state = "dead"; for (let i = 0; i < 20; i++) w.update();');
+    assert.equal(g.run('w.y + ":" + w.vy'), dry.run('w.y + ":" + w.vy'), 'a Walker falls identically inside and outside the water');
+    g.run('window.sh = new PShot("pellet", 100, 100, 1); const x0 = sh.x; sh.update(); window.dx = sh.x - x0;');
+    assert.equal(g.run('dx'), 6, 'a Buster pellet flies 6 px/tick in water');
+    pass('jump 87.5 px / hop 9 px unchanged in force, enemies and shots unaffected');
+  }
+
+  // Splash: entering or leaving makes droplets and a sound, never on spawn, and at most once per 10 ticks.
+  {
+    const g = wet();
+    g.run(sfxSpy + 'standOn(100, 60); G.player.onGround = false; G.player.wet = undefined; G.player.update();');
+    assert.equal(g.run('sfx.join()'), '', 'a spawn in water makes no splash');
+    g.run('G.player.y = 0; G.player.vy = 0; G.player.wet = false; G.player.update(); G.player.y = 60; G.player.update();');
+    assert.ok(g.run('sfx.join()').includes('splash'), 'entering the water splashes');
+    assert.equal(g.run('G.level.debris.some(d => d.kind === "splash")'), true, 'with droplets');
+    g.run('sfx.length = 0; G.player.y = 0; G.player.update();');
+    assert.equal(g.run('sfx.join()'), '', 'leaving again within 10 ticks is quiet');
+    g.run('G.t += 11; G.player.y = 0; G.player.wet = true; G.player.update();');
+    assert.ok(g.run('sfx.join()').includes('splashout'), 'leaving the water splashes out');
+    g.run('G.camx = 0; G.camy = 0; drawWorldWater(); drawWorldMechanics();');
+    pass('splash on entry and exit, nothing on spawn, 10-tick gap, water overlay draw smoke');
+  }
+
+  // The overlay never hides a urchin grate: spike cells inside a zone are drawn again on top of the tint.
+  {
+    const rows = mapRows('#'.repeat(16), { 10: '..@...^.........' });
+    const g = wet([water()], rows);
+    g.run('window.calls = []; const di = ctx.drawImage; ctx.drawImage = (...a) => { calls.push(a); }; G.camx = 0; G.camy = 0; drawWorldWater(); ctx.drawImage = di;');
+    assert.equal(g.run('calls.some(a => a[0] === G.level.th.tiles.spike && a[1] === 96 && a[2] === 160)'), true, 'the spike at (6,10) is redrawn over the water');
+    pass('water overlay redraws grates over the tint');
+  }
+
+  // Skin sounds: sluice chain on the tell, slam on the hold; geyser hiss on the warning, roar when active; raft creak when it sets off.
+  {
+    const g = wet([{ id: 's', kind: 'crusher', rect: [96, 48, 32, 128] }, { id: 'g', kind: 'force', dir: [0, -1], rect: [0, 100, 32, 76] },
+      { id: 'r', kind: 'platform', skin: 'raft', centerX0: 160, centerX1: 200, topY0: 120, topY1: 120, width: 32, height: 8, dwellTicks: 20, travelTicks: 30 }]);
+    g.run(sfxSpy + 'standOn(200, 176); G.camx = 0; spawnWorldPlatforms(); for (let a = 59; a < 60 + 220; a++) { G.level.playAge = a; for (const m of G.level.gimmicks) m.state = worldGimmickState(m, a); updateWorldActors(); }');
+    const sfx = g.run('sfx.join()');
+    for (const name of ['chain', 'slam', 'geyserhiss', 'steam', 'creak']) assert.ok(sfx.includes(name), name + ' plays: ' + sfx);
+    g.run('G.level.playAge = 100; drawWorldMechanics(); for (const e of G.ents) if (e.draw) e.draw();');
+    pass('sluice chain and slam, geyser hiss and roar, raft creak, skin draw smoke');
+  }
+
+  // The water jet: validation, nonsolid while it runs, Cryo Shield freezes the whole column, 240 ticks of ice with a 60-tick flash,
+  // never over Nova, thaws on retry, pauses with the clock.
+  {
+    const jet = (extra = {}) => ({ id: 'j', kind: 'jet', rect: [8, 4, 1, 7], ...extra });
+    const rows = mapRows('#'.repeat(16));
+    rejects('a jet must sit on empty cells', [], /overlaps static map/, [jet({ rect: [8, 8, 1, 4] })]);
+    rejects('a jet cannot share cells with another record', [], /overlaps another record/, [{ id: 'c', kind: 'cracked', rect: [8, 8, 1, 2] }, jet()]);
+    rejects('a jet rectangle uses tile integers', [], /tile integers/, [jet({ rect: [8, 4.5, 1, 4] })]);
+    rejects('a jet cannot reach the arena', [], /arena/, [jet({ rect: [20, 4, 1, 7] })]);
+    const g = wet([], rows, [jet()]);
+    const frozen = () => g.run('G.level.materials[0].frozenAt !== undefined');
+    const tile = () => g.run('[4, 7, 10].map(r => tileAt2(G.level, 8, r)).join()');
+    const orb = (x, y = 100, weapon = 'ice') => g.run(`(() => { const s = new PShot(${JSON.stringify(weapon)}, ${x}, ${y}, 1); return G.level.weaponImpact(s, { x: s.x, y: s.y, w: s.w, h: s.h }, { x: s.x + 2, y: s.y, w: s.w, h: s.h }); })()`);
+    assert.equal(tile(), '0,0,0', 'a running jet is nonsolid');
+    assert.equal(g.run('G.level.materials[0].shattered'), false);
+    for (const kind of ['pellet', 'charge1', 'charge2', 'charge3', 'fireball', 'spark', 'gale', 'quakePod', 'tidal', 'hive']) {
+      assert.equal(orb(130, 100, kind), 'none', kind + ' flies through a running jet'); assert.equal(frozen(), false, kind + ' does not freeze it');
+    }
+    // Nova inside the column: the orb fizzles; beside it: the whole column freezes at once.
+    g.run('standOn(136, 176);');
+    assert.equal(orb(133), 'none'); assert.equal(frozen(), false, 'no freeze while Nova overlaps the column'); assert.equal(g.run('G.level.debris.some(d => d.kind === "ice")'), true, 'the orb only fizzles with frost chips');
+    g.run('standOn(100, 176); G.level.debris = []; ' + sfxSpy);
+    assert.equal(orb(133), 'none'); assert.equal(frozen(), true, 'a Cryo orb touching the column freezes it'); assert.equal(tile(), '13,13,13', 'every cell turns solid ice'); assert.ok(g.run('sfx.join()').includes('jetfreeze'));
+    assert.equal(g.run('[4, 5, 6, 7, 8, 9, 10].every(r => isSolidT(tileAt2(G.level, 8, r)))'), true);
+    assert.equal(g.run('solidAt(8 * 16 + 4, 5 * 16 + 4)'), true, 'solid for wall probes: Nova can kick off it');
+    assert.equal(orb(133, 100, 'pellet'), 'deflect', 'other shots chip on the ice'); assert.equal(orb(133), 'none', 'orbs pass through it');
+    // 240 ticks of ice, flash for the last 60, then it melts back into a jet
+    const at = n => { g.run(`G.level.playAge = G.level.materials[0].frozenAt + ${n}; stepJets(G.level);`); return [frozen(), g.run('jetIceAge(G.level, G.level.materials[0])')]; };
+    assert.deepEqual(at(179), [true, 179]); assert.deepEqual(at(239), [true, 239]);
+    assert.equal(tile(), '13,13,13', 'still solid on tick 239');
+    assert.equal(at(240)[0], false, 'melted on tick 240'); assert.equal(tile(), '0,0,0', 'its cells are empty again');
+    g.run('standOn(100, 176); G.camx = 0; G.camy = 0; G.level.materials[0].frozenAt = G.level.playAge - 10; drawWorldMechanics(); G.level.materials[0].frozenAt = G.level.playAge - 200; drawWorldMechanics(); G.level.materials[0].frozenAt = G.level.playAge - 230; for (let i = 0; i < 6; i++) { G.t++; drawWorldMechanics(); } G.level.materials[0].frozenAt = undefined; drawWorldMechanics();');
+    // an enemy in the column also refuses the freeze; a refrozen jet can freeze again after it melts
+    g.run('G.ents = [new Walker(136, 176)]; standOn(100, 176);'); assert.equal(orb(133), 'none'); assert.equal(frozen(), false, 'an enemy in the column also stops the freeze');
+    g.run('G.ents = [];'); orb(133); assert.equal(frozen(), true, 'it freezes again once the column is clear');
+    // retry thaws silently, pause freezes the ice timer, a fresh load starts liquid
+    g.run('G.level.playAge = 50; G.level.materials[0].frozenAt = 10; resetWorldClock();');
+    assert.equal(frozen(), false, 'retry thaws the jet'); assert.equal(tile(), '0,0,0');
+    orb(133); g.run('G.level.playAge = 20; G.level.materials[0].frozenAt = 20; G.state = "pause"; for (let i = 0; i < 400; i++) advanceWorldClock(G.player);');
+    assert.equal(frozen(), true, 'the ice does not age while paused');
+    g.run('G.state = "play"; G.phase = "play"; G.player.state = "normal"; for (let i = 0; i < 239; i++) advanceWorldClock(G.player);'); assert.equal(frozen(), true);
+    g.run('advanceWorldClock(G.player);'); assert.equal(frozen(), false, 'the ice ages only with living traversal');
+    g.run('G.level.materials[0].frozenAt = 5; setTileRect(G.level, G.level.materials[0].rect, T_FROZEN); startStage("intro");');
+    assert.equal(g.run('G.level.materials[0].frozenAt'), undefined, 'a fresh load starts liquid');
+    pass('jet validation, liquid pass-through, Cryo freeze, no freeze over Nova or an enemy, 240 ticks with a 60-tick flash, retry thaw, pause');
+  }
+}
+
 console.log('World checks passed.');

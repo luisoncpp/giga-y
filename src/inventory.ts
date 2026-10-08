@@ -5,20 +5,20 @@ const UPGRADE_DATA: Record<CollectibleId, UpgradeItem> = {
   'heart-ice': { stage: 'ice', kind: 'heart', col: 163, floorRow: 14, clueRect: [159, 13, 2, 1] },
   'heart-elec': { stage: 'elec', kind: 'heart', col: 178, floorRow: 21, clueRect: [199, 11, 2, 3] },
   'heart-wind': { stage: 'wind', kind: 'heart', col: 230, floorRow: 6 },
-  'heart-earth': { stage: 'earth', kind: 'heart', col: 168, floorRow: 8 },
-  'heart-water': { stage: 'water', kind: 'heart', col: 184, floorRow: 8 },
+  'heart-earth': { stage: 'earth', kind: 'heart', col: 13, floorRow: 16, clueRect: [30, 16, 2, 3] },
+  'heart-water': { stage: 'water', kind: 'heart', col: 142, floorRow: 5, clueRect: [132, 3, 2, 3] },
   'heart-nature': { stage: 'nature', kind: 'heart', col: 152, floorRow: 8 },
   'heart-gravity': { stage: 'gravity', kind: 'heart', col: 136, floorRow: 8 },
   'armor-boots': { stage: 'wind', kind: 'boots', col: 219, floorRow: 28 },
   'armor-arms': { stage: 'fire', kind: 'arms', col: 129, floorRow: 9 },
-  'armor-body': { stage: 'earth', kind: 'body', col: 232, floorRow: 7 },
+  'armor-body': { stage: 'earth', kind: 'body', col: 188, floorRow: 9, clueRect: [195, 7, 1, 2] },
   'armor-helmet': { stage: 'nature', kind: 'helmet', col: 232, floorRow: 7 },
   'tank-health-1': { stage: 'ice', kind: 'healthTank', col: 119, floorRow: 23, clueRect: [110, 21, 1, 2] },
-  'tank-health-2': { stage: 'water', kind: 'healthTank', col: 72, floorRow: 9, clueRect: [66, 10, 1, 2] },
+  'tank-health-2': { stage: 'water', kind: 'healthTank', col: 34, floorRow: 20, clueRect: [44, 23, 4, 2] },
   'tank-ammo': { stage: 'gravity', kind: 'ammoTank', col: 248, floorRow: 9 },
 };
 // Redesigned stages place their permanents in the open: no weapon gate owns them.
-const UNGATED_IDS: CollectibleId[] = ['heart-fire', 'heart-ice', 'armor-arms', 'heart-elec', 'tank-health-1', 'tank-health-2', 'heart-wind', 'armor-boots'];
+const UNGATED_IDS: CollectibleId[] = ['heart-fire', 'heart-ice', 'armor-arms', 'heart-elec', 'tank-health-1', 'tank-health-2', 'heart-wind', 'armor-boots', 'heart-earth', 'armor-body', 'heart-water'];
 for (const [id, item] of Object.entries(UPGRADE_DATA) as [CollectibleId, UpgradeItem][]) {
   item.id = id;
   if (!item.clueRect) item.clueRect = [item.col, item.floorRow - 2, 1, 2];

@@ -14,6 +14,8 @@ interface Entity {
   state?: string | number;
   /** Crusher head (world.ts): a solid moving block. meta is its gimmick record. */
   crusher?: boolean; meta?: LevelGimmick;
+  /** Falling tremor stone (world.ts): `gid` is the owning tremor record id. */
+  faller?: boolean; gid?: string;
   /** G.t of the last tick this actor ran gravity/terrain physics; world forces move only those actors. */
   physicsTick?: number; onGround?: boolean; vy?: number;
   kill?(): void;
@@ -68,5 +70,6 @@ interface WorldMetadata {
 }
 type WorldContact =
   { t: number; type: 'gate'; record: LevelGate } | { t: number; type: 'control'; record: LevelControl } |
-  { t: number; type: 'solid'; record: LevelGimmick } | { t: number; type: 'material'; record: LevelMaterial };
+  { t: number; type: 'solid'; record: LevelGimmick } | { t: number; type: 'material'; record: LevelMaterial } |
+  { t: number; type: 'rubble'; record: RubbleCell };
 interface UpgradeDataEntry { stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }

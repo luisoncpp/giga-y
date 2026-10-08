@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>Seismic Rhino pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Seismic Rhino</h1><p>All ten poses at 3x with the 32x34 hitbox outlined, the select portrait and stage-intro reveal, and the Seismic Quarry arena at 2x with each attack's warning. Isolated memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="rhino" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="780" height="480"></canvas><canvas id="portrait" width="1024" height="448"></canvas><canvas id="arena" width="1024" height="1344"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),port=document.querySelector('#portrait'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#2a2430';g.fillRect(0,0,780,480);g.font='12px monospace';
+  const keys=['entry','idle0','idle1','warnCharge','charge','crouch','air','command','stun','death'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`rhinoSprites().${key}`),x=(i%4)*195+3,y=Math.floor(i/4)*160+4;
+    if(s.w!==64||s.h!==52||s.ax!==32||s.ay!==48)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,64,52).data;
+    if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    hashes.push(Array.from(normal).join(','));
+    g.drawImage(s.c,x,y,192,156);
+    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+16*3+.5,y+13*3+.5,32*3-1,34*3-1);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+14);
+  });
+  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [['idle',0],['charge-warning',20],['charge',6],['stomp-warning',18],['rockfall-warning',12],['stun',0]].forEach(([name,t],i)=>{
+    run(`startStage('earth');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=${t*3};
+      const f=new Rhino(ROOM().r-70);f.y=ROOM().floor-f.h;f.hp=28;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];f.initialIdle=false;f.face=-1;
+      const kind='${name}';
+      if(kind==='idle')f.setAI('idle');
+      if(kind==='charge-warning'){f.attack='charge';f.dir=-1;f.setAI('warning');f.warningT=${t};}
+      if(kind==='charge'){f.attack='charge';f.dir=-1;f.setAI('charge');f.aiT=${t};f.x-=40;}
+      if(kind==='stomp-warning'){f.attack='stomp';f.dir=-1;f.setAI('warning');f.warningT=${t};}
+      if(kind==='rockfall-warning'){f.attack='rockfall';const o=ROOM().l-16;f.lanes=[48,128,208,88].map(v=>o+v);f.setAI('warning');f.warningT=${t};}
+      if(kind==='stun'){f.setAI('idle');f.stun=20;}
+      G.shake=0;drawPlay();`);
+    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
+  });
+  // portrait: the bare 40x40 bust at 4x, the select-screen tile at 4x and the stage-intro reveal at 2x
+  const q=port.getContext('2d');q.imageSmoothingEnabled=false;q.fillStyle='#2a2430';q.fillRect(0,0,1024,448);
+  const ps=run('bossSprite("rhino")');if(ps.w!==40||ps.h!==40||ps.ax!==20||ps.ay!==40)throw Error('portrait size');
+  const pd=ps.c.getContext('2d').getImageData(0,0,40,40).data;if(pd.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha portrait');
+  q.drawImage(ps.c,8,8,160,160);q.fillStyle='#f6dfb0';q.font='12px monospace';q.fillText('portrait 4x (faces right, drawn flipped in the game)',8,190);
+  run("G.state='select';G.selCur=STAGES.findIndex(e=>e.boss==='rhino');ctx.fillStyle='#04030a';ctx.fillRect(0,0,256,224);drawPortrait(G.selCur,128,90);");
+  q.drawImage(run('buf'),102,88,52,52,184,8,208,208);
+  run("G.nextStage='earth';G.st=110;drawStageIntro();");q.drawImage(run('buf'),0,62,256,106,0,228,512,212);
+  result.textContent='PASS: ten distinct poses at one 64x52 / (32,48) anchor, opaque pixels. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['rhino',atlas],['rhino-arena',arena],['rhino-portrait',port]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/rhino-*-'+tag+'.png.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&rhino=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+</script>

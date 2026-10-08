@@ -1,17 +1,21 @@
 'use strict';
 // Map-owned gates, controls and traversal mechanics. This file loads after
 // levels/enemies; loadLevel is called only after the full classic-script stack.
-const T_GATE = 8, T_SLAB = 9, T_CRACK = 10, T_PULSE = 11; // metadata-installed solids, painted dynamically (not in the terrain prerender)
-const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform', 'collapse', 'pulse', 'strike', 'bounce']);
+const T_GATE = 8, T_SLAB = 9, T_CRACK = 10, T_PULSE = 11, T_RUBBLE = 12, T_FROZEN = 13; // metadata-installed solids, painted dynamically (not in the terrain prerender)
+const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform', 'collapse', 'pulse', 'strike', 'bounce', 'tremor', 'physics']);
 const WORLD_GIMMICK_CYCLES: Record<string, number> = { fan: 150, crusher: 180, force: 180, thorn: 225 };
 // A mechanic owns behavior; a skin owns only art and sound. Kinds listed here need
 // a skin, taken from the record or the stage theme (hazards-rework.md).
 const WORLD_SKINS: Record<string, Record<string, string>> = {
-  crusher: { fire: 'forge' },
-  force: { fire: 'steam', wind: 'wind' },
-  collapse: { city: 'road', ice: 'thin' },
+  crusher: { fire: 'forge', earth: 'ram', water: 'sluice' },
+  force: { fire: 'steam', wind: 'wind', water: 'geyser' },
+  collapse: { city: 'road', ice: 'thin', earth: 'ledge' },
   bounce: { wind: 'vent' },
+  tremor: { earth: 'rockfall' },
+  physics: { water: 'water' },
 };
+// Skins a record may name that no theme defaults to (the Aqueduct's culvert current is a `force` zone that is not a geyser).
+const WORLD_EXTRA_SKINS: Record<string, string[]> = { force: ['current'] };
 const CONVEYOR_SPEED = 0.8;
 // Raised heads leave standing room above them (the top is a platform) and below them.
 const CRUSHER_HEADROOM = 28, CRUSHER_HEAD = 20, CRUSHER_MIN_CLEARANCE = 28;
@@ -23,12 +27,21 @@ const VENT_PLAIN = -7.5, VENT_HELD = -9.0, VENT_COMPRESS = 4;
 // travel time per leg, and empty ticks at stop 1 before it returns.
 const COLLAPSE_SHAKE = 24, COLLAPSE_RESPAWN = 180, COLLAPSE_REFORM_TELL = 12;
 const RIDE_TELL = 12, RIDE_TRAVEL = 75, RIDE_RETURN_WAIT = 45;
+// Tremor (hazards-rework.md, falling object): ticks of shaking before the first drop, ticks the stones take to grow back,
+// rubble lifetime and the final cracking stretch, and the fall (the Icicle's: +0.3 px/tick^2, capped at 6).
+const TREMOR_TELL = 24, TREMOR_REGROW = 90, RUBBLE_LIFE = 360, RUBBLE_CRACK = 60;
+const STONE_GRAV = 0.3, STONE_FALL_CAP = 6, STONE_DMG = 3;
+// Water (hazards-rework.md, physics zone): while Nova's centre point is inside a `physics` rect her gravity is scaled, her fall
+// capped and her horizontal speed scaled. Jump, kick and wall-slide speeds are unchanged. Nothing else is affected.
+const WATER_GRAV = 0.6, WATER_MAXFALL = 2.5, WATER_DRAG = 0.75, WATER_SPLASH_GAP = 10;
+// Frozen jet (material kind `jet`): ticks of solid ice, of which the last stretch flashes before it melts back into a jet.
+const JET_ICE_LIFE = 240, JET_ICE_FLASH = 60;
 
 function worldSkin(g: { kind: string; skin?: string }, theme: string): string | undefined {
   const skins = WORLD_SKINS[g.kind];
   if (!skins) return g.skin;
   const skin = g.skin || skins[theme];
-  return skin && Object.values(skins).includes(skin) ? skin : undefined;
+  return skin && (Object.values(skins).includes(skin) || (WORLD_EXTRA_SKINS[g.kind] || []).includes(skin)) ? skin : undefined;
 }
 function worldRect(rect: Rect4, scale = 1): Box {
   return { x: rect[0] * scale, y: rect[1] * scale, w: rect[2] * scale, h: rect[3] * scale };
@@ -87,7 +100,7 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
   const materials = def.materials || [];
   unique(materials, 'material');
   for (const m of materials) {
-    if (!['cracked', 'ice', 'coil', 'reinforced', 'brittle'].includes(m.kind)) throw new Error('Unsupported material kind: ' + m.id);
+    if (!['cracked', 'ice', 'coil', 'reinforced', 'brittle', 'jet'].includes(m.kind)) throw new Error('Unsupported material kind: ' + m.id);
     worldRectValid(m.rect, width, height, 'material ' + m.id);
     if (!m.rect.every(Number.isInteger)) throw new Error('Material rectangle must use tile integers: ' + m.id);
     if (!beforeArena(m.rect[0] + m.rect[2])) throw new Error('Material reaches boss arena: ' + m.id);
@@ -95,7 +108,7 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
       if (m.rect[2] !== 1 || m.rect[3] !== 1 || rows[m.rect[1]][m.rect[0]] !== '.') throw new Error('Coil must occupy one empty cell: ' + m.id);
       const target = typeof m.powers === 'string' ? gimmicks.find(g => g.id === m.powers) : undefined;
       if (!target || (target.kind !== 'platform' && target.kind !== 'force')) throw new Error('Coil must power an existing platform or force gimmick: ' + m.id);
-    } else claimCells(m.rect[0], m.rect[1], m.rect[2], m.rect[3], 'Material ' + m.id);
+    } else claimCells(m.rect[0], m.rect[1], m.rect[2], m.rect[3], m.kind === 'jet' ? 'Jet ' + m.id : 'Material ' + m.id); // a jet is nonsolid until frozen, but its cells turn solid then, so they are exclusive
   }
   for (const g of gimmicks) {
     if (!WORLD_GIMMICK_KINDS.has(g.kind)) throw new Error('Unsupported gimmick kind: ' + g.id);
@@ -146,6 +159,16 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
           if (rows[y][x] !== '#' && rows[y][x] !== '=') throw new Error('Bounce pad must stand on solid map cells: ' + g.id);
         }
       }
+      if (g.kind === 'tremor') {
+        const tell = g.tell === undefined ? TREMOR_TELL : g.tell;
+        if (!Number.isInteger(tell) || tell < 1) throw new Error('Invalid tremor tell: ' + g.id);
+        if (!Array.isArray(g.drops) || !g.drops.length) throw new Error('Tremor needs at least one drop: ' + g.id);
+        for (const d of g.drops) {
+          if (!d || (d.kind !== 'rock' && d.kind !== 'boulder') || !Number.isInteger(d.col) || !Number.isInteger(d.row) || !Number.isInteger(d.at) || d.at < 0) throw new Error('Invalid tremor drop: ' + g.id);
+          if (d.col < 0 || d.col >= width || d.row < 0 || d.row >= height || !beforeArena(d.col + 1)) throw new Error('Tremor drop outside the map or inside the arena: ' + g.id);
+          if (rows[d.row][d.col] !== '.') throw new Error('Tremor drop must hang in an empty cell: ' + g.id);
+        }
+      }
       if (g.kind === 'collapse') {
         if (!g.rect.every(v => Number.isInteger(v) && v % 16 === 0)) throw new Error('Collapse rectangle must use 16 px multiples: ' + g.id);
         if (g.shake !== undefined && (!Number.isInteger(g.shake) || g.shake < 1)) throw new Error('Invalid collapse shake: ' + g.id);
@@ -179,11 +202,11 @@ function installWorldMetadata(L: Level, rows: string[]): void {
   L.controls = m.controls.map(c => ({ ...c, rect: c.rect.slice() as Rect4 }));
   L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && (g.rect.slice() as Rect4), cells: g.cells?.map(cell => ({ ...cell, rect: cell.rect.slice() as Rect4, active: false })), skin: worldSkin(g, L.def.theme), state: 'grace', disabled: false }));
   L.materials = m.materials.map(mat => ({ ...mat, rect: mat.rect.slice() as Rect4, shattered: false }));
-  L.debris = [];
+  L.debris = []; L.rubble = [];
   L.permanents = m.permanents.map(p => ({ ...(UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id], ...p, clueRect: (p.clueRect || (p.gateId && L.gates.find(g => g.id === p.gateId)?.rect) || (UPGRADE_DATA as Record<CollectibleId, UpgradeDataEntry>)[p.id].clueRect).slice() as Rect4 }));
   L.disabledGimmicks = new Set(); L.playAge = 0;
   for (const gate of L.gates) setTileRect(L, gate.rect, T_GATE);
-  for (const mat of L.materials) if (mat.kind !== 'coil') setTileRect(L, mat.rect, T_CRACK); // coils are nonsolid shot targets
+  for (const mat of L.materials) if (mat.kind !== 'coil' && mat.kind !== 'jet') setTileRect(L, mat.rect, T_CRACK); // coils and liquid jets are nonsolid shot targets
   for (const g of L.gimmicks) resetWorldGimmick(L, g);
   L.weaponImpact = (shot: PShot, from: unknown, to: unknown) => worldWeaponImpact(L, shot, from as ShotRect, to as ShotRect);
 }
@@ -241,19 +264,25 @@ function worldWeaponImpact(L: Level, shot: PShot, from: ShotRect, to: ShotRect):
     if (t !== null) contacts.push({ t, type: 'control', record: control });
   }
   for (const mat of L.materials || []) if (!mat.shattered) {
+    if (mat.kind === 'jet' && mat.frozenAt === undefined && shot.weapon !== 2) continue; // a running jet only reacts to Cryo Shield; every other shot flies through
     const t = sweptRectTime(from, to, worldRect(mat.rect, 16), shot.kind === 'gravityField' ? 'circle' : 'box');
     if (t !== null) contacts.push({ t, type: 'material', record: mat });
+  }
+  for (const cell of L.rubble || []) {
+    const t = sweptRectTime(from, to, { x: cell.col * 16, y: cell.row * 16, w: 16, h: 16 }, shot.kind === 'gravityField' ? 'circle' : 'box');
+    if (t !== null) contacts.push({ t, type: 'rubble', record: cell });
   }
   for (const e of G.ents) if (e.crusher && !e.dead && e.meta && L.gimmicks.includes(e.meta)) {
     const t = sweptRectTime(from, to, e, shot.kind === 'gravityField' ? 'circle' : 'box');
     if (t !== null) contacts.push({ t, type: 'solid', record: e.meta });
   }
-  const order = { gate: 0, material: 1, control: 2, solid: 3 };
+  const order = { gate: 0, material: 1, rubble: 1, control: 2, solid: 3 };
   contacts.sort((a, b) => a.t - b.t || (a.type === b.type ? a.record.id.localeCompare(b.record.id) : order[a.type] - order[b.type]));
   let passed = false;
   for (const hit of contacts) {
     if (hit.type === 'solid') return passed ? 'pass' : 'deflect';
     if (hit.type === 'material') return impactMaterial(L, hit.record, shot, from, to, hit.t);
+    if (hit.type === 'rubble') return impactRubble(L, hit.record, shot, from, to, hit.t);
     const record = hit.record;
     if (hit.type === 'gate') {
       if (record.weapon !== shot.weapon) return 'deflect';
@@ -277,6 +306,7 @@ function materialBreaks(m: LevelMaterial, shot: PShot): boolean {
   return (shot.weapon === 0 && (shot.kind === 'charge2' || shot.kind === 'charge3')) || shot.weapon === 5;
 }
 function impactMaterial(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect, to: ShotRect, t: number): WeaponImpactResult {
+    if (m.kind === 'jet') return impactJet(L, m, shot, from, to, t);
     if (m.kind === 'coil') {
       if (shot.weapon !== 3) return 'deflect';
       m.powered = true;
@@ -292,6 +322,54 @@ function impactMaterial(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect,
   const hx = lerp(from.x, to.x) + (from.w || 0) / 2, hy = lerp(from.y, to.y) + (from.h || 0) / 2;
   spawnFx('hit', hx, hy);
   if (m.kind === 'ice') spawnWorldChips(L, hx, hy, 'ice', 2, 4);
+  return 'deflect';
+}
+// Water jet: a Cryo Shield orb (orbiting or released) that touches the running column freezes all of it into solid ice, unless
+// Nova (or any enemy) overlaps it: then the orb only fizzles with frost chips. Orbs pass through the ice; other shots chip on it.
+function impactJet(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect, to: ShotRect, t: number): WeaponImpactResult {
+  const lerp = (a: number | undefined, b: number | undefined) => (a || 0) + ((b || 0) - (a || 0)) * t;
+  const hx = lerp(from.x, to.x) + (from.w || 0) / 2, hy = lerp(from.y, to.y) + (from.h || 0) / 2;
+  if (m.frozenAt === undefined) {
+    if (!freezeJet(L, m)) spawnWorldChips(L, hx, hy, 'ice', 2, 4);
+    return 'none';
+  }
+  if (shot.weapon === 2) return 'none';
+  spawnFx('hit', hx, hy); spawnWorldChips(L, hx, hy, 'ice', 2, 4);
+  return 'deflect';
+}
+function jetBlocked(m: LevelMaterial): boolean {
+  const box = worldRect(m.rect, 16);
+  return (!!G.player && overlap(G.player, box)) || G.ents.some(e => e.enemy && !e.dead && overlap(e, box));
+}
+// Freezes the whole column at once; refused while Nova or an enemy is in it, so the ice can never close over an actor.
+function freezeJet(L: Level, m: LevelMaterial): boolean {
+  if (m.frozenAt !== undefined || jetBlocked(m)) return false;
+  setTileRect(L, m.rect, T_FROZEN);
+  m.frozenAt = L.playAge;
+  const [c, r, w, h] = m.rect;
+  spawnWorldChips(L, c * 16 + w * 8, r * 16 + h * 8, 'ice', 4 + h, w * 16);
+  SFX('jetfreeze');
+  return true;
+}
+function meltJet(L: Level, m: LevelMaterial): void {
+  if (m.frozenAt === undefined) return;
+  setTileRect(L, m.rect, T_EMPTY);
+  m.frozenAt = undefined;
+  const [c, r, w, h] = m.rect;
+  spawnWorldChips(L, c * 16 + w * 8, r * 16 + h * 8, 'drip', 2 + h * 2, w * 16);
+  if (worldOnScreen([c * 16, r * 16, w * 16, h * 16])) SFX('melt');
+}
+// Frozen age in world-clock ticks (0 while running); the last JET_ICE_FLASH ticks flash.
+function jetIceAge(L: Level, m: LevelMaterial): number { return m.frozenAt === undefined ? 0 : Math.max(0, L.playAge - m.frozenAt); }
+function stepJets(L: Level): void {
+  for (const m of L.materials || []) if (m.kind === 'jet' && m.frozenAt !== undefined && jetIceAge(L, m) >= JET_ICE_LIFE) meltJet(L, m);
+}
+
+// Rubble breaks like a cracked block: a level-two-or-higher Buster blast or any Quake Driver shot; everything else chips and bounces off.
+function impactRubble(L: Level, cell: RubbleCell, shot: PShot, from: ShotRect, to: ShotRect, t: number): WeaponImpactResult {
+  if (materialBreaks({ kind: 'cracked' } as LevelMaterial, shot)) { removeRubble(L, cell, /*burst=*/true); return 'stop'; }
+  const lerp = (a: number | undefined, b: number | undefined) => (a || 0) + ((b || 0) - (a || 0)) * t;
+  spawnFx('hit', lerp(from.x, to.x) + (from.w || 0) / 2, lerp(from.y, to.y) + (from.h || 0) / 2);
   return 'deflect';
 }
 function shatterMaterial(L: Level, m: LevelMaterial): void {
@@ -342,7 +420,8 @@ function platformTravel(g: LevelGimmick): number { return g.travelTicks || (g.mo
 function platformDwell(g: LevelGimmick): number { return g.dwellTicks || 45; }
 function worldGimmickState(g: LevelGimmick, age: number): string {
   if (g.disabled) return 'disabled';
-  if (g.kind === 'bounce') return 'active';
+  if (g.kind === 'bounce' || g.kind === 'physics') return 'active';
+  if (g.kind === 'tremor') return g.tremor ? g.tremor.phase : 'armed';
   if (g.kind === 'force' && g.unpowered) return 'unpowered';
   if (g.kind === 'force' && g.powered) return 'active'; // a powered fan skips the grace period
   if (g.kind === 'collapse') return g.phase || 'intact';
@@ -369,6 +448,23 @@ function worldGimmickState(g: LevelGimmick, age: number): string {
   return 'inactive';
 }
 function worldPlayerAlive(P: Player | null | undefined): boolean { return !!P && P.state !== 'dead' && P.hp > 0; }
+// ---- Water (kind 'physics', skin 'water') ----
+// Nova is in water while her centre point (x + 7, y + 13) is inside a record's rect (half-open, so abutting records share no seam).
+// Enemies, items and shots never ask: only Player.update does.
+function worldWaterZone(L: Level | null | undefined, x: number, y: number): LevelGimmick | undefined {
+  return L ? (L.gimmicks || []).find(g => g.kind === 'physics' && !g.disabled && g.rect &&
+    x >= g.rect[0] && x < g.rect[0] + g.rect[2] && y >= g.rect[1] && y < g.rect[1] + g.rect[3]) : undefined;
+}
+function worldWater(P: Box): boolean { return !!worldWaterZone(G.level, P.x + 7, P.y + 13); }
+// Entering or leaving the water: droplets and a splash cue, at most one per WATER_SPLASH_GAP ticks so surface bobbing stays quiet.
+let lastSplashAt = -1000;
+function worldSplash(P: Player, entering: boolean): void {
+  const L = G.level;
+  if (!L || G.t - lastSplashAt < WATER_SPLASH_GAP || G.phase !== 'play') return;
+  lastSplashAt = G.t;
+  spawnWorldChips(L, cx(P), P.y + 13, 'splash', entering ? 6 : 4, 20);
+  SFX(entering ? 'splash' : 'splashout');
+}
 function advanceWorldClock(P = G.player) {
   const L = G.level;
   if (!L || G.state !== 'play' || G.phase !== 'play' || !worldPlayerAlive(P) || !['normal', 'hurt'].includes(P.state)) return false;
@@ -382,12 +478,15 @@ function resetWorldClock() {
   L.playAge = 0;
   L.worldPlatformsSpawned = false;
   L.debris = [];
+  for (const cell of L.rubble || []) if (L.t[cell.row * L.w + cell.col] === T_RUBBLE) L.t[cell.row * L.w + cell.col] = T_EMPTY;
+  L.rubble = [];
+  for (const m of L.materials || []) if (m.kind === 'jet' && m.frozenAt !== undefined) { setTileRect(L, m.rect, T_EMPTY); m.frozenAt = undefined; } // a retry thaws silently
   for (const g of L.gimmicks || []) resetWorldGimmick(L, g);
 }
 // Ordinary retry and fresh load both start from the authored state: slabs solid, lifts at stop 0. A force zone
 // powered by a coil keeps its power through retry (only a fresh load, which rebuilds the records, clears it).
 function worldRestState(g: LevelGimmick): string {
-  if (g.kind === 'bounce') return 'active';
+  if (g.kind === 'bounce' || g.kind === 'physics') return 'active';
   if (g.kind === 'force') return g.unpowered ? 'unpowered' : g.powered ? 'active' : 'grace';
   return 'grace';
 }
@@ -396,9 +495,13 @@ function resetWorldGimmick(L: Level, g: LevelGimmick): void {
   if (g.kind === 'pulse') for (const cell of g.cells || []) { cell.active = false; L.t[cell.rect[1] * L.w + cell.rect[0]] = T_EMPTY; }
   if (g.kind === 'collapse') { g.phase = 'intact'; g.phaseT = 0; g.reformT = 0; setSlabCells(L, g, T_SLAB); }
   if (g.kind === 'platform' && g.mode === 'ride') { g.rideStep = 0; g.rideDir = 0; g.rideTell = 0; g.rideEmpty = 0; }
+  if (g.kind === 'tremor') resetTremor(L, g);
 }
 function stepWorldMechanics(L: Level, P: Player): void {
+  stepRubble(L);
+  stepJets(L);
   for (const g of L.gimmicks || []) {
+    if (g.kind === 'tremor') stepTremor(L, P, g);
     if (g.kind === 'pulse') stepPulseCells(L, P, g);
     if (g.kind === 'collapse') stepCollapse(L, P, g);
     if (g.kind === 'platform' && g.mode === 'ride') stepRidePlatform(L, P, g);
@@ -462,11 +565,11 @@ function slabSupports(L: Level, P: Player, g: LevelGimmick): boolean {
 }
 // The skin picks only the debris and the sound; shake, fall and reform timing never depend on it.
 function dropSlab(L: Level, g: LevelGimmick): void {
-  const r = g.rect!, thin = g.skin === 'thin';
+  const r = g.rect!, thin = g.skin === 'thin', ledge = g.skin === 'ledge';
   setSlabCells(L, g, T_EMPTY);
   g.phase = 'fallen'; g.phaseT = 0;
-  spawnWorldDebris(L, r[0], r[1], r[2], r[3], thin ? 'ice' : 'road', 2);
-  SFX(thin ? 'icecrack' : 'crumble');
+  spawnWorldDebris(L, r[0], r[1], r[2], r[3], thin ? 'ice' : ledge ? 'rock' : 'road', 2);
+  SFX(thin ? 'icecrack' : ledge ? 'ledgefall' : 'crumble');
 }
 function restoreSlab(L: Level, g: LevelGimmick, tell: boolean): void {
   setSlabCells(L, g, T_SLAB);
@@ -524,6 +627,111 @@ function stepRidePlatform(L: Level, P: Player, g: LevelGimmick): void {
   }
   g.rideEmpty = ridden ? 0 : (g.rideEmpty || 0) + 1;
   if (g.rideEmpty! > RIDE_RETURN_WAIT) { g.rideDir = -1; g.rideEmpty = 0; g.rideStep = step - 1; }
+}
+
+// ---- Tremor rockfall (hazards-rework.md, falling object) ----
+// A tremor record owns a trigger zone (`rect`), a tell and a list of hanging stones. Nova entering an armed zone starts
+// it: the screen shakes for `tell` ticks, then each stone is released `tell + at` ticks after the trigger and falls like
+// an Icicle. Rocks shatter on landing; a boulder that lands on empty ground with no actor in its cell settles into a
+// solid T_RUBBLE cell that crumbles after RUBBLE_LIFE ticks. Hanging stones are harmless scenery.
+function resetTremor(L: Level, g: LevelGimmick): void {
+  for (const e of G.ents || []) if (e.faller && e.gid === g.id) e.dead = true;
+  for (const cell of (L.rubble || []).filter(c => c.id === g.id)) removeRubble(L, cell, /*burst=*/false, /*quiet=*/true);
+  g.tremor = { phase: 'armed', t: 0, released: (g.drops || []).map(() => false), regrowT: 0 };
+}
+function tremorStonesInFlight(g: LevelGimmick): boolean { return G.ents.some(e => e.faller && !e.dead && e.gid === g.id); }
+function stepTremor(L: Level, P: Player, g: LevelGimmick): void {
+  const st = g.tremor!, drops = g.drops!, tell = g.tell || TREMOR_TELL, inside = overlap(P, worldRect(g.rect!));
+  const onScreen = worldOnScreen(g.rect!);
+  if (st.phase === 'armed') {
+    if (!inside) return;
+    st.phase = 'tell'; st.t = 0;
+    if (onScreen) { SFX('rumble'); G.shake = Math.max(G.shake, 2); }
+    return;
+  }
+  // Retry and checkpoint respawn rebuild the record; so does the zone leaving the screen (like a collapsing floor).
+  if (!inside && !onScreen) { resetTremor(L, g); return; }
+  if (st.phase === 'regrow') {
+    if (++st.regrowT >= TREMOR_REGROW) { st.phase = 'armed'; st.t = 0; st.released = drops.map(() => false); }
+    return;
+  }
+  st.t++;
+  if (st.t < tell) { st.phase = 'tell'; if (onScreen) G.shake = Math.max(G.shake, 2); } else if (st.phase === 'tell') st.phase = 'fall';
+  drops.forEach((d, i) => {
+    if (st.released[i] || st.t < tell + d.at) return;
+    st.released[i] = true;
+    G.ents.push(new TremorStone(d.kind, d.col, d.row, g.id));
+  });
+  if (st.phase === 'fall' && st.released.every(Boolean)) st.phase = 'spent';
+  if (st.phase === 'spent' && !inside && !tremorStonesInFlight(g) && !L.rubble.some(c => c.id === g.id)) { st.phase = 'regrow'; st.regrowT = 0; }
+}
+function removeRubble(L: Level, cell: RubbleCell, burst: boolean, quiet = false): void {
+  const i = L.rubble.indexOf(cell);
+  if (i >= 0) L.rubble.splice(i, 1);
+  if (L.t[cell.row * L.w + cell.col] === T_RUBBLE) L.t[cell.row * L.w + cell.col] = T_EMPTY;
+  if (quiet) return;
+  spawnWorldDebris(L, cell.col * 16, cell.row * 16, 16, 16, 'rock', 3, /*burst=*/true);
+  if (!worldOnScreen([cell.col * 16, cell.row * 16, 16, 16])) return;
+  spawnFx('dust', cell.col * 16 + 8, cell.row * 16 + 10);
+  SFX(burst ? 'crack' : 'rubble');
+  if (burst) G.shake = Math.max(G.shake, 3);
+}
+function stepRubble(L: Level): void {
+  for (const cell of (L.rubble || []).slice()) if (++cell.age >= RUBBLE_LIFE) removeRubble(L, cell, /*burst=*/false);
+}
+// A boulder settles only into an empty cell that holds no actor (Nova or an enemy): rubble must never form over one.
+function settleBoulder(L: Level, col: number, row: number, id: string): boolean {
+  if (tileAt2(L, col, row) !== T_EMPTY) return false;
+  const cell = { x: col * 16, y: row * 16, w: 16, h: 16 };
+  if (G.player && overlap(G.player, cell)) return false;
+  if (G.ents.some(e => e.enemy && !e.dead && !e.faller && overlap(e, cell))) return false;
+  L.t[row * L.w + col] = T_RUBBLE;
+  L.rubble.push({ col, row, age: 0, id });
+  return true;
+}
+class TremorStone {
+  declare x: number; declare y: number; declare w: number; declare h: number; declare vy: number; declare t: number; declare dead: boolean;
+  declare enemy: boolean; declare faller: boolean; declare noHome: boolean; declare dmg: number; declare flash: number;
+  declare stone: 'rock' | 'boulder'; declare gid: string;
+  constructor(kind: 'rock' | 'boulder', col: number, row: number, gid: string) {
+    const size = kind === 'boulder' ? 16 : 12, off = (16 - size) / 2;
+    Object.assign(this, { x: col * 16 + off, y: row * 16 + off, w: size, h: size, vy: 0, t: 0, dead: false, enemy: true, faller: true, noHome: true, dmg: STONE_DMG, flash: 0, stone: kind, gid });
+  }
+  // Any shot breaks a rock. A boulder shrugs off pellets and small charges; a level-two-or-higher Buster blast or Quake Driver shatters it.
+  hurt(s: PShot): boolean | 'deflect' {
+    if (this.dead) return false;
+    if (this.stone === 'boulder' && !materialBreaks({ kind: 'cracked' } as LevelMaterial, s)) return 'deflect';
+    this.flash = 4; this.shatter(); return true;
+  }
+  kill() { this.shatter(); }
+  shatter(): void {
+    if (this.dead) return;
+    this.dead = true;
+    spawnWorldDebris(G.level, this.x, this.y, this.w, this.h, 'rock', 2, /*burst=*/true);
+    spawnFx('hit', cx(this), cy(this));
+    SFX('rockhit');
+  }
+  update() {
+    if (this.dead) return;
+    this.t++; if (this.flash > 0) this.flash--;
+    const L = G.level, P = G.player, traversing = P.state === 'normal' || P.state === 'hurt';
+    if (traversing && hasCollectible('armor-helmet') && overlap({ x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 }, this)) { this.shatter(); return; }
+    this.vy = Math.min(this.vy + STONE_GRAV, STONE_FALL_CAP);
+    const landed = moveY(this, this.vy);
+    if (traversing && overlap({ x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 }, this)) { P.damage(STONE_DMG, cx(this)); this.shatter(); return; }
+    for (const e of G.ents) if (e.enemy && !e.boss && !e.faller && !e.dead && overlap(e, this)) {
+      if (e.hurt) e.hurt({ dmg: STONE_DMG, weapon: 0, kind: 'charge1', x: this.x, y: this.y, w: this.w, h: this.h } as unknown as PShot);
+      this.shatter(); return;
+    }
+    if (!landed) { if (this.y > L.h * 16 + 32) this.dead = true; return; }
+    if (this.stone === 'boulder' && settleBoulder(L, Math.round(this.x / 16), Math.floor((this.y + 8) / 16), this.gid)) {
+      this.dead = true;
+      spawnFx('dust', cx(this), this.y + this.h - 2); SFX('settle'); G.shake = Math.max(G.shake, 2);
+      return;
+    }
+    this.shatter();
+  }
+  draw() { if (typeof drawWorldStone === 'function') drawWorldStone(this); }
 }
 
 // ---- Debris (cosmetic) ----
@@ -621,6 +829,11 @@ function spawnWorldPlatforms(L: Level = G.level): void {
     if (g.kind === 'crusher') G.ents.push(new WorldCrusher(g));
   }
 }
+// A sluice head rides up a slot exactly as wide as itself. A rider standing at its very edge would be lifted into the slot wall, so
+// the carry slides her toward the head's centre until her box is clear of solid cells.
+function nudgeRiderFromWalls(P: Player, head: Box): void {
+  for (let i = 0; i < 16 && boxTouches(P.x, P.y, P.w, P.h, isSolidT); i++) P.x += cx(P) < head.x + head.w / 2 ? 1 : -1;
+}
 // Called by Player.update after movement. Sides block and the underside bonks. A
 // head that drives Nova into terrain kills when her center is under it; otherwise
 // she is shoved out sideways (and hurt if it was slamming).
@@ -679,7 +892,10 @@ function updateWorldActors(): void {
   stepWorldDebris(L);
   for (const g of L.gimmicks || []) {
     const was = g.lastState; g.lastState = g.state;
+    // A raft's travel legs creak (platforms carry no rect; their path bounds decide whether Nova can hear it).
+    if (g.kind === 'platform' && g.skin === 'raft' && was !== undefined && was !== g.state && (g.state === 'travel01' || g.state === 'travel10') && worldOnScreen(worldPlatformBounds(g))) SFX('creak');
     if (was === undefined || was === g.state || !g.rect || !worldOnScreen(g.rect)) continue;
+    if (g.kind === 'crusher' && g.skin === 'sluice' && g.state === 'warning') SFX('chain');
     if (g.kind === 'strike' && g.state === 'warning') SFX('arcwarn');
     if (g.kind === 'strike' && g.state === 'active') { SFX('arcstrike'); G.shake = Math.max(G.shake, 2); }
     if (g.kind === 'crusher' && g.state === 'hold') {
@@ -691,7 +907,9 @@ function updateWorldActors(): void {
     if (g.kind === 'force' && g.skin === 'wind') {
       if (g.state === 'warning') SFX('gustwarn');
       else if (g.state === 'active' && was !== 'unpowered' && !g.always) SFX('gust'); // powering a fan has its own sound
-    } else if (g.kind === 'force' && g.state === 'active') SFX('steam');
+    } else if (g.kind === 'force' && g.skin === 'geyser') {
+      if (g.state === 'warning') SFX('geyserhiss'); else if (g.state === 'active') SFX('steam');
+    } else if (g.kind === 'force' && g.skin !== 'current' && g.state === 'active') SFX('steam');
   }
   const heads = G.ents.filter(e => e.crusher && !e.dead && (e.meta!.state === 'slam' || e.meta!.state === 'hold'));
   for (const e of G.ents) {

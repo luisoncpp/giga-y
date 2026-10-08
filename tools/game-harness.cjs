@@ -37,9 +37,15 @@ function createGame(options = {}) {
     setTimeout: () => 1, clearTimeout() {},
     addEventListener(name, cb) { (listeners[name] ||= []).push(cb); }, devicePixelRatio: 1,
   };
-  sandbox.window = sandbox;
-  const context = vm.createContext(sandbox);
-  const run = (code, timeout = 30000) => vm.runInContext(code, context, { timeout });
+  // DONT_CONTEXTIFY gives the context an ordinary global object. A contextified
+  // sandbox routes every global lookup (Math, G, ...) through C++ interceptors,
+  // which made stage art generation and ticks over 10x slower.
+  const context = vm.createContext(vm.constants.DONT_CONTEXTIFY);
+  Object.assign(context, sandbox);
+  context.window = context;
+  // A timeout starts a watchdog thread per call, which dominated per-tick cost;
+  // only pay for it when a caller asks. Script loading below stays guarded.
+  const run = (code, timeout) => vm.runInContext(code, context, timeout ? { timeout } : undefined);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1]);
   for (const script of scripts) vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context, { filename: script, timeout: 30000 });

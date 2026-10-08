@@ -45,6 +45,8 @@ class Player {
   declare dead?: boolean;
   /** Set by a spring-vent launch (world.ts); suppresses the jump-release cut until the rise ends. */
   declare ventLaunch: boolean;
+  /** Centre point inside a water zone on the last tick (undefined before the first one, so a spawn in water makes no splash). */
+  declare wet: boolean | undefined;
   constructor(x: number, y: number) {
     this.w = 14; this.h = 26;
     this.x = x - 7; this.y = y - 26;
@@ -86,7 +88,7 @@ class Player {
     this.platformRiddenThisTick = false;
     if (this.ride) {
       const r = this.ride;
-      if (!r.dead && this.x + this.w > r.x && this.x < r.x + r.w) { moveX(this, r.dx as number); this.y = r.y - this.h; this.platformRiddenThisTick = true; }
+      if (!r.dead && this.x + this.w > r.x && this.x < r.x + r.w) { moveX(this, r.dx as number); this.y = r.y - this.h; this.platformRiddenThisTick = true; if (r.crusher) nudgeRiderFromWalls(this, r); }
       this.ride = null;
     }
 
@@ -154,18 +156,24 @@ class Player {
     }
     if (airDashing) { this.face = this.airDashDir; this.vx = this.airDashDir * DASH; this.vy = 0; this.sliding = false; }
 
+    // water (world.ts physics zone): scaled gravity, capped fall and slowed horizontal speed while her centre is submerged
+    const wet = typeof worldWater === 'function' && worldWater(this);
+    if (this.wet !== undefined && this.wet !== wet && typeof worldSplash === 'function') worldSplash(this, wet);
+    this.wet = wet;
+    const maxFall = wet ? WATER_MAXFALL : MAXFALL;
+
     // gravity
-    if (!airDashing) this.vy += GRAV;
+    if (!airDashing) this.vy += wet ? GRAV * WATER_GRAV : GRAV;
     if (this.sliding) {
       this.vy = Math.min(this.vy, WALLSLIDE); this.face = -this.wallDir; this.dashJump = false;
       if ((this.stT & 7) === 0) spawnFx('dust', this.wallDir > 0 ? this.x + this.w : this.x, this.y + this.h - 4);
     }
-    if (this.vy > MAXFALL) this.vy = MAXFALL;
+    if (this.vy > maxFall) this.vy = maxFall;
 
     // movement & collision
     const wasGround = this.onGround;
     const prevX = this.x, prevY = this.y, prevBottom = this.y + this.h;
-    if (moveX(this, this.vx)) {
+    if (moveX(this, wet ? this.vx * WATER_DRAG : this.vx)) {
       if (this.dashT) this.dashT = 0;
       if (this.airDashT) this.airDashT = 0;
     }

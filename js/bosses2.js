@@ -1183,3 +1183,676 @@ class Raptor extends Boss {
         }
     }
 }
+const RHINO_RAMPS = {
+    A: ['#3e2a0e', '#7c5814', '#c49422', '#ecc450', '#fff0a4'], // construction-yellow armour
+    Af: ['#2c1e0c', '#57400f', '#8a6a1a', '#b48e30', '#d6b25a'], // far-side armour
+    D: ['#121620', '#232b3c', '#3a4760', '#5c6e8e', '#93a6c2'], // slate frame
+    Df: ['#0b0d15', '#181e2b', '#29334a', '#40506a', '#647694'],
+    Hn: ['#2c303a', '#5a6272', '#98a0b0', '#d4dae4', '#ffffff'], // drill steel
+    Br: ['#3a2410', '#7a4a1c', '#c07a2c', '#f0b050', '#ffe0a0'], // brass bearings
+    FLARE: ['#7a3010', '#c85a18', '#ff9a30', '#ffd070', '#fff4c0'],
+    GLOW: ['#ff6a20', '#ffc060'],
+};
+// Head facing right at (hx, hy), scaled by s for the portrait: neck, armoured helmet with an ear fin, slate jaw, forehead horn,
+// a grooved rock-drill horn on the nose and a visor slot with the eye.
+function rhinoHead(p, hx, hy, s, o) {
+    const K = raptorKit(), { A, D, Hn } = RHINO_RAMPS, q = (pts) => pts.map(([x, y]) => [hx + x * s, hy + y * s]);
+    const H = o.flare || Hn;
+    const drill = q([[8, -4], [12.5, -1], [14, -17]]), db = K.bbox(drill);
+    const horn = { f: SH.poly(drill), bb: db, tone: (x, y, dl, dd) => {
+            const g = ((Math.round(x * 2 - y * 1.2) % 5) + 5) % 5;
+            if (g === 0)
+                return H[1];
+            return dd === 0 ? H[1] : dl === 0 || g === 1 ? H[3] : y < db[1] + (db[3] - db[1]) * 0.35 ? H[4] : H[2];
+        } };
+    K.group(p, [
+        K.P(q([[-8, -6], [0, -9], [6, -7], [11, -2], [13, 4], [10, 8], [2, 9], [-6, 7], [-9, 0]]), D),
+        K.P(q([[-6, -5], [-9, -12], [-1, -8]]), A, true),
+        K.P(q([[2, 4], [13, 3], [11, 9], [3, 10]]), RHINO_RAMPS.Df),
+        K.P(q([[6, -6], [11, -2], [13, 3], [8, 2]]), A),
+        K.P(q([[0, -8], [4, -8.5], [2.5, -14]]), H),
+        horn,
+    ]);
+    // brow ridge plate, then the visor slot and eye (no outline of their own)
+    const brow = q([[-6, -4], [2, -7], [8, -4], [8, -2.5], [1, -4.5], [-6, -2]]);
+    K.fill(p, SH.poly(brow), K.bbox(brow), (x, y, dl) => dl === 0 ? A[4] : A[3]);
+    const vis = q([[-4, -1.5], [7.5, -2.5], [8.5, 1.5], [-3, 1.5]]), vb = K.bbox(vis);
+    K.fill(p, SH.poly(vis), vb, (x, y) => y < vb[1] + 1 ? D[2] : D[0]);
+    const ey = o.eye || '#ff4a3a', ey2 = ey === '#ffffff' ? '#ffffff' : ey === D[0] ? D[1] : '#ffb0a0';
+    const eye = q([[1, -1.6], [6.6, -2.2], [6.8, 0.6], [1.5, 0.6]]), eb = K.bbox(eye);
+    K.fill(p, SH.poly(eye), eb, (x, y) => y < eb[1] + 1 ? ey2 : ey);
+}
+let RHINO_SPRITES = null;
+function rhinoSprites() {
+    if (RHINO_SPRITES)
+        return RHINO_SPRITES;
+    const K = raptorKit(), { A, Af, D, Df, Br, FLARE, GLOW } = RHINO_RAMPS;
+    const art = (o) => mkSpr(selout(paint(64, 52, p => {
+        const dy = o.dy || 0, lift = o.lift || 0, by = 26 + dy - lift, foot = 47 - lift, legs = o.legs || 'stand';
+        const seam = (it) => { it.ol = A[0]; return it; };
+        // one leg: a short armoured thigh with a brass knee bearing, a slate piston shin and a hoof planted on `fy`
+        const leg = (hx, reach, far, front) => {
+            const R = far ? Df : D, Ra = far ? Af : A, hy = by + 4;
+            let fx = hx + reach, fy = foot;
+            if (legs === 'tuck') {
+                fy = by + 14;
+                fx = hx + reach + (front ? 3 : -3);
+            }
+            if (legs === 'rear' && front) {
+                fy = by + 12;
+                fx = hx + 5;
+            }
+            const kx = Math.round(hx + (fx - hx) * 0.4), ky = Math.round(hy + (fy - hy) * 0.36);
+            K.group(p, [
+                K.C(kx, ky, fx, fy - 4, 2.9, 2.7, R),
+                K.P([[fx - 3.5, fy - 4], [fx + 3.5, fy - 4], [fx + 4.5, fy], [fx - 4.5, fy]], R),
+                seam(K.C(hx, hy, kx, ky, 4.4, 3.4, Ra)),
+            ]);
+            p.hl(fx - 3, fy - 4, 6, R[3]);
+            p.hl(fx - 4, fy - 1, 9, R[0]);
+            for (const x of [fx - 3, fx, fx + 3])
+                p.px(x, fy - 1, Ra[far ? 2 : 3]);
+            K.fill(p, SH.ell(kx - 0.5, ky - 0.5, 1.9, 1.9), [kx - 3, ky - 3, kx + 2, ky + 2], (x, y, dl) => dl === 0 ? Br[4] : Br[2], Br[0]);
+        };
+        const rr = o.rear || 0, fr = o.front || 0;
+        leg(26, 1 + rr, true, false);
+        leg(44, 1 + fr, true, true);
+        // tail piston, torso frame, the back carapace in three seamed plates rising to a shoulder hump, and twin exhaust stacks
+        K.group(p, [
+            K.C(16, by, 10, by + 5, 2.2, 1.5, D),
+            K.E(31, by + 2, 14.5, 7, 0, D),
+            K.C(21, by - 7, 20, by - 13, 2.2, 2.2, D), K.C(26, by - 9, 25, by - 15, 2.2, 2.2, D),
+        ]);
+        K.group(p, [
+            seam(K.P([[16, by + 3], [17, by - 3], [22, by - 8], [26, by - 3], [25, by + 5], [18, by + 5]], A)),
+            seam(K.P([[22, by - 8], [32, by - 11], [35, by - 4], [33, by + 5], [25, by + 5], [26, by - 3]], A)),
+            seam(K.P([[32, by - 11], [40, by - 12], [45, by - 6], [46, by + 1], [42, by + 5], [33, by + 5], [35, by - 4]], A)),
+        ]);
+        for (const [x, y] of [[20, by - 14], [25, by - 16]]) {
+            p.hl(x - 1, y, 3, D[0]);
+            p.px(x, y + 1, D[1]);
+        }
+        for (const [x, y] of [[19, by - 2], [24, by - 7], [33, by - 9], [40, by - 9], [43, by - 3]]) {
+            p.px(x, y, A[4]);
+            p.px(x + 1, y + 1, A[1]);
+        }
+        // seismic emitter port on the flank: a slate ring with a glowing core
+        K.fill(p, SH.ell(29, by - 1, 3.2, 3.2), [25, by - 5, 33, by + 3], (x, y, dl, dd) => dd === 0 ? D[0] : dl === 0 ? D[4] : D[2], OL);
+        p.r(28, by - 2, 2, 2, GLOW[0]);
+        p.px(28, by - 2, GLOW[1]);
+        for (const x of [20, 38]) {
+            p.px(x, by + 2, A[4]);
+            p.px(x + 1, by + 3, A[1]);
+        }
+        leg(20, -1 + rr, false, false);
+        leg(38, 1 + fr, false, true);
+        // neck and the shoulder pauldron over the front leg, a hazard stripe along its lower edge
+        K.group(p, [K.C(42, by, 47, by + 4, 5.5, 5, D)]);
+        K.group(p, [seam(K.P([[34, by - 5], [42, by - 7], [46, by - 1], [44, by + 6], [36, by + 6], [33, by + 1]], A))]);
+        for (let x = 36; x < 44; x++)
+            p.px(x, by + 5, ((x >> 1) & 1) ? '#1a1410' : A[3]);
+        rhinoHead(p, 48, by + 5 + (o.head || 0), 1, { eye: o.eye, flare: o.flare });
+        if (o.fx)
+            o.fx(p);
+    }, null)), 32, 48);
+    const dust = (p) => { for (const [x, y] of [[8, 45], [13, 43], [5, 42], [11, 40]]) {
+        p.px(x, y, '#d8c4a0');
+        p.px(x + 1, y, '#8c7458');
+    } };
+    const S = {
+        entry: art({ lift: 6, head: 2, legs: 'tuck', eye: '#ffb0a0' }),
+        idle0: art({}),
+        idle1: art({ head: 1, dy: 1 }),
+        warnCharge: art({ dy: 2, head: 4, rear: -3, flare: FLARE, fx: dust }),
+        charge: art({ dy: 3, head: 5, legs: 'stride', rear: -5, front: 5, flare: FLARE, fx: p => { for (let i = 0; i < 4; i++)
+                p.hl(0, 22 + i * 6, 8 - i, '#d8c4a0'); dust(p); } }),
+        crouch: art({ dy: 6, head: 3, flare: FLARE, fx: dust }),
+        air: art({ lift: 8, head: -1, legs: 'tuck' }),
+        command: art({ dy: -1, head: -6, legs: 'rear', rear: -2, flare: FLARE, fx: p => { for (const x of [10, 20, 30, 40]) {
+                p.px(x, 4 + (x & 3), '#d8c4a0');
+                p.px(x + 1, 5 + (x & 3), '#8c7458');
+            } } }),
+        stun: art({ dy: 2, head: 6, eye: '#ffffff', fx: p => { p.px(52, 12, '#ffffff'); p.px(30, 10, '#fff0b0'); p.px(58, 18, '#ffffff'); p.px(42, 8, '#fff0b0'); } }),
+        death: art({ dy: 6, head: 9, legs: 'splay', rear: -4, front: 4, eye: RHINO_RAMPS.D[0] }),
+    };
+    return RHINO_SPRITES = S;
+}
+// The select-screen and stage-intro portrait: a 40x40 bust of the same design (anchor 20, 40), facing right like the poses.
+let RHINO_PORTRAIT = null;
+function rhinoPortrait() {
+    if (RHINO_PORTRAIT)
+        return RHINO_PORTRAIT;
+    const K = raptorKit(), { A, D } = RHINO_RAMPS;
+    return RHINO_PORTRAIT = mkSpr(selout(paint(40, 40, p => {
+        const seam = (it) => { it.ol = A[0]; return it; };
+        K.group(p, [K.C(6, 17, 5, 9, 2.2, 2.2, D), K.C(11, 15, 10, 7, 2.2, 2.2, D)]);
+        for (const [x, y] of [[5, 8], [10, 6]]) {
+            p.hl(x - 1, y, 3, D[0]);
+            p.px(x, y + 1, D[1]);
+        }
+        K.group(p, [
+            seam(K.P([[0, 40], [0, 22], [5, 16], [12, 17], [13, 40]], A)),
+            seam(K.P([[5, 16], [14, 12], [24, 14], [27, 22], [24, 40], [13, 40], [12, 17]], A)),
+        ]);
+        for (const [x, y] of [[3, 24], [15, 18], [20, 20]]) {
+            p.px(x, y, A[4]);
+            p.px(x + 1, y + 1, A[1]);
+        }
+        K.fill(p, SH.ell(8, 30, 3, 3), [4, 26, 12, 34], (x, y, dl, dd) => dd === 0 ? D[0] : dl === 0 ? D[4] : D[2], OL);
+        p.r(7, 29, 2, 2, RHINO_RAMPS.GLOW[0]);
+        p.px(7, 29, RHINO_RAMPS.GLOW[1]);
+        K.group(p, [K.C(22, 33, 27, 32, 7, 6, D)]);
+        for (let x = 13; x < 25; x++)
+            p.px(x, 38, ((x >> 1) & 1) ? '#1a1410' : A[3]);
+        rhinoHead(p, 24, 26, 1.1, {});
+    }, null)), 20, 40);
+}
+// Falling rocks released by Rockfall: 12x12, straight down at 3 px/tick, gone on the floor.
+function rhinoRockUpdate(s) {
+    s.y += s.vy;
+    if (s.y + s.h >= ROOM().floor) {
+        s.dead = true;
+        spawnFx('hit', cx(s), ROOM().floor - 4);
+        SFX('rockhit');
+    }
+}
+function drawRhinoRock(s) { drawW(worldStoneSprite('rock'), cx(s), cy(s)); }
+class Rhino extends Boss {
+    constructor(x) {
+        super(x, 32, 34, 'SEISMIC RHINO');
+        setBossWeaknesses(this, 'rhino');
+        this.S = rhinoSprites();
+        this.initialIdle = true;
+        this.warningT = 0;
+        this.attack = '';
+        this.dir = -1;
+        this.restOverride = 0;
+        this.landed = false;
+        this.lanes = [];
+        this.released = 0;
+    }
+    // At equal x the current facing (and therefore a locked direction) is kept.
+    facePlayer() { const d = sign(cx(G.player) - cx(this)); if (d)
+        this.face = d; }
+    restLength() { return this.initialIdle ? 50 : this.restOverride || (this.hp < 14 ? 24 : 36); }
+    recover(rest = 0) { this.vx = 0; this.warningT = 0; this.attack = ''; this.landed = false; this.lanes = []; this.restOverride = rest; this.setAI('idle'); }
+    // A weakness hit cancels the attack in progress (rocks and waves already released keep their bounded lifetime) and resumes recovery.
+    onWeak() { this.stun = 30; this.initialIdle = false; this.recover(); }
+    warningLength() { return this.attack === 'charge' ? 32 : 30; }
+    chooseAttack() {
+        this.attack = nextBossAttack(this, ['charge', 'stomp', 'rockfall']);
+        this.initialIdle = false;
+        this.warningT = 0;
+        this.landed = false;
+        this.released = 0;
+        this.facePlayer();
+        this.dir = this.face;
+        if (this.attack === 'rockfall') {
+            const o = ROOM().l - 16, offs = [48, 128, 208];
+            if (this.hp < 14)
+                offs.push(88);
+            this.lanes = offs.map(v => o + v);
+        }
+        this.setAI('warning');
+        SFX(this.attack === 'rockfall' ? 'rumble' : 'gustwarn');
+    }
+    rockCount() { return this.hp < 14 ? 4 : 3; }
+    fight() {
+        const R = ROOM();
+        switch (this.ai) {
+            case 'idle':
+                this.vx = 0;
+                this.facePlayer();
+                this.physics();
+                if (++this.aiT >= this.restLength())
+                    this.chooseAttack();
+                return;
+            case 'warning':
+                this.vx = 0;
+                this.physics();
+                if (this.attack === 'charge')
+                    this.face = this.dir;
+                if (this.attack === 'rockfall')
+                    G.shake = Math.max(G.shake, 2);
+                if (++this.warningT === this.warningLength())
+                    this.setAI(this.attack);
+                return;
+            case 'charge':
+                if (this.aiT === 0)
+                    SFX('dash');
+                this.face = this.dir;
+                this.vx = this.dir * 3;
+                this.physics();
+                if (this.hitWall || this.atWall()) {
+                    SFX('stomp');
+                    G.shake = Math.max(G.shake, 6);
+                    this.x = clamp(this.x, R.l, R.r - this.w);
+                    this.recover(48);
+                    return;
+                }
+                if (++this.aiT >= 70)
+                    this.recover(48);
+                return;
+            case 'stomp':
+                if (this.aiT === 0) {
+                    this.vy = -5;
+                    this.vx = 0;
+                    SFX('jump');
+                }
+                this.aiT++;
+                this.physics();
+                if (this.onGround && this.aiT > 5 && !this.landed) {
+                    this.landed = true;
+                    SFX('stomp');
+                    G.shake = Math.max(G.shake, 8);
+                    for (const d of [-1, 1])
+                        G.eshots.push(new EShot('shock', cx(this) + d * 14, R.floor - 7, d * 2.4, 0, { w: 12, h: 12, dmg: 3, life: 60, big: true, upd: groundWave }));
+                }
+                if (this.aiT >= 80)
+                    this.recover();
+                return;
+            case 'rockfall':
+                this.vx = 0;
+                this.physics();
+                for (let i = 0; i < this.lanes.length; i++)
+                    if (this.aiT === i * 20) {
+                        G.eshots.push(new EShot('rock', this.lanes[i], R.top + 8, 0, 3, { w: 12, h: 12, dmg: 3, life: 50, upd: rhinoRockUpdate, drw: drawRhinoRock }));
+                        this.released = i + 1;
+                        SFX('rockhit');
+                    }
+                if (++this.aiT >= (this.hp < 14 ? 110 : 90))
+                    this.recover();
+                return;
+        }
+    }
+    currentSprite() {
+        const S = this.S;
+        if (this.state === 'enter')
+            return S.entry;
+        if (this.state === 'dying')
+            return S.death;
+        if (this.stun > 0)
+            return S.stun;
+        if (this.state !== 'fight')
+            return S.idle0;
+        switch (this.ai) {
+            case 'warning': return this.attack === 'charge' ? S.warnCharge : this.attack === 'stomp' ? S.crouch : S.command;
+            case 'charge': return S.charge;
+            case 'stomp': return this.onGround ? S.crouch : S.air;
+            case 'rockfall': return S.command;
+        }
+        return (this.t >> 5) & 1 ? S.idle1 : S.idle0;
+    }
+    // The rockfall warning: dust streams from the ceiling to the floor in every lane that has not released yet, and a bracket
+    // marks where its rock lands. The fourth lane (below 14 HP) gets a taller white-and-cyan marker so it reads as the added one.
+    drawRockLanes() {
+        const R = ROOM(), blink = (G.t >> 2) & 1, extra = this.lanes.length === 4;
+        for (let i = 0; i < this.lanes.length; i++) {
+            if (this.ai === 'rockfall' && i < this.released)
+                continue;
+            const x = this.lanes[i], added = extra && i === 3;
+            ctx.fillStyle = added ? '#bff6ff' : '#d8c4a0';
+            for (let k = 0; k < 8; k++)
+                ctx.fillRect(Math.round(x - 5 + ((k * 5 + i * 3) % 11) - G.camx), Math.round(R.top + 8 + ((G.t * 2 + k * 17) % (R.floor - R.top - 12)) - G.camy), 1, 2);
+            const fy = Math.round(R.floor - G.camy), fx = Math.round(x - 8 - G.camx);
+            ctx.fillStyle = blink ? (added ? '#ffffff' : '#ffb040') : (added ? '#5fd0e8' : '#8c7458');
+            ctx.fillRect(fx, fy - 2, 3, 2);
+            ctx.fillRect(fx + 13, fy - 2, 3, 2);
+            ctx.fillRect(fx, fy - (added ? 8 : 4), 1, added ? 6 : 2);
+            ctx.fillRect(fx + 15, fy - (added ? 8 : 4), 1, added ? 6 : 2);
+        }
+    }
+    draw() {
+        const live = this.state === 'fight' && this.stun === 0, warn = live && this.ai === 'warning';
+        if (live && this.attack === 'rockfall' && (warn || this.ai === 'rockfall'))
+            this.drawRockLanes();
+        if (warn && this.attack === 'charge') {
+            // the horn flare: a bright line along the locked charge direction
+            const R = ROOM(), x0 = this.dir > 0 ? cx(this) + 20 : R.l, x1 = this.dir > 0 ? R.r : cx(this) - 20, y = Math.round(this.y + this.h - 2 - G.camy);
+            ctx.fillStyle = (G.t >> 1) & 1 ? '#ffffff' : '#ffb040';
+            for (let x = Math.round(x0); x < x1; x += 8)
+                ctx.fillRect(Math.round(x - G.camx), y, 3, 1);
+        }
+        if (warn && this.attack === 'stomp' && (G.t >> 1) & 1) {
+            ctx.fillStyle = '#d8c4a0';
+            for (const d of [-1, 1])
+                ctx.fillRect(Math.round(cx(this) + d * 20 - G.camx), Math.round(this.y + this.h - 2 - G.camy), 3, 2);
+        }
+        drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
+    }
+}
+const MANTA_RAMPS = {
+    B: rampOf('#2d86a6'), Bf: rampOf('#1b5673'), W: rampOf('#cfeee8'), F: ['#106080', '#28a0c8', '#80e0f8', '#d8faff', '#ffffff'],
+};
+let MANTA_SPRITES = null;
+function mantaSprites() {
+    if (MANTA_SPRITES)
+        return MANTA_SPRITES;
+    const { B, Bf, W, F } = MANTA_RAMPS;
+    const art = (o) => mkSpr(paint(56, 40, p => {
+        const by = 26 + (o.dy || 0), w = o.wing || 0, lobe = o.lobe || 0, tail = o.tail || 0, flare = o.flare ? F : null;
+        blob(p, SH.poly([[26, by - 2], [14, by - 10 - w], [3, by - 3 - w * 0.6], [16, by + 2]]), flare || Bf, { flat: true });
+        blob(p, SH.cap(14, by + 3, 3, by + 9 + tail, 1.6, 0.8), Bf, { flat: true });
+        blob(p, SH.ell(28, by, 13.5, 7), B);
+        tint(p, SH.and(SH.ell(28, by, 12.5, 6), (x, y) => y > by + 2), () => W[2]);
+        blob(p, SH.poly([[31, by - 1], [24, by - 12 - w], [9, by - 9 - w], [2, by + 1], [15, by + 6], [29, by + 5]]), flare || B, { flat: !!flare });
+        p.hl(8, by - 6 - Math.round(w * 0.6), 12, W[3]);
+        blob(p, SH.cap(40, by - 3, 47, by - 6 + lobe, 1.6, 1), Bf, { flat: true });
+        blob(p, SH.cap(40, by + 1, 47, by + 3 - lobe * 0.5, 1.6, 1), B, { flat: true });
+        p.r(35, by - 3, 4, 2, o.eye || '#ffcc78');
+        p.px(35, by - 3, '#ffffff');
+        if (o.fx)
+            o.fx(p);
+    }, null), 28, 38);
+    const sparkle = (p) => { for (const [x, y] of [[6, 4], [50, 10], [3, 18], [48, 3]]) {
+        p.px(x, y, '#ffffff');
+        p.px(x + 1, y, F[3]);
+    } };
+    const streak = (p) => { for (let i = 0; i < 4; i++)
+        p.hl(0, 14 + i * 5, 6 - i, F[3]); };
+    const column = (p) => { p.r(26, 30, 4, 7, F[4]); p.px(25, 33, F[2]); p.px(30, 32, F[2]); };
+    const blade = (rows) => mkSpr(paint(12, 6, p => p.map(rows, 0, 0, { w: '#ffffff', c: '#bff6ff', m: '#68c0e0', b: '#2a7ca0', x: '#0b2a40' }), null), 6, 3);
+    const down = ['xxx.........', 'xbbxxxx.....', '.xbbcwwxx...', '..xxmcwwwxx.', '....xmcccwwx', '.....xxxxxx.'];
+    MANTA_SPRITES = {
+        entry: art({ wing: 4, lobe: 2, eye: '#ffb0a0' }), hover0: art({ wing: 2 }), hover1: art({ wing: -2, dy: 1 }),
+        warnBlades: art({ wing: 8, lobe: 3, flare: true, fx: sparkle }), blades: art({ wing: -4, lobe: -2, fx: sparkle }),
+        warnSweep: art({ dy: 3, wing: -5, lobe: -2, tail: 2, fx: streak }), sweep: art({ dy: 2, wing: -7, tail: 4, fx: streak }),
+        warnFountain: art({ wing: 9, lobe: 4, fx: column }), fountain: art({ wing: -3, lobe: 2, fx: column }),
+        ground: art({ wing: -6, tail: 1 }), stun: art({ dy: 1, wing: -5, eye: '#ffffff', fx: sparkle }), death: art({ dy: 2, wing: -9, eye: '#0b2a40' }),
+        blade: [
+            blade(['...xxxxxx...', '.xxbwwwwwxx.', 'xbbbcwwwwwwx', 'xbbbmccccwx.', '.xxbmmmmxx..', '...xxxxxx...']),
+            blade(down), blade(down.slice().reverse()),
+        ],
+    };
+    return MANTA_SPRITES;
+}
+function drawMantaBlade(s) {
+    const slope = s.vy / (Math.abs(s.vx) || 0.01), B = mantaSprites().blade;
+    drawW(slope > 0.45 ? B[1] : slope < -0.45 ? B[2] : B[0], cx(s), cy(s), s.vx < 0);
+}
+class Manta extends Boss {
+    constructor(x) {
+        super(x, 28, 22, 'TIDAL MANTA');
+        setBossWeaknesses(this, 'manta');
+        this.S = mantaSprites();
+        this.initialIdle = true;
+        this.warningT = 0;
+        this.attack = '';
+        this.dir = -1;
+        this.aimA = 0;
+        this.stance = 'hover';
+        this.shots = [];
+        this.fountains = [];
+        this.lanes = [];
+        this.second = false;
+        this.settled = false;
+        this.homeX = x;
+    }
+    stanceY() { const f = ROOM().floor; return this.stance === 'hover' ? f - 52 : this.stance === 'sweep' ? f - 28 : f - 11; }
+    glide(speed = 3) {
+        const R = ROOM(), dy = this.stanceY() - cy(this);
+        this.y += Math.abs(dy) <= speed ? dy : sign(dy) * speed;
+        this.x = clamp(this.x, R.l, R.r - this.w);
+    }
+    physics() { this.glide(); }
+    // At equal x the current facing (and therefore a locked direction) is kept.
+    facePlayer() { const d = sign(cx(G.player) - cx(this)); if (d)
+        this.face = d; }
+    enter() {
+        const target = this.stanceY(), dy = target - cy(this);
+        this.y += clamp(dy * 0.1, 0.8, 5);
+        if (dy <= 1) {
+            this.y = target - this.h / 2;
+            this.state = 'pose';
+            this.aiT = 0;
+            SFX('splash');
+            G.shake = 4;
+        }
+    }
+    onDie() { this.clearShots(); this.clearFountains(); this.stance = 'ground'; this.vx = 0; }
+    update() { const dying = this.state === 'dying'; super.update(); if (dying)
+        this.glide(); }
+    clearShots() { for (const s of this.shots)
+        s.dead = true; this.shots = []; }
+    clearFountains() { for (const s of this.fountains)
+        s.dead = true; this.fountains = []; }
+    // A weakness hit cancels the attack in progress and its owned fountain jets (blades already launched keep their bounded
+    // lifetime), then resumes recovery; after a sweep the Manta settles on the floor.
+    onWeak() {
+        this.stun = 30;
+        this.initialIdle = false;
+        this.clearFountains();
+        if (this.ai === 'sweep' || this.stance === 'sweep')
+            this.stance = 'ground';
+        this.recover();
+    }
+    recover() {
+        const R = ROOM();
+        this.vx = 0;
+        this.warningT = 0;
+        this.attack = '';
+        this.second = false;
+        this.settled = false;
+        this.lanes = [];
+        this.homeX = cx(G.player) < R.mid ? R.r - 40 : R.l + 40; // keep the distance: rest on the far side from Nova
+        this.setAI('idle');
+    }
+    idleLength() { return this.initialIdle ? 50 : this.hp < 14 ? 24 : 36; }
+    aimAngle() { return Math.atan2(cy(G.player) - cy(this), cx(G.player) - cx(this)); }
+    launch(a) {
+        const s = new EShot('blade', cx(this), cy(this), Math.cos(a) * 2.3, Math.sin(a) * 2.3, { w: 12, h: 6, dmg: 3, life: 90, upd: raptorBladeUpdate, drw: drawMantaBlade });
+        G.eshots.push(s);
+        this.shots = this.shots.filter(e => !e.dead);
+        this.shots.push(s);
+    }
+    volley() { for (const d of [-1, 0, 1])
+        this.launch(this.aimA + d * (20 * Math.PI / 180)); SFX('tidal'); }
+    chooseAttack() {
+        const R = ROOM();
+        this.attack = nextBossAttack(this, ['blades', 'sweep', 'fountain']);
+        this.initialIdle = false;
+        this.warningT = 0;
+        this.settled = false;
+        this.second = false;
+        this.facePlayer();
+        if (this.attack === 'sweep') {
+            this.dir = this.face;
+            this.stance = 'sweep';
+        }
+        else
+            this.stance = 'hover';
+        if (this.attack === 'fountain') {
+            const mid = clamp(cx(G.player), R.mid - 64, R.mid + 64); // captured now: the marks never track Nova
+            this.lanes = [-48, 0, 48].map(d => clamp(mid + d, R.l + 6, R.r - 6));
+        }
+        this.setAI('warning');
+        SFX(this.attack === 'fountain' ? 'geyserhiss' : 'gustwarn');
+    }
+    fireFountains() {
+        const R = ROOM();
+        for (const x of this.lanes) {
+            const s = new EShot('fountain', x, (R.top + R.floor) / 2, 0, 0, { w: 12, h: R.floor - R.top, dmg: 3, life: 36, big: true, upd: () => { }, drw: drawMantaFountain });
+            G.eshots.push(s);
+            this.fountains.push(s);
+        }
+        SFX('steam');
+        G.shake = Math.max(G.shake, 3);
+    }
+    fight() {
+        const R = ROOM();
+        switch (this.ai) {
+            case 'idle':
+                this.facePlayer();
+                if (Math.abs(cx(this) - this.homeX) > 2)
+                    this.x += sign(this.homeX - cx(this)) * 1.2;
+                this.glide();
+                if (++this.aiT >= this.idleLength())
+                    this.chooseAttack();
+                return;
+            case 'warning':
+                this.glide();
+                if (this.attack === 'blades') {
+                    this.facePlayer();
+                    this.aimA = this.aimAngle();
+                } // the last update (tick 30) is the captured aim
+                else if (this.attack === 'sweep')
+                    this.face = this.dir;
+                else
+                    this.facePlayer();
+                if (++this.warningT === 30)
+                    this.setAI(this.attack);
+                return;
+            case 'blades':
+                this.glide();
+                this.facePlayer();
+                if (this.aiT === 0) {
+                    this.second = this.hp < 14;
+                    this.volley();
+                }
+                if (this.second && this.aiT === 20) {
+                    this.aimA = this.aimAngle();
+                    this.volley();
+                } // the second volley captures a fresh aim after its pulse
+                if (++this.aiT >= 45)
+                    this.recover();
+                return;
+            case 'sweep':
+                if (this.aiT === 0)
+                    SFX('dash');
+                if (!this.settled) {
+                    this.x += this.dir * 3;
+                    if (this.x <= R.l) {
+                        this.x = R.l;
+                        this.settled = true;
+                    }
+                    else if (this.x + this.w >= R.r) {
+                        this.x = R.r - this.w;
+                        this.settled = true;
+                    }
+                    if (this.settled) {
+                        this.stance = 'ground';
+                        SFX('stomp');
+                        G.shake = Math.max(G.shake, 4);
+                    }
+                }
+                this.face = this.dir;
+                this.glide(2.5);
+                if (++this.aiT >= 74) {
+                    this.stance = 'ground';
+                    this.recover();
+                }
+                return;
+            case 'fountain':
+                this.glide();
+                this.facePlayer();
+                if (this.aiT === 0)
+                    this.fireFountains();
+                if (++this.aiT >= 36) {
+                    this.fountains = [];
+                    this.recover();
+                }
+                return;
+        }
+    }
+    // The sweep lane is the body's swept rectangle from the Manta to the wall in the locked direction.
+    sweepLane() {
+        const R = ROOM(), y = R.floor - 28 - 11;
+        return this.dir > 0 ? { x: this.x, y, w: R.r - this.x, h: 22 } : { x: R.l, y, w: this.x + this.w - R.l, h: 22 };
+    }
+    currentSprite() {
+        const S = this.S, flap = (this.t >> 3) & 1 ? S.hover1 : S.hover0;
+        if (this.state === 'enter')
+            return S.entry;
+        if (this.state === 'dying')
+            return S.death;
+        if (this.stun > 0)
+            return S.stun;
+        if (this.state !== 'fight')
+            return flap;
+        switch (this.ai) {
+            case 'warning': return this.attack === 'blades' ? S.warnBlades : this.attack === 'sweep' ? S.warnSweep : S.warnFountain;
+            case 'blades': return this.aiT < 12 || (this.second && this.aiT >= 12 && this.aiT < 20) ? S.warnBlades : S.blades; // a visible fin pulse before the second volley
+            case 'sweep': return S.sweep;
+            case 'fountain': return S.fountain;
+        }
+        return this.stance === 'ground' ? S.ground : flap;
+    }
+    draw() {
+        const live = this.state === 'fight' && this.stun === 0, warn = live && this.ai === 'warning', blink = (G.t >> 1) & 1;
+        if (warn && this.attack === 'blades' && this.warningT > 6)
+            this.drawBladeLanes(blink);
+        if (live && this.attack === 'blades' && this.ai === 'blades' && this.second && this.aiT >= 12 && this.aiT < 20)
+            this.drawBladeLanes(blink);
+        if (warn && this.attack === 'sweep')
+            this.drawSweepLane(blink);
+        if (live && this.attack === 'fountain' && (warn || this.ai === 'fountain'))
+            this.drawFountainMarks(warn, blink);
+        drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
+    }
+    // Dotted lanes for the three blades; they follow Nova until the aim locks, and each is the 6 px strip a blade then flies.
+    drawBladeLanes(blink) {
+        const R = ROOM();
+        ctx.fillStyle = blink ? '#ffffff' : '#9fe8ff';
+        for (const d of [-1, 0, 1]) {
+            const a = this.aimA + d * (20 * Math.PI / 180);
+            for (let r = 22; r < 198; r += 4) {
+                const x = cx(this) + Math.cos(a) * r, y = cy(this) + Math.sin(a) * r;
+                if (x < R.l || x > R.r || y < R.top || y > R.floor)
+                    break;
+                for (const e of [-3, 3])
+                    ctx.fillRect(Math.round(x - Math.sin(a) * e - G.camx), Math.round(y + Math.cos(a) * e - G.camy), 1, 1);
+            }
+        }
+    }
+    drawSweepLane(blink) {
+        const L = this.sweepLane(), x0 = Math.round(L.x - G.camx), y0 = Math.round(L.y - G.camy), w = Math.round(L.w), mid = y0 + (L.h >> 1);
+        ctx.fillStyle = blink ? '#ffffff' : '#ffcc78';
+        for (let x = 0; x < w; x += 6) {
+            ctx.fillRect(x0 + x, y0, 3, 1);
+            ctx.fillRect(x0 + x, y0 + L.h - 1, 3, 1);
+        }
+        ctx.fillStyle = blink ? '#9fe8ff' : '#ffffff';
+        for (let x = 18; x < w - 6; x += 24) {
+            const px = x0 + (this.dir > 0 ? x : w - x);
+            for (let k = 0; k < 3; k++) {
+                ctx.fillRect(px - this.dir * k, mid - 2 + k, 1, 1);
+                ctx.fillRect(px - this.dir * k, mid + 2 - k, 1, 1);
+            }
+        }
+    }
+    // Floor marks at the three lanes: a bracket 12 px wide, bubbles rising inside it, a taller marker on the centre lane.
+    drawFountainMarks(warn, blink) {
+        const R = ROOM();
+        for (let i = 0; i < this.lanes.length; i++) {
+            const x = Math.round(this.lanes[i] - 6 - G.camx), fy = Math.round(R.floor - G.camy);
+            ctx.fillStyle = warn ? (blink ? '#ffffff' : '#9fe8ff') : '#ffffff';
+            ctx.fillRect(x, fy - 2, 3, 2);
+            ctx.fillRect(x + 9, fy - 2, 3, 2);
+            ctx.fillRect(x, fy - 6, 1, 4);
+            ctx.fillRect(x + 11, fy - 6, 1, 4);
+            if (warn) {
+                ctx.fillStyle = '#c4f2ea';
+                for (let k = 0; k < 3; k++)
+                    ctx.fillRect(x + 2 + ((k * 4 + i * 3) % 8), Math.round(fy - 4 - ((G.t * 1.5 + k * 9 + i * 5) % 22)), 1, 1);
+            }
+        }
+    }
+}
+// A floor fountain: a column of water 12 px wide from the floor to the arena top (the whole damage rectangle), drawn as a bright core with foam edges.
+function drawMantaFountain(s) {
+    const x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy), h = s.h;
+    const top = y;
+    ctx.fillStyle = '#28a0c8';
+    ctx.fillRect(x, top, 12, y + h - top);
+    ctx.fillStyle = '#80e0f8';
+    ctx.fillRect(x + 2, top, 8, y + h - top);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x + 5, top, 2, y + h - top);
+    for (let py = top + 2 + ((G.t * 3) % 9); py < y + h - 3; py += 9) {
+        ctx.fillStyle = '#d8faff';
+        ctx.fillRect(x + 1 + ((py >> 2) & 3), py, 3, 2);
+        ctx.fillRect(x + 8 - ((py >> 3) & 3), py + 3, 2, 2);
+    }
+    ctx.fillStyle = '#d8faff';
+    ctx.fillRect(x - 1, top - 2, 14, 2);
+}

@@ -18,10 +18,10 @@ User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Fo
 | 03 Glacier Base | Redesigned 2026-10-06 (descending 28-row layout); checks pass; awaiting user playtest; art rework pending |
 | 04 Storm Reactor | Pending |
 | 05 Sky Turbine | Pending |
-| 06 Seismic Quarry | Pending |
-| 07 Tidal Aqueduct | Pending |
+| 06 Seismic Quarry | Implemented 2026-10-07 (tremor rockfall, boulder rubble, rams, ledges, Seismic Rhino); `check-quarry.cjs` passes; awaiting user playtest; earth art pass done 2026-10-07, awaiting owner review |
+| 07 Tidal Aqueduct | Implemented 2026-10-07 (water physics zones, geysers and currents, sluice gates, rafts, Cryo water jet, Tidal Manta); `check-water.cjs` passes; placeholder art, awaiting the water art pass and user playtest |
 | 08 Overgrown Bioforge | Pending |
-| 09 Orbital Array | Pending |
+| 09 Jackpot Orbit | Pending |
 | 10 Citadel Ramparts | Pending |
 | 11 Core Works | Pending |
 | 12 Zenith Citadel | Pending |
@@ -126,3 +126,15 @@ User feedback rejected the previous replacement. The layout was remade from scra
 Checks: `check-foundry.cjs` passes the enemy-isolated route without damage, the seeded actual-enemy Buster route through Mantis/Blaze/selection, both secrets with save/retry/reload, negative checks (walking jump dies in the cellar slag; plain jump cannot reach the service room), lift/chimney recovery, three checkpoint retries and GameOver/Continue. All other check scripts pass. Browser review covered every section's rendering. Enjoyment and controller feel remain for user playtesting.
 
 The user approved this level-design direction. Remaining stages, and the Highway/Glacier rework, follow it.
+
+### 06 Seismic Quarry
+
+Implemented the [redesign](stages/06-seismic-quarry-redesign.md) from its rectangle, marker and record tables: `quarryRects`/`quarryMarkers`/`quarryChunks()` (the page's grid was compared cell by cell against the authored map; the only difference is one supply moved a tile, see the page), `LEVEL_DATA.earth` (27 crumbling ledges, 8 boulder rams, 5 tremors, the sandstone seal, `heart-earth` and `armor-body`), `quarryHiddenCells` and a placeholder interior back wall. New runtime: the `tremor` gimmick kind (trigger zone, 24-tick tell, timed drops, `TremorStone` rock/boulder actors, `T_RUBBLE` cells with a 360-tick life, re-arm and resets), the `ram` crusher skin, the `ledge` collapse skin and sandstone seal art, six new sounds, and the Seismic Rhino boss (`src/bosses2.ts`) with ten generated poses. UPGRADE_DATA coordinates and the placement registry follow the page. Icicle was left untouched (see the stage page's deviations).
+
+Checks: `check-quarry.cjs` (structure, Rhino unit and real-input fights, the whole route with and without actual enemies through the door, Rhino, Quake Driver reward, save, reload and selection, every secret in and out, recovery, negative skip checks, every checkpoint retry), new tremor/rubble/skin groups in `check-world.cjs`, and the existing checks. `check-vertical.cjs`'s shutter assertion expected a `fillRect` although the shutter art has been blitted since the cropped-shutter change; it now checks the blit. Browser smoke on `earth`: stage and Rhino render, no console errors. Subjective feel, readability and the art pass remain open.
+
+### 07 Tidal Aqueduct
+
+Implemented the [redesign](stages/07-tidal-aqueduct-redesign.md) from its rectangle, marker and record tables: `aqueductRects`/`aqueductMarkers`/`aqueductChunks()` (the page's grid was compared cell by cell against the authored map; the one difference is a supply moved a column, see the page), `LEVEL_DATA.water` (five water zones, five force zones, four channel currents, six sluice gates, two rafts, the cracked valve door, the water jet, `heart-water` and `tank-health-2`), `aqueductHiddenCells` for the Heart tunnel and a placeholder tiled cistern back wall. New runtime: the `physics` gimmick kind with the `water` skin (Nova's gravity ×0.6, fall cap 2.5, horizontal ×0.75 while her centre is submerged; splash droplets and cues; a translucent overlay that redraws every urchin grate), the `geyser` and `current` force skins, the `sluice` crusher skin (with a rider nudge so a head carries a rider cleanly into its slot), the `raft` platform skin, channel-current conveyor art, the `jet` material (Cryo freeze, 240 solid ticks with a 60-tick flash, refused over Nova or an enemy, thawed on retry), six new sounds, a `water` enemy palette, and the Tidal Manta boss (`src/bosses2.ts`) with twelve generated poses. The `water` song already existed in `src/music.ts`. UPGRADE_DATA coordinates and the placement registry follow the page.
+
+Checks: `check-water.cjs` (structure, water physics through real input, geyser/gate/raft timing, Manta unit and real-input fights, the whole route with and without actual enemies through the door, Manta, Tidal Burst reward, save, reload and selection, every secret in and out, recovery, negative skip checks, every checkpoint retry), new water/jet/skin groups in `check-world.cjs`, `check-stages.cjs` entries for the water map, and the existing checks. Art is a functional placeholder pass for the water art agent to replace.

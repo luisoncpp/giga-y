@@ -1,5 +1,7 @@
 # Tidal Aqueduct — Tidal Manta
 
+> **Superseded (2026-10-07):** the stage layout is now the [redesign page](07-tidal-aqueduct-redesign.md), implemented; this page remains the source of the Manta encounter contract (implemented as `Manta` in `src/bosses2.ts`, in the bottom-band arena).
+>
 > **Rework note (2026-10-05):** `heart-water` (Quake drain cap) uses a gated chamber and screen 6's Tidal steam-valve control is a weapon-only switch. Candidates: Cryo freezes water jets into climbable pillars and caps steam vents; Hive punctures pressure bladders; Gale cuts drawbridge ropes. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
 >
 > **Hazards (2026-10-05):** signature hazard is water volumes with floaty physics (no swimming); steam becomes updrafts; see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.

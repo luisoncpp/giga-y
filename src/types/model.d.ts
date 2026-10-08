@@ -112,16 +112,26 @@ interface LevelGimmick {
   rideStep?: number; rideDir?: -1 | 0 | 1; rideTell?: number; rideEmpty?: number;
   /** force: set when a coil powered an `unpowered` zone; it then runs as `always` for the loaded map. bounce (spring vent): G.t of the last launch, drives the 4-tick compress art. */
   powered?: boolean; launchAt?: number;
+  /** tremor (`rect` is the trigger zone, world px): ticks of shaking before the first drop (default 24), the stones it releases, and its runtime state. */
+  tell?: number; drops?: TremorDrop[]; tremor?: TremorState;
 }
+/** One stone hanging in tile (col, row); it releases `tell + at` ticks after the trigger. */
+interface TremorDrop { kind: 'rock' | 'boulder'; col: number; row: number; at: number; }
+/** Runtime tremor record: armed (stones hang), tell (shaking), fall (releasing), spent (all released, waiting for rubble to clear), regrow (stones growing back). */
+interface TremorState { phase: 'armed' | 'tell' | 'fall' | 'spent' | 'regrow'; t: number; released: boolean[]; regrowT: number; }
+/** A settled boulder: one solid T_RUBBLE cell with an age in world-clock ticks. */
+interface RubbleCell { col: number; row: number; age: number; id: string; }
 /** Breakable terrain material record (tile rectangle, like gates). */
-/** `cracked` and `ice` use their weapon reactions; `reinforced` needs Arms charge3 or Quake; `brittle` is Helmet-only. */
+/** `cracked` and `ice` use their weapon reactions; `reinforced` needs Arms charge3 or Quake; `brittle` is Helmet-only; `jet` is a nonsolid water column that Cryo Shield freezes into temporary ice. */
 interface LevelMaterial {
-  id: string; kind: 'cracked' | 'ice' | 'coil' | 'reinforced' | 'brittle'; rect: Rect4; shattered: boolean; powered?: boolean;
+  id: string; kind: 'cracked' | 'ice' | 'coil' | 'reinforced' | 'brittle' | 'jet'; rect: Rect4; shattered: boolean; powered?: boolean;
   /** coil: id of the platform or force gimmick this coil powers when a Spark Seeker shot reaches it. */
   powers?: string;
+  /** jet: world-clock age (L.playAge) at which a Cryo Shield orb froze it into solid ice; undefined while it runs as a liquid jet. */
+  frozenAt?: number;
 }
 /** Cosmetic falling chunk spawned by collapsing slabs and materials; stepped by updateWorldActors. `ice` shards and `drip` droplets belong to the ice skins. */
-interface WorldDebris { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; kind: 'road' | 'crack' | 'ice' | 'drip'; v: number; }
+interface WorldDebris { x: number; y: number; vx: number; vy: number; t: number; life: number; size: number; kind: 'road' | 'crack' | 'ice' | 'drip' | 'rock' | 'splash'; v: number; }
 interface LevelPermanent { id: CollectibleId; stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }
 interface StageCampaign {
   category: string; clearField: ProgressField | null; rewardWeapon: number | null; nextStage: string | null;
@@ -143,7 +153,7 @@ interface Level {
   start: { x: number; y: number };
   bossRoomX: number; bossRoomY: number;
   gates: LevelGate[]; controls: LevelControl[]; gimmicks: LevelGimmick[]; permanents: LevelPermanent[];
-  materials: LevelMaterial[]; debris: WorldDebris[];
+  materials: LevelMaterial[]; debris: WorldDebris[]; rubble: RubbleCell[];
   fakeWalls: Rect4[];
   disabledGimmicks: Set<string>; playAge: number;
   worldPlatformsSpawned?: boolean;

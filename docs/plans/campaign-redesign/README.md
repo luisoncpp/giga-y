@@ -32,9 +32,9 @@ Read the gameplay contracts before an individual stage. Each stage owns its rout
 | 04 | `elec` | [Storm Reactor / Volt Serpent](stages/04-storm-reactor.md) |
 | 05 | `wind` | [Sky Turbine / Gale Raptor](stages/05-sky-turbine.md) |
 | 06 | `earth` | [Seismic Quarry / Seismic Rhino](stages/06-seismic-quarry.md) |
-| 07 | `water` | [Tidal Aqueduct / Tidal Manta](stages/07-tidal-aqueduct.md) |
+| 07 | `water` | [Tidal Aqueduct / Tidal Manta](stages/07-tidal-aqueduct-redesign.md) (encounter contract: [original page](stages/07-tidal-aqueduct.md)) |
 | 08 | `nature` | [Overgrown Bioforge / Verdant Hornet](stages/08-overgrown-bioforge.md) |
-| 09 | `gravity` | [Orbital Array / Graviton Beetle](stages/09-orbital-array.md) |
+| 09 | `gravity` | [Jackpot Orbit / Graviton Beetle](stages/09-orbital-array.md) (casino theme) |
 | 10 | `fortress1` | [Citadel Ramparts / Aegis Warden](stages/10-citadel-ramparts.md) |
 | 11 | `fortress2` | [Core Works / Null Architect](stages/11-core-works.md) |
 | 12 | `final` | [Zenith Citadel / Overlord Zenith](stages/12-zenith-citadel.md) |
@@ -75,16 +75,16 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 | `heart-ice` | ice |163/14 | Hidden notch in the lake overhang (wall kicks); Blaze arc melts its ice ceiling |
 | `heart-elec` | elec |178/21 | Cooling Well vault; pulse wave |
 | `heart-wind` | wind |152/8 | Cryo fan grille |
-| `heart-earth` | earth |168/8 | Tidal sediment |
-| `heart-water` | water |184/8 | Quake drain |
+| `heart-earth` | earth |13/16 | Implemented (2026-10-07): pit-wall entrance, tremor rubble route; see the [stage page](stages/06-seismic-quarry-redesign.md) |
+| `heart-water` | water |142/5 | Implemented (2026-10-07): ride the Gate 5 sluice head into the roof slot; see the [stage page](stages/07-tidal-aqueduct-redesign.md) |
 | `heart-nature` | nature |152/8 | Blaze thorn seal |
 | `heart-gravity` | gravity |136/8 | Spark socket |
 | `armor-boots` | wind |88/7 | Base movement/Buster vent |
 | `armor-arms` | fire |129/9 | Press Line ceiling chimney; wall-kick climb |
-| `armor-body` | earth |232/7 | Blaze slag |
+| `armor-body` | earth |188/9 | Implemented (2026-10-07): dash jump and kick climb; see the [stage page](stages/06-seismic-quarry-redesign.md) |
 | `armor-helmet` | nature |232/7 | Gale leaf screen |
 | `tank-health-1` | ice |119/23 | Tunnel off the grotto under the thin cave floor |
-| `tank-health-2` | water |72/9 | Base maintenance inlet |
+| `tank-health-2` | water |34/20 | Implemented (2026-10-07): sump girder reached by a full-hold water jump; see the [stage page](stages/07-tidal-aqueduct-redesign.md) |
 | `tank-ammo` | gravity |248/9 | Hive mesh |
 
 ## Terminology and authority

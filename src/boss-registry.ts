@@ -38,5 +38,9 @@ for (const [key, name, theme] of [['raptor', 'GALE RAPTOR', 'wind'], ['rhino', '
 }
 // Gale Raptor has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
 registerBoss('raptor', { ctor: Raptor, sprite: () => raptorPortrait() });
+// Seismic Rhino has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
+registerBoss('rhino', { ctor: Rhino, sprite: () => rhinoPortrait() });
+// Tidal Manta has its encounter class; the select-screen portrait stays the generated master bust above.
+registerBoss('manta', { ctor: Manta });
 registerBoss('warden', { name: 'AEGIS WARDEN', theme: 'fortress', reveal: true, introY: 86 });
 registerBoss('architect', { name: 'NULL ARCHITECT', theme: 'fortress', reveal: true, introY: 86 });

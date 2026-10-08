@@ -120,6 +120,12 @@ const SFX_DEFS: Record<string, () => void> = {
   crumble() { noise(0.4, 0.3, 'lowpass', 2200, 160); tone('triangle', 130, 42, 0.32, 0.2); noise(0.22, 0.16, 'bandpass', 900, 280, 0.09, 1.4); },
   crack() { noise(0.09, 0.3, 'highpass', 1800, 5200, 0, 2); tone('square', 520, 140, 0.1, 0.14); noise(0.28, 0.22, 'lowpass', 1500, 140, 0.05); },
   icecrack() { noise(0.07, 0.26, 'highpass', 3400, 6800, 0, 2); tone('triangle', 2700, 1350, 0.09, 0.15); tone('triangle', 1900, 880, 0.15, 0.12, 0.05); noise(0.22, 0.12, 'bandpass', 2600, 900, 0.07, 1.4); },
+  // Seismic Quarry: tremor tell (low rumble), stone shattering, boulder settling, rubble crumbling, a crumbling ledge falling.
+  rumble() { tone('sine', 66, 38, 0.42, 0.34); noise(0.42, 0.26, 'lowpass', 260, 70, 0, 1.2); tone('triangle', 52, 34, 0.38, 0.14, 0.04); },
+  rockhit() { noise(0.14, 0.26, 'bandpass', 1400, 420, 0, 1.6); tone('square', 210, 90, 0.08, 0.1); noise(0.2, 0.14, 'lowpass', 900, 160, 0.04); },
+  settle() { tone('sine', 110, 34, 0.26, 0.42); noise(0.2, 0.3, 'lowpass', 700, 110); noise(0.1, 0.12, 'bandpass', 1800, 700, 0.02, 2); },
+  rubble() { noise(0.32, 0.22, 'lowpass', 1800, 220); noise(0.18, 0.12, 'bandpass', 800, 260, 0.06, 1.4); tone('triangle', 150, 60, 0.2, 0.12); },
+  ledgefall() { noise(0.34, 0.28, 'lowpass', 1500, 140); tone('triangle', 100, 36, 0.3, 0.22); noise(0.16, 0.14, 'bandpass', 1100, 340, 0.1, 1.6); },
   melt() { noise(0.5, 0.15, 'highpass', 3000, 6200); noise(0.38, 0.08, 'bandpass', 1500, 3600, 0.06); tone('sine', 1300, 520, 0.14, 0.06, 0.12); },
   steam() { noise(0.5, 0.14, 'highpass', 2400, 5200); noise(0.35, 0.08, 'bandpass', 900, 2600, 0.05); },
   // Sky Turbine: gust warning (rising hiss), gust active (whoosh), spring vent launch, fan spin-up on power.
@@ -127,6 +133,14 @@ const SFX_DEFS: Record<string, () => void> = {
   gust() { noise(0.7, 0.2, 'bandpass', 2600, 500, 0, 1.4); noise(0.5, 0.1, 'lowpass', 1800, 300, 0.04); },
   bounce() { tone('triangle', 180, 520, 0.12, 0.2); tone('p0.25', 420, 980, 0.1, 0.08, 0.03); noise(0.08, 0.08, 'bandpass', 1500, 3200, 0, 2); },
   fanstart() { for (let i = 0; i < 5; i++) tone('p0.25', 140 + i * 70, 200 + i * 90, 0.11, 0.1, i * 0.07); noise(0.5, 0.1, 'bandpass', 500, 2400, 0.05, 1.8); },
+  // Tidal Aqueduct: water entry and exit, the geyser warning hiss (the active roar reuses `steam`), sluice chain rattle, raft creak,
+  // and a water jet freezing solid (`melt` is reused when it thaws).
+  splash() { noise(0.26, 0.3, 'lowpass', 3200, 500, 0, 0.9); noise(0.12, 0.14, 'highpass', 2800, 6200, 0.03); tone('sine', 420, 190, 0.16, 0.09); },
+  splashout() { noise(0.2, 0.2, 'bandpass', 1500, 3800, 0, 1.2); tone('sine', 300, 620, 0.1, 0.06); },
+  geyserhiss() { noise(0.5, 0.11, 'highpass', 2200, 6400, 0, 0.8); noise(0.4, 0.07, 'lowpass', 600, 180, 0.04); },
+  chain() { for (let i = 0; i < 5; i++) { tone('square', 1500 + (i % 2) * 380, 900, 0.04, 0.06, i * 0.07); noise(0.03, 0.08, 'bandpass', 3200, 1800, i * 0.07, 3); } },
+  creak() { tone('sawtooth', 150, 118, 0.22, 0.05); tone('p0.125', 410, 330, 0.18, 0.04, 0.04); noise(0.12, 0.05, 'bandpass', 900, 500, 0.02, 3); },
+  jetfreeze() { noise(0.2, 0.2, 'highpass', 3600, 7200, 0, 2); [3136, 2637, 2093].forEach((f, i) => tone('triangle', f, f * 0.8, 0.14, 0.12, i * 0.04)); noise(0.3, 0.1, 'bandpass', 2400, 900, 0.1, 1.6); },
   slash() { noise(0.15, 0.3, 'highpass', 1500, 6000, 0, 2); },
   warpin() { tone('p0.25', 1800, 250, 0.25, 0.14); },
   warpout() { tone('p0.25', 250, 2000, 0.35, 0.14); },

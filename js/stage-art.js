@@ -2388,6 +2388,9 @@ function stormCapacitorLight(b, W, H, glows) {
             }
         b.putImageData(img, x0, y0);
     }
+    // hang each mine lamp under its cap (the first glow is the Fault's amber lamp, painted by the stage)
+    for (const [cx, cy] of glows.slice(1))
+        b.drawImage(quarryMineArt().lamp, cx - 4, cy - 6);
 }
 // ----- gameplay skins: stage spikes, boss shutter and the cracked cabinet seal -----
 const CITADEL_RIG = { ...STORM_RIG, k: '#100c1a', d: '#292038', b: '#3a304c', m: '#504260', l: '#706080', h: '#a090b4', s: '#e0d0f0' };
@@ -2562,4 +2565,644 @@ function paintStormSeal(p, w, h) {
                 x = Math.min(9, x + 1);
         }
     }
+}
+// ===================== Seismic Quarry (earth theme) =====================
+// An open-pit quarry at dusk. Key light stays top-left; the low sun is the accent light that rims
+// far bench edges warm. Terrain is stratified ochre sandstone with umber shale beds under a pale
+// gravel bench cap; timber is the safe-platform material. Behind the playfield everything is
+// darker and cooler (slate mine steel, violet-umber mine rock).
+const QUARRY_SKY = ['#10141f', '#151a28', '#1e2232', '#33303e', '#523c44', '#6a4846', '#7a5248', '#86594a', '#8e5e4c', '#94624e'];
+// far: the terraced quarry wall across the pit and a mesa skyline beyond it
+const QUARRY_FAR = {
+    mesa: '#2c2632', mesaL: '#352d38', mesaR: '#5c4446',
+    k: '#1e1a24', body: '#25202a', face: '#2b252f', lit: '#322a33', bench: '#3c3138', rim: '#4c3c40', sun: '#5e4846',
+    smoke: '#2e2832', smoke2: '#362e37', haze: '#40343a', line: '#1c1820',
+};
+// mid: slate mine steel dark (0) to highlight (5), spoil rock and old timber, all below terrain contrast
+const QUARRY_MID = ['#0a090d', '#121016', '#1b171f', '#27212a', '#352d36', '#4a3f48'];
+const QUARRY_SPOIL = ['#0e0b0d', '#181314', '#231b1b', '#302523', '#40322c'];
+const QUARRY_MID_WOOD = ['#0f0b0b', '#1a1312', '#261b18', '#33241e'];
+const QUARRY_MID_WIN = ['#1a2028', '#3e4c56'];
+// terrain: ochre sandstone beds, a browner sandstone bed and umber shale partings
+const QUARRY_SAND = { k: '#1c120e', d: '#4e3524', b: '#6c4b30', m: '#8a6840', l: '#ab8852', h: '#cdab70', s: '#efd9a4' };
+const QUARRY_SAND_DEEP = { k: '#150d0a', d: '#3e2a1d', b: '#563c27', m: '#6c5033', l: '#8a6840', h: '#ab8852', s: '#cdab70' };
+const QUARRY_BROWN = { k: '#180e0c', d: '#3e261c', b: '#573626', m: '#714a30', l: '#8f613c', h: '#b08252', s: '#d6b480' };
+const QUARRY_BROWN_DEEP = { k: '#120a09', d: '#311e16', b: '#462b1e', m: '#5a3b27', l: '#714a30', h: '#8f613c', s: '#b08252' };
+const QUARRY_SHALE = { k: '#120b0b', d: '#2a1a17', m: '#3c2720', l: '#52362a', peb: '#866246', pebD: '#1c110f' };
+// bench cap: packed pale gravel with a bright lip, distinct from the ochre faces
+const QUARRY_CAP = { k: '#24160f', d: '#5e4634', m: '#8e7558', l: '#b8a07c', h: '#dccaa4', s: '#f6ecd2' };
+// timber trestles and crates for alternate ('=') tiles: weathered grey-brown, the safe-platform material
+const QUARRY_TIMBER = { k: '#150e0b', d: '#3a2a22', b: '#514034', m: '#6a5646', l: '#8a745e', h: '#b8a284', nail: '#2a2224' };
+// drill steel and iron fittings
+const QUARRY_STEEL = { k: '#121218', d: '#363a46', m: '#596070', l: '#8a92a4', h: '#c2c8d4', s: '#f2f4f8' };
+// rig: iron and mine timber hardware between the back wall and the terrain; amber stays the lamp cue
+const QUARRY_RIG = { k: '#0e0c10', d: '#25222a', b: '#332f38', m: '#46404a', l: '#635b66', h: '#928898', s: '#c8bfcc', haz: '#d8a020', hazD: '#7a5410', lamp: '#ffb440', lampH: '#fff0c0' };
+// ----- far layer: mesas, the terraced far wall of the pit and a dust bank at its foot -----
+const qWave = (x, w, terms) => terms.reduce((s, [a, k, ph]) => s + a * Math.sin(x / w * Math.PI * 2 * k + ph), 0);
+const qFarTop = (x, w) => 110 + 2 * Math.round(qWave(x, w, [[3, 2, 0.7], [1.6, 5, 1.3]]));
+// Mesa skyline: flat tops held for whole 16-48 px runs with 3 px steps, a lit west lip on each rise.
+function qMesas(p, w, h) {
+    const F = QUARRY_FAR, tops = [];
+    for (let x = 0, y = 92; x < w;) {
+        const run = 16 + Math.floor(hash2(x, 3) * 3) * 16, next = 84 + Math.floor(hash2(x, 5) * 7) * 3;
+        for (let i = 0; i < run && x + i < w; i++)
+            tops[x + i] = y;
+        x += run;
+        y = next;
+    }
+    for (let x = 0; x < w; x++) {
+        const t = tops[x], up = tops[(x + w - 1) % w] > t;
+        for (let y = t; y < h; y++)
+            p.px(x, y, y === t || (up && y < t + 6) ? F.mesaR : y < t + 3 ? F.mesaL : F.mesa);
+    }
+}
+// The far wall: a rim, then six benches whose lit floors follow the wall's bays; faces carry drill
+// lines and darken toward their foot; gullies cut down through two faces (lit east wall, dark crease).
+function qFarWall(p, w, h) {
+    const F = QUARRY_FAR;
+    const bench = (x, k) => qFarTop(x, w) + 12 + k * 12 + 2 * Math.round(qWave(x, w, [[1, 3, k * 1.7]]));
+    const gullies = [];
+    for (let x = 20; x < w - 8; x += 44 + Math.floor(hash2(x, 9) * 3) * 12)
+        gullies.push([x, 3 + Math.floor(hash2(x, 11) * 3), Math.floor(hash2(x, 13) * 3)]);
+    for (let x = 0; x < w; x++) {
+        const t = qFarTop(x, w);
+        p.px(x, t, F.sun);
+        p.px(x, t + 1, F.rim);
+        let k = 0, b = bench(x, 0), y0 = t + 2;
+        for (let y = y0; y < h; y++) {
+            if (y >= b && k < 6) { // bench floor: a lit strip, then the next face starts with a warm lip
+                p.px(x, y, F.bench);
+                p.px(x, y + 1, ((x + y) & 1) ? F.bench : F.lit);
+                p.px(x, y + 2, F.rim);
+                y += 2;
+                y0 = y + 1;
+                k++;
+                b = k < 6 ? bench(x, k) : h;
+                continue;
+            }
+            const depth = (y - y0) / Math.max(1, b - y0);
+            let c = depth > 0.75 ? (depth > 0.85 || ((x + y) & 1) ? F.body : F.face) : depth < 0.3 ? F.lit : F.face;
+            if (c !== F.body && (x * 7 + k * 3) % 5 === 0 && ((y + x) % 7) < 5)
+                c = c === F.lit ? F.face : F.body; // drill lines
+            for (const [gx, gw, gk] of gullies)
+                if (x >= gx && x < gx + gw && k >= gk && k < gk + 2)
+                    c = x === gx ? F.k : x === gx + gw - 1 ? F.lit : F.body;
+            p.px(x, y, c);
+        }
+    }
+    // a haul road climbing the wall: a lit ramp edge over a dark cut
+    for (const [x0, k] of [[150, 1], [390, 3]])
+        for (let i = 0; i < 72; i++) {
+            const x = (x0 + i) % w, y = Math.round(bench(x, k) + (bench(x, k + 1) - bench(x, k)) * i / 72);
+            p.px(x, y, F.bench);
+            p.px(x, y + 1, F.k);
+        }
+}
+// Tiny rim structures: a headframe with its sheave, and timber power poles carrying one line.
+function qFarRim(p, w) {
+    const F = QUARRY_FAR, hx = 208, base = qFarTop(hx, w), ht = base - 24;
+    for (let y = ht; y < base; y++) {
+        const s = Math.round((y - ht) / 4);
+        p.px(hx - s, y, F.rim);
+        p.px(hx + 6 + s, y, F.body);
+        if ((y - ht) % 5 === 0)
+            for (let i = -s; i <= 6 + s; i++)
+                p.px(hx + i, y, F.face);
+    }
+    for (let i = 0; i < 7; i++)
+        p.px(hx + i, ht, F.rim);
+    for (const [dx, dy] of [[1, -3], [2, -4], [3, -4], [4, -4], [5, -3], [6, -2], [0, -2], [1, -1], [5, -1]])
+        p.px(hx + dx, ht + dy, F.rim);
+    for (let x = 40; x < w; x += 96) {
+        const y = qFarTop(x, w);
+        p.vl(x, y - 12, 12, F.body);
+        p.px(x, y - 12, F.rim);
+        p.hl(x - 2, y - 11, 5, F.face);
+        for (let i = 1; i < 96; i++) {
+            const u = i / 96;
+            stPx(p, x + i, y - 10 + Math.round(5 * u * (1 - u)) + Math.round((qFarTop((x + i) % w, w) - y) * u), F.line, w);
+        }
+    }
+}
+function quarryFar(p, w, h) {
+    const F = QUARRY_FAR;
+    qMesas(p, w, h);
+    for (const [x, y, len, th] of [[30, 62, 140, 6], [260, 54, 170, 8], [420, 70, 110, 5]])
+        farCloudBank(p, x, y, len, th, w, { smoke: F.mesa, smoke2: F.mesaL, rim: F.mesaR });
+    qFarWall(p, w, h);
+    qFarRim(p, w);
+    // dust raised in the pit, banked against the foot of the wall
+    for (const [x, y, len, th] of [[-40, 158, 220, 10], [150, 166, 200, 8], [330, 160, 240, 12]])
+        farCloudBank(p, x, y, len, th, w, { smoke: F.smoke, smoke2: F.smoke2, rim: F.haze });
+}
+// ----- mid layer: the mine plant on the pit floor -----
+// Lattice column: two chords with zig-zag bracing every 8 px (wrap-safe).
+function qLattice(p, x, top, bottom, wd, w) {
+    const M = QUARRY_MID;
+    for (let y = top; y < bottom; y++) {
+        stPx(p, x, y, M[4], w);
+        stPx(p, x + 1, y, M[2], w);
+        stPx(p, x + wd - 2, y, M[2], w);
+        stPx(p, x + wd - 1, y, M[0], w);
+        const t = (y - top) % 8, k = Math.round(t * (wd - 3) / 7);
+        stPx(p, x + 1 + (((y - top) >> 3) & 1 ? wd - 3 - k : k), y, M[3], w);
+        if (t === 0)
+            for (let i = 0; i < wd; i++)
+                stPx(p, x + i, y, M[3], w);
+    }
+}
+// Spoil cone: a granular heap lit on its west slope, with runnels down both faces.
+function qSpoil(p, cx, base, hw, ht, w) {
+    const S = QUARRY_SPOIL;
+    for (let i = -hw; i <= hw; i++) {
+        const t = base - Math.round(ht * (1 - Math.abs(i) / hw)), run = ((i + hw) % 9) === 0;
+        for (let y = t; y < base + 60; y++) {
+            let c = i < 0 ? S[3] : S[1];
+            if (i >= 0 && i < 3)
+                c = (i + y) & 1 ? S[1] : S[2];
+            if (i < 0 && y - t > 18)
+                c = (y - t > 22 || ((i + y) & 1)) ? S[2] : S[3];
+            if (y === t)
+                c = i < 0 ? S[4] : S[2];
+            if (run && y > t + 2 && y < t + 14)
+                c = i < 0 ? S[2] : S[0];
+            stPx(p, cx + i, y, c, w);
+        }
+    }
+}
+// Headframe: twin lattice legs, a raking back strut, a head sheave and a winder house at its foot.
+function qHeadframe(p, x, top, g, w) {
+    const M = QUARRY_MID;
+    qLattice(p, x, top + 10, g, 8, w);
+    qLattice(p, x + 22, top + 10, g, 8, w);
+    for (let y = top + 18; y < g; y += 16)
+        for (let i = 8; i < 22; i++)
+            stPx(p, x + i, y, M[3], w);
+    for (let i = 0; i <= 44; i++) {
+        const y = top + 12 + Math.round(i * (g - top - 12) / 44);
+        stPx(p, x + 30 + i, y, M[3], w);
+        stPx(p, x + 31 + i, y, M[1], w);
+    }
+    for (let i = -2; i < 32; i++) {
+        stPx(p, x + i, top + 9, M[5], w);
+        stPx(p, x + i, top + 10, M[2], w);
+    }
+    // the sheave: a spoked wheel lit on its upper left
+    const cx = x + 15, cy = top + 1;
+    for (let dy = -8; dy <= 8; dy++)
+        for (let dx = -8; dx <= 8; dx++) {
+            const d = Math.sqrt(dx * dx + dy * dy);
+            if (d > 8.4)
+                continue;
+            const rim = d > 6.6, spoke = dx === 0 || dy === 0 || dx === dy || dx === -dy;
+            if (rim)
+                stPx(p, cx + dx, cy + dy, dx + dy < -2 ? M[5] : dx + dy > 2 ? M[1] : M[3], w);
+            else if (spoke || d < 1.5)
+                stPx(p, cx + dx, cy + dy, M[3], w);
+        }
+    // winder house with a corrugated wall and one dim window
+    const hx = x + 40;
+    for (let i = 0; i < 34; i++)
+        for (let y = g - 24; y < g; y++)
+            stPx(p, hx + i, y, i === 0 ? M[4] : i % 3 === 0 ? M[2] : M[3], w);
+    for (let i = -2; i < 36; i++) {
+        stPx(p, hx + i, g - 26, M[5], w);
+        stPx(p, hx + i, g - 25, M[1], w);
+    }
+    for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 4; j++)
+            stPx(p, hx + 8 + i, g - 18 + j, j === 0 ? QUARRY_MID_WIN[1] : QUARRY_MID_WIN[0], w);
+}
+// Screening house: corrugated cladding under a stepped roof, a hopper with a chute, on lattice legs.
+function qScreenHouse(p, x, wd, top, g, w) {
+    const M = QUARRY_MID, body = top + 46;
+    for (let i = 0; i < wd; i++)
+        for (let y = top; y < body; y++)
+            stPx(p, x + i, y, i === 0 ? M[5] : i === wd - 1 ? M[1] : i % 3 === 0 ? M[2] : i < wd * 0.4 ? M[4] : M[3], w);
+    for (let i = -3; i < wd + 3; i++) {
+        stPx(p, x + i, top - 2, M[5], w);
+        stPx(p, x + i, top - 1, M[2], w);
+    }
+    for (let i = 4; i < wd - 10; i++) {
+        stPx(p, x + i, top - 9, M[5], w);
+        for (let y = top - 8; y < top - 2; y++)
+            stPx(p, x + i, y, i % 3 === 0 ? M[2] : M[3], w);
+    }
+    for (let y = top + 10; y < body - 6; y += 12)
+        for (const ox of [6, wd - 12])
+            for (let i = 0; i < 6; i++)
+                for (let j = 0; j < 4; j++)
+                    stPx(p, x + ox + i, y + j, j === 0 ? QUARRY_MID_WIN[1] : QUARRY_MID_WIN[0], w);
+    for (let y = body; y < body + 4; y++)
+        for (let i = -2; i < wd + 2; i++)
+            stPx(p, x + i, y, y === body ? M[4] : M[1], w);
+    // hopper narrowing to a chute
+    for (let j = 0; j < 16; j++)
+        for (let i = j; i < wd - j; i++)
+            stPx(p, x + i, body + 4 + j, i === j ? M[4] : i === wd - j - 1 ? M[0] : M[2], w);
+    for (const lx of [2, wd - 8])
+        qLattice(p, x + lx, body + 4, g, 6, w);
+}
+// Inclined conveyor gallery: a lattice truss from the ground up to the screening house, on trestle bents.
+function qConveyor(p, x0, y0, x1, y1, g, w) {
+    const M = QUARRY_MID, len = x1 - x0, yAt = (x) => Math.round(y0 + (y1 - y0) * (x - x0) / len);
+    for (let x = x0; x <= x1; x++) {
+        const y = yAt(x), t = (x - x0) % 10;
+        stPx(p, x, y - 6, M[5], w);
+        stPx(p, x, y - 5, M[3], w);
+        stPx(p, x, y, M[3], w);
+        stPx(p, x, y + 1, M[0], w);
+        stPx(p, x, y - 5 + (t < 5 ? t : 10 - t), M[2], w);
+        if (t === 0)
+            for (let j = -4; j < 0; j++)
+                stPx(p, x, y + j, M[2], w);
+    }
+    for (let x = x0 + 24; x < x1 - 8; x += 36)
+        qLattice(p, x, yAt(x) + 2, g, 6, w);
+}
+// Ore bins: two cylinders with cone bottoms on legs.
+function qSilos(p, x, top, g, w) {
+    const M = QUARRY_MID;
+    for (const sx of [x, x + 26]) {
+        for (let i = 0; i < 22; i++) {
+            const c = bdCylinder(i / 21, M), cone = Math.round(Math.min(i, 21 - i) * 0.8);
+            for (let y = top; y < top + 40 + cone; y++)
+                stPx(p, sx + i, y, y < top + 40 && (y - top) % 10 === 0 ? M[1] : c, w);
+            stPx(p, sx + i, top, M[5], w);
+        }
+        for (const lx of [1, 19])
+            for (let y = top + 40; y < g; y++) {
+                stPx(p, sx + lx, y, M[3], w);
+                stPx(p, sx + lx + 1, y, M[1], w);
+            }
+    }
+}
+// Timber H-pole with a crossarm.
+function qPole(p, x, top, g, w) {
+    const T = QUARRY_MID_WOOD;
+    for (let y = top; y < g; y++) {
+        stPx(p, x, y, T[3], w);
+        stPx(p, x + 1, y, T[1], w);
+    }
+    for (let i = -5; i < 7; i++) {
+        stPx(p, x + i, top + 3, T[3], w);
+        stPx(p, x + i, top + 4, T[0], w);
+    }
+}
+function quarryMid(p, w, h) {
+    const M = QUARRY_MID, g = 174;
+    qSpoil(p, 70, g, 70, 44, w);
+    qSpoil(p, 455, g, 60, 34, w);
+    qPole(p, 20, 96, g, w);
+    qPole(p, 252, 100, g, w);
+    for (const [a, b, ya, yb] of [[20, 252, 99, 103], [252, 532, 103, 99]])
+        for (let x = a; x <= b; x++) {
+            const u = (x - a) / (b - a);
+            stPx(p, x + 1, Math.round(ya + (yb - ya) * u + 12 * u * (1 - u)), QUARRY_MID_WOOD[2], w);
+        }
+    qHeadframe(p, 132, 50, g, w);
+    qConveyor(p, 214, g - 4, 300, 88, g, w);
+    qScreenHouse(p, 296, 54, 62, g, w);
+    qSilos(p, 370, 104, g, w);
+    qSpoil(p, 300, g, 34, 16, w);
+    // pit floor: a haul road with a lit edge and ruts
+    for (let x = 0; x < w; x++)
+        for (let y = g; y < h; y++)
+            p.px(x, y, y === g ? M[4] : y === g + 1 ? M[2] : y === g + 6 && (x & 31) < 20 ? M[0] : M[1]);
+}
+// ----- foreground terrain: stratified sandstone under a gravel bench cap -----
+// Every 64 px: a 6 px umber shale parting, a 26 px ochre sandstone bed, a 4 px pale marker bed and a
+// 28 px browner sandstone bed. Each bed is lit along its top, rounds into shadow toward its undercut
+// base and carries broken lamination lines; joints fall on hashed 16 px boundaries (dark crack, lit
+// west face of the next block), and hashed segments add a drill-hole half-pipe, a pebble lens or an
+// iron stain, so the face reads as quarried rock rather than masonry.
+function quarryWall(X, Y, depth = 1) {
+    const cy = Y & 63, deep = depth >= 3, S = QUARRY_SHALE;
+    if (cy < 6) {
+        if (cy === 0)
+            return S.k;
+        if (cy === 5)
+            return S.d;
+        const r = hash2(X >> 2, (Y >> 6) + 7), q = X & 3;
+        if (r < 0.3 && q < 2 && (cy === 2 || cy === 3))
+            return cy === 2 ? (q ? S.peb : S.l) : (q ? S.pebD : S.peb);
+        const seg = hash2(X >> 3, (Y >> 6) + 1);
+        if (cy === 1)
+            return seg < 0.5 ? S.l : S.m;
+        if (cy === 4)
+            return ((X + Y) & 1) && seg > 0.5 ? S.d : S.m;
+        return S.m;
+    }
+    if (cy >= 32 && cy < 36) { // pale marker bed: a thin lit sandstone with a shaded base
+        const R = deep ? QUARRY_SAND_DEEP : QUARRY_SAND;
+        return cy === 32 ? R.h : cy === 35 ? R.d : (X >> 2) % 5 === 0 && cy === 34 ? R.b : R.l;
+    }
+    const bedB = cy >= 36, R = bedB ? (deep ? QUARRY_BROWN_DEEP : QUARRY_BROWN) : (deep ? QUARRY_SAND_DEEP : QUARRY_SAND);
+    const py = bedB ? cy - 36 : cy - 6, ph = bedB ? 28 : 26, bid = (Y >> 6) * 2 + (bedB ? 1 : 0);
+    const sx = X + bid * 5, seg = sx >> 4, lx = sx & 15;
+    const joint = (s) => hash2(s, bid * 7 + 1) < 0.34;
+    // undercut base and lit top of the bed
+    if (py === ph - 1)
+        return R.k;
+    if (py === ph - 2)
+        return lx === 0 && joint(seg) ? R.k : R.d;
+    if (joint(seg) && lx === 0)
+        return py === 0 ? R.d : R.k;
+    if (py === 0)
+        return lx === 15 && joint(seg + 1) ? R.l : R.h;
+    if (joint(seg) && lx === 1)
+        return py < ph - 4 ? R.l : R.b;
+    if (joint(seg + 1) && lx === 15)
+        return R.d;
+    const id = hash2(seg * 3 + 11, bid * 13 + 5);
+    if (id < 0.16 && py > 1 && py < ph - 3 && lx >= 6 && lx <= 9) { // drill-hole half-pipe: shaded west wall, lit east lip
+        return lx === 6 ? R.k : lx === 7 ? R.d : lx === 8 ? R.b : R.h;
+    }
+    if (id >= 0.16 && id < 0.26) { // pebble lens: rounded stones lit top-left
+        for (const [bx, by] of [[4, 12], [9, 14], [12, 10]]) {
+            const dx = lx - bx, dy = py - by;
+            if (dx * dx + dy * dy <= 2)
+                return dx + dy < 0 ? R.h : dx + dy > 0 ? R.d : R.l;
+        }
+    }
+    else if (id >= 0.26 && id < 0.34 && py > 2 && py < ph - 5 && lx >= 5 && lx <= 10 && (((lx + py) & 1) || lx < 8) && py < 4 + (lx - 4) * 3) {
+        return R.b; // iron stain bleeding from the bed top
+    }
+    // broken lamination lines: a darker run with a lit pixel above its start
+    const lam = py % 7 === 4 && py < ph - 4, run = hash2((sx >> 3) + py, bid * 3 + 2);
+    if (lam && run < 0.62)
+        return R.b;
+    if (py % 7 === 3 && py < ph - 4 && run < 0.62 && (sx & 7) === 0)
+        return R.l;
+    // light falls off down the bed: lit band, dithered step, body, dithered step into the shaded base
+    const step = 6 + Math.floor(hash2(seg, bid + 3) * 3);
+    if (py < step)
+        return py === 1 ? R.l : R.m;
+    if (py === step)
+        return (X + Y) & 1 ? R.m : R.b;
+    if (py >= ph - 5)
+        return py === ph - 5 ? ((X + Y) & 1 ? R.b : R.d) : R.d;
+    return R.b;
+}
+// Exposed tops: a bright lip, packed gravel with lit pebbles, then an uneven shadowed edge into the face.
+function quarryTop(X, _Y, ly) {
+    const C = QUARRY_CAP, seg = X >> 3, d = 4 + Math.floor(hash2(seg, 29) * 2);
+    if (ly === 0)
+        return (X & 15) === 6 ? C.s : C.h;
+    if (ly === 1)
+        return (X % 11) === 3 ? C.h : C.l;
+    if (ly < d) {
+        if (hash2(X >> 1, ly + 41) < 0.14)
+            return (X & 1) ? C.d : C.h;
+        return ly === d - 1 ? C.m : C.l;
+    }
+    if (ly === d)
+        return (X + seg) % 7 === 0 ? C.m : C.d;
+    if (ly === d + 1)
+        return C.k;
+    return null;
+}
+// Timber trestle: a plank deck with nail heads on posts with one brace; gaps stay transparent.
+function quarryAlt(X, _Y, lx, ly) {
+    const T = QUARRY_TIMBER;
+    if (ly === 0)
+        return lx === 15 ? T.l : T.h;
+    if (ly === 1)
+        return (lx === 3 || lx === 11) ? T.nail : T.l;
+    if (ly === 2)
+        return lx === 7 ? T.d : T.m;
+    if (ly === 3)
+        return T.k;
+    if (ly === 13)
+        return T.m;
+    if (ly === 14)
+        return T.d;
+    if (ly === 15)
+        return T.k;
+    if (lx === 0 || lx === 15)
+        return T.k;
+    if (lx === 1 || lx === 2)
+        return lx === 1 ? T.l : T.m;
+    if (lx === 13 || lx === 14)
+        return lx === 13 ? T.b : T.d;
+    const flip = (X >> 4) & 1, a = flip ? 12 - lx : lx - 3, b = ly - 4, t = Math.round(a * 8 / 9);
+    if (b === t)
+        return T.l;
+    if (b === t + 1)
+        return T.b;
+    if (b === t + 2)
+        return T.k;
+    return null;
+}
+// Spike tile: three hexagonal drill steels driven into a rubble bed, lit left, bright points.
+function quarrySpikes(p, down = false) {
+    const S = QUARRY_STEEL, R = QUARRY_SHALE, Y = (y) => down ? 15 - y : y;
+    for (let x = 0; x < 16; x++)
+        for (let y = 12; y < 16; y++) {
+            const chunk = (x + (y > 13 ? 3 : 0)) % 6;
+            p.px(x, Y(y), y === 12 ? (chunk === 0 ? R.k : R.l) : chunk === 0 || y === 15 ? R.k : chunk < 3 ? R.m : R.d);
+        }
+    for (const [x0, tip] of [[1, 1], [6, 3], [11, 1]])
+        for (let y = tip; y < 13; y++) {
+            const wd = y < tip + 3 ? 1 : y < tip + 7 ? 2 : 3, x = x0 + (wd === 3 ? 0 : 1);
+            for (let i = 0; i < wd; i++) {
+                let c = y === tip ? S.s : y === tip + 1 ? S.h : i === 0 ? S.h : i === wd - 1 ? S.k : S.m;
+                if (y === 10)
+                    c = i === 0 ? S.l : S.d;
+                p.px(x + i, Y(y), c);
+            }
+        }
+}
+// ----- interior back walls: mine drifts with timber sets, natural rock pockets and the arena -----
+// Mine rock: dark violet-umber, cooler and far darker than the ochre terrain. Timber sets are a warm
+// brown between the wall and the terrain; g/G/Y are the pale bulkhead lamp shades.
+const QUARRY_MINE = { k: '#09070b', d: '#110d14', b: '#18131b', m: '#1f1923', l: '#29212d', h: '#382d3c', g: '#4a3e22', G: '#b8a060', Y: '#fff2c4' };
+// The wall keys under lamp light (a palette remap, never alpha).
+const QUARRY_MINE_GLOW = { k: '#0e0a0b', d: '#18110f', b: '#201714', m: '#291e18', l: '#35271e', h: '#46352a' };
+const QUARRY_PROP = { k: '#0b0706', d: '#1e140e', b: '#2a1c13', m: '#382618', l: '#4b3420', h: '#644629', i: '#3a3640', I: '#5a5562' };
+let QUARRY_MINE_ART = null;
+function quarryMineArt() {
+    if (QUARRY_MINE_ART)
+        return QUARRY_MINE_ART;
+    const C = QUARRY_MINE, T = QUARRY_PROP;
+    // Blasted rock: courses of angular blocks whose heights and joints vary per variant; each block has a
+    // lit upper-left facet, a shaded lower-right edge and a dark crevice; the module tiles both ways.
+    const rock = (seed) => paint(32, 32, p => {
+        const courses = [[9, 7, 10, 6], [8, 10, 6, 8], [7, 9, 8, 8], [10, 6, 9, 7]][seed];
+        // each course's top drops 0-2 px per 4 px column, so the bedding crevices are ragged, not ruled
+        const jag = (x, ci) => { const r = hash2((x >> 2) + seed * 9, ci * 5 + seed); return r < 0.5 ? 0 : r < 0.8 ? 1 : 2; };
+        let y0 = 0;
+        courses.forEach((ch, ci) => {
+            const start = Math.floor(hash2(seed * 7 + ci, 3) * 12);
+            for (let x = start; x < start + 32;) {
+                const bw = Math.min(start + 32 - x, 12 + Math.floor(hash2(seed * 13 + ci, x) * 4) * 3), f = 5 + Math.floor(hash2(x, seed + ci) * 5), tone = hash2(x + ci, seed * 3) < 0.45;
+                for (let i = 0; i < bw; i++) {
+                    const X = (x + i) & 31, top = jag(X, ci);
+                    for (let j = 0; j < ch; j++) {
+                        const Y = y0 + j, jj = j - top;
+                        let c = tone ? C.m : C.b;
+                        if (jj < 0)
+                            c = jj === -1 ? C.k : C.d;
+                        else if (i + jj < f)
+                            c = jj === 0 ? (i < 3 && tone ? C.h : C.l) : tone ? C.l : C.m;
+                        else if (i + jj === f)
+                            c = (X + Y) & 1 ? (tone ? C.l : C.m) : c;
+                        if (jj >= 0 && j === ch - 1)
+                            c = C.d;
+                        if (jj >= 0 && i === bw - 1)
+                            c = C.k;
+                        p.px(X, Y, c);
+                    }
+                }
+                x += bw;
+            }
+            y0 += ch;
+        });
+    }, null);
+    // A darker bedding band: no lit top, so it never reads as a ledge.
+    const strata = paint(16, 16, p => {
+        p.dith(0, 5, 16, 1, C.d);
+        p.r(0, 6, 16, 4, C.d);
+        p.hl(0, 9, 16, C.k);
+        p.dith(0, 10, 16, 1, C.d, 1);
+        for (const x of [2, 9, 13]) {
+            p.px(x, 7, C.b);
+            p.px(x + 1, 8, C.k);
+        }
+    }, null);
+    // Squared timber post: lit west face, grain, a shadowed east face and an iron strap.
+    const post = paint(16, 16, p => {
+        p.vl(3, 0, 16, T.k);
+        p.vl(4, 0, 16, T.h);
+        p.vl(5, 0, 16, T.l);
+        p.r(6, 0, 4, 16, T.m);
+        p.vl(10, 0, 16, T.b);
+        p.vl(11, 0, 16, T.d);
+        p.vl(12, 0, 16, T.k);
+        for (const [x, y, n] of [[7, 1, 6], [8, 9, 5], [6, 11, 4]])
+            p.vl(x, y, n, T.b);
+        p.hl(3, 6, 10, T.k);
+        p.hl(4, 7, 8, T.I);
+        p.hl(4, 8, 8, T.i);
+        p.px(11, 8, T.k);
+        p.dith(13, 0, 2, 16, C.k);
+    }, null);
+    // Post footing: a sill block on the floor and a wedge.
+    const foot = paint(16, 16, p => {
+        p.r(1, 11, 14, 5, T.b);
+        p.hl(1, 11, 14, T.l);
+        p.vl(1, 11, 5, T.l);
+        p.vl(14, 11, 5, T.k);
+        p.hl(1, 15, 14, T.k);
+        p.px(5, 13, T.d);
+        p.px(10, 13, T.d);
+    }, null);
+    // Cap: a squared beam under the ceiling with lagging boards above it and a dithered shadow below.
+    const cap = paint(16, 16, p => {
+        for (let x = 0; x < 16; x++) {
+            p.vl(x, 0, 4, (x & 3) === 3 ? T.k : (x & 3) === 0 ? T.l : T.b);
+        }
+        p.hl(0, 4, 16, T.k);
+        p.hl(0, 5, 16, T.h);
+        p.hl(0, 6, 16, T.l);
+        p.r(0, 7, 16, 3, T.m);
+        p.hl(0, 10, 16, T.d);
+        p.hl(0, 11, 16, T.k);
+        p.hl(3, 8, 5, T.b);
+        p.hl(10, 7, 4, T.b);
+        p.dith(0, 12, 16, 2, C.k);
+    }, null);
+    // Knee braces from a post up into the cap (west and east of the post).
+    const knee = (east) => paint(16, 16, p => {
+        for (let t = 0; t < 13; t++) {
+            const x = east ? t : 15 - t, y = 12 - t;
+            p.px(x, y, T.l);
+            p.px(x, y + 1, T.m);
+            p.px(x, y + 2, T.k);
+        }
+    }, null);
+    // Narrow-gauge track along mine floors: dark ties every 8 px under a lit rail.
+    const rails = paint(16, 16, p => {
+        for (const x of [1, 9]) {
+            p.r(x, 13, 6, 3, T.d);
+            p.hl(x, 13, 6, T.b);
+        }
+        p.hl(0, 12, 16, T.I);
+        p.hl(0, 13, 16, T.i);
+        p.hl(0, 14, 16, C.k);
+    }, null);
+    // Scree against natural floors: low rubble lit on top-left, kept below the terrain cap's brightness.
+    const scree = paint(16, 16, p => {
+        const tops = [13, 12, 12, 13, 14, 13, 11, 11, 12, 13, 14, 14, 13, 12, 13, 14];
+        tops.forEach((t, x) => { p.px(x, t, x < 8 ? C.h : C.l); p.vl(x, t + 1, 15 - t, (x + t) % 5 === 0 ? C.d : C.m); });
+    }, null);
+    // Caged bulkhead lamp on a short cable: the only bright pixels on a mine wall, kept small.
+    const lamp = paint(8, 11, p => p.map([
+        '...kk...', '...dk...', '..kkkk..', '.kdhhdk.', '.kGYYgk.', '.kdGGdk.', '.kgGGgk.', '.kddddk.', '..kkkk..', '........', '........',
+    ], 0, 0, { ...C, d: T.d, h: T.h }), null);
+    // Plank lining for the ore bin interior.
+    const planks = paint(16, 16, p => {
+        for (let y = 0; y < 16; y++)
+            p.hl(0, y, 16, y % 5 === 0 ? T.k : y % 5 === 1 ? T.b : T.d);
+        for (const [x, y] of [[3, 2], [12, 7], [5, 12]])
+            p.px(x, y, T.i);
+    }, null);
+    QUARRY_MINE_ART = { rocks: [0, 1, 2, 3].map(rock), strata, post, foot, cap, kneeL: knee(false), kneeR: knee(true), rails, scree, lamp, planks };
+    return QUARRY_MINE_ART;
+}
+// One back-wall cell. Rock modules everywhere, a bedding band every 6 rows; mine cells add timber
+// sets every 8 columns (posts, knee braces and a cap under the ceiling), track over the floor and a
+// lamp under the cap mid-bay (its centre is returned for the light remap). Natural pockets get scree.
+function paintQuarryWallCell(b, col, row, o, glows) {
+    const art = quarryMineArt(), x = col * 16, y = row * 16, bay = col & 7;
+    const v = Math.floor(hash2((col >> 1) * 17 + 3, (row >> 1) * 23 + 1) * 4);
+    b.drawImage(art.rocks[v], (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
+    if (row % 6 === 2 && !o.ceiling && !o.floor)
+        b.drawImage(art.strata, x, y);
+    if (!o.mine) {
+        if (o.floor)
+            b.drawImage(art.scree, x, y);
+        return;
+    }
+    if (o.floor)
+        b.drawImage(art.rails, x, y);
+    if (bay === 0) {
+        b.drawImage(art.post, x, y);
+        if (o.floor)
+            b.drawImage(art.foot, x, y);
+    }
+    if (o.ceiling) {
+        b.drawImage(art.cap, x, y);
+        if (bay === 0)
+            b.drawImage(art.post, 0, 12, 16, 4, x, y + 12, 16, 4);
+        if (bay === 4)
+            glows.push([x + 8, y + 18]); // the lamp itself is hung after the light remap (quarryLampLight)
+    }
+    else if (o.capAbove && (bay === 1 || bay === 7))
+        b.drawImage(bay === 1 ? art.kneeR : art.kneeL, x, y - 4); // knee braces under the cap
+}
+// Lamp light: wall colours near each bulkhead lamp remap to the warm tier with a dithered edge.
+function quarryLampLight(b, W, H, glows) {
+    const C = QUARRY_MINE;
+    const map = new Map(Object.entries(QUARRY_MINE_GLOW).map(([k, v]) => [hexRGB(C[k]), hexRGB(v)]));
+    for (const [cx, cy] of glows) {
+        const x0 = Math.max(0, cx - 30), y0 = Math.max(0, cy - 20), w = Math.min(W - x0, 60), h = Math.min(H - y0, 44);
+        const img = b.getImageData(x0, y0, w, h), d = img.data;
+        for (let j = 0; j < h; j++)
+            for (let i = 0; i < w; i++) {
+                const dx = x0 + i - cx, dy = (y0 + j - cy) * 1.4, r = Math.sqrt(dx * dx + dy * dy);
+                if (r > 28 || (r > 20 && ((i + j) & 1)))
+                    continue;
+                const o = (j * w + i) * 4, to = map.get((d[o] << 16) | (d[o + 1] << 8) | d[o + 2]);
+                if (to !== undefined && d[o + 3]) {
+                    d[o] = to >> 16;
+                    d[o + 1] = (to >> 8) & 255;
+                    d[o + 2] = to & 255;
+                }
+            }
+        b.putImageData(img, x0, y0);
+    }
+    // hang each mine lamp under its cap (the first glow is the Fault's amber lamp, painted by the stage)
+    for (const [cx, cy] of glows.slice(1))
+        b.drawImage(quarryMineArt().lamp, cx - 4, cy - 6);
 }

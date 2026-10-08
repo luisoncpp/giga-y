@@ -98,10 +98,10 @@ function worldGimmickSprite(gimmick: LevelGimmick, age: number): Sprite {
 }
 function drawWorldGimmick(gimmick: LevelGimmick, age: number) {
   const g = gimmick as WorldGimmick;
-  if (g.kind === 'pulse' || g.kind === 'strike') return;
-  if (g.kind === 'conveyor') { drawWorldBelt(g, age); return; }
+  if (g.kind === 'pulse' || g.kind === 'strike' || g.kind === 'physics') return; // water is drawn over the actors by drawWorldWater()
+  if (g.kind === 'conveyor') { if (G.level.theme === 'water') drawWorldChannel(g, age); else drawWorldBelt(g, age); return; }
   if (g.kind === 'crusher') { drawWorldCrusherTell(g, age); return; }
-  if (g.kind === 'force') { if (g.skin === 'wind') drawWorldWind(g, age); else drawWorldSteam(g, age); return; }
+  if (g.kind === 'force') { if (g.skin === 'wind') drawWorldWind(g, age); else if (g.skin === 'geyser') drawWorldGeyser(g, age); else if (g.skin === 'current') drawWorldCurrent(g, age); else drawWorldSteam(g, age); return; }
   if (g.kind === 'bounce') { drawWorldVent(g, age); return; }
   const state = worldGimmickState(g, age), rect: Rect4 = [Math.round(g.rect[0] - G.camx), Math.round(g.rect[1] - G.camy), g.rect[2], g.rect[3]];
   const [x, y, w, h] = rect;
@@ -111,7 +111,7 @@ function drawWorldGimmick(gimmick: LevelGimmick, age: number) {
     for (let X = x + 16; X < x + w - 2; X += 24) worldArrow(X, y + h / 2, { x: g.direction, y: 0 });
   }
 }
-function worldPlatformSkin(g: LevelGimmick): string { return g.skin || (G.level.theme === 'fire' ? 'ladle' : G.level.theme === 'ice' ? 'floe' : G.level.theme === 'wind' ? 'airship' : 'rail'); }
+function worldPlatformSkin(g: LevelGimmick): string { return g.skin || (G.level.theme === 'fire' ? 'ladle' : G.level.theme === 'ice' ? 'floe' : G.level.theme === 'wind' ? 'airship' : G.level.theme === 'water' ? 'raft' : 'rail'); }
 // Ladle carrier: riveted deck over a glowing slag trough; carriers roll on wheels, lifts hang from a hoist.
 function worldLadleSprite(disabled: boolean, wheels: boolean): Sprite {
   const key = `ladle:${disabled}:${wheels}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
@@ -199,6 +199,7 @@ function drawWorldPlatform(actor: { x: number; y: number; meta: LevelGimmick }) 
     }
     drawW(worldLadleSprite(!!(g.disabled || g.unpowered), !vertical), actor.x + 16, actor.y);
   } else if (worldPlatformSkin(g) === 'floe') drawW(worldFloeSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
+  else if (worldPlatformSkin(g) === 'raft') drawW(worldRaftSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
   else if (worldPlatformSkin(g) === 'airship') {
     drawW(worldAirshipSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
     drawAirshipWash(actor, g as WorldGimmick, state, age);
@@ -271,6 +272,7 @@ function drawWorldMechanics() {
   for (const control of L.controls || []) drawW(worldControlSprite(control, L.disabledGimmicks.has(control.controls)), (control.rect[0] + control.rect[2] / 2) * 16, (control.rect[1] + control.rect[3] / 2) * 16);
   for (const m of L.materials || []) if (!m.shattered) {
     if (m.kind === 'coil') drawW(worldCoilSprite(!!m.powered), m.rect[0] * 16, m.rect[1] * 16);
+    else if (m.kind === 'jet') drawWorldJet(m);
     else {
       const x = m.rect[0] * 16, y = m.rect[1] * 16, w = m.rect[2] * 16, h = m.rect[3] * 16;
       drawW(m.kind === 'ice' ? worldIceBlockSprite(w, h) : worldCrackedSprite(w, h), x, y);
@@ -281,18 +283,21 @@ function drawWorldMechanics() {
     if (g.kind === 'pulse') { drawWorldPulse(g, L.playAge); continue; }
     if (g.kind === 'strike') { drawWorldStrike(g, L.playAge); continue; }
     if (g.kind === 'collapse') { drawWorldSlab(g as WorldGimmick); continue; }
+    if (g.kind === 'tremor') { drawWorldTremor(g as WorldGimmick); continue; }
     if (g.kind !== 'platform') { drawWorldGimmick(g, L.playAge); continue; }
     if (worldPlatformSkin(g) === 'ladle') continue; // the Foundry paints its own rails and stops
     const state = worldGimmickState(g, L.playAge);
     for (const endpoint of [0, 1]) {
       const x = Math.round((g as WorldGimmick)[('centerX' + endpoint) as 'centerX0'] - G.camx), y = Math.round((g as WorldGimmick)[('topY' + endpoint) as 'topY0'] - G.camy);
       const lit = !g.unpowered && (g.mode === 'ride' ? (endpoint === 0 ? state === 'idle0' || state === 'tell' : state === 'dwell1') : state === 'dwell' + endpoint);
+      if (worldPlatformSkin(g) === 'raft') continue; // rafts ride the waterline; their stops need no rail mark
       if (worldPlatformSkin(g) === 'floe') { drawWorldFrostMark(x, y); ctx.fillStyle = lit ? '#fff09c' : g.disabled ? '#738091' : '#d8f4ff'; ctx.fillRect(x - 2, y + 8, 4, 2); continue; }
       if (worldPlatformSkin(g) === 'airship') { drawWorldAirshipMark(x, y, lit, !!(g.disabled || g.unpowered)); continue; }
       ctx.fillStyle = '#28384d'; ctx.fillRect(x - 18, y + 7, 36, 2);
       ctx.fillStyle = lit ? '#fff09c' : g.disabled || g.unpowered ? '#738091' : '#77b5bf'; ctx.fillRect(x - 2, y + 8, 4, 2);
     }
   }
+  drawWorldRubble(L);
   drawWorldDebris(L);
 }
 function drawArmorMaterialDetails(kind: string, wx: number, wy: number, w: number, h: number) {
@@ -395,6 +400,8 @@ function worldForgeHeadSprite(w: number, heat: number): Sprite {
   }, null), 0, 0);
 }
 function drawWorldCrusher(e: { x: number; y: number; w: number; meta: LevelGimmick }) {
+  if (e.meta.skin === 'ram') { drawWorldRam(e); return; }
+  if (e.meta.skin === 'sluice') { drawWorldSluice(e); return; }
   const g = e.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age), t = worldCycle(g, age);
   const heat = state === 'warning' ? Math.min(3, Math.floor(t / 12)) : state === 'slam' || state === 'hold' ? 3 :
     state === 'rise' ? Math.max(0, 3 - Math.floor((t - 83) / 10)) : 0;
@@ -753,10 +760,10 @@ function drawWorldSlab(g: WorldGimmick) {
   if (!shaking && g.reformT && ((g.reformT >> 1) & 1)) return;
   const jitter = shaking ? ((t >> 1) & 1 ? 1 : -1) : 0;
   const x = Math.round(rx - G.camx) + jitter, y = Math.round(ry - G.camy);
-  const thin = g.skin === 'thin', hot = shaking || !!g.reformT;
-  if (thin) drawSpr(worldThinIceSprite(w, h, hot), x, y); else drawSpr(worldSlabSprite(w, h, hot), x - SLAB_MARGIN, y);
+  const thin = g.skin === 'thin', ledge = g.skin === 'ledge', hot = shaking || !!g.reformT;
+  if (thin) drawSpr(worldThinIceSprite(w, h, hot), x, y); else if (ledge) drawSpr(worldLedgeSprite(w, h, hot), x, y); else drawSpr(worldSlabSprite(w, h, hot), x - SLAB_MARGIN, y);
   if (!shaking) return;
-  ctx.fillStyle = thin ? WORLD_THIN.dust : WORLD_ROAD.l;
+  ctx.fillStyle = thin ? WORLD_THIN.dust : ledge ? WORLD_ROCK.dust : WORLD_ROAD.l;
   for (let i = 0; i < 4; i++) {
     const fall = (t * 1.2 + i * 5) % 16, px = x + 3 + Math.floor(hash2(i, w) * (w - 6));
     if (fall < 14) ctx.fillRect(px, y + h + Math.floor(fall), 1, 1 + (i & 1));
@@ -809,6 +816,8 @@ function worldChunkSprite(kind: WorldDebris['kind'], size: number, v: number): S
   const key = `chunk:${kind}:${size}:${v}`; if (WORLD_CHUNK_ART[key]) return WORLD_CHUNK_ART[key];
   if (kind === 'ice') return WORLD_CHUNK_ART[key] = worldIceShard(size, v);
   if (kind === 'drip') return WORLD_CHUNK_ART[key] = worldDrip();
+  if (kind === 'rock') return WORLD_CHUNK_ART[key] = worldRockChip(size, v);
+  if (kind === 'splash') return WORLD_CHUNK_ART[key] = mkSpr(paint(4, 4, p => p.map(['.w..', 'wlbw', '.bb.', '..d.'], 0, 0, { w: '#ffffff', l: '#c4f2ea', b: '#4aa4a8', d: '#1d4a5a' }), null), 2, 2);
   const R = WORLD_ROAD, C = WORLD_CRACKED, road = kind === 'road';
   return WORLD_CHUNK_ART[key] = mkSpr(paint(size, size, p => {
     p.r(0, 0, size, size, road ? R.k : C.k);
@@ -852,6 +861,10 @@ function worldCrackedSprite(w: number, h: number): Sprite {
   if (G.level?.theme === 'elec') {
     const key = `cracked-storm:${w}:${h}`;
     return WORLD_ART_CACHE[key] || (WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => paintStormSeal(p, w, h), null), 0, 0));
+  }
+  if (G.level?.theme === 'earth') {
+    const key = `cracked-quarry:${w}:${h}`;
+    return WORLD_ART_CACHE[key] || (WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => paintQuarrySeal(p, w, h), null), 0, 0));
   }
   const key = `cracked:${w}:${h}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   const C = WORLD_CRACKED, R = WORLD_ROAD;
@@ -926,4 +939,401 @@ function worldDebrisSprite(): Sprite {
   return WORLD_ART_CACHE[key] = mkSpr(paint(12, 21, p => {
     p.map(rows, 0, 0, { k: R.k, d: R.d, m: R.m, b: R.b, l: R.l, h: R.hi, c: R.crack, r: R.rust, R: R.rustL, s: R.rustD });
   }, null), 6, 1);
+}
+
+// ---- Seismic Quarry skins: tremor rockfall, rubble, crumbling ledges, boulder rams and the sandstone seal ----
+// Built from the stage's sandstone, gravel-cap, timber and steel ramps (stage-art.ts), so stones, rubble and ledges read as
+// the same rock as the terrain, while dark outlines, open cracks and the amber/hazard cues keep hazards and breakables apart.
+const WORLD_ROCK = {
+  k: '#1a100c', d: '#4a3020', b: '#6c4a2e', m: '#8a6840', l: '#ae8c56', h: '#d2b47a', s: '#f0dcae', crack: '#24160f',
+  dust: '#d8c4a0', dustD: '#8c7458', amber: '#ffb040',
+};
+// Cel-shaded rock: hard diagonal bands lit from the top-left, a brighter upper-left rim, a shaded lower-right rim and a dark
+// outline; `band` adds a sandstone bedding line (a lit lip over a shaded run) across the stone.
+function qRockFill(p: Painter, pts: number[][], band = -1, R = WORLD_ROCK) {
+  const f = SH.poly(pts), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), tones = [R.d, R.b, R.m, R.l, R.h];
+  const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs)), y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
+  for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+    if (!f(x, y)) { if (f(x - 1, y) || f(x + 1, y) || f(x, y - 1) || f(x, y + 1)) p.px(x, y, R.k); continue; }
+    const t = (x - x0) / (x1 - x0 + 1) * 0.5 + (y - y0) / (y1 - y0 + 1) * 0.5;
+    let v = t < 0.3 ? 3 : t < 0.52 ? 2 : t < 0.74 ? 1 : 0;
+    if (!f(x - 1, y) || !f(x, y - 1)) v = Math.min(4, v + 1);
+    if (!f(x + 1, y) || !f(x, y + 1)) v = Math.max(0, v - 1);
+    if (y === band) v = Math.max(0, v - 2); else if (y === band - 1 && v < 4) v++;
+    p.px(x, y, tones[v]);
+  }
+}
+// Hanging and falling stones: a rock is 12x12, a boulder 16x16 (the collision boxes), centred in their tile.
+function worldStoneSprite(kind: 'rock' | 'boulder'): Sprite {
+  const key = 'stone:' + kind; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const size = kind === 'boulder' ? 16 : 12, R = WORLD_ROCK;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(size, size, p => {
+    if (kind === 'boulder') {
+      qRockFill(p, [[1, 5], [4.5, 1], [11, 1], [15, 4.5], [15, 11], [11.5, 15], [4, 15], [1, 11]], 9);
+      for (const [x, y] of [[9, 3], [9, 4], [10, 5], [10, 6], [11, 7]]) p.px(x, y, R.crack);
+      p.px(4, 3, R.s); p.px(5, 12, R.k); p.px(6, 12, R.k); p.px(7, 13, R.k);
+    } else {
+      qRockFill(p, [[1, 4], [4, 1], [8.5, 1], [11, 3.5], [11, 8], [8, 11], [3.5, 11], [1, 8]], 7);
+      for (const [x, y] of [[7, 2], [7, 3], [8, 4]]) p.px(x, y, R.crack);
+      p.px(3, 3, R.s);
+    }
+  }, null), size >> 1, size >> 1);
+}
+function drawWorldStone(e: { x: number; y: number; w: number; h: number; stone: 'rock' | 'boulder'; flash: number }) {
+  drawW(worldStoneSprite(e.stone), cx(e), cy(e), false, e.flash > 0 ? '#ffffff' : null);
+}
+// A dust lane under a hanging stone: twin streams of grit run from the stone to the floor it will hit, a small puff kicks
+// up where they land, and amber brackets blink on that floor while the tell runs, so the whole affected area shows first.
+function drawTremorLane(L: Level, d: TremorDrop, t: number) {
+  const w = d.kind === 'boulder' ? 16 : 12, x0 = d.col * 16 + ((16 - w) >> 1), top = d.row * 16 + 16;
+  let r = d.row + 1; while (r < L.h && !isSolidT(tileAt2(L, d.col, r))) r++;
+  const floor = r * 16, len = floor - top; if (len <= 0) return;
+  const camx = Math.round(G.camx), camy = Math.round(G.camy), R = WORLD_ROCK;
+  for (const [sx, ph] of [[x0 + 3, 0], [x0 + w - 4, 5]]) for (let i = 0; i < Math.ceil(len / 7); i++) {
+    const py = top + ((t * 3 + i * 7 + ph) % len), jig = (i + ph) % 3 === 0 ? 1 : 0;
+    ctx.fillStyle = i % 3 === 0 ? R.dust : R.dustD; ctx.fillRect(sx + jig - camx, py - camy, 1, 2);
+  }
+  const puff = (t >> 2) & 3;
+  ctx.fillStyle = R.dustD; ctx.fillRect(x0 + (w >> 1) - 1 - puff - camx, floor - 2 - camy, 2 + puff * 2, 1);
+  ctx.fillStyle = R.dust; ctx.fillRect(x0 + (w >> 1) - camx - (puff >> 1), floor - 3 - camy, 1 + puff, 1);
+  if ((t >> 2) & 1) { ctx.fillStyle = R.amber; ctx.fillRect(x0 - camx, floor - 1 - camy, 2, 1); ctx.fillRect(x0 + w - 2 - camx, floor - 1 - camy, 2, 1); ctx.fillRect(x0 - camx, floor - 3 - camy, 1, 2); ctx.fillRect(x0 + w - 1 - camx, floor - 3 - camy, 1, 2); }
+}
+// Screen-shake dust: while the tell runs, grit sifts from every ceiling cell over the trigger zone (three rows up at most).
+function drawTremorGrit(L: Level, g: WorldGimmick, t: number) {
+  const [zx, zy, zw] = g.rect, camx = Math.round(G.camx), camy = Math.round(G.camy), R = WORLD_ROCK;
+  for (let x = zx + 5; x < zx + zw; x += 11) {
+    const col = x >> 4; let row = zy >> 4, k = 0;
+    while (k < 4 && !isSolidT(tileAt2(L, col, row))) { row--; k++; }
+    if (k >= 4 || row < 0) continue;
+    const ceil = (row + 1) * 16, h = hash2(x, zy), fall = (t * 2 + Math.floor(h * 40)) % 44;
+    if (fall > 34) continue;
+    ctx.fillStyle = h < 0.7 ? R.dustD : R.dust; ctx.fillRect(x - camx, ceil + fall - camy, 1, fall < 20 ? 2 : 1);
+  }
+}
+// Hanging stones wobble during the tell and grow back (rows appear from the top) while the record regrows. Each hangs from
+// a pair of chock stones in a short crack in the ceiling, so it reads as wedged loose rock, not a pickup.
+function drawWorldTremor(g: WorldGimmick) {
+  const L = G.level, st = g.tremor; if (!st || !g.drops || !worldOnScreen(g.rect)) return;
+  if (st.phase === 'tell') drawTremorGrit(L, g, st.t);
+  const R = WORLD_ROCK;
+  g.drops.forEach((d, i) => {
+    const released = st.released[i], regrow = st.phase === 'regrow';
+    if (released && !regrow) return;
+    const spr = worldStoneSprite(d.kind), x0 = d.col * 16 + ((16 - spr.w) >> 1), y0 = d.row * 16 + ((16 - spr.h) >> 1);
+    if (!released && (st.phase === 'tell' || st.phase === 'fall')) drawTremorLane(L, d, st.t);
+    const wobble = !released && st.phase !== 'armed' ? ((G.t >> 1) & 1 ? 1 : -1) : 0;
+    const rows = regrow ? Math.max(1, Math.ceil(spr.h * st.regrowT / TREMOR_REGROW)) : spr.h;
+    const sx = Math.round(x0 - G.camx), sy = Math.round(y0 - G.camy), top = Math.round(d.row * 16 - G.camy);
+    // ceiling crack and chocks (only where the cell above is solid rock)
+    if (isSolidT(tileAt2(L, d.col, d.row - 1))) {
+      const mx = sx + (spr.w >> 1);
+      ctx.fillStyle = R.k; ctx.fillRect(mx, top - 3, 1, 3); ctx.fillRect(mx - 1, top - 5, 1, 2); ctx.fillRect(sx + 1, top, spr.w - 2, 1);
+      for (const cxk of [sx, sx + spr.w - 3]) { ctx.fillStyle = R.k; ctx.fillRect(cxk, top, 3, 2); ctx.fillStyle = R.b; ctx.fillRect(cxk + 1, top, 1, 1); }
+    }
+    ctx.drawImage(spr.c, 0, 0, spr.w, rows, sx + wobble, sy, spr.w, rows);
+  });
+}
+// Rubble: a settled boulder packed into one solid 16x16 cell, three stones under a gravel cap that reads as a walkable top.
+// Over its last 60 ticks hairline cracks open (stage 1), then widen with bright chipped edges and lost corners (stage 2).
+function worldRubbleSprite(stage: number): Sprite {
+  const key = 'rubble:' + stage; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const R = WORLD_ROCK, C = QUARRY_CAP;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(16, 16, p => {
+    p.r(0, 0, 16, 16, R.k);
+    qRockFill(p, [[1, 3], [3, 1], [9, 1], [10, 5], [8.5, 9], [1, 9]], 6);
+    qRockFill(p, [[10, 2], [15, 2], [15, 10], [11, 11], [9, 7]], 7);
+    qRockFill(p, [[1, 10], [7, 9], [12, 11], [15, 11], [15, 15], [1, 15]], 13);
+    for (let x = 0; x < 16; x++) { p.px(x, 0, (x & 7) === 5 ? C.s : C.h); p.px(x, 1, (x % 5) === 2 ? C.d : C.l); p.px(x, 2, (x & 3) === 1 ? C.k : C.m); }
+    p.vl(15, 1, 15, R.k); p.hl(0, 15, 16, R.k);
+    if (stage >= 1) for (const [x, y] of worldCrackPath(3, 16)) if (y > 2) p.px(x, y, R.crack);
+    if (stage >= 2) {
+      for (const [x, y] of worldCrackPath(9, 16)) if (y > 1) { p.px(x, y, R.crack); p.px(x + 1, y, R.h); }
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [15, 0], [14, 0], [15, 1], [0, 15], [15, 15]]) p.g.clearRect(x, y, 1, 1);
+    }
+  }, null), 0, 0);
+}
+function drawWorldRubble(L: Level) {
+  for (const cell of L.rubble || []) {
+    if (!worldOnScreen([cell.col * 16, cell.row * 16, 16, 16])) continue;
+    const left = RUBBLE_LIFE - cell.age, stage = left > RUBBLE_CRACK ? 0 : left > RUBBLE_CRACK / 2 ? 1 : 2;
+    const jitter = stage ? ((cell.age >> 1) & 1 ? 1 : -1) : 0;
+    drawSpr(worldRubbleSprite(stage), Math.round(cell.col * 16 - G.camx) + jitter, Math.round(cell.row * 16 - G.camy));
+    if (stage && (cell.age & 3) === 0) { ctx.fillStyle = WORLD_ROCK.dust; ctx.fillRect(Math.round(cell.col * 16 + 3 + (cell.age * 5) % 10 - G.camx), Math.round(cell.row * 16 + 16 - G.camy), 1, 2); }
+  }
+}
+// Crumbling ledge: a sandstone slab under the same gravel cap as the bench tops, with a bedding line, a ragged underside
+// over the drop and open fractures always showing; while it shakes or reforms the fractures widen and their lips brighten.
+function worldLedgeSprite(w: number, h: number, hot: boolean): Sprite {
+  const key = `ledge:${w}:${h}:${hot}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const R = QUARRY_SAND, C = WORLD_ROCK;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => {
+    for (let x = 0; x < w; x++) {
+      const under = h - 1 - (hash2(x >> 2, w) < 0.45 ? 2 : hash2(x >> 2, w + 1) < 0.5 ? 1 : 0);
+      for (let y = 0; y <= under; y++) {
+        let c = quarryTop(x + 37, 0, y) || (y === under ? R.k : y === under - 1 ? R.d : y === 9 ? R.b : y === 8 ? R.h : y < 8 ? R.l : y < under - 2 ? R.m : R.b);
+        if (x === 0 || x === w - 1) c = R.k; else if (x === 1 && y > 1) c = R.l; else if (x === w - 2 && y > 1) c = R.d;
+        p.px(x, y, c);
+      }
+    }
+    for (const [x, y] of [[0, 0], [w - 1, 0]]) p.g.clearRect(x, y, 1, 1);
+    for (let cell = 0; cell < w / 16; cell++) for (const [x, y] of worldCrackPath(cell + 21, h)) {
+      const X = cell * 16 + x; if (X < 3 || X > w - 4 || y < 1 || y > h - 3) continue;
+      if (hot) { p.px(X - 1, y, R.d); p.px(X, y, C.k); p.px(X + 1, y, C.s); } else { p.px(X, y, R.d); p.px(X + 1, y, R.h); }
+    }
+  }, null), 0, 0);
+}
+function worldRockChip(size: number, v: number): Sprite {
+  const s = size - 1;
+  return mkSpr(paint(size, size, p => qRockFill(p, v & 1 ? [[1, 2], [s - 2, 1], [s - 1, s - 2], [2, s - 1]] : [[2, 1], [s - 1, 2], [s - 2, s - 1], [1, s - 2]], (v & 2) ? size >> 1 : -1), null), size >> 1, size >> 1);
+}
+// Cracked sandstone seal: a pale dressed block (two courses with chisel marks) packed into the ore bin's west face, split by
+// an open fracture (dark gap, lit lip) with branches and chipped corners, and two iron staples snapped across it.
+function paintQuarrySeal(p: Painter, w: number, h: number) {
+  const C = QUARRY_CAP, R = WORLD_ROCK, S = QUARRY_STEEL;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const cy = y % 16;
+    let c = cy === 0 ? C.s : cy === 15 ? C.k : cy === 14 ? C.d : x === 0 ? C.h : x === w - 1 ? C.k : x === w - 2 ? C.d : cy < 4 ? C.h : C.l;
+    if (c === C.l && ((x * 3 + cy * 2 + (y >> 4)) % 7 === 0)) c = C.m; // chisel marks
+    p.px(x, y, c);
+  }
+  for (let cell = 0; cell < w / 16; cell++) {
+    let x = 6 + Math.floor(hash2(cell + 41, h) * 3);
+    for (let y = 0; y < h; y++) {
+      const r = hash2(cell * 23 + y, 29);
+      p.px(cell * 16 + x - 1, y, C.s); p.px(cell * 16 + x, y, R.k); p.px(cell * 16 + x + 1, y, R.k); p.px(cell * 16 + x + 2, y, C.d);
+      if (y % 9 === 4) { const d = r < 0.5 ? -1 : 1; for (let k = 1; k < 4; k++) p.px(cell * 16 + x + (d < 0 ? -1 : 2) + d * k, y + k, C.d); }
+      if (r < 0.3) x = Math.max(4, x - 1); else if (r > 0.7) x = Math.min(10, x + 1);
+    }
+    for (const sy of [5, h - 10]) { p.r(cell * 16 + 2, sy, 4, 2, S.k); p.hl(cell * 16 + 2, sy, 3, S.l); p.r(cell * 16 + 11, sy + 1, 3, 2, S.k); p.hl(cell * 16 + 11, sy + 1, 2, S.m); }
+  }
+  for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [1, 0], [0, 1]]) p.g.clearRect(x, y, 1, 1);
+}
+// Boulder ram head, w x 20: an iron cap plate (a walkable lit top), a dressed sandstone boulder bound by two iron straps with
+// warning lamps that light through the tell, and an iron shoe whose hazard band marks the crush face.
+function worldRamHeadSprite(w: number, heat: number): Sprite {
+  const key = `ram:${w}:${heat}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const S = QUARRY_STEEL, R = WORLD_ROCK, Rg = QUARRY_RIG;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, CRUSHER_HEAD, p => {
+    p.r(0, 0, w, CRUSHER_HEAD, R.k);
+    qRockFill(p, [[1, 7], [4, 3], [w - 5, 3], [w - 1, 7], [w - 1, 12], [w - 4, 15], [4, 15], [1, 12]], 9);
+    p.hl(0, 0, w, S.k); p.hl(1, 1, w - 2, S.h); p.hl(1, 2, w - 2, S.m); p.hl(1, 3, w - 2, S.k);
+    for (let x = 3; x < w - 3; x += 6) p.px(x, 2, S.s);
+    for (const x of [5, w - 8]) {
+      p.r(x, 3, 3, 12, S.k); p.vl(x, 4, 10, S.l); p.vl(x + 1, 4, 10, S.m);
+      p.px(x + 1, 7, [S.d, Rg.hazD, R.amber, Rg.lampH][heat]);
+    }
+    p.hl(0, 15, w, R.k);
+    for (let x = 1; x < w - 1; x++) { p.px(x, 16, ((x >> 1) & 3) < 2 ? Rg.haz : Rg.k); p.px(x, 17, ((x + 1 >> 1) & 3) < 2 ? Rg.haz : Rg.k); }
+    p.hl(1, 18, w - 2, S.d); p.hl(0, 19, w, S.k);
+  }, null), 0, 0);
+}
+// The ram's guide frame (art only: the solid head is the world crusher entity and the rect top is never terrain): two
+// timber posts with iron straps, a head beam with a sheave block and the hoist chain down to the head.
+function drawWorldRam(e: { x: number; y: number; w: number; meta: LevelGimmick }) {
+  const g = e.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age), t = worldCycle(g, age);
+  const T = QUARRY_TIMBER, Rg = QUARRY_RIG;
+  const heat = state === 'warning' ? Math.min(3, Math.floor(t / 12)) : state === 'slam' || state === 'hold' ? 3 : state === 'rise' ? Math.max(0, 3 - Math.floor((t - 83) / 10)) : 0;
+  const jitter = state === 'warning' && t > 20 ? ((age >> 1) & 1 ? 1 : -1) : 0;
+  const x = Math.round(e.x - G.camx) + jitter, y = Math.round(e.y - G.camy), top = Math.round(g.rect[1] - G.camy), w = e.w, floor = Math.round(g.rect[1] + g.rect[3] - G.camy);
+  const fill = (c: string, X: number, Y: number, W: number, H: number) => { ctx.fillStyle = c; ctx.fillRect(X, Y, W, H); };
+  const px0 = Math.round(e.x - G.camx);
+  for (const px of [px0 - 5, px0 + w]) {
+    fill(T.k, px, top + 4, 5, floor - top - 4); fill(T.l, px + 1, top + 4, 1, floor - top - 4); fill(T.m, px + 2, top + 4, 1, floor - top - 4); fill(T.d, px + 3, top + 4, 1, floor - top - 4);
+    for (let Y = top + 14; Y < floor - 4; Y += 24) { fill(Rg.k, px, Y, 5, 2); fill(Rg.l, px, Y, 4, 1); }
+  }
+  fill(T.k, px0 - 8, top, w + 16, 7); fill(T.h, px0 - 7, top + 1, w + 14, 1); fill(T.m, px0 - 7, top + 2, w + 14, 3); fill(T.d, px0 - 7, top + 5, w + 14, 1);
+  const mid = px0 + (w >> 1);
+  fill(Rg.k, mid - 4, top + 5, 8, 6); fill(Rg.l, mid - 3, top + 6, 6, 1); fill(Rg.m, mid - 3, top + 7, 6, 3); fill(Rg.s, mid - 1, top + 8, 2, 1);
+  for (let Y = top + 11; Y < y; Y++) { fill(Rg.k, mid - 1, Y, 3, 1); fill((Y & 3) < 2 ? Rg.h : Rg.d, mid + ((Y >> 1) & 1 ? 0 : 1) - 0, Y, 1, 1); }
+  drawSpr(worldRamHeadSprite(w, heat), x, y);
+}
+
+// ---- Tidal Aqueduct skins (placeholder pass: functional and readable; the theme art pass refines them) ----
+// Water zone overlay, geyser and current force skins, channel current film, sluice gate, raft and the water jet. Everything reads
+// loaded-map age; drawing never updates records. The ramp is teal concrete and steel with warm lamp and brass accents.
+const WORLD_TIDE = {
+  k: '#0b2230', d: '#1d4a5a', m: '#2f7a86', b: '#4aa4a8', l: '#7bd0c8', h: '#c4f2ea', w: '#ffffff',
+  brassD: '#7a5a22', brass: '#c89a4a', brassL: '#f0cf7a', haz: '#e0a82e', hazD: '#1a1410', lamp: '#ffb040', lampL: '#fff0b0',
+  water: '#1c8aa6', deep: '#0b3f5e', foam: '#e6fbf6', film: '#5cc0c6',
+};
+// Water overlay: a translucent teal tint on every open cell of each physics zone (darker with depth), a bright animated surface
+// line where the zone has no water above it, and rising bubbles. Spike cells inside are drawn again on top, so no grate is hidden.
+function drawWorldWater(): void {
+  const L = G.level; if (!L) return;
+  const T = WORLD_TIDE, camx = Math.round(G.camx), camy = Math.round(G.camy), age = G.t;
+  for (const g of L.gimmicks || []) {
+    if (g.kind !== 'physics' || !g.rect || !worldOnScreen(g.rect)) continue;
+    const [rx, ry, rw, rh] = g.rect;
+    const c0 = Math.max(rx / 16, Math.floor(camx / 16)), c1 = Math.min((rx + rw) / 16 - 1, Math.floor((camx + W - 1) / 16));
+    const r0 = Math.max(ry / 16, Math.floor(camy / 16)), r1 = Math.min((ry + rh) / 16 - 1, Math.floor((camy + H - 1) / 16));
+    const open = (c: number, r: number) => !isSolidT(tileAt2(L, c, r));
+    const wet = (c: number, r: number) => c >= rx / 16 && c < (rx + rw) / 16 && r >= ry / 16 && r < (ry + rh) / 16;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      if (!open(c, r)) continue;
+      const depth = Math.min(1, (r - ry / 16) / 6);
+      ctx.globalAlpha = 0.24 + 0.14 * depth; ctx.fillStyle = depth > 0.5 ? T.deep : T.water;
+      ctx.fillRect(c * 16 - camx, r * 16 - camy, 16, 16);
+    }
+    ctx.globalAlpha = 1;
+    // surface line over the open cells that have no water cell above
+    for (let c = c0; c <= c1; c++) {
+      const r = ry / 16;
+      if (r < r0 || r > r1 || !open(c, r) || (wet(c, r - 1) && open(c, r - 1))) continue;
+      for (let i = 0; i < 16; i++) {
+        const wx = c * 16 + i, wave = Math.round(Math.sin((wx + age * 0.7) * 0.35) * 0.9);
+        ctx.fillStyle = T.foam; ctx.fillRect(wx - camx, ry - camy + wave, 1, 1);
+        ctx.fillStyle = T.l; ctx.fillRect(wx - camx, ry - camy + wave + 1, 1, 1);
+      }
+    }
+    // a few bubbles rising through open water, spaced by hashed columns
+    for (let c = c0; c <= c1; c++) {
+      const h = hash2(c * 3 + 1, ry);
+      if (h > 0.4) continue;
+      const rise = (age * (0.35 + h) + h * 997) % 64, by = (r1 + 1) * 16 - rise - 4, bx = c * 16 + 3 + Math.floor(h * 20) % 10;
+      if (by < ry + 3 || !open(c, Math.floor(by / 16)) || !wet(c, Math.floor(by / 16))) continue;
+      ctx.fillStyle = T.h; ctx.fillRect(bx - camx, Math.round(by - camy), 1, 1);
+      ctx.fillStyle = T.l; ctx.fillRect(bx - camx + 1, Math.round(by - camy) + 1, 1, 1);
+    }
+    // urchin grates stay on top of the tint
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      const v = tileAt2(L, c, r);
+      if (v === T_SPIKE) ctx.drawImage(L.th.tiles.spike, c * 16 - camx, r * 16 - camy);
+      else if (v === T_SPIKED) ctx.drawImage(L.th.tiles.spikeD, c * 16 - camx, r * 16 - camy);
+    }
+  }
+}
+
+// Geyser: a grate at the foot of the column; bubbles and rising foam through the 45-tick warning; a white spout while active.
+// An `always` geyser shows the spout once its grace has passed and the warning bubbles before that.
+function worldGeyserGrate(w: number, glow: number): Sprite {
+  const key = `geyser-grate:${w}:${glow}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const T = WORLD_TIDE;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, 5, p => {
+    p.r(0, 0, w, 5, T.k); p.hl(1, 0, w - 2, T.l); p.hl(1, 4, w - 2, T.d);
+    for (let x = 2; x < w - 2; x += 3) p.r(x, 1, 2, 3, ['#10303c', '#8fe0e0', '#ffffff'][glow]);
+  }, null), 0, 0);
+}
+function drawWorldGeyser(g: WorldGimmick, age: number): void {
+  const state = worldGimmickState(g, age), t = worldCycle(g, age), T = WORLD_TIDE;
+  const r = g.rect, x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy), w = r[2], h = r[3], floor = y + h, mid = x + w / 2;
+  const live = state === 'active', warning = state === 'warning' || (!!g.always && state === 'grace');
+  if (live) {
+    const top = y + 3 + ((age >> 1) & 1);
+    ctx.fillStyle = T.l; ctx.fillRect(x + 3, top, w - 6, floor - top - 4);
+    ctx.fillStyle = T.foam; ctx.fillRect(x + 6, top, w - 12, floor - top - 4);
+    for (let py = top + 4; py < floor - 6; py += 9) {
+      const off = Math.round(Math.sin((age + py) * 0.25) * 2);
+      ctx.fillStyle = T.w; ctx.fillRect(x + 8 + off, py, 2, 5);
+      ctx.fillStyle = T.b; ctx.fillRect(x + 3, py + 2, 1, 4); ctx.fillRect(x + w - 4, py + ((py >> 3) & 3), 1, 4);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (age * 0.3 + i * 1.7) % 6.28, px = mid + Math.cos(a) * (6 + i), py = top - 2 - Math.abs(Math.sin(a)) * 5;
+      worldDisc(px, py, 2 - (i & 1), T.foam);
+    }
+  } else if (warning) {
+    for (let i = 0; i < 5; i++) {
+      const k = (age * 1.3 + i * 17) % Math.max(20, Math.min(h - 8, 24 + (state === 'warning' ? t : 0))), bx = mid - 8 + ((i * 7) % 16);
+      worldDisc(bx, floor - 6 - k, 1 + ((i + (age >> 3)) & 1), T.h);
+    }
+    ctx.fillStyle = T.foam; ctx.fillRect(x + 4, floor - 8 - ((age >> 1) & 3), w - 8, 2);
+  } else if (((age >> 4) + (r[0] >> 4)) % 3 === 0) {
+    worldDisc(mid + Math.sin(age * 0.07) * 4, floor - 7 - ((age >> 1) % 14), 1, T.l);
+  }
+  drawSpr(worldGeyserGrate(w, live ? 2 : warning ? ((age >> 3) & 1 ? 2 : 1) : 0), x, floor - 4);
+}
+// Culvert current: horizontal streaks flow along the push direction through open water only.
+function drawWorldCurrent(g: WorldGimmick, age: number): void {
+  const L = G.level, r = g.rect, T = WORLD_TIDE, dir = g.dir![0] || 1;
+  if (!worldOnScreen(r)) return;
+  const lanes = Math.floor(r[3] / 10);
+  for (let i = 0; i < lanes; i++) {
+    const len = 8 + (i * 5) % 11, speed = 1.6 + (i % 3) * 0.5, span = r[2] + len;
+    for (let k = 0; k < 3; k++) {
+      const travel = (age * speed + i * 53 + k * (span / 3)) % span, x = dir > 0 ? r[0] + travel - len : r[0] + r[2] - travel;
+      const y = r[1] + 5 + i * 10 + (k & 1) * 3, a = Math.max(r[0], x), b = Math.min(x + len, r[0] + r[2]);
+      if (b <= a) continue;
+      worldClearFill(L, a, y, b - a, 1, T.h);
+      worldClearFill(L, a, y + 1, Math.max(0, b - a - 3), 1, T.l);
+    }
+  }
+}
+// Channel current (conveyor on the water theme): a thin moving film of water over the bed, dashes sliding the belt's way.
+function drawWorldChannel(g: WorldGimmick, age: number): void {
+  const T = WORLD_TIDE, r = g.rect, x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy), w = r[2];
+  if (x + w < 0 || x > W) return;
+  const live = g.state === 'active' || worldGimmickState(g, age) === 'active', off = live ? Math.floor(age * CONVEYOR_SPEED * g.direction) : 0;
+  ctx.fillStyle = T.film; ctx.fillRect(x, y - 2, w, 2);
+  ctx.fillStyle = T.h;
+  for (let X = ((off % 12) + 12) % 12 - 12; X < w; X += 12) { const a = Math.max(0, X), b = Math.min(w, X + 5); if (b > a) ctx.fillRect(x + a, y - 2, b - a, 1); }
+  ctx.fillStyle = T.d; ctx.fillRect(x, y, w, 1);
+}
+// Sluice gate head: a teal steel slab with ribs, brass eyelets and a hazard band along the crush face.
+function worldSluiceHeadSprite(w: number, heat: number): Sprite {
+  const key = `sluice:${w}:${heat}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const T = WORLD_TIDE;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, CRUSHER_HEAD, p => {
+    p.r(0, 0, w, CRUSHER_HEAD, T.k);
+    p.r(1, 1, w - 2, 12, T.m); p.hl(1, 1, w - 2, T.h); p.hl(1, 2, w - 2, T.l); p.hl(1, 12, w - 2, T.d);
+    for (let x = 6; x < w - 4; x += 6) { p.vl(x, 3, 9, T.d); p.vl(x + 1, 3, 9, T.b); }
+    for (const x of [3, w - 5]) { p.r(x, 3, 2, 2, T.brassL); p.px(x + 1, 4, T.brassD); }
+    for (let x = 1; x < w - 1; x++) { p.px(x, 13, ((x >> 2) & 1) ? T.hazD : T.haz); p.px(x, 14, ((x >> 2) & 1) ? T.hazD : T.haz); }
+    p.r(1, 15, w - 2, 4, T.d); p.hl(1, 15, w - 2, T.b);
+    p.r(1, 17, w - 2, 2, ['#2a2a30', '#6a3a2a', '#b8541a', '#ffb040'][heat]);
+  }, null), 0, 0);
+}
+function drawWorldSluice(e: { x: number; y: number; w: number; meta: LevelGimmick }): void {
+  const g = e.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age), t = worldCycle(g, age), T = WORLD_TIDE;
+  const heat = state === 'warning' ? Math.min(3, Math.floor(t / 12)) : state === 'slam' || state === 'hold' ? 3 : state === 'rise' ? Math.max(0, 3 - Math.floor((t - 83) / 10)) : 0;
+  const jitter = state === 'warning' && t > 20 ? ((age >> 1) & 1 ? 1 : -1) : 0;
+  const x = Math.round(e.x - G.camx) + jitter, y = Math.round(e.y - G.camy), top = Math.round(g.rect[1] - G.camy), w = e.w;
+  // winch housing at the top of the column: a steel box with a brass drum and an amber lamp that blinks through the tell
+  ctx.fillStyle = T.k; ctx.fillRect(x - 1, top, w + 2, CRUSHER_HEADROOM);
+  ctx.fillStyle = T.d; ctx.fillRect(x, top + 1, w, CRUSHER_HEADROOM - 3); ctx.fillStyle = T.b; ctx.fillRect(x, top + 1, w, 1);
+  ctx.fillStyle = T.brassD; ctx.fillRect(x + 4, top + 8, w - 8, 10); ctx.fillStyle = T.brass; ctx.fillRect(x + 4, top + 8, w - 8, 3);
+  ctx.fillStyle = T.brassL; for (let X = x + 6; X < x + w - 6; X += 4) ctx.fillRect(X, top + 12, 1, 5);
+  const lit = state === 'warning' ? (age >> 2) & 1 : state === 'slam' || state === 'hold';
+  ctx.fillStyle = lit ? T.lampL : T.lamp; ctx.fillRect(x + w - 6, top + 3, 3, 3);
+  if (!lit) { ctx.fillStyle = T.hazD; ctx.fillRect(x + w - 6, top + 3, 3, 1); }
+  // two chains from the drum to the head; their links shift while the head moves, and rattle (a pixel of jitter) in the tell
+  const chainY0 = top + CRUSHER_HEADROOM - 2;
+  for (const cxp of [x + 6, x + w - 7]) {
+    for (let Y = chainY0; Y < y; Y += 3) {
+      ctx.fillStyle = ((Y + (state === 'rise' || state === 'slam' ? age : 0)) >> 1) & 1 ? T.l : T.d;
+      ctx.fillRect(cxp + (jitter && (Y & 3) ? jitter : 0), Y, 2, 2);
+    }
+  }
+  drawSpr(worldSluiceHeadSprite(w, heat), x, y);
+}
+// Raft: a plank float with lantern posts; the deck top is the 32x8 collision box, the hull hangs below it.
+function worldRaftSprite(disabled: boolean, ride: boolean): Sprite {
+  const key = `raft:${disabled}:${ride}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const T = WORLD_TIDE;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(32, 12, p => {
+    p.r(0, 0, 32, 8, T.k); p.r(1, 1, 30, 6, T.brassD); p.hl(1, 1, 30, T.brassL);
+    for (let x = 4; x < 30; x += 6) p.vl(x, 2, 5, T.k);
+    p.hl(1, 6, 30, '#3a2a14');
+    p.r(2, 8, 28, 3, T.d); p.hl(3, 8, 26, T.m);
+    for (const x of [3, 26]) { p.r(x, 2, 3, 3, disabled ? '#475362' : ride ? T.lamp : '#87e5d7'); p.px(x, 2, disabled ? '#939da7' : '#ffffff'); }
+  }, null), 16, 0);
+}
+// The water jet: a falling stream (white and teal segments sliding down) from the pipe mouth into the drain grate, or, once
+// frozen by Cryo Shield, a column of cracked blue ice that flashes white through its last JET_ICE_FLASH ticks.
+function drawWorldJet(m: LevelMaterial): void {
+  const L = G.level, T = WORLD_TIDE, [c, r, w, h] = m.rect, x = Math.round(c * 16 - G.camx), y = Math.round(r * 16 - G.camy);
+  if (x + w * 16 < 0 || x > W || y + h * 16 < 0 || y > H) return;
+  if (m.frozenAt !== undefined) {
+    drawSpr(worldIceBlockSprite(w * 16, h * 16), x, y);
+    const age = jetIceAge(L, m);
+    if (age >= JET_ICE_LIFE - JET_ICE_FLASH && (age >> 2) & 1) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w * 16, h * 16); ctx.globalAlpha = 1; }
+    return;
+  }
+  const age = G.t, mid = x + w * 8, hh = h * 16;
+  ctx.fillStyle = T.d; ctx.fillRect(mid - 4, y - 2, 8, 3);                 // pipe mouth
+  for (let Y = 0; Y < hh - 4; Y += 4) {
+    const k = (Y + age * 2) % 16;
+    ctx.fillStyle = k < 8 ? T.foam : T.l; ctx.fillRect(mid - 2, y + Y, 4, 4);
+    ctx.fillStyle = T.b; ctx.fillRect(mid - 3 + (k < 8 ? 0 : 1), y + Y + 1, 1, 3); ctx.fillRect(mid + 2, y + Y + 1, 1, 3);
+  }
+  for (let i = 0; i < 4; i++) worldDisc(mid + Math.cos(age * 0.2 + i * 1.6) * (5 + i), y + hh - 2 - Math.abs(Math.sin(age * 0.25 + i)) * 3, 1 + (i & 1), T.foam);
+  ctx.fillStyle = T.k; ctx.fillRect(mid - 6, y + hh - 1, 12, 1);             // the drain grate
 }

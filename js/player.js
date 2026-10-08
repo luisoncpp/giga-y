@@ -120,6 +120,8 @@ class Player {
                 moveX(this, r.dx);
                 this.y = r.y - this.h;
                 this.platformRiddenThisTick = true;
+                if (r.crusher)
+                    nudgeRiderFromWalls(this, r);
             }
             this.ride = null;
         }
@@ -213,9 +215,15 @@ class Player {
             this.vy = 0;
             this.sliding = false;
         }
+        // water (world.ts physics zone): scaled gravity, capped fall and slowed horizontal speed while her centre is submerged
+        const wet = typeof worldWater === 'function' && worldWater(this);
+        if (this.wet !== undefined && this.wet !== wet && typeof worldSplash === 'function')
+            worldSplash(this, wet);
+        this.wet = wet;
+        const maxFall = wet ? WATER_MAXFALL : MAXFALL;
         // gravity
         if (!airDashing)
-            this.vy += GRAV;
+            this.vy += wet ? GRAV * WATER_GRAV : GRAV;
         if (this.sliding) {
             this.vy = Math.min(this.vy, WALLSLIDE);
             this.face = -this.wallDir;
@@ -223,12 +231,12 @@ class Player {
             if ((this.stT & 7) === 0)
                 spawnFx('dust', this.wallDir > 0 ? this.x + this.w : this.x, this.y + this.h - 4);
         }
-        if (this.vy > MAXFALL)
-            this.vy = MAXFALL;
+        if (this.vy > maxFall)
+            this.vy = maxFall;
         // movement & collision
         const wasGround = this.onGround;
         const prevX = this.x, prevY = this.y, prevBottom = this.y + this.h;
-        if (moveX(this, this.vx)) {
+        if (moveX(this, wet ? this.vx * WATER_DRAG : this.vx)) {
             if (this.dashT)
                 this.dashT = 0;
             if (this.airDashT)

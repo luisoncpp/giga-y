@@ -1,13 +1,13 @@
 <!doctype html><meta charset="utf-8"><title>Enemy roster inspection</title>
 <style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
-<h1>Enemy roster</h1><p>Every frame of the original and expanded enemies in all five enemy palettes (1× atlas, shown at 3×), then each playable stage with the roster beside Nova. Isolated memory saves; no animation loop.</p>
+<h1>Enemy roster</h1><p>Every frame of the original and expanded enemies in every enemy palette (1× atlas, shown at 3×), then each playable stage with the roster beside Nova. Isolated memory saves; no animation loop.</p>
 <button id="build" disabled>Rebuild and check</button><input id="tag" value="new" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
 <canvas id="atlas"></canvas><div id="scenes"></div><iframe id="game" title="Isolated game"></iframe>
 <script>
 const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),scenes=document.querySelector('#scenes'),run=code=>frame.contentWindow.eval(code);
-const THEMES=['city','fire','ice','elec','fortress'];
+const THEMES=['city','fire','ice','elec','fortress','earth'];
 const OLD=['walker','drone','turret','hopper','roller'],NEW=['gnat','crawler','crawlerM','shell','lancer','bomber','juggernaut','carrier','bomb','shellShot','wave'];
-const STAGES=['intro','fire','ice','elec','final'];
+const STAGES=['intro','fire','ice','elec','final','earth'];
 let shots=[];
 function build(){try{
   shots=[];
