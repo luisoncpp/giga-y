@@ -1522,49 +1522,154 @@ class Rhino extends Boss {
     }
 }
 const MANTA_RAMPS = {
-    B: rampOf('#2d86a6'), Bf: rampOf('#1b5673'), W: rampOf('#cfeee8'), F: ['#106080', '#28a0c8', '#80e0f8', '#d8faff', '#ffffff'],
+    A: ['#0e2340', '#1b4266', '#2b6a90', '#4c9cba', '#a4dce6'], // deep sea-blue armour
+    Af: ['#0a1a30', '#14324e', '#1f4e6e', '#33728e', '#5a9cb2'], // far-side armour
+    Bl: ['#34343e', '#6e6c6a', '#aca690', '#dad4b8', '#fff6e0'], // pale belly plates
+    Br: ['#45352a', '#82642d', '#c4a047', '#eed07a', '#fff3c6'], // brass trim
+    D: ['#0b0e1c', '#161c30', '#25304a', '#3a4a6a'], // dark mechanics and the visor
+    FLARE: ['#145068', '#2a88a8', '#5cc8e0', '#a8f0f8', '#ffffff'], // wing edges charged with water
+    GLOW: ['#1c7fb0', '#35bde8', '#8fe9ff', '#dcfcff', '#ffffff'],
 };
-let MANTA_SPRITES = null;
-function mantaSprites() {
-    if (MANTA_SPRITES)
-        return MANTA_SPRITES;
-    const { B, Bf, W, F } = MANTA_RAMPS;
-    const art = (o) => mkSpr(paint(56, 40, p => {
-        const by = 26 + (o.dy || 0), w = o.wing || 0, lobe = o.lobe || 0, tail = o.tail || 0, flare = o.flare ? F : null;
-        blob(p, SH.poly([[26, by - 2], [14, by - 10 - w], [3, by - 3 - w * 0.6], [16, by + 2]]), flare || Bf, { flat: true });
-        blob(p, SH.cap(14, by + 3, 3, by + 9 + tail, 1.6, 0.8), Bf, { flat: true });
-        blob(p, SH.ell(28, by, 13.5, 7), B);
-        tint(p, SH.and(SH.ell(28, by, 12.5, 6), (x, y) => y > by + 2), () => W[2]);
-        blob(p, SH.poly([[31, by - 1], [24, by - 12 - w], [9, by - 9 - w], [2, by + 1], [15, by + 6], [29, by + 5]]), flare || B, { flat: !!flare });
-        p.hl(8, by - 6 - Math.round(w * 0.6), 12, W[3]);
-        blob(p, SH.cap(40, by - 3, 47, by - 6 + lobe, 1.6, 1), Bf, { flat: true });
-        blob(p, SH.cap(40, by + 1, 47, by + 3 - lobe * 0.5, 1.6, 1), B, { flat: true });
-        p.r(35, by - 3, 4, 2, o.eye || '#ffcc78');
-        p.px(35, by - 3, '#ffffff');
+// Side view facing right. The pectoral wing is a broad blade from the body to a tip raised (+) or lowered (-) by `w`, with
+// three rib seams and a lit leading edge; `R` is its armour ramp.
+function mantaWing(K, rx, ry, w, R, edge) {
+    const tip = [rx - 22 - Math.abs(w) * 0.3, ry - w * 1.45 - 1], lead = [rx - 6, ry - w * 1.1 - 3], trail = [rx - 14, ry - w * 0.55 + 4];
+    const pts = [[rx + 4, ry - 1], lead, tip, trail, [rx - 4, ry + 3]];
+    const it = K.P(pts, R);
+    it.ol = R[0];
+    const items = [it];
+    if (edge) {
+        const e = K.P([[rx + 3, ry - 2], lead, tip, [tip[0] + 3, tip[1] + 2], [lead[0], lead[1] + 2.4], [rx + 2, ry]], edge, true);
+        items.push(e);
+    }
+    return { items, tip, lead, trail };
+}
+let MANTA_DRAFT_SPRITES = null;
+function mantaDraftSprites() {
+    if (MANTA_DRAFT_SPRITES)
+        return MANTA_DRAFT_SPRITES;
+    const K = raptorKit(), { A, Af, Bl, Br, D, FLARE, GLOW } = MANTA_RAMPS;
+    // The body sits on the hitbox (columns 14-41, rows 15-36 at anchor 28, 38): an armoured disc with a pale belly, seamed back
+    // plates, three gill slits, a brass-rimmed head with a visor eye, two cephalic lobes in front and a whip tail with a brass fin.
+    const art = (o) => mkSpr(selout(paint(56, 40, p => {
+        const by = 26 + (o.dy || 0), w = o.wing || 0, fw = o.far === undefined ? w * 0.8 - 1 : o.far, lobe = o.lobe || 0, tail = o.tail || 0, tl = o.tilt || 0;
+        const seam = (it) => { it.ol = A[0]; return it; };
+        K.group(p, mantaWing(K, 30, by - 2, fw, Af, null).items);
+        // tail: a tapering whip with a dorsal fin near its root and a brass stinger fin at the tip
+        const tx = 3, ty = by + 2 + tail;
+        K.group(p, [K.C(16, by + 1 - tl, tx, ty, 1.7, 0.7, A), K.P([[12, by - tl], [8, by - 4 - tl + tail * 0.3], [6, by - tl + tail * 0.4]], A, true)]);
+        K.group(p, [K.P([[tx + 3, ty - 0.5], [tx - 1, ty - 3], [tx - 1, ty + 2]], Br, true)]);
+        // the disc, its belly plate and three seamed back plates
+        K.group(p, [K.E(28, by - tl * 0.3, 13.5, 6.4, -tl * 0.05, A)]);
+        K.group(p, [K.P([[16, by + 2], [26, by + 3.5 - tl * 0.3], [39, by + 1.5 - tl * 0.6], [36, by + 6 - tl * 0.5], [22, by + 6.8], [17, by + 5]], Bl)]);
+        K.group(p, [
+            seam(K.P([[16, by - 2], [20, by - 6], [26, by - 6.6], [27, by - 2], [20, by - 1]], A)),
+            seam(K.P([[26, by - 6.6], [33, by - 6.8 - tl * 0.3], [36, by - 2 - tl * 0.4], [27, by - 2]], A)),
+        ]);
+        for (const [x, y] of [[19, by - 4], [25, by - 5], [31, by - 5]]) {
+            p.px(x, Math.round(y), A[4]);
+            p.px(x + 1, Math.round(y) + 1, A[1]);
+        }
+        // gill slits: three short vents that glow (brighter while it gathers water)
+        const gill = o.gill || 0;
+        for (let i = 0; i < 3; i++) {
+            const gx = 31 + i * 2, gy = by + 0 - tl * 0.4;
+            p.vl(gx, Math.round(gy), 3, gill > 1 ? GLOW[3] : gill ? GLOW[2] : D[1]);
+            p.px(gx, Math.round(gy), gill ? GLOW[4] : D[2]);
+        }
+        // head: a brass-rimmed brow, the visor slot and its eye, then the cephalic lobes curling forward
+        const hy = by - 1 - tl * 0.7;
+        K.group(p, [K.P([[36, hy - 5], [42, hy - 4], [45, hy], [43, hy + 4], [37, hy + 5]], A)]);
+        K.group(p, [K.P([[36, hy - 5], [42, hy - 4.2], [44, hy - 2], [37, hy - 3]], Br, true)]);
+        const vis = [[38, hy - 2], [44, hy - 1], [43.5, hy + 1.2], [38, hy + 0.6]], vb = K.bbox(vis);
+        K.fill(p, SH.poly(vis), vb, (x, y) => y < vb[1] + 1 ? D[3] : D[0]);
+        const ey = o.eye || '#ffcc5c', ey2 = ey === '#ffffff' ? '#ffffff' : ey === D[0] ? D[1] : '#fff3c4';
+        p.px(41, Math.round(hy - 1), ey2);
+        p.px(42, Math.round(hy - 1), ey);
+        p.px(41, Math.round(hy), ey);
+        p.px(42, Math.round(hy), ey);
+        K.group(p, [
+            K.C(43, hy - 3, 49, hy - 5 - lobe, 1.8, 1.1, A),
+            K.C(43, hy + 2.5, 49, hy + 3.5 - lobe * 0.5, 1.8, 1.1, A),
+        ]);
+        for (const [x, y] of [[49, hy - 5 - lobe], [49, hy + 3.5 - lobe * 0.5]]) {
+            p.px(Math.round(x) + 1, Math.round(y), Br[3]);
+        }
+        // near wing over the disc, its edge charged in the warnings
+        const near = mantaWing(K, 28, by - 1 - tl * 0.3, w, A, o.flare ? FLARE : null);
+        K.group(p, near.items);
+        const [lx, ly] = near.lead, [tx2, ty2] = near.tip;
+        for (let s = 0.25; s < 0.9; s += 0.22) {
+            const x = Math.round(lx + (tx2 - lx) * s), y = Math.round(ly + (ty2 - ly) * s);
+            p.px(x, y + 2, A[1]);
+            p.px(x - 1, y + 3, A[1]);
+        } // rib seams
         if (o.fx)
             o.fx(p);
-    }, null), 28, 38);
-    const sparkle = (p) => { for (const [x, y] of [[6, 4], [50, 10], [3, 18], [48, 3]]) {
+    }, null)), 28, 38);
+    const sparkle = (p) => { for (const [x, y] of [[4, 6], [50, 9], [2, 20], [46, 3], [12, 2]]) {
         p.px(x, y, '#ffffff');
-        p.px(x + 1, y, F[3]);
+        p.px(x + 1, y, FLARE[3]);
     } };
-    const streak = (p) => { for (let i = 0; i < 4; i++)
-        p.hl(0, 14 + i * 5, 6 - i, F[3]); };
-    const column = (p) => { p.r(26, 30, 4, 7, F[4]); p.px(25, 33, F[2]); p.px(30, 32, F[2]); };
+    const streak = (p) => { for (let i = 0; i < 4; i++) {
+        p.hl(0, 18 + i * 5, 7 - i, FLARE[3]);
+        p.px(7 - i, 18 + i * 5, '#ffffff');
+    } };
+    const jets = (p) => { for (const x of [22, 28, 34]) {
+        p.vl(x, 34, 6, FLARE[3]);
+        p.vl(x + 1, 34, 6, FLARE[2]);
+        p.px(x, 34, '#ffffff');
+    } };
+    const drops = (p) => { for (const [x, y] of [[6, 14], [9, 9], [48, 14], [44, 18], [3, 26]]) {
+        p.px(x, y, FLARE[3]);
+        p.px(x, y + 1, FLARE[1]);
+    } };
     const blade = (rows) => mkSpr(paint(12, 6, p => p.map(rows, 0, 0, { w: '#ffffff', c: '#bff6ff', m: '#68c0e0', b: '#2a7ca0', x: '#0b2a40' }), null), 6, 3);
     const down = ['xxx.........', 'xbbxxxx.....', '.xbbcwwxx...', '..xxmcwwwxx.', '....xmcccwwx', '.....xxxxxx.'];
-    MANTA_SPRITES = {
-        entry: art({ wing: 4, lobe: 2, eye: '#ffb0a0' }), hover0: art({ wing: 2 }), hover1: art({ wing: -2, dy: 1 }),
-        warnBlades: art({ wing: 8, lobe: 3, flare: true, fx: sparkle }), blades: art({ wing: -4, lobe: -2, fx: sparkle }),
-        warnSweep: art({ dy: 3, wing: -5, lobe: -2, tail: 2, fx: streak }), sweep: art({ dy: 2, wing: -7, tail: 4, fx: streak }),
-        warnFountain: art({ wing: 9, lobe: 4, fx: column }), fountain: art({ wing: -3, lobe: 2, fx: column }),
-        ground: art({ wing: -6, tail: 1 }), stun: art({ dy: 1, wing: -5, eye: '#ffffff', fx: sparkle }), death: art({ dy: 2, wing: -9, eye: '#0b2a40' }),
+    MANTA_DRAFT_SPRITES = {
+        entry: art({ wing: 6, far: 3, lobe: 2, tail: -2, eye: '#fff3c4', fx: drops }),
+        hover0: art({ wing: 6, lobe: 1 }),
+        hover1: art({ wing: -4, far: -2, dy: 1, tail: 1 }),
+        warnBlades: art({ wing: 9, far: 6, lobe: 3, flare: true, gill: 1, fx: sparkle }),
+        blades: art({ wing: -6, far: -4, lobe: -2, tail: 2, fx: sparkle }),
+        warnSweep: art({ dy: 3, wing: -5, far: -3, lobe: -2, tail: 3, tilt: 2, flare: true, fx: streak }),
+        sweep: art({ dy: 2, wing: -8, far: -6, lobe: -3, tail: 4, tilt: 1, fx: streak }),
+        warnFountain: art({ wing: 9, far: 7, lobe: 4, gill: 2, flare: true, fx: drops }),
+        fountain: art({ wing: -3, far: -1, lobe: 2, gill: 2, fx: jets }),
+        ground: art({ dy: 2, wing: -7, far: -8, lobe: -1, tail: 3 }),
+        stun: art({ dy: 1, wing: -5, far: 2, lobe: -3, tail: -2, tilt: -2, eye: '#ffffff', fx: sparkle }),
+        death: art({ dy: 3, wing: -9, far: -9, lobe: -4, tail: 5, tilt: 3, eye: D[0] }),
         blade: [
             blade(['...xxxxxx...', '.xxbwwwwwxx.', 'xbbbcwwwwwwx', 'xbbbmccccwx.', '.xxbmmmmxx..', '...xxxxxx...']),
             blade(down), blade(down.slice().reverse()),
         ],
     };
-    return MANTA_SPRITES;
+    return MANTA_DRAFT_SPRITES;
+}
+// The select-screen and stage-intro portrait: a 40x40 bust of the same design (anchor 20, 40), facing right like the poses: a
+// raised wing behind, the disc and belly plate, glowing gills, the brass brow, visor eye and cephalic lobes.
+let MANTA_DRAFT_PORTRAIT = null;
+function mantaDraftPortrait() {
+    if (MANTA_DRAFT_PORTRAIT)
+        return MANTA_DRAFT_PORTRAIT;
+    const K = raptorKit(), { A, Af, Bl, Br, D, GLOW } = MANTA_RAMPS;
+    return MANTA_DRAFT_PORTRAIT = mkSpr(selout(paint(40, 40, p => {
+        K.group(p, mantaWing(K, 20, 30, 9, Af, null).items);
+        K.group(p, mantaWing(K, 16, 32, 7, A, null).items);
+        K.group(p, [K.E(19, 34, 17, 9, 0, A)]);
+        K.group(p, [K.P([[4, 38], [16, 36], [32, 35], [34, 40], [3, 40]], Bl)]);
+        for (let i = 0; i < 3; i++) {
+            p.vl(18 + i * 3, 32, 4, GLOW[2]);
+            p.px(18 + i * 3, 32, GLOW[4]);
+        }
+        K.group(p, [K.P([[24, 19], [33, 20], [37, 26], [35, 32], [25, 33]], A)]);
+        K.group(p, [K.P([[24, 19], [33, 19.6], [36, 23], [25, 22]], Br, true)]);
+        const vis = [[27, 24], [36, 25], [35.5, 28], [27, 27.5]], vb = K.bbox(vis);
+        K.fill(p, SH.poly(vis), vb, (x, y) => y < vb[1] + 1 ? D[3] : D[0]);
+        p.r(31, 25, 3, 2, '#ffcc5c');
+        p.px(31, 25, '#fff3c4');
+        K.group(p, [K.C(35, 21, 39, 15, 2.2, 1.3, A), K.C(35, 30, 39, 34, 2.2, 1.3, A)]);
+    }, null)), 20, 40);
 }
 function drawMantaBlade(s) {
     const slope = s.vy / (Math.abs(s.vx) || 0.01), B = mantaSprites().blade;

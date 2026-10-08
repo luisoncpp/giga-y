@@ -26,7 +26,8 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `world.js` | Loaded-map metadata, gates/controls, traversal clocks, forces/hazards and deterministic platforms |
 | `world-art.js` | Cached gate/control/mechanic art, warning regions and platform direction cues |
 | `bosses.js` | Boss base, Goliath, Mantis, Tortoise and art |
-| `bosses2.js` | Serpent/segments, Zenith and encounter effects |
+| `bosses2.js` | Serpent/segments, Zenith, Raptor, Rhino, Manta and encounter effects; preserved Manta procedural draft |
+| `manta-art-data.js`, `manta-art.js` | Recovered Manta pixel maps and lazy pose/portrait factories |
 | `boss-registry.js` | Authoritative constructors, display names, sprites/themes and portrait/reveal offsets |
 | `game.js` | Screen/phase transitions, actor orchestration, UI/HUD, boot/frame loop |
 

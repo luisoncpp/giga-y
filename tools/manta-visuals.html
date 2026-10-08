@@ -1,0 +1,58 @@
+<!doctype html><meta charset="utf-8"><title>Tidal Manta pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Tidal Manta</h1><p>All twelve poses and the three blade frames at 3x with the 28x22 hitbox outlined, the select portrait and stage-intro reveal, and the Tidal Aqueduct arena at 2x with each attack's warning, the fountain jets, the ground stance and the stun. Isolated memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><label><input id="draft" type="checkbox">Procedural draft comparison</label><input id="tag" value="manta" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="992" height="612"></canvas><canvas id="portrait" width="1024" height="448"></canvas><canvas id="arena" width="1024" height="1344"></canvas><iframe id="game" title="Isolated game"></iframe>
+<p>Cleaned hover loop and action sequence at 6x (art previews; gameplay timing is owned by the encounter).</p><img style="image-rendering:pixelated" src="../assets/tidal-manta-rework-v1/hover-preview.gif" alt="Manta hover loop"><img style="image-rendering:pixelated" src="../assets/tidal-manta-rework-v1/attacks-preview.gif" alt="Manta attacks">
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),port=document.querySelector('#portrait'),run=code=>frame.contentWindow.eval(code);
+const KEYS=['entry','hover0','hover1','warnBlades','blades','warnSweep','sweep','warnFountain','fountain','ground','stun','death'];
+function build(){try{
+  const draft=document.querySelector('#draft').checked,factory=draft?'mantaDraftSprites':'mantaSprites';
+  run(`BOSS_DISPLAY.manta.sprite=()=>${draft?'mantaDraftPortrait':'mantaPortrait'}()`);
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#1c2a36';g.fillRect(0,0,992,612);g.font='12px monospace';
+  const hashes=[];
+  KEYS.forEach((key,i)=>{
+    const s=run(`${factory}().${key}`),x=(i%4)*248+4,y=Math.floor(i/4)*196+4;
+    if(s.w!==(draft?56:80)||s.h!==(draft?40:56)||s.ax!==(draft?28:54)||s.ay!==(draft?38:52))throw Error('anchor '+key);
+    const px=s.c.getContext('2d').getImageData(0,0,s.w,s.h).data;
+    if(px.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    hashes.push(Array.from(px).join(','));
+    const flipped=s.f.getContext('2d').getImageData(0,0,s.w,s.h).data;
+    for(let yy=0;yy<s.h;yy++)for(let xx=0;xx<s.w;xx++)for(let k=0;k<4;k++)if(px[(yy*s.w+xx)*4+k]!==flipped[(yy*s.w+s.w-1-xx)*4+k])throw Error('mirror '+key);
+    g.drawImage(s.c,x+(54-s.ax)*3,y+(52-s.ay)*3,s.w*3,s.h*3);
+    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+40*3+.5,y+29*3+.5,28*3-1,22*3-1);
+    g.fillStyle='#d8f4ff';g.fillText(key,x+4,y+12);
+  });
+  if(new Set(hashes).size!==KEYS.length)throw Error('poses indistinct');
+  run(`${factory}().blade`).forEach((b,i)=>g.drawImage(b.c,4+i*48,612-22,36,18));
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [['hover',0],['blades-warning',22],['sweep-warning',20],['fountain-warning',18],['fountain',8],['stun',0]].forEach(([name,t],i)=>{
+    run(`startStage('water');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+40;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=${t*3};
+      const f=new Manta(ROOM().r-70);f.S=${factory}();f.hp=28;f.start();f.initialIdle=false;f.face=-1;G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];
+      const kind='${name}';
+      f.stance=kind==='stun'?'ground':kind.startsWith('sweep')?'sweep':'hover';f.y=f.stanceY()-f.h/2;
+      if(kind==='hover')f.setAI('idle');
+      if(kind==='blades-warning'){f.attack='blades';f.setAI('warning');f.warningT=${t};f.aimA=f.aimAngle();}
+      if(kind==='sweep-warning'){f.attack='sweep';f.dir=-1;f.setAI('warning');f.warningT=${t};}
+      if(kind==='fountain-warning'||kind==='fountain'){f.attack='fountain';const m=clamp(cx(G.player),ROOM().mid-64,ROOM().mid+64);f.lanes=[-48,0,48].map(d=>clamp(m+d,ROOM().l+6,ROOM().r-6));f.setAI(kind==='fountain'?'fountain':'warning');f.warningT=${t};if(kind==='fountain'){f.aiT=${t};f.fireFountains();}}
+      if(kind==='stun'){f.setAI('idle');f.stun=20;}
+      G.shake=0;const before=JSON.stringify([f.x,f.y,f.t,f.aiT,f.warningT,f.hp,f.state,f.ai]);drawPlay();if(before!==JSON.stringify([f.x,f.y,f.t,f.aiT,f.warningT,f.hp,f.state,f.ai]))throw Error('drawing changed encounter state');`);
+    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
+  });
+  // portrait: the bare 40x40 bust at 4x, the select-screen tile at 4x and the stage-intro reveal at 2x
+  const q=port.getContext('2d');q.imageSmoothingEnabled=false;q.fillStyle='#1c2a36';q.fillRect(0,0,1024,448);
+  const ps=run('bossSprite("manta")');if(ps.w!==40||ps.h!==40||ps.ax!==20||ps.ay!==40)throw Error('portrait size');
+  const pd=ps.c.getContext('2d').getImageData(0,0,40,40).data;if(pd.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha portrait');
+  q.drawImage(ps.c,8,8,160,160);q.fillStyle='#d8f4ff';q.font='12px monospace';q.fillText(draft?'draft portrait 4x (side view)':'approved front portrait 4x',8,190);
+  run("G.state='select';G.selCur=STAGES.findIndex(e=>e.boss==='manta');ctx.fillStyle='#04030a';ctx.fillRect(0,0,256,224);drawPortrait(G.selCur,128,90);");
+  q.drawImage(run('buf'),102,88,52,52,184,8,208,208);
+  run("G.nextStage='water';G.st=110;drawStageIntro();");q.drawImage(run('buf'),0,62,256,106,0,228,512,212);
+  result.textContent=`PASS: twelve distinct ${draft?'draft 56x40 / (28,38)':'generated 80x56 / (54,52)'} poses, opaque pixels, exact mirrors, read-only drawing; 40x40 portrait. Browser errors: `+run('JSON.stringify(validationErrors)');
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#draft').onchange=build;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['manta',atlas],['manta-arena',arena],['manta-portrait',port]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/manta-*-'+tag+'.png.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&manta=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+</script>
