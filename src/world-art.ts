@@ -199,7 +199,7 @@ function drawWorldPlatform(actor: { x: number; y: number; meta: LevelGimmick }) 
     }
     drawW(worldLadleSprite(!!(g.disabled || g.unpowered), !vertical), actor.x + 16, actor.y);
   } else if (worldPlatformSkin(g) === 'floe') drawW(worldFloeSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
-  else if (worldPlatformSkin(g) === 'raft') drawW(worldRaftSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
+  else if (worldPlatformSkin(g) === 'raft') { drawRaftWake(actor, state, age); drawW(worldRaftSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y); }
   else if (worldPlatformSkin(g) === 'airship') {
     drawW(worldAirshipSprite(!!(g.disabled || g.unpowered), ride), actor.x + 16, actor.y);
     drawAirshipWash(actor, g as WorldGimmick, state, age);
@@ -268,6 +268,7 @@ function drawWorldStrike(g: LevelGimmick, age: number) {
 }
 function drawWorldMechanics() {
   const L = G.level; if (!L) return;
+  if (L.theme === 'water') drawWorldWaterBack(L);
   for (const gate of L.gates || []) drawW(worldGateSprite(gate), gate.rect[0] * 16, gate.rect[1] * 16);
   for (const control of L.controls || []) drawW(worldControlSprite(control, L.disabledGimmicks.has(control.controls)), (control.rect[0] + control.rect[2] / 2) * 16, (control.rect[1] + control.rect[3] / 2) * 16);
   for (const m of L.materials || []) if (!m.shattered) {
@@ -375,7 +376,7 @@ function drawWorldCrusherTell(g: WorldGimmick, age: number) {
   }
   if (state === 'warning') {
     const head = Math.round(r[1] + CRUSHER_HEADROOM + CRUSHER_HEAD - G.camy), fall = floor - head;
-    ctx.fillStyle = '#8a6a58';
+    ctx.fillStyle = g.skin === 'sluice' ? '#70c8c2' : '#8a6a58'; // a sluice leaf sheds water, not grit
     for (let i = 0; i < 4; i++) {
       const py = head + ((age * 2 + i * 13) % Math.max(1, fall));
       ctx.fillRect(x + 3 + ((i * 11) % (w - 6)), py, 1, 2);
@@ -817,7 +818,7 @@ function worldChunkSprite(kind: WorldDebris['kind'], size: number, v: number): S
   if (kind === 'ice') return WORLD_CHUNK_ART[key] = worldIceShard(size, v);
   if (kind === 'drip') return WORLD_CHUNK_ART[key] = worldDrip();
   if (kind === 'rock') return WORLD_CHUNK_ART[key] = worldRockChip(size, v);
-  if (kind === 'splash') return WORLD_CHUNK_ART[key] = mkSpr(paint(4, 4, p => p.map(['.w..', 'wlbw', '.bb.', '..d.'], 0, 0, { w: '#ffffff', l: '#c4f2ea', b: '#4aa4a8', d: '#1d4a5a' }), null), 2, 2);
+  if (kind === 'splash') return WORLD_CHUNK_ART[key] = worldSplashSprite(v);
   const R = WORLD_ROAD, C = WORLD_CRACKED, road = kind === 'road';
   return WORLD_CHUNK_ART[key] = mkSpr(paint(size, size, p => {
     p.r(0, 0, size, size, road ? R.k : C.k);
@@ -865,6 +866,10 @@ function worldCrackedSprite(w: number, h: number): Sprite {
   if (G.level?.theme === 'earth') {
     const key = `cracked-quarry:${w}:${h}`;
     return WORLD_ART_CACHE[key] || (WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => paintQuarrySeal(p, w, h), null), 0, 0));
+  }
+  if (G.level?.theme === 'water') {
+    const key = `cracked-aqueduct:${w}:${h}`;
+    return WORLD_ART_CACHE[key] || (WORLD_ART_CACHE[key] = mkSpr(paint(w, h, p => paintAqueductSeal(p, w, h), null), 0, 0));
   }
   const key = `cracked:${w}:${h}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
   const C = WORLD_CRACKED, R = WORLD_ROAD;
@@ -1148,53 +1153,98 @@ function drawWorldRam(e: { x: number; y: number; w: number; meta: LevelGimmick }
   drawSpr(worldRamHeadSprite(w, heat), x, y);
 }
 
-// ---- Tidal Aqueduct skins (placeholder pass: functional and readable; the theme art pass refines them) ----
-// Water zone overlay, geyser and current force skins, channel current film, sluice gate, raft and the water jet. Everything reads
-// loaded-map age; drawing never updates records. The ramp is teal concrete and steel with warm lamp and brass accents.
+// ---- Tidal Aqueduct skins: water, geysers, currents, sluice gates, rafts and the water jet ----
+// Every skin shares one water ramp (teal to foam white) and the stage's rig steel (AQUEDUCT_RIG, stage-art.ts); warm lamps and
+// red tell lamps are the cue colours. Everything reads the world clock or `G.t`; drawing never updates records.
+// Water is the one material drawn with alpha: a body of water is translucent, so its tint (three depth tiers with checker
+// seams) is composited over the room and the actors in it; every other pixel here is an opaque ramp colour.
 const WORLD_TIDE = {
-  k: '#0b2230', d: '#1d4a5a', m: '#2f7a86', b: '#4aa4a8', l: '#7bd0c8', h: '#c4f2ea', w: '#ffffff',
-  brassD: '#7a5a22', brass: '#c89a4a', brassL: '#f0cf7a', haz: '#e0a82e', hazD: '#1a1410', lamp: '#ffb040', lampL: '#fff0b0',
-  water: '#1c8aa6', deep: '#0b3f5e', foam: '#e6fbf6', film: '#5cc0c6',
+  k: '#0a1c26', d: '#164656', m: '#226e7e', b: '#3898a2', l: '#70c8c2', h: '#bcefe4', w: '#ffffff', foam: '#e6fbf4',
+  tint: ['#1d7f98', '#13607c', '#0a3c58'], alpha: [0.2, 0.27, 0.33],
+  lamp: '#ffb440', lampL: '#fff0c0', red: '#d8402a', redL: '#ffc8b0', redD: '#4a1812',
 };
-// Water overlay: a translucent teal tint on every open cell of each physics zone (darker with depth), a bright animated surface
-// line where the zone has no water above it, and rising bubbles. Spike cells inside are drawn again on top, so no grate is hidden.
+const WORLD_TIDE_WOOD = { k: '#1a110b', d: '#3c2a1c', b: '#54402a', m: '#6e5638', l: '#8e744e', h: '#b49a6c', rope: '#c4ae80', ropeD: '#7a6644' };
+// The y of the open surface of a water zone in tile column c (null where the zone runs up to a ceiling or is covered).
+function tideSurface(L: Level, g: LevelGimmick, c: number): number | null {
+  const [, ry] = g.rect!, r = ry >> 4;
+  return !isSolidT(tileAt2(L, c, r)) && !isSolidT(tileAt2(L, c, r - 1)) ? ry : null;
+}
+function tideZoneAt(L: Level, x: number, y: number): LevelGimmick | undefined {
+  return (L.gimmicks || []).find(g => g.kind === 'physics' && g.rect && x >= g.rect[0] && x < g.rect[0] + g.rect[2] && y >= g.rect[1] && y < g.rect[1] + g.rect[3]);
+}
+// A 3x3 bubble: a pale rim lit on the upper left, open in the middle, at screen (x, y).
+function tideBubble(x: number, y: number, big: boolean) {
+  const T = WORLD_TIDE;
+  ctx.fillStyle = T.l; ctx.fillRect(x, y + 1, 1, 1); ctx.fillRect(x + 1, y + 2, 1, 1);
+  ctx.fillStyle = T.h; ctx.fillRect(x + 1, y, 1, 1);
+  if (big) { ctx.fillStyle = T.l; ctx.fillRect(x + 2, y + 1, 1, 1); ctx.fillStyle = T.w; ctx.fillRect(x, y, 1, 1); }
+}
+// Behind the actors (called from drawWorldMechanics): rising bubbles, caustic glints under each open surface, and the sump-mouth
+// clue: bubbles drift east out of the culvert mouth beside the cistern landing and rise up the drop shaft.
+function drawWorldWaterBack(L: Level): void {
+  const T = WORLD_TIDE, camx = Math.round(G.camx), camy = Math.round(G.camy), t = G.t;
+  for (const g of L.gimmicks || []) {
+    if (g.kind !== 'physics' || !g.rect || !worldOnScreen(g.rect)) continue;
+    const [rx, ry, rw, rh] = g.rect;
+    for (let c = Math.max(rx >> 4, camx >> 4); c < Math.min((rx + rw) >> 4, (camx + W) >> 4) + 1; c++) {
+      const s = tideSurface(L, g, c), h = hash2(c * 3 + 1, ry);
+      if (s !== null) for (const sx of [2, 9]) { // caustics: short pale glints that wink in and out just under the surface
+        const k = hash2(c * 16 + sx, ry + 7);
+        if (((t >> 3) + Math.floor(k * 9)) % 4) continue;
+        const gy = s + 4 + Math.floor(k * 12) + ((t >> 4) & 1);
+        worldClearFill(L, c * 16 + sx + ((t >> 3) & 1), gy, 2 + Math.floor(k * 3), 1, T.l);
+      }
+      if (h > 0.42) continue;
+      const span = rh - 8, rise = (t * (0.3 + h * 0.6) + h * 997) % span, by = ry + rh - 4 - rise, bx = c * 16 + 3 + (Math.floor(h * 20) % 10) + (((t + c * 7) >> 4) & 1);
+      if ((s !== null && by < s + 4) || isSolidT(tileAt2(L, bx >> 4, by >> 4)) || isSolidT(tileAt2(L, (bx + 2) >> 4, (by + 2) >> 4))) continue;
+      tideBubble(bx - camx, Math.round(by - camy), h < 0.15);
+    }
+  }
+  if (!worldOnScreen([680, 260, 120, 150])) return;
+  for (let i = 0; i < 5; i++) {
+    const ph = (t * 0.45 + i * 37) % 170, wob = ((t >> 3) + i) & 1;
+    const x = ph < 72 ? 700 + ph : 772 + (ph - 72) * 0.12 + wob, y = ph < 72 ? 388 - (i % 3) * 5 - wob : 386 - (i % 3) * 5 - (ph - 72) * 1.15;
+    if (y < 278) continue;
+    tideBubble(Math.round(x - camx), Math.round(y - camy), i === 2);
+  }
+}
+// In front of the actors: the translucent tint (shallow, mid and deep tiers with checker seams), the animated surface (a foam
+// crest over a pale line, crests drifting), and the urchin grates drawn again on top so the tint never hides a hazard.
 function drawWorldWater(): void {
   const L = G.level; if (!L) return;
   const T = WORLD_TIDE, camx = Math.round(G.camx), camy = Math.round(G.camy), age = G.t;
   for (const g of L.gimmicks || []) {
     if (g.kind !== 'physics' || !g.rect || !worldOnScreen(g.rect)) continue;
     const [rx, ry, rw, rh] = g.rect;
-    const c0 = Math.max(rx / 16, Math.floor(camx / 16)), c1 = Math.min((rx + rw) / 16 - 1, Math.floor((camx + W - 1) / 16));
-    const r0 = Math.max(ry / 16, Math.floor(camy / 16)), r1 = Math.min((ry + rh) / 16 - 1, Math.floor((camy + H - 1) / 16));
-    const open = (c: number, r: number) => !isSolidT(tileAt2(L, c, r));
-    const wet = (c: number, r: number) => c >= rx / 16 && c < (rx + rw) / 16 && r >= ry / 16 && r < (ry + rh) / 16;
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      if (!open(c, r)) continue;
-      const depth = Math.min(1, (r - ry / 16) / 6);
-      ctx.globalAlpha = 0.24 + 0.14 * depth; ctx.fillStyle = depth > 0.5 ? T.deep : T.water;
-      ctx.fillRect(c * 16 - camx, r * 16 - camy, 16, 16);
-    }
-    ctx.globalAlpha = 1;
-    // surface line over the open cells that have no water cell above
-    for (let c = c0; c <= c1; c++) {
-      const r = ry / 16;
-      if (r < r0 || r > r1 || !open(c, r) || (wet(c, r - 1) && open(c, r - 1))) continue;
-      for (let i = 0; i < 16; i++) {
-        const wx = c * 16 + i, wave = Math.round(Math.sin((wx + age * 0.7) * 0.35) * 0.9);
-        ctx.fillStyle = T.foam; ctx.fillRect(wx - camx, ry - camy + wave, 1, 1);
-        ctx.fillStyle = T.l; ctx.fillRect(wx - camx, ry - camy + wave + 1, 1, 1);
+    const c0 = Math.max(rx >> 4, camx >> 4), c1 = Math.min(((rx + rw) >> 4) - 1, (camx + W - 1) >> 4);
+    const r0 = Math.max(ry >> 4, camy >> 4), r1 = Math.min(((ry + rh) >> 4) - 1, (camy + H - 1) >> 4);
+    const tierOf = (r: number) => { const d = r * 16 - ry; return d < 32 ? 0 : d < 80 ? 1 : 2; };
+    for (let r = r0; r <= r1; r++) {
+      const k = tierOf(r), seam = r > ry >> 4 && tierOf(r - 1) !== k;
+      for (let c = c0; c <= c1; c++) {
+        if (isSolidT(tileAt2(L, c, r))) continue;
+        const x = c * 16 - camx, y = r * 16 - camy;
+        ctx.globalAlpha = T.alpha[k]; ctx.fillStyle = T.tint[k];
+        if (!seam) { ctx.fillRect(x, y, 16, 16); continue; }
+        ctx.fillRect(x, y + 2, 16, 14);
+        for (let j = 0; j < 2; j++) for (let i = 0; i < 16; i++) {
+          const prev = ((i + j) & 1) === 0;
+          ctx.globalAlpha = T.alpha[prev ? k - 1 : k]; ctx.fillStyle = T.tint[prev ? k - 1 : k]; ctx.fillRect(x + i, y + j, 1, 1);
+        }
       }
     }
-    // a few bubbles rising through open water, spaced by hashed columns
+    ctx.globalAlpha = 1;
     for (let c = c0; c <= c1; c++) {
-      const h = hash2(c * 3 + 1, ry);
-      if (h > 0.4) continue;
-      const rise = (age * (0.35 + h) + h * 997) % 64, by = (r1 + 1) * 16 - rise - 4, bx = c * 16 + 3 + Math.floor(h * 20) % 10;
-      if (by < ry + 3 || !open(c, Math.floor(by / 16)) || !wet(c, Math.floor(by / 16))) continue;
-      ctx.fillStyle = T.h; ctx.fillRect(bx - camx, Math.round(by - camy), 1, 1);
-      ctx.fillStyle = T.l; ctx.fillRect(bx - camx + 1, Math.round(by - camy) + 1, 1, 1);
+      const s = tideSurface(L, g, c);
+      if (s === null || (s >> 4) < r0 || (s >> 4) > r1) continue;
+      for (let i = 0; i < 16; i++) {
+        const wx = c * 16 + i, crest = Math.sin((wx + age * 0.6) * 0.3) + 0.5 * Math.sin((wx - age * 0.9) * 0.13), off = crest > 0.7 ? -1 : crest < -0.8 ? 1 : 0;
+        const X = wx - camx, Y = s - camy + off;
+        ctx.fillStyle = crest > 1.1 ? T.w : T.foam; ctx.fillRect(X, Y, 1, 1);
+        ctx.fillStyle = T.l; ctx.fillRect(X, Y + 1, 1, 1);
+        if (crest > 0.2) { ctx.fillStyle = T.b; ctx.fillRect(X, Y + 2, 1, 1); }
+      }
     }
-    // urchin grates stay on top of the tint
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
       const v = tileAt2(L, c, r);
       if (v === T_SPIKE) ctx.drawImage(L.th.tiles.spike, c * 16 - camx, r * 16 - camy);
@@ -1202,138 +1252,255 @@ function drawWorldWater(): void {
     }
   }
 }
-
-// Geyser: a grate at the foot of the column; bubbles and rising foam through the 45-tick warning; a white spout while active.
-// An `always` geyser shows the spout once its grace has passed and the warning bubbles before that.
+// Splash droplets thrown up when Nova crosses a surface (debris kind 'splash'): four droplet shapes, lit top-left.
+function worldSplashSprite(v: number): Sprite {
+  const T = WORLD_TIDE, rows = [['.w.', 'whl', 'lbb', '.d.'], ['.ww.', 'whhl', '.lb.', '..d.'], ['w.', 'hl', 'bd'], ['.h..', 'whl.', '.lbl', '..dd']][v & 3];
+  return mkSpr(paint(rows[0].length, rows.length, p => p.map(rows, 0, 0, { w: T.w, h: T.h, l: T.l, b: T.b, d: T.d }), null), rows[0].length >> 1, rows.length >> 1);
+}
+// Cracked valve-house door: a bricked-up doorway of small pale sandstone blocks (8 px courses, paler than the ashlar so it
+// reads as infill) under a teal concrete lintel, split by an open fracture (dark gap, lit lip) with branches and chipped corners.
+function paintAqueductSeal(p: Painter, w: number, h: number) {
+  const S = AQUEDUCT_SAND, C = AQUEDUCT_CONC, K = WORLD_CRACKED;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const cy = (y - 4) & 7, off = ((y - 4) >> 3) & 1 ? 4 : 0, bx = (x + off) & 7;
+    let c = y < 4 ? (y === 0 ? C.h : y === 3 ? C.k : C.m) : cy === 7 || bx === 7 ? S.b : cy === 0 || bx === 0 ? S.s : cy === 6 ? S.l : S.h;
+    if (x === 0) c = y < 4 ? C.l : S.s; else if (x === w - 1) c = S.d;
+    p.px(x, y, c);
+  }
+  for (let cell = 0; cell < w / 16; cell++) {
+    let x = 6 + Math.floor(hash2(cell + 53, h) * 3);
+    for (let y = 2; y < h; y++) {
+      const r = hash2(cell * 31 + y, 17);
+      p.px(cell * 16 + x - 1, y, K.fracture); p.px(cell * 16 + x, y, K.fractureD); p.px(cell * 16 + x + 1, y, S.d);
+      if (y % 10 === 6) { const d = r < 0.5 ? -1 : 1; for (let k = 1; k < 4; k++) p.px(cell * 16 + x + (d < 0 ? -1 : 1) + d * k, y + k, S.d); }
+      if (r < 0.3) x = Math.max(3, x - 1); else if (r > 0.7) x = Math.min(12, x + 1);
+    }
+  }
+  for (const [x, y] of [[0, h - 1], [w - 1, h - 1], [w - 1, 4], [1, h - 1]]) p.g.clearRect(x, y, 1, 1);
+}
+// Geyser grate: an iron grille whose slots show the glow (0 dark, 1 teal, 2 white).
 function worldGeyserGrate(w: number, glow: number): Sprite {
   const key = `geyser-grate:${w}:${glow}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
-  const T = WORLD_TIDE;
-  return WORLD_ART_CACHE[key] = mkSpr(paint(w, 5, p => {
-    p.r(0, 0, w, 5, T.k); p.hl(1, 0, w - 2, T.l); p.hl(1, 4, w - 2, T.d);
-    for (let x = 2; x < w - 2; x += 3) p.r(x, 1, 2, 3, ['#10303c', '#8fe0e0', '#ffffff'][glow]);
+  const R = AQUEDUCT_RIG, T = WORLD_TIDE;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(w, 6, p => {
+    p.r(0, 0, w, 6, R.k); p.hl(1, 0, w - 2, R.h); p.hl(1, 1, w - 2, R.m); p.hl(1, 5, w - 2, R.d);
+    for (let x = 2; x < w - 3; x += 4) { p.r(x, 2, 2, 3, [R.k, T.b, T.foam][glow]); p.px(x, 2, [R.d, T.l, T.w][glow]); }
   }, null), 0, 0);
 }
+// Geyser: bubbles and a growing foam mound over a blinking grate through the 45-tick warning; while active, a bubble column under
+// water and above it a spout of braided strands (a foam core between broken side sprays) that climbs, capped by a churning crown.
 function drawWorldGeyser(g: WorldGimmick, age: number): void {
-  const state = worldGimmickState(g, age), t = worldCycle(g, age), T = WORLD_TIDE;
-  const r = g.rect, x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy), w = r[2], h = r[3], floor = y + h, mid = x + w / 2;
+  const L = G.level, state = worldGimmickState(g, age), t = worldCycle(g, age), T = WORLD_TIDE;
+  const r = g.rect, x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy), w = r[2], h = r[3], floor = y + h, mid = x + (w >> 1);
   const live = state === 'active', warning = state === 'warning' || (!!g.always && state === 'grace');
+  const zone = tideZoneAt(L, r[0] + (w >> 1), r[1] + h - 2), surf = zone ? Math.round(zone.rect![1] - G.camy) : floor;
+  const spiked = [T_SPIKE, T_SPIKED].includes(tileAt2(L, r[0] >> 4, (r[1] + h) >> 4));
+  const px = (X: number, Y: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(X, Y, 1, 1); };
   if (live) {
-    const top = y + 3 + ((age >> 1) & 1);
-    ctx.fillStyle = T.l; ctx.fillRect(x + 3, top, w - 6, floor - top - 4);
-    ctx.fillStyle = T.foam; ctx.fillRect(x + 6, top, w - 12, floor - top - 4);
-    for (let py = top + 4; py < floor - 6; py += 9) {
-      const off = Math.round(Math.sin((age + py) * 0.25) * 2);
-      ctx.fillStyle = T.w; ctx.fillRect(x + 8 + off, py, 2, 5);
-      ctx.fillStyle = T.b; ctx.fillRect(x + 3, py + 2, 1, 4); ctx.fillRect(x + w - 4, py + ((py >> 3) & 3), 1, 4);
+    for (let i = 0; i < 12 && surf < floor; i++) { // under water: a column of bubbles
+      const span = floor - surf - 6, by = floor - 6 - ((age * 2.2 + i * 23) % span), bx = mid - 7 + ((i * 5) % 12) + (((age >> 2) + i) & 1);
+      tideBubble(bx, Math.round(by), (i & 3) === 0);
     }
-    for (let i = 0; i < 6; i++) {
-      const a = (age * 0.3 + i * 1.7) % 6.28, px = mid + Math.cos(a) * (6 + i), py = top - 2 - Math.abs(Math.sin(a)) * 5;
-      worldDisc(px, py, 2 - (i & 1), T.foam);
+    const top = y + 6 + ((age >> 2) & 1);
+    for (let Y = top; Y < Math.min(surf, floor - 2); Y++) {
+      const ph = Y + age * 3;
+      for (let i = 0; i < 8; i++) px(mid - 4 + i, Y, i === 0 || i === 7 ? T.l : (ph + i * 3) % 9 < 6 ? T.foam : i === 2 ? T.w : T.h);
+      for (const side of [-1, 1]) {
+        if ((ph + (side > 0 ? 5 : 0)) % 11 < 6) for (let k = 5; k < 8; k++) px(mid + (side > 0 ? k - 1 : -k), Y, k === 7 ? T.b : T.l);
+        if (hash2((ph >> 1) + side * 77, r[0]) < 0.1) px(mid + side * (9 + ((ph >> 2) & 1)), Y, T.h);
+      }
     }
+    for (let i = 0; i < 7; i++) { // crown: churning foam lobes and spray falling off its shoulders
+      const a = age * 0.25 + i * 0.9, ox = Math.round(Math.cos(a) * (3 + (i & 3))), oy = Math.round(Math.abs(Math.sin(a)) * 3);
+      worldDisc(mid + ox - (i < 3 ? 3 : -3) * (i & 1), top - 2 - oy, i & 1 ? 2 : 3, i === 3 ? T.w : T.foam);
+    }
+    for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
+      const f = (age * 0.7 + k * 9) % 20;
+      px(Math.round(mid + side * (8 + f * 0.4)), Math.round(top + f * 0.6 - 2 + ((f * f) / 40)), k ? T.h : T.l);
+    }
+    if (surf < floor) for (let i = 0; i < 12; i++) px(mid - 6 + i, surf - 1 - ((i + (age >> 1)) % 3 === 0 ? 1 : 0), T.foam); // boil at the surface
   } else if (warning) {
-    for (let i = 0; i < 5; i++) {
-      const k = (age * 1.3 + i * 17) % Math.max(20, Math.min(h - 8, 24 + (state === 'warning' ? t : 0))), bx = mid - 8 + ((i * 7) % 16);
-      worldDisc(bx, floor - 6 - k, 1 + ((i + (age >> 3)) & 1), T.h);
-    }
-    ctx.fillStyle = T.foam; ctx.fillRect(x + 4, floor - 8 - ((age >> 1) & 3), w - 8, 2);
+    const tt = state === 'warning' ? t : 30, hh = 6 + Math.round(tt * 0.7);
+    for (let i = 0; i < 6; i++) tideBubble(mid - 7 + ((i * 7) % 13), Math.round(floor - 8 - ((age * 1.3 + i * 11) % hh)), i === 1);
+    const mound = 2 + Math.min(4, tt >> 3);
+    for (let j = 0; j < mound; j++) for (let i = -9 + j * 2; i <= 9 - j * 2; i++) if (((i + j + (age >> 1)) & 3) !== 0) px(mid + i, floor - 5 - j, j === mound - 1 ? T.w : T.foam);
   } else if (((age >> 4) + (r[0] >> 4)) % 3 === 0) {
-    worldDisc(mid + Math.sin(age * 0.07) * 4, floor - 7 - ((age >> 1) % 14), 1, T.l);
+    tideBubble(Math.round(mid + Math.sin(age * 0.07) * 4), floor - 9 - ((age >> 1) % 14), false);
   }
-  drawSpr(worldGeyserGrate(w, live ? 2 : warning ? ((age >> 3) & 1 ? 2 : 1) : 0), x, floor - 4);
+  if (!spiked) drawSpr(worldGeyserGrate(w, live ? 2 : warning ? ((age >> 3) & 1 ? 2 : 1) : 0), x, floor - 4);
 }
-// Culvert current: horizontal streaks flow along the push direction through open water only.
+// Culvert current: streaks (a white head, a pale body and a dithered teal tail) and carried bubbles flow along the push
+// direction through open water only.
 function drawWorldCurrent(g: WorldGimmick, age: number): void {
   const L = G.level, r = g.rect, T = WORLD_TIDE, dir = g.dir![0] || 1;
   if (!worldOnScreen(r)) return;
-  const lanes = Math.floor(r[3] / 10);
+  const lanes = Math.floor(r[3] / 9);
   for (let i = 0; i < lanes; i++) {
-    const len = 8 + (i * 5) % 11, speed = 1.6 + (i % 3) * 0.5, span = r[2] + len;
+    const len = 10 + (i * 5) % 12, speed = 1.6 + (i % 3) * 0.5, span = r[2] + len + 8;
     for (let k = 0; k < 3; k++) {
-      const travel = (age * speed + i * 53 + k * (span / 3)) % span, x = dir > 0 ? r[0] + travel - len : r[0] + r[2] - travel;
-      const y = r[1] + 5 + i * 10 + (k & 1) * 3, a = Math.max(r[0], x), b = Math.min(x + len, r[0] + r[2]);
-      if (b <= a) continue;
-      worldClearFill(L, a, y, b - a, 1, T.h);
-      worldClearFill(L, a, y + 1, Math.max(0, b - a - 3), 1, T.l);
+      const travel = (age * speed + i * 53 + k * (span / 3)) % span, head = dir > 0 ? r[0] + travel - 4 : r[0] + r[2] - travel + 4;
+      const y = r[1] + 5 + i * 9 + (k & 1) * 3;
+      const seg = (a: number, b: number, c: string) => { const lo = Math.max(r[0], Math.min(a, b)), hi = Math.min(r[0] + r[2], Math.max(a, b)); if (hi > lo) worldClearFill(L, lo, y, hi - lo, 1, c); };
+      seg(head, head - dir * 2, T.w); seg(head - dir * 2, head - dir * len * 0.6, T.h); seg(head - dir * len * 0.6, head - dir * len, T.l);
+      if (k === 1) { const bx = head - dir * (len + 6); if (bx > r[0] && bx < r[0] + r[2] && !isSolidT(tileAt2(L, bx >> 4, (y - 3) >> 4))) tideBubble(Math.round(bx - G.camx), Math.round(y - 3 - G.camy), false); }
     }
   }
 }
-// Channel current (conveyor on the water theme): a thin moving film of water over the bed, dashes sliding the belt's way.
+// Channel current (conveyor on the water theme): a 3 px sheet of water over the bed whose crests and ripples slide the belt's
+// way at its real speed, with a foam lip where it pours on at the upstream end.
 function drawWorldChannel(g: WorldGimmick, age: number): void {
-  const T = WORLD_TIDE, r = g.rect, x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy), w = r[2];
+  const T = WORLD_TIDE, r = g.rect, x = Math.round(r[0] - G.camx), y = Math.round(r[1] - G.camy), w = r[2], dir = g.direction || 1;
   if (x + w < 0 || x > W) return;
-  const live = g.state === 'active' || worldGimmickState(g, age) === 'active', off = live ? Math.floor(age * CONVEYOR_SPEED * g.direction) : 0;
-  ctx.fillStyle = T.film; ctx.fillRect(x, y - 2, w, 2);
-  ctx.fillStyle = T.h;
-  for (let X = ((off % 12) + 12) % 12 - 12; X < w; X += 12) { const a = Math.max(0, X), b = Math.min(w, X + 5); if (b > a) ctx.fillRect(x + a, y - 2, b - a, 1); }
-  ctx.fillStyle = T.d; ctx.fillRect(x, y, w, 1);
+  const live = g.state === 'active' || worldGimmickState(g, age) === 'active', off = live ? Math.floor(age * CONVEYOR_SPEED * dir) : 0;
+  ctx.fillStyle = T.b; ctx.fillRect(x, y - 2, w, 2);
+  ctx.fillStyle = T.l; ctx.fillRect(x, y - 3, w, 1);
+  for (let X = 0; X < w; X++) {
+    const u = ((X - off) % 14 + 14) % 14;
+    if (u < 4) { ctx.fillStyle = u === (dir > 0 ? 3 : 0) ? T.w : T.foam; ctx.fillRect(x + X, y - 3, 1, 1); }
+    if (u === 7 || u === 8) { ctx.fillStyle = T.m; ctx.fillRect(x + X, y - 1, 1, 1); }
+  }
+  const lip = dir > 0 ? x : x + w - 3;
+  ctx.fillStyle = T.foam; ctx.fillRect(lip, y - 4 - ((age >> 3) & 1), 3, 2);
 }
-// Sluice gate head: a teal steel slab with ribs, brass eyelets and a hazard band along the crush face.
+// Sluice gate leaf, w x 20: a lit top plate (it carries riders), a teal-painted riveted frame with stiffener ribs and two red tell
+// lamps (dark, glowing, lit, white), a brass lifting eye for the chains, then a rubber seal over the hazard-banded crush face.
 function worldSluiceHeadSprite(w: number, heat: number): Sprite {
   const key = `sluice:${w}:${heat}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
-  const T = WORLD_TIDE;
+  const R = AQUEDUCT_RIG, T = WORLD_TIDE;
   return WORLD_ART_CACHE[key] = mkSpr(paint(w, CRUSHER_HEAD, p => {
-    p.r(0, 0, w, CRUSHER_HEAD, T.k);
-    p.r(1, 1, w - 2, 12, T.m); p.hl(1, 1, w - 2, T.h); p.hl(1, 2, w - 2, T.l); p.hl(1, 12, w - 2, T.d);
-    for (let x = 6; x < w - 4; x += 6) { p.vl(x, 3, 9, T.d); p.vl(x + 1, 3, 9, T.b); }
-    for (const x of [3, w - 5]) { p.r(x, 3, 2, 2, T.brassL); p.px(x + 1, 4, T.brassD); }
-    for (let x = 1; x < w - 1; x++) { p.px(x, 13, ((x >> 2) & 1) ? T.hazD : T.haz); p.px(x, 14, ((x >> 2) & 1) ? T.hazD : T.haz); }
-    p.r(1, 15, w - 2, 4, T.d); p.hl(1, 15, w - 2, T.b);
-    p.r(1, 17, w - 2, 2, ['#2a2a30', '#6a3a2a', '#b8541a', '#ffb040'][heat]);
+    p.r(0, 0, w, CRUSHER_HEAD, R.k);
+    p.hl(1, 0, w - 2, R.s); p.hl(1, 1, w - 2, R.h); p.hl(1, 2, w - 2, R.k);
+    p.r(1, 3, w - 2, 10, R.m); p.vl(1, 3, 10, R.l); p.vl(w - 2, 3, 10, R.d); p.hl(1, 12, w - 2, R.d);
+    for (let x = 7; x < w - 6; x += 6) { p.vl(x, 4, 8, R.k); p.vl(x + 1, 4, 8, R.l); }
+    for (const x of [3, w - 4]) for (const y of [4, 11]) p.px(x, y, R.s);
+    const mid = w >> 1;
+    p.r(mid - 2, 3, 4, 3, R.k); p.px(mid - 1, 3, AQUEDUCT_RIG.lamp); p.px(mid, 3, AQUEDUCT_RIG.lampH); p.px(mid - 1, 4, '#7a5410'); // lifting eye
+    for (const x of [4, w - 7]) { p.r(x, 7, 3, 3, R.k); p.px(x + 1, 8, [T.redD, '#8a2a1a', T.red, T.redL][heat]); if (heat === 3) p.px(x + 1, 7, T.w); }
+    p.hl(0, 13, w, R.k); p.hl(1, 14, w - 2, '#20262a');
+    for (let x = 1; x < w - 1; x++) { p.px(x, 15, ((x >> 1) & 3) < 2 ? R.haz : R.k); p.px(x, 16, ((x + 1 >> 1) & 3) < 2 ? R.haz : R.k); }
+    p.hl(1, 17, w - 2, R.hazD); p.hl(1, 18, w - 2, R.d); p.hl(0, 19, w, R.k);
+  }, null), 0, 0);
+}
+// The sluice housing at the top of the column: a steel box frame around a glass window onto the brass winch drum, a red tell lamp
+// (blinking through the warning, lit while down) and, on Gate 5 only, a small amber service lamp that blinks slowly (the clue).
+function worldSluiceHousingSprite(w: number, clue: boolean): Sprite {
+  const key = `sluice-housing:${w}:${clue}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const R = AQUEDUCT_RIG, hw = w + 4, hh = CRUSHER_HEADROOM;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(hw, hh, p => {
+    p.r(0, 0, hw, hh, R.k);
+    p.r(1, 1, hw - 2, hh - 3, R.m); p.hl(1, 1, hw - 2, R.h); p.vl(1, 1, hh - 3, R.l); p.vl(hw - 2, 1, hh - 3, R.d);
+    p.r(4, 4, hw - 8, 15, R.k); // window frame
+    p.r(5, 5, hw - 10, 13, '#0e2a30');
+    for (let i = 0; i < hw - 10; i++) for (let j = 0; j < 13; j++) if (((i - j) & 15) < 2) p.px(5 + i, 5 + j, '#2a5258'); // glass glint
+    p.r(7, 9, hw - 14, 6, '#7a5a22'); p.hl(7, 9, hw - 14, '#e8c070'); p.hl(7, 10, hw - 14, '#c89a4a'); // brass drum behind the glass
+    for (let x = 9; x < hw - 8; x += 3) p.vl(x, 11, 3, '#4a3410');
+    for (const x of [3, hw - 4]) for (const y of [3, hh - 5]) p.px(x, y, R.s);
+    p.hl(0, hh - 3, hw, R.k); p.hl(1, hh - 2, hw - 2, R.d); p.hl(0, hh - 1, hw, R.k);
+    if (clue) { p.r(1, 21, 5, 4, R.k); p.r(2, 22, 3, 2, '#7a5410'); }
   }, null), 0, 0);
 }
 function drawWorldSluice(e: { x: number; y: number; w: number; meta: LevelGimmick }): void {
-  const g = e.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age), t = worldCycle(g, age), T = WORLD_TIDE;
+  const g = e.meta as WorldGimmick, age = G.level.playAge, state = worldGimmickState(g, age), t = worldCycle(g, age), T = WORLD_TIDE, R = AQUEDUCT_RIG;
   const heat = state === 'warning' ? Math.min(3, Math.floor(t / 12)) : state === 'slam' || state === 'hold' ? 3 : state === 'rise' ? Math.max(0, 3 - Math.floor((t - 83) / 10)) : 0;
   const jitter = state === 'warning' && t > 20 ? ((age >> 1) & 1 ? 1 : -1) : 0;
-  const x = Math.round(e.x - G.camx) + jitter, y = Math.round(e.y - G.camy), top = Math.round(g.rect[1] - G.camy), w = e.w;
-  // winch housing at the top of the column: a steel box with a brass drum and an amber lamp that blinks through the tell
-  ctx.fillStyle = T.k; ctx.fillRect(x - 1, top, w + 2, CRUSHER_HEADROOM);
-  ctx.fillStyle = T.d; ctx.fillRect(x, top + 1, w, CRUSHER_HEADROOM - 3); ctx.fillStyle = T.b; ctx.fillRect(x, top + 1, w, 1);
-  ctx.fillStyle = T.brassD; ctx.fillRect(x + 4, top + 8, w - 8, 10); ctx.fillStyle = T.brass; ctx.fillRect(x + 4, top + 8, w - 8, 3);
-  ctx.fillStyle = T.brassL; for (let X = x + 6; X < x + w - 6; X += 4) ctx.fillRect(X, top + 12, 1, 5);
-  const lit = state === 'warning' ? (age >> 2) & 1 : state === 'slam' || state === 'hold';
-  ctx.fillStyle = lit ? T.lampL : T.lamp; ctx.fillRect(x + w - 6, top + 3, 3, 3);
-  if (!lit) { ctx.fillStyle = T.hazD; ctx.fillRect(x + w - 6, top + 3, 3, 1); }
-  // two chains from the drum to the head; their links shift while the head moves, and rattle (a pixel of jitter) in the tell
-  const chainY0 = top + CRUSHER_HEADROOM - 2;
-  for (const cxp of [x + 6, x + w - 7]) {
-    for (let Y = chainY0; Y < y; Y += 3) {
-      ctx.fillStyle = ((Y + (state === 'rise' || state === 'slam' ? age : 0)) >> 1) & 1 ? T.l : T.d;
-      ctx.fillRect(cxp + (jitter && (Y & 3) ? jitter : 0), Y, 2, 2);
+  const x = Math.round(e.x - G.camx), y = Math.round(e.y - G.camy), top = Math.round(g.rect[1] - G.camy), w = e.w, clue = g.id === 'aqueduct-gate-5';
+  const fill = (c: string, X: number, Y: number, W2: number, H2: number) => { ctx.fillStyle = c; ctx.fillRect(X, Y, W2, H2); };
+  // two chains from the drum to the lifting eye; the links are anchored to the head, so they travel with it, and rattle in the tell
+  for (const cxp of [x + (w >> 1) - 5, x + (w >> 1) + 3]) {
+    for (let Y = y - 1; Y > top + CRUSHER_HEADROOM - 3; Y--) {
+      const k = (y - Y) % 6, jx = jitter && ((Y >> 2) & 1) ? jitter : 0;
+      if (k < 3) { fill(R.k, cxp - 1 + jx, Y, 3, 1); fill(k === 1 ? R.l : R.h, cxp + jx, Y, 1, 1); }
+      else { fill(k === 4 ? R.h : R.m, cxp + jx, Y, 1, 1); fill(R.k, cxp + 1 + jx, Y, 1, 1); }
     }
   }
+  drawSpr(worldSluiceHousingSprite(w, clue), x - jitter - 2, top);
+  const lit = state === 'warning' ? (age >> 2) & 1 : state === 'slam' || state === 'hold';
+  fill(R.k, x + w - 6 - jitter, top + 21, 5, 4); fill(lit ? T.redL : T.redD, x + w - 5 - jitter, top + 22, 3, 2); if (lit) fill(T.w, x + w - 5 - jitter, top + 22, 1, 1);
+  if (clue && ((age >> 5) & 1)) { fill(R.lamp, x - jitter, top + 22, 3, 2); fill(R.lampH, x - jitter, top + 22, 1, 1); }
   drawSpr(worldSluiceHeadSprite(w, heat), x, y);
+  // water drips off the raised leaf through the tell and the hold, into the shared floor shadow
+  if (state === 'warning' || state === 'hold' || state === 'rise') {
+    const floor = Math.round(g.rect[1] + g.rect[3] - G.camy), fall = floor - (y + CRUSHER_HEAD);
+    if (fall > 6) for (let i = 0; i < 3; i++) {
+      const dy = (age * 3 + i * 23) % fall, dx = x + 5 + ((i * 11) % (w - 10));
+      fill(dy < 3 ? T.h : T.l, dx, y + CRUSHER_HEAD + dy, 1, 2);
+    }
+  }
 }
-// Raft: a plank float with lantern posts; the deck top is the 32x8 collision box, the hull hangs below it.
+// Raft: a plank deck (the 32x8 collision box) lashed across two log floats that hang below it, with a lantern on a crooked
+// post at the stern. Lantern glass: warm while it runs, dark when disabled; a ride raft would show the amber cue instead.
 function worldRaftSprite(disabled: boolean, ride: boolean): Sprite {
   const key = `raft:${disabled}:${ride}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
-  const T = WORLD_TIDE;
-  return WORLD_ART_CACHE[key] = mkSpr(paint(32, 12, p => {
-    p.r(0, 0, 32, 8, T.k); p.r(1, 1, 30, 6, T.brassD); p.hl(1, 1, 30, T.brassL);
-    for (let x = 4; x < 30; x += 6) p.vl(x, 2, 5, T.k);
-    p.hl(1, 6, 30, '#3a2a14');
-    p.r(2, 8, 28, 3, T.d); p.hl(3, 8, 26, T.m);
-    for (const x of [3, 26]) { p.r(x, 2, 3, 3, disabled ? '#475362' : ride ? T.lamp : '#87e5d7'); p.px(x, 2, disabled ? '#939da7' : '#ffffff'); }
-  }, null), 16, 0);
+  const T = WORLD_TIDE_WOOD, R = AQUEDUCT_RIG, top = 12;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(32, top + 14, p => {
+    for (const fy of [top + 8, top + 10]) { p.r(1, fy, 30, 3, T.k); p.hl(2, fy, 28, fy === top + 8 ? T.l : T.m); p.hl(2, fy + 1, 28, T.d); }
+    for (const fx of [1, 29]) { p.r(fx, top + 8, 2, 5, T.k); p.px(fx, top + 9, T.b); }
+    p.r(0, top, 32, 8, T.k);
+    for (let x = 1; x < 31; x++) {
+      const pl = (x - 1) % 6, edge = pl === 5;
+      p.px(x, top + 1, edge ? T.k : T.h); p.vl(x, top + 2, 4, edge ? T.k : pl === 0 ? T.l : (x * 7) % 11 === 0 ? T.b : T.m); p.px(x, top + 6, edge ? T.k : T.d);
+    }
+    for (const lx of [6, 24]) { p.vl(lx, top + 1, 6, T.rope); p.vl(lx + 1, top + 1, 6, T.ropeD); }
+    // lantern on a post at the stern
+    p.vl(3, 2, top - 1, T.k); p.vl(4, 2, top - 1, T.m); p.hl(3, 1, 5, T.k); p.hl(4, 1, 3, T.l);
+    const glass = disabled ? ['#2a3236', '#4a5458'] : ride ? [R.lamp, R.lampH] : ['#e8b860', '#fff4cc'];
+    p.r(5, 2, 5, 7, R.k); p.r(6, 3, 3, 4, glass[0]); p.px(6, 3, glass[1]); p.hl(5, 8, 5, R.m); p.hl(6, 1, 3, R.m);
+  }, null), 16, top);
 }
-// The water jet: a falling stream (white and teal segments sliding down) from the pipe mouth into the drain grate, or, once
-// frozen by Cryo Shield, a column of cracked blue ice that flashes white through its last JET_ICE_FLASH ticks.
+// Wake: while a raft travels, ripples peel off its trailing end along the waterline (8 px below the deck top).
+function drawRaftWake(actor: { x: number; y: number }, state: string, age: number) {
+  if (state !== 'travel01' && state !== 'travel10') return;
+  const T = WORLD_TIDE, dir = state === 'travel01' ? 1 : -1, wy = Math.round(actor.y + 8 - G.camy), tail = Math.round(actor.x + (dir > 0 ? -2 : 34) - G.camx);
+  for (let i = 0; i < 3; i++) {
+    const d = ((age >> 2) + i * 3) % 9, X = tail - dir * d * 2;
+    ctx.fillStyle = i ? T.l : T.foam; ctx.fillRect(Math.min(X, X - dir * 3), wy - (d < 3 ? 1 : 0), 3, 1);
+  }
+}
+// Frozen jet: a column of clear blue ice the width of the jet, frozen mid-pour: braided strands (lit west, shaded east), cracks
+// with a lit lip, a frost rim and drips under the nozzle. `flash` is a paler remap of the same pixels (shown while it melts).
+const WORLD_JET_ICE = { k: '#0e2c5a', d: '#1e4f92', b: '#2e6cb8', m: '#4a8fd6', l: '#86c4f2', h: '#c4ecff', w: '#ffffff' };
+const WORLD_JET_ICE_FLASH = { k: '#4a7ab0', d: '#86b4e0', b: '#a4cdf0', m: '#c4e2fa', l: '#e0f4ff', h: '#f4fcff', w: '#ffffff' };
+function worldJetIceSprite(h: number, flash: boolean): Sprite {
+  const key = `jet-ice:${h}:${flash}`; if (WORLD_ART_CACHE[key]) return WORLD_ART_CACHE[key];
+  const I = flash ? WORLD_JET_ICE_FLASH : WORLD_JET_ICE;
+  return WORLD_ART_CACHE[key] = mkSpr(paint(16, h, p => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < 16; x++) {
+      const strand = (x + Math.round(Math.sin(y * 0.18) * 1.2) + 16) % 5;
+      let c = x === 0 || x === 15 ? I.k : x === 1 ? I.h : x === 14 ? I.d : x === 13 ? I.b : strand === 0 ? I.l : strand === 4 ? I.b : x < 7 ? I.m : (x + y) & 1 && x < 10 ? I.m : I.b;
+      if (y === 0 || y === h - 1) c = I.k; else if (y === 1 || y === h - 2) c = x > 0 && x < 15 ? I.h : c;
+      p.px(x, y, c);
+    }
+    for (let cell = 0; cell < h / 16; cell++) for (const [cx2, cy2] of worldCrackPath(cell + 31, 16)) {
+      const Y = cell * 16 + cy2; if (cx2 < 3 || cx2 > 12 || Y < 3 || Y > h - 4) continue;
+      p.px(cx2, Y, I.k); p.px(cx2 - 1, Y, I.w);
+    }
+    for (const [x, y] of [[4, 9], [10, 37], [5, 64], [9, 90]]) if (y < h - 4) { p.px(x, y, I.w); p.px(x + 1, y + 1, I.h); }
+    for (const [x, y] of [[0, 0], [15, 0], [0, h - 1], [15, h - 1]]) p.g.clearRect(x, y, 1, 1);
+  }, null), 0, 0);
+}
+// The water jet: a braided stream (foam core between pale strands and teal edges, sliding down) from the pipe nozzle into the
+// drain grate, with a splash crown on the grate; or, once frozen by Cryo Shield, the ice column, flashing paler through its
+// last JET_ICE_FLASH ticks before it melts.
 function drawWorldJet(m: LevelMaterial): void {
   const L = G.level, T = WORLD_TIDE, [c, r, w, h] = m.rect, x = Math.round(c * 16 - G.camx), y = Math.round(r * 16 - G.camy);
-  if (x + w * 16 < 0 || x > W || y + h * 16 < 0 || y > H) return;
+  if (x + w * 16 < 0 || x > W || y + h * 16 < -8 || y > H) return;
   if (m.frozenAt !== undefined) {
-    drawSpr(worldIceBlockSprite(w * 16, h * 16), x, y);
-    const age = jetIceAge(L, m);
-    if (age >= JET_ICE_LIFE - JET_ICE_FLASH && (age >> 2) & 1) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, w * 16, h * 16); ctx.globalAlpha = 1; }
+    const age = jetIceAge(L, m), flash = age >= JET_ICE_LIFE - JET_ICE_FLASH && ((age >> 2) & 1) === 1;
+    drawSpr(worldJetIceSprite(h * 16, flash), x, y);
     return;
   }
   const age = G.t, mid = x + w * 8, hh = h * 16;
-  ctx.fillStyle = T.d; ctx.fillRect(mid - 4, y - 2, 8, 3);                 // pipe mouth
-  for (let Y = 0; Y < hh - 4; Y += 4) {
-    const k = (Y + age * 2) % 16;
-    ctx.fillStyle = k < 8 ? T.foam : T.l; ctx.fillRect(mid - 2, y + Y, 4, 4);
-    ctx.fillStyle = T.b; ctx.fillRect(mid - 3 + (k < 8 ? 0 : 1), y + Y + 1, 1, 3); ctx.fillRect(mid + 2, y + Y + 1, 1, 3);
+  const px = (X: number, Y: number, col: string) => { ctx.fillStyle = col; ctx.fillRect(X, Y, 1, 1); };
+  for (let Y = 0; Y < hh - 2; Y++) {
+    const ph = Y - age * 3, wob = Y > 8 ? Math.round(Math.sin((Y + age) * 0.21) * 0.6) : 0;
+    for (let i = -3; i <= 2; i++) {
+      const col = i === -3 || i === 2 ? T.b : ((ph + i * 4) % 10 + 10) % 10 < 4 ? T.foam : i === -1 ? T.w : T.l;
+      px(mid + i + wob, y + Y, col);
+    }
+    if (Y > 12 && hash2((ph >> 1) + 9, c) < 0.07) px(mid + (((ph >> 3) & 1) ? 4 : -5) + wob, y + Y, T.h);
   }
-  for (let i = 0; i < 4; i++) worldDisc(mid + Math.cos(age * 0.2 + i * 1.6) * (5 + i), y + hh - 2 - Math.abs(Math.sin(age * 0.25 + i)) * 3, 1 + (i & 1), T.foam);
-  ctx.fillStyle = T.k; ctx.fillRect(mid - 6, y + hh - 1, 12, 1);             // the drain grate
+  for (let i = 0; i < 5; i++) {
+    const a = age * 0.22 + i * 1.3, ox = Math.cos(a) * (4 + i), oy = Math.abs(Math.sin(a)) * (3 + (i & 1) * 2);
+    worldDisc(mid + ox, y + hh - 3 - oy, 1 + (i & 1), i === 2 ? T.w : T.foam);
+  }
 }

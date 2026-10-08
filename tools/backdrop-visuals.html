@@ -14,11 +14,11 @@
 </style>
 <h1>Backdrop inspection</h1>
 <p>Renders real terrain, background layers and machinery at fixed camera views, with optional actors. Sky Turbine uses its production map and art; actor fixtures include the HUD. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
-<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option><option value="earth">earth — Seismic Quarry</option></select></label>
+<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option><option value="earth">earth — Seismic Quarry</option><option value="water">water — Tidal Aqueduct</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
-<button id="rotor" disabled>Step rotors (Sky Turbine)</button> <button id="quarry">Save Quarry mechanic scenes</button>
+<button id="rotor" disabled>Step rotors (Sky Turbine)</button> <button id="quarry">Save Quarry mechanic scenes</button> <button id="aqueduct">Save Aqueduct mechanic scenes</button>
 <p id="status">Loading…</p>
 <div id="grid"></div>
 <iframe id="game" title="Hidden game instance"></iframe>
@@ -60,6 +60,15 @@ const VIEWS = {
     ['Ram gallery', 2830, 224], ['Deep Cut floor', 3040, 224], ['Deep Cut lifts', 3200, 120], ['Deep Cut tier 2', 3420, 24],
     ['Lamp cave', 2920, 40], ['Crater A', 3800, 0], ['Gantry rams', 4150, 0], ['Crater B', 4440, 0], ['Arena', 4864, 0],
   ],
+  // Tidal Aqueduct: every zone of the sawtooth route (camera audit positions from the stage page) plus the arena.
+  water: [
+    ['Spillway start', 0, 0], ['Channel A lip', 608, 0], ['Cistern landing', 672, 224], ['Sump', 448, 224],
+    ['Cistern weir', 930, 224], ['Cistern geyser', 1240, 224], ['Geyser shaft', 1290, 96], ['Gallery Gate 1-2', 1500, 0],
+    ['Gallery Gates 3-4', 1820, 0], ['Gallery Gate 5', 2000, 0], ['Gallery exit', 2160, 64], ['Quay raft 1', 2300, 112],
+    ['Pier 1 raft 2', 2700, 112], ['Pier 2 geyser 2', 3000, 96], ['Geyser bridge', 3240, 0], ['Pipe and jet', 3440, 0],
+    ['Valve house', 3700, 0], ['Gate 6 breach', 3880, 0], ['Intake lip', 4064, 0], ['Intake floor', 4130, 224],
+    ['Culvert', 4300, 224], ['Approach', 4560, 224], ['Arena', 4864, 224],
+  ],
 };
 const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), status = document.querySelector('#status');
 const btn = document.querySelector('#render');
@@ -74,7 +83,7 @@ function render() {
       if(stage === 'wind') w.eval(`positionSkyPreview(${x},${y});`);
       w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);
         ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
-        ${actors ? (stage === 'wind' ? 'drawWorld();drawHUD();' : 'drawWorld();') : 'drawBackground();drawLevelTiles();drawWorldMechanics();'}`);
+        ${actors ? (stage === 'wind' ? 'drawWorld();drawHUD();' : 'drawWorld();') : 'drawBackground();drawLevelTiles();drawWorldMechanics();drawWorldWater();'}`);
       const c = document.createElement('canvas'); c.width = 256 * s; c.height = 224 * s;
       const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(w.eval('buf'), 0, 0, 256 * s, 224 * s);
       const f = document.createElement('figure'), cap = document.createElement('figcaption');
@@ -115,7 +124,7 @@ document.querySelector('#save').onclick = async () => {
   for (const [i, [, x, y]] of VIEWS[stage].entries()) {
     if(stage==='wind') w.eval(`positionSkyPreview(${x},${y});`);
     const actors=document.querySelector('#actors').checked;
-    w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);${actors?'drawWorld();drawHUD();':'drawBackground();drawLevelTiles();drawWorldMechanics();'}`);
+    w.eval(`G.camx=clamp(${x},0,G.level.w*16-W);G.camy=clamp(${y},0,G.level.h*16-H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);${actors?'drawWorld();drawHUD();':'drawBackground();drawLevelTiles();drawWorldMechanics();drawWorldWater();'}`);
     shots.push([`${stage}-${tag}-${String(i).padStart(2, '0')}`, w.eval('buf').toDataURL('image/png')]);
   }
   if(stage==='wind') {
@@ -186,6 +195,61 @@ async function saveQuarryMechanics() {
   status.textContent = 'Saved ' + QUARRY_SCENES.length + ' Seismic Quarry mechanic scenes. Browser errors: ' + frame.contentWindow.eval('JSON.stringify(validationErrors)');
 }
 document.querySelector('#quarry').onclick = () => saveQuarryMechanics().catch(e => status.textContent = 'Quarry scenes failed: ' + e);
+// ---- Tidal Aqueduct mechanic scenes: water, geysers, currents, sluice gates, rafts and the jet on the real stage ----
+// age(a) sets the world clock and moves the crusher heads and rafts; jet(k) freezes the pipe jet k ticks ago; splash() spawns
+// entry droplets and steps them. Saved as .captures/waterm-<tag>-NN.png (python tools/contact-sheet.py waterm-<tag> 2 3).
+const AQUEDUCT_SCENES = [
+  ['Head current', 0, 0, [150, 176], 'age(200)'],
+  ['Cistern splash', 672, 224, [810, 300], "age(200);splash(810,286,6,4)"],
+  ['Cistern underwater', 900, 224, [1050, 400], 'age(200)'],
+  ['Sump mouth', 560, 224, [800, 400], 'age(200)'],
+  ['Geyser 1 lift', 1240, 224, [1424, 230], 'age(200)'],
+  ['Gate 1 warning', 1500, 0, [1540, 176], 'age(90)'],
+  ['Gate 1 slam', 1500, 0, [1540, 176], 'age(112)'],
+  ['Gate 2 ride', 1560, 0, [1712, 120], 'age(240)'],
+  ['Gates 3-4', 1820, 0, [1952, 176], 'age(130)'],
+  ['Gate 5 rest', 2000, 0, [2080, 176], 'age(60)'],
+  ['Raft 1 dwell', 2300, 112, [2448, 296], 'age(30)'],
+  ['Raft 2 travel', 2700, 112, [2900, 296], 'age(150)'],
+  ['Geyser 2 warning', 3000, 96, [3150, 272], 'age(80)'],
+  ['Geyser 2 active', 3000, 96, [3184, 200], 'age(150)'],
+  ['Bridge A warning', 3240, 0, [3300, 176], 'age(80)'],
+  ['Bridge A active B warning', 3240, 0, [3376, 140], 'age(150)'],
+  ['Jet running', 3440, 0, [3520, 176], 'age(200)'],
+  ['Jet frozen', 3440, 0, [3570, 176], 'age(300);jet(30)'],
+  ['Jet flashing', 3440, 0, [3570, 176], 'age(300);jet(200)'],
+  ['Valve door', 3700, 0, [3800, 176], 'age(200)'],
+  ['Gate 6 over current', 3880, 0, [3960, 176], 'age(110)'],
+  ['Culvert hop', 4300, 224, [4420, 360], 'age(200)'],
+  ['Intake splash', 4130, 224, [4250, 280], "age(200);splash(4250,266,6,3)"],
+];
+function poseAqueduct(name, camx, camy, nova, setup) {
+  frame.contentWindow.eval(`(()=>{
+    G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage('water');
+    const L=G.level;spawnWorldPlatforms(L);
+    const age=a=>{L.playAge=a;for(const m of L.gimmicks)m.state=worldGimmickState(m,a);for(const e of G.ents)if(e.crusher||e.worldPlatform)e.update();};
+    const jet=k=>{const m=L.materials.find(q=>q.kind==='jet');setTileRect(L,m.rect,T_FROZEN);m.frozenAt=L.playAge-k;};
+    const splash=(x,y,n,steps)=>{spawnWorldChips(L,x,y,'splash',n,20);for(let i=0;i<steps;i++)stepWorldDebris(L);};
+    ${setup};
+    const P=G.player;G.phase='play';P.state='normal';P.onGround=true;P.x=${nova[0]}-7;P.y=${nova[1]}-P.h;P.face=1;
+    G.shake=0;G.camx=clamp(${camx},0,L.w*16-W);G.camy=clamp(${camy},0,L.h*16-H);G.t=L.playAge;
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawWorld();
+  })()`);
+}
+async function saveAqueductMechanics() {
+  const tag = document.querySelector('#tag').value.replace(/[^\w.-]/g, '');
+  grid.textContent = '';
+  for (const [i, scene] of AQUEDUCT_SCENES.entries()) {
+    poseAqueduct(...scene);
+    const url = frame.contentWindow.eval('buf').toDataURL('image/png');
+    await fetch('/__capture?name=waterm-' + tag + '-' + String(i).padStart(2, '0'), { method: 'POST', body: url });
+    const c = document.createElement('canvas'); c.width = 512; c.height = 448; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(frame.contentWindow.eval('buf'), 0, 0, 512, 448);
+    const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = scene[0]; f.append(c, cap); grid.append(f);
+  }
+  status.textContent = 'Saved ' + AQUEDUCT_SCENES.length + ' Tidal Aqueduct mechanic scenes. Browser errors: ' + frame.contentWindow.eval('JSON.stringify(validationErrors)');
+}
+document.querySelector('#aqueduct').onclick = () => saveAqueductMechanics().catch(e => status.textContent = 'Aqueduct scenes failed: ' + e);
 (async()=>{
   const html=await(await fetch('../index.html')).text();
   const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;

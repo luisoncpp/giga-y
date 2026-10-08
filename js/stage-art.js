@@ -1721,8 +1721,8 @@ const stPx = (p, x, y, c, w) => p.px(((x % w) + w) % w, y, c);
 // Cumulus roll: a flat, lightning-rimmed underside at `base` under a crown of overlapping
 // billows (heights hashed per billow). Lit on the top-left of each billow, with a shaded crease
 // where two billows meet; band edges are checker-dithered between neighbouring cloud shades.
-function stCumulus(p, x0, len, base, hgt, seed, w) {
-    const C = STORM_CLOUD, bumps = [];
+function stCumulus(p, x0, len, base, hgt, seed, w, C = STORM_CLOUD) {
+    const bumps = [];
     for (let x = x0 - 4, i = 0; x < x0 + len; i++) {
         const r = Math.round(hgt * (0.45 + hash2(seed, i) * 0.55)), u = (x - x0) / len, taper = Math.min(1, u * 4, (1 - u) * 4);
         bumps.push([x + r, Math.max(3, Math.round(r * (0.4 + taper * 0.6)))]);
@@ -3205,4 +3205,529 @@ function quarryLampLight(b, W, H, glows) {
     // hang each mine lamp under its cap (the first glow is the Fault's amber lamp, painted by the stage)
     for (const [cx, cy] of glows.slice(1))
         b.drawImage(quarryMineArt().lamp, cx - 4, cy - 6);
+}
+// ===================== Tidal Aqueduct (water theme) =====================
+// A working aqueduct on a clear, pale morning. Key light stays top-left; there is no coloured accent outdoors. Terrain is
+// worn buff sandstone ashlar between teal concrete string courses under a teal concrete coping (the walkable cap); verdigris
+// bronze girders are the safe-platform material. Behind the playfield everything is darker and bluer: tiled cistern walls,
+// a reservoir under dark hills, and a hazy arcade of arches on the horizon. Warm service lamps are the only warm light.
+const AQUEDUCT_SKY = ['#2c4f6e', '#365c78', '#426a82', '#50798c', '#628896', '#76979e', '#8aa6a6', '#9cb2ac', '#aabcb2', '#b4c4b6'];
+// far: hazy blue-grey arches over paler hills; the cumulus shadow (rim) sits on the cloud base in daylight
+const AQUEDUCT_CLOUD = { k: '#46687e', d: '#54758a', b: '#628296', m: '#7896a6', l: '#a2bcc0', rim: '#5e7e90', glow: '#5e7e90' };
+const AQUEDUCT_FAR = {
+    hill: '#5e7e88', hillL: '#6c8c92', k: '#2e4852', body: '#3a5862', face: '#43626a', lit: '#527078', rim: '#6c8a8e',
+    mist: '#7894a0', mist2: '#86a0a6', mistR: '#98b0b0',
+};
+// mid: dark hills with cypresses, the reservoir, a valve tower and penstock pipes (all below terrain contrast)
+const AQUEDUCT_MID_HILL = ['#0e1c1e', '#142628', '#1a3030', '#223a38', '#2c4842', '#3a5850'];
+const AQUEDUCT_MID_STONE = ['#101a20', '#18242a', '#213036', '#2c3c42', '#3a4c50', '#4c5e60'];
+const AQUEDUCT_MID_WATER = ['#16303c', '#1c3a48', '#234654', '#2c5462', '#3a6672', '#557e86'];
+const AQUEDUCT_MID_ROOF = ['#12282a', '#1c3a3a', '#285048', '#386658'];
+const AQUEDUCT_MID_WIN = ['#1c3038', '#5a8c8c'];
+// terrain: cool buff sandstone ashlar (greyer and paler than the Quarry's ochre), teal concrete courses and coping, moss
+const AQUEDUCT_SAND = { k: '#16121a', d: '#433a36', b: '#605548', m: '#7f725c', l: '#9d8e72', h: '#bfae88', s: '#e2d4ac' };
+const AQUEDUCT_SAND_DEEP = { k: '#130f17', d: '#3d3532', b: '#574d42', m: '#716552', l: '#8d7f66', h: '#ad9e7c', s: '#cfc09a' };
+const AQUEDUCT_CONC = { k: '#0b1a1f', d: '#1a3a42', b: '#245058', m: '#2f6268', l: '#468080', h: '#76ac9f', s: '#dcf4e6' };
+const AQUEDUCT_CONC_DEEP = { k: '#0a171c', d: '#18363d', b: '#214a51', m: '#2b5a60', l: '#3d7576', h: '#629b91', s: '#a8d0c2' };
+const AQUEDUCT_MOSS = { d: '#24372a', m: '#36523a', l: '#4e6c46' };
+// verdigris bronze girders for alternate ('=') tiles: the safe-platform material
+const AQUEDUCT_GIRDER = { k: '#0d1814', d: '#284636', b: '#36604a', m: '#4a7c5e', l: '#6ea47c', h: '#acd8a8' };
+// urchin grates: rusted iron bars carrying violet sea urchins whose pale spine tips are the lethal edge
+const AQUEDUCT_RUST = { k: '#140c0c', d: '#3a1e16', m: '#6a3620', l: '#9a5a30', h: '#c8884a' };
+const AQUEDUCT_URCHIN = { k: '#14081a', d: '#341634', m: '#5c2652', l: '#8e3c72', h: '#d684a4', s: '#fff0f2' };
+// rig: teal-painted steel for rungs, guide rails, housings and gantries; amber stays the lamp and clue cue
+const AQUEDUCT_RIG = { k: '#0a1418', d: '#1a2e34', b: '#24404a', m: '#30545c', l: '#4a7276', h: '#7aa4a2', s: '#c4e0d8', haz: '#d8a020', hazD: '#7a5410', lamp: '#ffb440', lampH: '#fff0c0' };
+SHUTTER_RAMPS.water = AQUEDUCT_RIG;
+// ----- far layer: cumulus, hazy hills and a two-tier arcade of arches -----
+const aqFarHill = (x, w) => 120 + Math.round(qWave(x, w, [[5, 2, 0.4], [2.5, 5, 2.1], [1, 11, 0.7]]));
+function aqueductFar(p, w, h) {
+    const F = AQUEDUCT_FAR;
+    for (const [x, len, base, hgt, seed] of [[20, 120, 56, 16, 3], [196, 90, 42, 12, 7], [330, 150, 66, 18, 11], [470, 70, 30, 10, 5]])
+        stCumulus(p, x, len, base, hgt, seed, w, AQUEDUCT_CLOUD);
+    // hills: lit where the ridge rises to the right (a west-facing slope), flat haze below
+    for (let x = 0; x < w; x++) {
+        const t = aqFarHill(x, w), rising = aqFarHill((x + w - 1) % w, w) > t;
+        for (let y = t; y < h; y++)
+            p.px(x, y, y === t || (rising && y < t + 3) ? F.hillL : F.hill);
+    }
+    // the arcade: coping, an upper tier of small arches every 16 px, a string course, then tall arches every 32 px
+    const top = 98, upper = 103, course = 122, lower = 125;
+    const arch = (dx, y, cx, spring, r) => y >= spring ? Math.abs(dx - cx) <= r : (dx - cx) ** 2 + (y - spring) ** 2 <= r * r;
+    for (let x = 0; x < w; x++) {
+        for (let y = top; y < h; y++) {
+            let c = null;
+            if (y < upper)
+                c = y === top ? F.rim : y === top + 1 ? F.lit : y === upper - 1 ? F.k : F.face;
+            else if (y < course) {
+                const dx = x & 15;
+                if (arch(dx, y, 10.5, 109, 4.6))
+                    c = null; // opening
+                else if (arch(dx, y, 10.5, 109, 5.8))
+                    c = dx < 11 && y < 110 ? F.rim : F.body; // arch ring, lit on its upper left
+                else
+                    c = dx === 0 ? F.lit : dx === 5 ? F.k : (y - upper) % 5 === 4 ? F.body : F.face;
+            }
+            else if (y < lower)
+                c = y === course ? F.rim : y === course + 1 ? F.face : F.k;
+            else {
+                const dx = x & 31;
+                if (arch(dx, y, 20.5, 139, 10.6))
+                    c = null;
+                else if (arch(dx, y, 20.5, 139, 12))
+                    c = dx < 21 && y < 140 ? F.rim : F.body;
+                else if (y === 138 || y === 139)
+                    c = y === 138 ? F.rim : F.body; // impost band on the pier
+                else
+                    c = dx === 0 ? F.lit : dx === 1 ? F.face : dx === 9 ? F.k : dx === 8 ? F.body : (y - lower) % 7 === 6 ? F.body : F.face;
+            }
+            if (c)
+                p.px(x, y, c);
+        }
+    }
+    // two small sluice towers on the deck
+    for (const tx of [120, 376])
+        for (let y = 84; y < top; y++)
+            for (let i = 0; i < 14; i++) {
+                const roof = y < 89, inset = roof ? 89 - y : 0;
+                if (i < inset - 1 || i > 13 - inset + 1)
+                    continue;
+                p.px(tx + i, y, roof ? (i < 7 ? F.rim : F.body) : i === 0 ? F.lit : i === 13 ? F.k : (i === 6 || i === 7) && y > 91 && y < 96 ? F.k : F.face);
+            }
+    // morning mist banked against the pier feet
+    for (const [x, y, len, th] of [[-30, 152, 200, 9], [150, 158, 190, 8], [320, 150, 230, 11]])
+        farCloudBank(p, x, y, len, th, w, { smoke: F.mist, smoke2: F.mist2, rim: F.mistR });
+}
+// ----- mid layer: hills, the reservoir, a valve tower with its footbridge and penstock pipes to a pump house -----
+const aqMidHill = (x, w) => 128 + Math.round(qWave(x, w, [[8, 1, 2.2], [4, 3, 0.9], [1.5, 7, 1.7]]));
+const AQ_SHORE = 148;
+// Cypress: a tapered flame of foliage lit on the west side, with a dark trunk foot.
+function aqCypress(p, cx, base, ht, w) {
+    const M = AQUEDUCT_MID_HILL;
+    for (let j = 0; j < ht; j++) {
+        const u = j / ht, hw = Math.max(0, Math.round(2.6 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.95)));
+        for (let i = -hw; i <= hw; i++)
+            stPx(p, cx + i, base - ht + j, i === -hw && hw > 0 ? M[4] : i < 0 ? M[3] : i === hw ? M[0] : (j + i) % 4 === 0 ? M[1] : M[2], w);
+    }
+}
+// Round valve tower: a stone drum (cylinder shading), a verdigris cone roof, slit windows and a footing course in the water.
+function aqValveTower(p, x, top, w) {
+    const S = AQUEDUCT_MID_STONE, R = AQUEDUCT_MID_ROOF, wd = 24;
+    for (let i = 0; i < wd; i++) {
+        const u = i / (wd - 1), c = bdCylinder(u, S);
+        for (let y = top; y < AQ_SHORE + 6; y++)
+            stPx(p, x + i, y, (y - top) % 9 === 8 ? S[1] : c, w);
+        stPx(p, x + i, top, S[5], w);
+    }
+    for (let j = 0; j < 14; j++)
+        for (let i = -2 + j; i < wd + 2 - j; i++)
+            stPx(p, x + i, top - 1 - j, i - j < 6 ? R[3] : i > wd - j - 3 ? R[0] : R[2], w);
+    stPx(p, x + wd / 2, top - 15, R[3], w);
+    stPx(p, x + wd / 2, top - 16, S[5], w);
+    for (const [ox, oy] of [[6, 10], [14, 10], [10, 26]])
+        for (let j = 0; j < 7; j++) {
+            stPx(p, x + ox, top + oy + j, j === 0 ? AQUEDUCT_MID_WIN[1] : AQUEDUCT_MID_WIN[0], w);
+            stPx(p, x + ox + 1, top + oy + j, S[0], w);
+        }
+    for (let i = -3; i < wd + 3; i++) {
+        stPx(p, x + i, top + 2, S[5], w);
+        stPx(p, x + i, top + 3, S[1], w);
+    } // gallery ring under the roof
+}
+// Penstock: two pipes falling down a slope on saddle supports, with a flange every 12 px.
+function aqPenstock(p, x0, y0, x1, y1, w) {
+    const S = AQUEDUCT_MID_STONE, len = x1 - x0;
+    for (let x = x0; x <= x1; x++) {
+        const y = Math.round(y0 + (y1 - y0) * (x - x0) / len), fl = (x - x0) % 12 === 0;
+        for (const [oy, d] of [[0, 4], [6, 3]])
+            for (let j = 0; j < d; j++)
+                stPx(p, x, y + oy + j, fl ? S[5] : j === 0 ? S[4] : j === d - 1 ? S[0] : S[2], w);
+        if ((x - x0) % 24 === 6)
+            for (let j = 10; j < 22; j++)
+                stPx(p, x, y + j, j === 10 ? S[3] : S[1], w);
+    }
+}
+function aqPumpHouse(p, x, wd, top, w) {
+    const S = AQUEDUCT_MID_STONE, R = AQUEDUCT_MID_ROOF;
+    for (let i = 0; i < wd; i++)
+        for (let y = top; y < AQ_SHORE; y++)
+            stPx(p, x + i, y, i === 0 ? S[4] : i === wd - 1 ? S[0] : (y - top) % 6 === 5 ? S[1] : i < wd * 0.3 ? S[3] : S[2], w);
+    for (let j = 0; j < 6; j++)
+        for (let i = -2 + j; i < wd + 2 - j; i++)
+            stPx(p, x + i, top - 1 - j, j === 5 ? R[3] : i < wd / 2 ? R[2] : R[1], w);
+    for (let i = 0; i < 5; i++)
+        for (let j = 0; j < 6; j++)
+            stPx(p, x + 5 + i, top + 6 + j, j === 0 ? AQUEDUCT_MID_WIN[1] : AQUEDUCT_MID_WIN[0], w);
+    for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 9; j++)
+            stPx(p, x + wd - 10 + i, top + 9 + j, i === 0 ? S[0] : S[1], w); // door
+}
+function aqueductMid(p, w, h) {
+    const M = AQUEDUCT_MID_HILL, Wt = AQUEDUCT_MID_WATER, S = AQUEDUCT_MID_STONE;
+    for (let x = 0; x < w; x++) {
+        const t = aqMidHill(x, w), rising = aqMidHill((x + w - 1) % w, w) > t;
+        for (let y = t; y < AQ_SHORE; y++) {
+            const d = y - t;
+            let c = d === 0 ? (rising ? M[5] : M[4]) : rising && d < 4 ? M[4] : d < 10 ? M[3] : d < 11 ? ((x + y) & 1 ? M[3] : M[2]) : M[2];
+            if (d > 12 && (x * 5 + Math.floor(y / 5) * 3) % 23 === 0)
+                c = M[1]; // terrace lines across the slope
+            p.px(x, y, c);
+        }
+    }
+    for (const [x, ht] of [[60, 16], [66, 21], [72, 14], [210, 18], [216, 13], [440, 20], [446, 15], [452, 22], [458, 12]])
+        aqCypress(p, x, aqMidHill(x % w, w) + 3, ht, w);
+    aqPenstock(p, 150, aqMidHill(150, w) + 4, 238, AQ_SHORE - 18, w);
+    aqPumpHouse(p, 236, 34, AQ_SHORE - 26, w);
+    // embankment: a lit coping and a dressed wall along the shore
+    for (let x = 0; x < w; x++) {
+        p.px(x, AQ_SHORE, S[5]);
+        p.px(x, AQ_SHORE + 1, S[3]);
+        p.px(x, AQ_SHORE + 2, (x & 15) === 0 ? S[0] : S[2]);
+        p.px(x, AQ_SHORE + 3, S[1]);
+    }
+    // reservoir: dark hill reflections broken by ripple rows, brighter ripples toward the near shore
+    for (let x = 0; x < w; x++) {
+        const refl = Math.round((AQ_SHORE - aqMidHill(x, w)) * 0.5);
+        for (let y = AQ_SHORE + 4; y < h; y++) {
+            const d = y - AQ_SHORE - 4, ripple = (y & 3) === 0, hsh = hash2(x >> 3, y);
+            let c = d < refl ? Wt[1] : d < 30 ? Wt[2] : Wt[3];
+            if (ripple && hsh < 0.5)
+                c = d < refl ? Wt[2] : Wt[4];
+            if (ripple && hsh < 0.08 && d > 6)
+                c = Wt[5];
+            p.px(x, y, c);
+        }
+    }
+    // the valve tower stands off the embankment with a three-span footbridge to the shore
+    aqValveTower(p, 372, 98, w);
+    for (let x = 330; x < 372; x++) {
+        p.px(x, 128, S[4]);
+        p.px(x, 129, S[2]);
+        p.px(x, 130, S[0]);
+    }
+    for (const px of [334, 350, 366])
+        for (let y = 131; y < AQ_SHORE + 6; y++) {
+            p.px(px, y, S[3]);
+            p.px(px + 1, y, S[1]);
+        }
+}
+// ----- foreground terrain: sandstone ashlar between teal concrete courses -----
+// Every 64 px: an 8 px teal concrete string course (lit top, board-form line, weep holes every 32 px) over four 14 px courses
+// of ashlar. Blocks are 16-64 px long on staggered hashed joints, bevelled (lit top/left arris, shaded bottom/right) with a
+// damp darker foot; hashed blocks are a darker replaced stone, pitted, cracked or mossy at the foot. One shade darker at depth 3.
+function aqueductWall(X, Y, depth = 1) {
+    const cy = Y & 63, deep = depth >= 3;
+    if (cy < 8) {
+        const C = deep ? AQUEDUCT_CONC_DEEP : AQUEDUCT_CONC, jx = X & 63;
+        if (cy === 0 || cy === 7)
+            return C.k;
+        if (cy === 6)
+            return C.d;
+        if (cy === 1)
+            return jx === 63 ? C.d : C.l;
+        if (jx === 63)
+            return C.k;
+        if (jx === 0)
+            return C.l;
+        const wx = (X + 13) & 31, weep = hash2((X + 13) >> 5, Y >> 6) < 0.6;
+        if (weep && cy >= 3 && cy <= 4 && wx >= 14 && wx <= 16)
+            return wx === 16 ? C.b : C.k;
+        if (weep && cy === 5 && wx === 15)
+            return C.b; // stain from the weep hole
+        return cy === 4 && (X & 7) < 5 ? C.b : C.m;
+    }
+    const R = deep ? AQUEDUCT_SAND_DEEP : AQUEDUCT_SAND, py = cy - 8, course = (py / 14) | 0, ly = py % 14, ci = (Y >> 6) * 4 + course;
+    const sx = X + Math.floor(hash2(ci, 7) * 4) * 8, seg = sx >> 4;
+    const joint = (s) => (s & 1) === 0 ? hash2(s, ci * 3 + 1) < 0.72 : hash2(s, ci * 3 + 2) < 0.18;
+    let s0 = seg;
+    while (!joint(s0) && seg - s0 < 3)
+        s0--;
+    let s1 = seg + 1;
+    while (!joint(s1) && s1 - seg < 3)
+        s1++;
+    const bx = sx - s0 * 16, bw = (s1 - s0) * 16, id = hash2(s0, ci * 5 + 3);
+    if (ly === 13 || bx === 0)
+        return R.k;
+    if (bx === 1 && ly === 0)
+        return R.l; // worn corner
+    if (bx === bw - 1 && ly === 12)
+        return R.k;
+    if (ly === 0)
+        return R.h;
+    if (ly === 12 || bx === bw - 1)
+        return R.d;
+    if (bx === 1)
+        return R.l;
+    const dark = id < 0.12;
+    if (id >= 0.12 && id < 0.15 && ly >= 3 && ly <= 8 && bx >= bw - 12 && bx <= bw - 5) { // a weathered hollow: shaded upper lip, lit floor
+        return ly === 3 ? R.d : ly === 8 ? R.l : R.b;
+    }
+    else if (id >= 0.22 && id < 0.3 && bw >= 32) { // a hairline crack running down from the top arris
+        const cx = 9 + Math.round(ly * 0.6);
+        if (bx === cx)
+            return R.d;
+        if (bx === cx + 1 && ly < 10)
+            return R.l;
+    }
+    else if (id >= 0.3 && id < 0.42 && ly >= 9) { // moss on the damp foot
+        const M = AQUEDUCT_MOSS, edge = ly === 9 ? ((bx + ly) & 1) === 0 && hash2(sx >> 2, ci) < 0.7 : true;
+        if (edge)
+            return ly === 11 ? M.d : (bx + ly) % 5 === 0 ? M.l : M.m;
+    }
+    if (ly === 1)
+        return dark ? R.m : R.l;
+    if (ly === 2)
+        return (X + Y) & 1 ? (dark ? R.b : R.m) : (dark ? R.m : R.l);
+    if (ly >= 10)
+        return dark ? R.d : R.b;
+    if (ly === 9)
+        return (X + Y) & 1 ? (dark ? R.b : R.m) : (dark ? R.d : R.b);
+    return dark ? R.b : R.m;
+}
+// Exposed tops: a teal concrete coping slab with a near-white arris, slab joints every 32 px and a dark drip groove under it.
+function aqueductTop(X, _Y, ly) {
+    const C = AQUEDUCT_CONC, jx = X & 31;
+    if (ly === 0)
+        return jx === 31 ? C.h : C.s;
+    if (ly === 1)
+        return jx === 31 ? C.l : C.h;
+    if (jx === 31 && ly < 5)
+        return C.k;
+    if (jx === 0 && ly < 5)
+        return C.l;
+    if (ly === 2)
+        return C.l;
+    if (ly === 3)
+        return (X % 13) === 5 ? C.l : C.m;
+    if (ly === 4)
+        return (X + ly) & 1 ? C.m : C.b;
+    if (ly === 5)
+        return C.k;
+    return null;
+}
+const aqueductAlt = (_X, _Y, lx, ly) => trussPx(AQUEDUCT_GIRDER, lx, ly);
+// Spike tile: a rusted iron grate (two bars and posts with dark slots) carrying two violet sea urchins whose 1 px spines
+// radiate upward with pale tips. Tips stay inside the tile, so neighbouring tiles keep a gap between their spines.
+function aqueductSpikes(p, down = false) {
+    const R = AQUEDUCT_RUST, U = AQUEDUCT_URCHIN, Y = (y) => down ? 15 - y : y;
+    for (let x = 0; x < 16; x++) {
+        p.px(x, Y(12), x % 5 === 0 ? R.m : R.l);
+        p.px(x, Y(15), R.k);
+        for (const y of [13, 14])
+            p.px(x, Y(y), x % 3 === 1 ? (y === 13 ? R.m : R.d) : R.k);
+    }
+    const cx = 7.5, cy = 10;
+    for (const [deg, len] of [[-90, 10], [-66, 9.5], [-114, 9.5], [-42, 8], [-138, 8], [-18, 6.5], [-162, 6.5]]) {
+        const a = deg * Math.PI / 180;
+        for (let r = 4; r <= len; r++) {
+            const x = Math.round(cx + Math.cos(a) * r), y = Math.round(cy + Math.sin(a) * r);
+            if (x < 1 || x > 14 || y < 0)
+                continue;
+            p.px(x, Y(y), r >= len - 1 ? U.s : r >= len - 3 ? U.h : r < 6 ? U.d : U.m);
+        }
+    }
+    for (let y = 6; y <= 11; y++)
+        for (let x = 2; x <= 13; x++) {
+            const dx = (x - cx) / 5, dy = (y - 11.5) / 5, r = dx * dx + dy * dy;
+            if (r > 1)
+                continue;
+            p.px(x, Y(y), r > 0.72 ? U.k : dx + dy < -0.55 ? U.h : dx + dy < -0.2 ? U.l : dx + dy < 0.3 ? U.m : U.d);
+        }
+    for (const [x, y] of [[5, 8], [8, 7], [10, 9]])
+        p.px(x, Y(y), U.k); // spine sockets on the shell
+}
+// ----- interior back walls: tiled cistern walls between sandstone pilasters, with waterline stains and service lamps -----
+// Glazed tiles in a dark blue-teal (far darker and bluer than the buff terrain), a wet ramp below each room's waterline that
+// leans green, and back-wall sandstone for pilasters. g/G/Y are the warm service-lamp shades (the only warm wall light).
+const AQUEDUCT_TILE = { k: '#060e13', d: '#0b1920', b: '#10222a', m: '#152c34', l: '#1c3840', h: '#28484e', g: '#4a3c1c', G: '#c8a458', Y: '#fff2c8' };
+const AQUEDUCT_TILE_WET = { k: '#050b0d', d: '#08151a', b: '#0c1d20', m: '#102628', l: '#163230', h: '#1f403a' };
+// The dry wall keys under a service lamp (a palette remap, never alpha).
+const AQUEDUCT_TILE_GLOW = { k: '#0a1716', d: '#11252a', b: '#173033', m: '#1e3b3c', l: '#284a46', h: '#385c52' };
+const AQUEDUCT_TILE_GLOW2 = { k: '#0f1e1c', d: '#18302e', b: '#21403a', m: '#2c4e44', l: '#3c6252', h: '#587c62' };
+const AQUEDUCT_PIER = { k: '#0a090d', d: '#161418', b: '#1f1b1d', m: '#2a2524', l: '#37302b', h: '#4a4036' };
+const AQUEDUCT_PIER_GLOW = { b: '#2a221e', m: '#352a24', l: '#42342a', h: '#544434' };
+const AQUEDUCT_PIER_GLOW2 = { b: '#352a22', m: '#44362a', l: '#564434', h: '#6e5a42' };
+const AQUEDUCT_STAIN = { crust: '#3e4c46', crustD: '#18241f', rust: '#1e1d18', algae: '#10221a', algaeL: '#1a3424' };
+let AQUEDUCT_WALL_ART = null;
+function aqueductWallArt() {
+    if (AQUEDUCT_WALL_ART)
+        return AQUEDUCT_WALL_ART;
+    const P = AQUEDUCT_PIER, C = AQUEDUCT_TILE, Rg = AQUEDUCT_RIG;
+    // Staggered 16x8 glazed tiles: lit top/left edge, shaded bottom/right, dark grout; hashed tiles are a darker glaze, carry a
+    // glint, a hairline crack or are missing (dark mortar bed). Tiles are fixed per module, so there is no speckle.
+    const tiles = (R, seed) => paint(32, 32, p => {
+        for (let ty = 0; ty < 4; ty++)
+            for (let tx = -1; tx < 2; tx++) {
+                const x0 = tx * 16 + ((ty & 1) ? 8 : 0), y0 = ty * 8, id = hash2(x0 + seed * 31, ty + seed * 7);
+                for (let j = 0; j < 8; j++)
+                    for (let i = 0; i < 16; i++) {
+                        const X = x0 + i;
+                        if (X < 0 || X > 31)
+                            continue;
+                        let c = j === 7 || i === 15 ? R.k : j === 0 || i === 0 ? R.l : j === 6 || i === 14 ? R.b : id < 0.2 ? R.b : R.m;
+                        if (id > 0.93 && j < 7 && i < 15)
+                            c = j === 0 ? R.k : R.d; // a missing tile shows the mortar bed
+                        if (id > 0.88 && id <= 0.93 && j > 0 && j < 6 && i === 4 + j)
+                            c = R.d; // hairline crack
+                        if (id > 0.6 && id < 0.7 && j === 1 && (i === 2 || i === 3))
+                            c = R.h; // glaze glint
+                        p.px(X, y0 + j, c);
+                    }
+            }
+    }, null);
+    // Sandstone pilaster, 12 px wide on the cell's west side: lit west arris, shaded east face, a block joint every 16 px.
+    const pier = paint(16, 16, p => {
+        p.vl(0, 0, 16, P.k);
+        p.vl(1, 0, 16, P.h);
+        p.vl(2, 0, 16, P.l);
+        p.r(3, 0, 7, 16, P.m);
+        p.vl(10, 0, 16, P.b);
+        p.vl(11, 0, 16, P.d);
+        p.vl(12, 0, 16, P.k);
+        p.hl(1, 15, 11, P.k);
+        p.hl(2, 0, 9, P.h);
+        p.px(6, 7, P.b);
+        p.px(7, 8, P.l);
+        p.dith(13, 0, 2, 16, C.k);
+    }, null);
+    // Capital under the ceiling: a stepped corbel wider than the shaft, lit on top of each step.
+    const capital = paint(16, 16, p => {
+        p.r(0, 0, 15, 5, P.k);
+        p.hl(0, 1, 14, P.l);
+        p.r(0, 2, 14, 2, P.m);
+        p.hl(0, 4, 14, P.d);
+        p.r(0, 5, 14, 3, P.k);
+        p.hl(1, 5, 12, P.h);
+        p.r(1, 6, 11, 1, P.m);
+        p.dith(0, 8, 15, 1, C.k);
+    }, null);
+    // Plinth over the floor: a wider block with a lit top.
+    const plinth = paint(16, 16, p => { p.r(0, 9, 15, 7, P.k); p.hl(1, 10, 13, P.h); p.r(1, 11, 12, 4, P.m); p.vl(1, 11, 4, P.l); p.vl(12, 11, 4, P.d); }, null);
+    // Lintel: a dark concrete beam under the ceiling with drip stains below it (no lit top: it is against the ceiling).
+    const lintel = paint(16, 16, p => {
+        p.r(0, 0, 16, 7, C.d);
+        p.hl(0, 1, 16, C.l);
+        p.r(0, 2, 16, 3, C.b);
+        p.hl(0, 5, 16, C.d);
+        p.hl(0, 6, 16, C.k);
+        p.px(5, 7, C.d);
+        p.px(5, 8, C.d);
+        p.px(12, 7, C.d);
+        p.dith(0, 7, 16, 2, C.k, 1);
+    }, null);
+    // A course band every few rows: a recessed dark concrete band, shaded on top so it never reads as a ledge.
+    const course = paint(16, 16, p => { p.hl(0, 6, 16, C.k); p.r(0, 7, 16, 3, C.d); p.hl(0, 10, 16, C.b); p.hl(0, 11, 16, C.k); for (const x of [3, 11])
+        p.px(x, 8, C.k); }, null);
+    // Floor gutter: a drain channel along the foot of the wall.
+    const gutter = paint(16, 16, p => { p.hl(0, 11, 16, C.l); p.r(0, 12, 16, 2, C.d); p.hl(0, 14, 16, C.k); p.hl(0, 15, 16, C.b); p.px(7, 13, C.k); }, null);
+    // Caged service lamp on a short bracket: teal steel cage around warm glass, the only bright pixels on a wall.
+    const lamp = paint(8, 11, p => p.map([
+        '...kk...', '...mk...', '..kkkk..', '.kmllmk.', '.kGYYgk.', '.kmGGmk.', '.kgGGgk.', '.kmmmmk.', '..kkkk..', '...gg...', '........',
+    ], 0, 0, { k: Rg.k, m: Rg.m, l: Rg.l, g: C.g, G: C.G, Y: C.Y }), null);
+    // Two pipes along the wall (gallery): a 4 px main and a 3 px return, clamped, with a bolted flange on alternate modules.
+    const pipes = [0, 1].map(fl => paint(16, 16, p => {
+        for (const [y, d] of [[3, 4], [10, 3]]) {
+            const R = [Rg.k, Rg.h, Rg.l, Rg.m, Rg.d];
+            for (let j = 0; j < d; j++)
+                p.hl(0, y + j, 16, d === 3 ? [R[0], R[2], R[4]][j] : [R[1], R[2], R[3], R[0]][j]);
+            if (fl) {
+                p.r(6, y - 1, 3, d + 2, Rg.k);
+                p.vl(6, y - 1, d + 2, Rg.l);
+                p.px(7, y, Rg.s);
+            }
+        }
+        if (!fl) {
+            p.r(11, 7, 2, 3, Rg.k);
+            p.px(11, 7, Rg.d);
+        } // clamp strap down to the wall
+    }, null));
+    // Drain outlet at the wall foot (arena): a round-topped mouth with three iron bars and a lit sill.
+    const grate = paint(16, 16, p => {
+        for (let y = 4; y < 14; y++)
+            for (let x = 2; x < 14; x++) {
+                const dx = x - 7.5, dy = y - 8.5, inside = y >= 8.5 ? Math.abs(dx) < 5.5 : dx * dx + dy * dy < 30;
+                const ring = y >= 8.5 ? Math.abs(dx) < 6.5 : dx * dx + dy * dy < 44;
+                if (inside)
+                    p.px(x, y, x === 4 || x === 7 || x === 10 ? (y < 7 ? Rg.l : Rg.m) : x === 5 || x === 8 || x === 11 ? Rg.k : C.k);
+                else if (ring)
+                    p.px(x, y, dx < 0 && dy < 0 ? P.h : P.d);
+            }
+        p.hl(1, 14, 14, P.h);
+        p.hl(1, 15, 14, P.k);
+    }, null);
+    // Culvert ring: a concrete rib across the barrel every few columns (lit west edge).
+    const rib = paint(16, 16, p => { p.vl(5, 0, 16, C.k); p.vl(6, 0, 16, C.l); p.r(7, 0, 3, 16, C.b); p.vl(10, 0, 16, C.k); }, null);
+    AQUEDUCT_WALL_ART = { tiles: [0, 1, 2].map(s => tiles(AQUEDUCT_TILE, s)), wet: [0, 1, 2].map(s => tiles(AQUEDUCT_TILE_WET, s + 5)), pier, capital, plinth, lintel, course, gutter, lamp, pipes, grate, rib };
+    return AQUEDUCT_WALL_ART;
+}
+// One back-wall cell: tiles (dry above the room's waterline, wet below), a course band every 6 rows, a sandstone pilaster
+// every 8 columns (capital under ceilings, plinth over floors), a lintel under ceilings, a gutter over floors, the waterline
+// crust and stain, and the optional pipe run, drain outlets or culvert ribs. Dry bays get a lamp under the lintel mid-bay.
+function paintAqueductWallCell(b, col, row, o, glows) {
+    const art = aqueductWallArt(), x = col * 16, y = row * 16, bay = col & 7, S = AQUEDUCT_STAIN;
+    const v = Math.floor(hash2((col >> 1) * 13 + 5, (row >> 1) * 29 + 3) * 3), sx = (col & 1) * 16, sy = (row & 1) * 16;
+    const split = Math.max(0, Math.min(16, o.waterY - y));
+    if (split > 0)
+        b.drawImage(art.tiles[v], sx, sy, 16, split, x, y, 16, split);
+    if (split < 16)
+        b.drawImage(art.wet[v], sx, sy + split, 16, 16 - split, x, y + split, 16, 16 - split);
+    if (row % 6 === 2 && !o.ceiling && !o.floor && !o.culvert)
+        b.drawImage(art.course, x, y);
+    if (o.culvert && (col & 3) === 1)
+        b.drawImage(art.rib, x, y);
+    const fill = (c, X, Y, w, h) => { b.fillStyle = c; b.fillRect(X, Y, w, h); };
+    // waterline: a pale mineral crust, a dark line under it, then a dithered rust-and-algae stain fading down
+    if (o.waterY >= y && o.waterY < y + 16) {
+        const w = o.waterY;
+        fill(S.crust, x, w - 1, 16, 1);
+        fill(S.crustD, x, w, 16, 1);
+        for (let j = 1; j < 7 && w + j < y + 16; j++)
+            for (let i = (j + col) & 1; i < 16; i += j < 3 ? 1 : 2)
+                fill(j < 3 ? S.rust : S.algae, x + i, w + j, 1, 1);
+        for (const i of [3, 10])
+            if (hash2(col * 16 + i, row) < 0.6)
+                for (let j = 2; j < 9 + ((i * 7) & 3) && w + j < y + 16; j++)
+                    fill(S.algaeL, x + i, w + j, 1, 1);
+    }
+    if (o.pipesRow === row)
+        b.drawImage(art.pipes[(col & 1)], x, y);
+    if (o.floor)
+        b.drawImage(o.grates && (col & 3) === 2 ? art.grate : art.gutter, x, y);
+    if (o.ceiling && !o.culvert)
+        b.drawImage(art.lintel, x, y);
+    if (bay === 0 && !o.culvert) {
+        b.drawImage(art.pier, x, y);
+        if (o.ceiling)
+            b.drawImage(art.capital, x, y);
+        if (o.floor)
+            b.drawImage(art.plinth, x, y);
+    }
+    if (o.lamps && o.ceiling && bay === 4 && y + 24 < o.waterY && !o.culvert)
+        glows.push([x + 8, y + 16]); // the lamp itself hangs after the light remap
+}
+// Lamp light: dry wall and pilaster colours near each service lamp remap to the warm tier with a dithered edge, then the
+// lamps are hung (each [x, y] is the lamp's bracket point under the lintel).
+function aqueductLampLight(b, W, H, glows) {
+    const C = AQUEDUCT_TILE, P = AQUEDUCT_PIER;
+    const tier = (T, Q) => new Map([...Object.entries(T).map(([k, v]) => [hexRGB(C[k]), hexRGB(v)]), ...Object.entries(Q).map(([k, v]) => [hexRGB(P[k]), hexRGB(v)])]);
+    const outer = tier(AQUEDUCT_TILE_GLOW, AQUEDUCT_PIER_GLOW), inner = tier(AQUEDUCT_TILE_GLOW2, AQUEDUCT_PIER_GLOW2);
+    for (const [cx, cy0] of glows) {
+        const cy = cy0 + 6, x0 = Math.max(0, cx - 30), y0 = Math.max(0, cy - 18), w = Math.min(W - x0, 60), h = Math.min(H - y0, 42);
+        const img = b.getImageData(x0, y0, w, h), d = img.data;
+        for (let j = 0; j < h; j++)
+            for (let i = 0; i < w; i++) {
+                const dx = x0 + i - cx, dy = (y0 + j - cy) * 1.35, r = Math.sqrt(dx * dx + dy * dy);
+                if (r > 27 || (r > 20 && ((i + j) & 1)))
+                    continue;
+                const map = r < 11 || (r < 14 && !((i + j) & 1)) ? inner : outer;
+                const o = (j * w + i) * 4, to = map.get((d[o] << 16) | (d[o + 1] << 8) | d[o + 2]);
+                if (to !== undefined && d[o + 3]) {
+                    d[o] = to >> 16;
+                    d[o + 1] = (to >> 8) & 255;
+                    d[o + 2] = to & 255;
+                }
+            }
+        b.putImageData(img, x0, y0);
+    }
+    for (const [cx, cy] of glows)
+        b.drawImage(aqueductWallArt().lamp, cx - 4, cy - 1);
 }

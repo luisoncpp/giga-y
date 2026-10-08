@@ -70,7 +70,8 @@ function windTurbine(p, s) {
         const a = phase + i * Math.PI * 2 / 3, cs = Math.cos(a), sn = Math.sin(a);
         const point = (d, w) => [Math.round(x + cs * d - sn * w), Math.round(y + sn * d + cs * w)];
         const points = [point(4, -3), point(r * .32, -Math.max(4, r * .10)), point(r, -2), point(r, 0), point(r * .38, Math.max(2, r * .035)), point(4, 4)];
-        tint(p, SH.poly(points), (xx, yy) => yy < y - 8 ? R[4] : xx < x ? R[3] : R[2]);
+        const xs = points.map(q => q[0]), ys = points.map(q => q[1]);
+        tint(p, SH.poly(points), (xx, yy) => yy < y - 8 ? R[4] : xx < x ? R[3] : R[2], [Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1]);
         for (let d = 7; d < r; d++)
             p.px(...point(d, 0), R[1]);
     }

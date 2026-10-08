@@ -717,10 +717,13 @@ function armorPlate(p, points, colors) {
     blob(p, SH.poly(points), colors, { flat: true, dith: 0 });
 }
 // paint over pixels inside a shape: fn(x, y) -> colour | null
-function tint(p, shape, fn) {
+// `box` [x0, y0, x1, y1) limits the scan when the shape is known to lie inside it; output is unchanged.
+function tint(p, shape, fn, box) {
     const W = p.g.canvas.width, Hh = p.g.canvas.height;
-    for (let y = 0; y < Hh; y++)
-        for (let x = 0; x < W; x++)
+    const x0 = box ? Math.max(0, box[0]) : 0, y0 = box ? Math.max(0, box[1]) : 0;
+    const x1 = box ? Math.min(W, box[2]) : W, y1 = box ? Math.min(Hh, box[3]) : Hh;
+    for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++)
             if (shape(x, y)) {
                 const c = fn(x, y);
                 if (c)

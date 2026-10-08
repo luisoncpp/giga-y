@@ -61,7 +61,8 @@ function windTurbine(p: Painter,s: WindTurbineSpec): void {
     const a=phase+i*Math.PI*2/3, cs=Math.cos(a), sn=Math.sin(a);
     const point=(d: number,w: number)=>[Math.round(x+cs*d-sn*w),Math.round(y+sn*d+cs*w)];
     const points=[point(4,-3),point(r*.32,-Math.max(4,r*.10)),point(r,-2),point(r,0),point(r*.38,Math.max(2,r*.035)),point(4,4)];
-    tint(p,SH.poly(points), (xx,yy)=> yy<y-8?R[4]:xx<x?R[3]:R[2]);
+    const xs=points.map(q=>q[0]), ys=points.map(q=>q[1]);
+    tint(p,SH.poly(points), (xx,yy)=> yy<y-8?R[4]:xx<x?R[3]:R[2], [Math.min(...xs)-1,Math.min(...ys)-1,Math.max(...xs)+1,Math.max(...ys)+1]);
     for(let d=7;d<r;d++) p.px(...point(d,0) as [number,number],R[1]);
   }
   p.circ(x,y,6,R[0]); p.circ(x-1,y-1,5,R[4]); p.circ(x,y,3,R[2]); p.px(x-1,y-2,R[5]);

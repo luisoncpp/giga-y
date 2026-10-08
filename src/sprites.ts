@@ -558,9 +558,12 @@ function armorPlate(p: Painter, points: number[][], colors: string[]) {
   blob(p, SH.poly(points), colors, { flat: true, dith: 0 });
 }
 // paint over pixels inside a shape: fn(x, y) -> colour | null
-function tint(p: Painter, shape: ShapeFn, fn: (x: number, y: number) => string | null | undefined) {
+// `box` [x0, y0, x1, y1) limits the scan when the shape is known to lie inside it; output is unchanged.
+function tint(p: Painter, shape: ShapeFn, fn: (x: number, y: number) => string | null | undefined, box?: number[]) {
   const W = p.g.canvas.width, Hh = p.g.canvas.height;
-  for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) if (shape(x, y)) { const c = fn(x, y); if (c) p.px(x, y, c); }
+  const x0 = box ? Math.max(0, box[0]) : 0, y0 = box ? Math.max(0, box[1]) : 0;
+  const x1 = box ? Math.min(W, box[2]) : W, y1 = box ? Math.min(Hh, box[3]) : Hh;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (shape(x, y)) { const c = fn(x, y); if (c) p.px(x, y, c); }
 }
 // concentric glow ellipses (outer -> inner); inner layers drift forward by `lead` px; ol === null skips the dark rim
 function glow(p: Painter, cx: number, cy: number, rx: number, ry: number, cols: string[], lead = 0, ol?: string | null) {

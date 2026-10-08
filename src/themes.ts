@@ -75,7 +75,14 @@ THEMES.earth = {
   terrain: { wall: quarryWall, top: quarryTop, alt: quarryAlt, openAlt: true },
   far: (p, w, h) => quarryFar(p, w, h), mid: (p, w, h) => quarryMid(p, w, h),
 };
-THEMES.fortress.terrain.ice = (x, y, lx, ly) => {
+// Tidal Aqueduct: sandstone ashlar with teal concrete courses and coping, verdigris girders, urchin grates and the
+// pale-morning arcade, hills and reservoir backdrops (stage-art.ts).
+THEMES.water = {
+  sky: AQUEDUCT_SKY, spike: [AQUEDUCT_URCHIN.h, AQUEDUCT_URCHIN.s, AQUEDUCT_URCHIN.k], spikeArt: aqueductSpikes,
+  terrain: { wall: aqueductWall, top: aqueductTop, alt: aqueductAlt, openAlt: true },
+  far: (p, w, h) => aqueductFar(p, w, h), mid: (p, w, h) => aqueductMid(p, w, h),
+};
+THEMES.fortress.terrain.ice =(x, y, lx, ly) => {
   if (ly === 0) return '#f1fcff'; if (ly < 3) return '#b8e9f6';
   return (x + y * 2) % 21 < 2 ? '#e0f8ff' : ly > 12 ? '#527aaf' : '#78b9d9';
 };

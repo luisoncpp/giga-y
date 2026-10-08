@@ -1805,85 +1805,185 @@ function paintQuarryGantry(b, L) {
                 fill(R.l, x, top + 9, 1, r.rect[1] - top - 9);
             }
 }
-// ---- Tidal Aqueduct static details (placeholder pass: readable interiors and the two shaft clues; the theme art pass refines them) ----
+// ---- Tidal Aqueduct static details: cistern back walls, shaft clues, gate rails and sills, the gantry, the pipe and the valve house ----
 // The Heart tunnel is air painted as ground. The camera must show only the capsule glinting at its mouth (134,4), so the fake wall that
 // conceals actors inside it leaves that one cell out.
 const aqueductHiddenCells = [[134, 3, 9, 2, '.']];
 const aqueductFakeCells = [[134, 3, 9, 1, '.'], [135, 4, 8, 1, '.']];
-// Carved interiors that get a tiled cistern wall: the shafts below the sky line, the cistern, sump and culvert mouth, the geyser shaft,
-// the gallery with its roof slots and niche, the basins below the waterline, the valve-house cache, the intake alcove, shaft base,
-// culvert and approach. Everything above the sky line of a shaft or reservoir keeps the outdoor backdrop.
 const aqueductInteriors = [
-    [48, 11, 6, 14], [54, 14, 36, 11], [44, 23, 4, 2], [28, 18, 16, 7], [88, 11, 2, 3], [88, 6, 56, 5],
-    [98, 3, 2, 3], [106, 3, 2, 3], [108, 3, 2, 2], [118, 3, 2, 3], [124, 3, 2, 3], [132, 3, 2, 3],
-    [150, 17, 18, 8], [174, 17, 18, 8], [240, 9, 3, 2], [253, 15, 11, 2], [264, 11, 6, 14], [270, 18, 18, 7], [288, 18, 16, 7],
+    [[48, 11, 6, 14], 272, 'tiles'], [[54, 14, 36, 11], 272, 'tiles'], [[44, 23, 4, 2], 0, 'culvert'], [[28, 18, 16, 7], 0, 'culvert'],
+    [[88, 11, 2, 3], 272, 'tiles'], [[88, 6, 56, 5], Infinity, 'gallery'],
+    [[98, 3, 2, 3], Infinity, 'tiles'], [[106, 3, 2, 3], Infinity, 'tiles'], [[108, 3, 2, 2], Infinity, 'tiles'], [[118, 3, 2, 3], Infinity, 'tiles'],
+    [[124, 3, 2, 3], Infinity, 'tiles'], [[132, 3, 2, 3], Infinity, 'tiles'],
+    [[150, 17, 18, 8], 304, 'tiles'], [[174, 17, 18, 8], 304, 'tiles'], [[240, 9, 3, 2], Infinity, 'dark'], [[253, 15, 11, 2], Infinity, 'dark'],
+    [[264, 11, 6, 14], 272, 'tiles'], [[270, 18, 18, 7], 0, 'culvert'], [[288, 18, 16, 7], Infinity, 'tiles'],
 ];
-const AQUEDUCT_WALL = { base: '#1a4553', light: '#2c6672', dark: '#10303c', mortar: '#0a2029', stain: '#27565f', lamp: '#ffb040', lampL: '#fff0b0', rung: '#9aa8ae', rungD: '#2c3a42' };
-const AQUEDUCT_WALL_CACHE = {};
-function aqueductWallTile(wet) {
-    const C = AQUEDUCT_WALL, key = wet ? 'wet' : 'dry';
-    if (AQUEDUCT_WALL_CACHE[key])
-        return AQUEDUCT_WALL_CACHE[key];
-    const o = { ch: 8, bw: 16, step: 8, base: wet ? shade(C.base, .8) : C.base, light: wet ? shade(C.light, .8) : C.light, dark: C.dark, mortar: C.mortar,
-        speck1: shade(C.base, 1.12), speck2: shade(C.base, .85), crack: C.dark, crackP: .08 };
-    return AQUEDUCT_WALL_CACHE[key] = paint(32, 32, p => { for (let y = 0; y < 32; y++)
-        for (let x = 0; x < 32; x++)
-            p.px(x, y, blockPx(x, y, o)); }, null);
-}
-// A waterline stain runs along row 16 of the hall and the shafts (the reservoir basins and the sump are full to the ceiling).
-const AQUEDUCT_WATERLINE_ROW = 17;
+// Clue dressing (design page, Secrets): staple rungs down the west face of both shafts in rows 12-13 with an amber lamp at
+// the lip; Gate 5's housing lamp is drawn with the gate (world-art.ts) and the sump-mouth bubbles with the water.
+const aqueductShaftClues = [48 * 16, 264 * 16];
+// Back walls, gate guide rails and the Gate 6 gantry legs go on a scratch layer drawn behind the terrain once; the rungs,
+// lamps, gate sills, the overhead pipe, the gantry beam and the valve fittings are painted in front. Modules live in stage-art.ts.
 function paintAqueductDetails(g, L) {
-    const C = AQUEDUCT_WALL;
     const hidden = (col, row) => aqueductHiddenCells.some(([x, y, w, h]) => col >= x && col < x + w && row >= y && row < y + h);
     const open = (col, row) => { const v = tileAt2(L, col, row); return (v === T_EMPTY || v === T_CRACK) && !hidden(col, row); };
     const solid = (col, row) => !open(col, row) && (isSolidT(tileAt2(L, col, row)) || hidden(col, row));
-    const rooms = L.door ? [...aqueductInteriors, [L.door.col + 1, L.bossRoomY / 16, L.w - L.door.col - 1, H / 16]] : aqueductInteriors;
-    const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d');
+    const rooms = L.door ? [...aqueductInteriors, [[L.door.col + 1, L.bossRoomY / 16, L.w - L.door.col - 1, H / 16], 288, 'arena']] : aqueductInteriors;
+    const inRoom = (col, row) => rooms.some(([[x, y, w, h]]) => col >= x && col < x + w && row >= y && row < y + h);
+    const back = makeCanvas(L.w * 16, L.h * 16), b = back.getContext('2d'), C = AQUEDUCT_TILE, P = AQUEDUCT_PIER, R = AQUEDUCT_RIG;
     const fill = (col, x, y, w, h) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
     const dither = (x, y, w, h, col) => { b.fillStyle = col; for (let j = 0; j < h; j++)
         for (let i = j & 1; i < w; i += 2)
             b.fillRect(x + i, y + j, 1, 1); };
-    const done = new Set();
-    for (const [x0, y0, w, h] of rooms)
+    const done = new Set(), glows = [];
+    for (const [[x0, y0, w, h], waterY, style] of rooms)
         for (let row = y0; row < y0 + h; row++)
             for (let col = x0; col < x0 + w; col++) {
                 if (!open(col, row) || done.has(row * L.w + col))
                     continue;
                 done.add(row * L.w + col);
-                const x = col * 16, y = row * 16, wet = row >= AQUEDUCT_WATERLINE_ROW;
-                b.drawImage(aqueductWallTile(wet), (col & 1) * 16, (row & 1) * 16, 16, 16, x, y, 16, 16);
-                if (row === AQUEDUCT_WATERLINE_ROW - 1)
-                    dither(x, y + 10, 16, 6, C.stain);
-                if (col >= 44 && col < 48 && row >= 23)
-                    dither(x, y, 16, 16, '#04121a'); // the culvert mouth reads dark beside the lit hall wall
-                if (solid(col, row - 1))
-                    dither(x, y, 16, 3, C.dark);
+                const x = col * 16, y = row * 16, ceiling = solid(col, row - 1), floor = solid(col, row + 1);
+                paintAqueductWallCell(b, col, row, { waterY, ceiling, floor, pipesRow: style === 'gallery' ? 8 : -1, grates: style === 'arena', culvert: style === 'culvert', lamps: style !== 'dark' && w > 2 }, glows);
+                // terrain casts a short dithered shadow down and to the right
+                if (ceiling)
+                    dither(x, y + 7, 16, 2, C.k);
                 if (solid(col - 1, row))
-                    dither(x, y, 2, 16, C.dark);
-                // a member where a room opens onto the outdoor backdrop
-                if (open(col, row - 1) && !rooms.some(([rx, ry, rw, rh]) => col >= rx && col < rx + rw && row - 1 >= ry && row - 1 < ry + rh)) {
-                    fill(C.dark, x, y, 16, 2);
-                    fill(C.light, x, y + 2, 16, 1);
+                    dither(x, y, 2, 16, C.k);
+                // where a room opens to the outside it ends in a member: a dark coping rim above (never a lit, walkable-looking top),
+                // a pilaster at the sides
+                if (open(col, row - 1) && !inRoom(col, row - 1)) {
+                    fill(P.k, x, y, 16, 2);
+                    fill(P.d, x, y + 2, 16, 1);
                 }
+                if (open(col + 1, row) && !inRoom(col + 1, row))
+                    b.drawImage(aqueductWallArt().pier, 0, 0, 13, 16, x + 3, y, 13, 16);
+                if (open(col - 1, row) && !inRoom(col - 1, row))
+                    b.drawImage(aqueductWallArt().pier, 0, 0, 13, 16, x, y, 13, 16);
             }
+    // the sump mouth recedes into darkness westward
+    for (let col = 44; col < 48; col++)
+        for (let row = 23; row < 25; row++) {
+            dither(col * 16, row * 16, 16, 16, C.k);
+            if (col < 46)
+                dither(col * 16 + 1, row * 16, 15, 16, C.k);
+        }
+    aqueductLampLight(b, L.w * 16, L.h * 16, glows);
+    // gate guide channels on the wall beside each lane, from the slot (or gantry) down to the floor
+    const gates = L.gimmicks.filter(gm => gm.kind === 'crusher' && gm.rect);
+    for (const gm of gates) {
+        const [x, y, w, h] = gm.rect, top = y + CRUSHER_HEADROOM + CRUSHER_HEAD, floor = y + h, outdoor = !inRoom(x >> 4, top >> 4);
+        for (const gx of [x - 4, x + w]) {
+            fill(R.k, gx, top, 4, floor - top);
+            fill(R.l, gx + 1, top, 1, floor - top);
+            fill(R.m, gx + 2, top, 1, floor - top);
+            for (let yy = top + 6; yy < floor - 4; yy += 16) {
+                fill(R.k, gx - 1, yy, 6, 3);
+                fill(R.h, gx, yy, 4, 1);
+            }
+        }
+        if (outdoor)
+            for (const gx of [x - 4, x + w]) {
+                fill(R.k, gx, y, 4, top - y);
+                fill(R.l, gx + 1, y, 1, top - y);
+                fill(R.m, gx + 2, y, 1, top - y);
+            }
+    }
     g.globalCompositeOperation = 'destination-over';
     g.drawImage(back, 0, 0);
     g.globalCompositeOperation = 'source-over';
-    // The clue at each shaft lip: iron staple rungs down the west face, rows 12-13, and an amber lamp on a bracket.
-    for (const sx of [48 * 16, 264 * 16]) {
-        for (let y = 12 * 16 + 4; y < 14 * 16 - 2; y += 6) {
-            g.fillStyle = C.rungD;
-            g.fillRect(sx, y, 7, 3);
-            g.fillStyle = C.rung;
-            g.fillRect(sx, y, 6, 1);
+    // the shaft clues: iron staple rungs down the west face every 8 px through rows 12-13, and an amber lamp on a bracket at the lip
+    for (const sx of aqueductShaftClues) {
+        for (let y = 12 * 16 + 2; y < 14 * 16 - 2; y += 8) {
+            rigFill(g, R.k, sx, y, 7, 3);
+            rigFill(g, R.h, sx, y, 6, 1);
+            rigFill(g, R.m, sx + 5, y + 1, 1, 2);
+            rigFill(g, R.d, sx, y + 1, 5, 1);
         }
-        g.fillStyle = C.rungD;
-        g.fillRect(sx, 12 * 16 - 1, 10, 2);
-        g.fillStyle = C.lamp;
-        g.fillRect(sx + 7, 12 * 16 + 1, 4, 4);
-        g.fillStyle = C.lampL;
-        g.fillRect(sx + 8, 12 * 16 + 1, 2, 1);
+        rigFill(g, R.k, sx, 12 * 16 - 4, 12, 2);
+        rigFill(g, R.l, sx, 12 * 16 - 4, 11, 1);
+        rigLamp(g, sx + 10, 12 * 16 - 2, R);
     }
+    // a sill set into the floor under every gate: an iron plate with a hazard band (the crush zone)
+    for (const gm of gates) {
+        const [x, y, w, h] = gm.rect, fy = y + h;
+        rigFill(g, R.k, x - 2, fy, w + 4, 5);
+        rigFill(g, R.h, x - 2, fy, w + 4, 1);
+        rigHazard(g, x, fy + 1, w, 3, R);
+    }
+    paintAqueductGantry(g, L);
+    paintAqueductPipe(g);
+    paintAqueductValveHouse(g);
+}
+// Gate 6's gantry: the roof cells over its lane are a riveted steel box girder (its underside is where the housing hangs).
+function paintAqueductGantry(g, L) {
+    const R = AQUEDUCT_RIG, gate = L.gimmicks.find(gm => gm.id === 'aqueduct-gate-6');
+    if (!gate || !gate.rect)
+        return;
+    const [x, y, w] = gate.rect;
+    rigFill(g, R.k, x, 0, w, y);
+    rigFill(g, R.m, x + 1, 0, w - 2, y - 4);
+    rigFill(g, R.l, x + 1, 0, 1, y - 4);
+    rigFill(g, R.d, x + w - 2, 0, 1, y - 4);
+    for (let yy = 8; yy < y - 4; yy += 16) {
+        rigFill(g, R.k, x + 1, yy, w - 2, 1);
+        rigFill(g, R.h, x + 1, yy + 1, w - 2, 1);
+        for (const rx of [x + 4, x + w - 6])
+            rigFill(g, R.s, rx, yy + 4, 1, 1);
+    }
+    rigFill(g, R.h, x - 3, y - 4, w + 6, 1);
+    rigFill(g, R.m, x - 3, y - 3, w + 6, 2);
+    rigFill(g, R.k, x - 3, y - 1, w + 6, 1); // bottom flange
+}
+// The overhead pipe (alternate tiles 220-225, row 3): a riveted steel main with a lit, walkable crown, flanges every 32 px, a
+// blind flange at the west end, an elbow nozzle at the east end where the jet pours, and two hanger cables up out of view.
+function paintAqueductPipe(g) {
+    const R = AQUEDUCT_RIG, x0 = 220 * 16, x1 = 226 * 16, y0 = 3 * 16, ramp = [R.k, R.d, R.m, R.l, R.h, R.s];
+    for (let y = 0; y < 16; y++) {
+        const c = y === 0 ? R.s : y === 1 ? R.h : bdCylinder(y / 15, ramp);
+        rigFill(g, c, x0, y0 + y, x1 - x0, 1);
+    }
+    for (let x = x0 + 30; x < x1 - 8; x += 32) {
+        rigFill(g, R.k, x, y0, 4, 16);
+        rigFill(g, R.l, x + 1, y0 + 1, 1, 14);
+        rigFill(g, R.b, x + 2, y0 + 1, 1, 14);
+        for (const yy of [y0 + 4, y0 + 11])
+            rigFill(g, R.s, x + 1, yy, 1, 1);
+    }
+    rigFill(g, R.k, x0, y0, 3, 16);
+    rigFill(g, R.l, x0 + 1, y0 + 1, 1, 14); // blind flange
+    rigFill(g, R.k, x1 - 3, y0, 3, 16);
+    rigFill(g, R.d, x1 - 2, y0 + 1, 1, 14);
+    rigFill(g, R.k, x1 - 12, y0 + 15, 8, 4);
+    rigFill(g, R.l, x1 - 11, y0 + 15, 1, 3);
+    rigFill(g, R.m, x1 - 10, y0 + 15, 4, 3); // nozzle
+    for (const cx of [x0 + 18, x1 - 30]) {
+        rigFill(g, R.k, cx, 0, 1, y0);
+        rigFill(g, R.k, cx - 2, y0 - 2, 5, 2);
+        rigFill(g, R.l, cx - 2, y0 - 2, 5, 1);
+    }
+    // the drain grate set into the channel coping where the jet lands
+    const gx = x1 - 14, gy = 11 * 16;
+    rigFill(g, R.k, gx, gy, 12, 4);
+    rigFill(g, R.h, gx, gy, 12, 1);
+    for (let x = gx + 2; x < gx + 11; x += 3)
+        rigFill(g, '#04080a', x, gy + 1, 2, 2);
+}
+// The valve house: a pipe from its east wall dives into the channel bed, with a handwheel on the riser.
+function paintAqueductValveHouse(g) {
+    const R = AQUEDUCT_RIG, x = 244 * 16, y = 9 * 16 + 4;
+    rigFill(g, R.k, x, y, 8, 6);
+    rigFill(g, R.l, x, y + 1, 7, 1);
+    rigFill(g, R.m, x, y + 2, 7, 3);
+    rigFill(g, R.k, x + 4, y, 6, 176 - y);
+    rigFill(g, R.l, x + 5, y + 5, 1, 176 - y - 5);
+    rigFill(g, R.m, x + 6, y + 5, 2, 176 - y - 5);
+    const cx = x + 7, cy = y + 18;
+    for (let a = 0; a < 16; a++) {
+        const t = a * Math.PI / 8;
+        rigFill(g, a < 8 ? R.h : R.d, Math.round(cx + Math.cos(t) * 4), Math.round(cy + Math.sin(t) * 4), 1, 1);
+    }
+    rigFill(g, R.m, cx - 3, cy, 7, 1);
+    rigFill(g, R.m, cx, cy - 3, 1, 7);
+    rigFill(g, R.s, cx, cy, 1, 1);
 }
 // Interiors carved into the glacier read as indoors. Ice caves, the plant and the lair each paint
 // a back wall into air and metadata cells (thin ice and plugs leave cave wall behind when gone).
