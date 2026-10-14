@@ -42,5 +42,13 @@ registerBoss('raptor', { ctor: Raptor, sprite: () => raptorPortrait() });
 registerBoss('rhino', { ctor: Rhino, sprite: () => rhinoPortrait() });
 // Tidal Manta has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
 registerBoss('manta', { ctor: Manta, sprite: () => mantaPortrait() });
-registerBoss('warden', { name: 'AEGIS WARDEN', theme: 'fortress', reveal: true, introY: 86 });
-registerBoss('architect', { name: 'NULL ARCHITECT', theme: 'fortress', reveal: true, introY: 86 });
+// Verdant Hornet uses a 40x40 close-up of its approved generated front anchor.
+registerBoss('hornet', { ctor: Hornet, sprite: () => hornetPortrait() });
+// Graviton Beetle has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
+registerBoss('beetle', { ctor: Beetle, sprite: () => beetlePortrait() });
+registerBoss('warden', { ctor: Warden, name: 'AEGIS WARDEN', theme: 'fortress', sprite: () => wardenSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+// Aegis Warden has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).
+registerBoss('warden', { ctor: Warden, sprite: () => wardenPortrait() });
+registerBoss('architect', { ctor: Architect, name: 'NULL ARCHITECT', theme: 'fortress', sprite: () => architectSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+// Null Architect has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).
+registerBoss('architect', { ctor: Architect, sprite: () => architectPortrait() });

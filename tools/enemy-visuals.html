@@ -5,9 +5,9 @@
 <canvas id="atlas"></canvas><div id="scenes"></div><iframe id="game" title="Isolated game"></iframe>
 <script>
 const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),scenes=document.querySelector('#scenes'),run=code=>frame.contentWindow.eval(code);
-const THEMES=['city','fire','ice','elec','fortress','earth'];
+const THEMES=['city','fire','ice','elec','fortress','earth','water'];
 const OLD=['walker','drone','turret','hopper','roller'],NEW=['gnat','crawler','crawlerM','shell','lancer','bomber','juggernaut','carrier','bomb','shellShot','wave'];
-const STAGES=['intro','fire','ice','elec','final','earth'];
+const STAGES=['intro','fire','ice','elec','final','earth','water'];
 let shots=[];
 function build(){try{
   shots=[];

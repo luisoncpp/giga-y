@@ -20,10 +20,12 @@ interface TortoiseSprites {
  *  body rings (calm and charged); tailHot: charged tail. Body and tail sprites are centred on their 12x12 hitbox, the head on its 22x18 one. */
 interface SerpentSprites { head: Sprite; open: Sprite; hurt: Sprite; seg: Sprite; tail: Sprite; body: Sprite[]; hot: Sprite[]; tailHot: Sprite; }
 interface ZenithSprites { idle: Sprite; cast: Sprite; dash: Sprite; float: Sprite; hurt: Sprite; }
+interface ZenithFirstSprites { idle: Sprite; ready: Sprite; dash: Sprite; cast: Sprite; orbit: Sprite; hurt: Sprite; }
+interface ZenithSecondSprites { idle: Sprite; cast: Sprite; dash: Sprite; float: Sprite; hurt: Sprite; }
 /** SPR.boss: filled lazily; each key exists once its *Sprites() function has run. */
 interface BossSpriteCatalog {
   goliath?: GoliathSprites; mantis?: MantisSprites; tortoise?: TortoiseSprites;
-  serpent?: SerpentSprites; zenith?: ZenithSprites;
+  serpent?: SerpentSprites; zenith?: ZenithFirstSprites; zenithSecond?: ZenithSecondSprites;
 }
 
 /** Every concrete boss is constructed with the spawn x only. */

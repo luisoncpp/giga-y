@@ -7,7 +7,7 @@ class Fx {
         this.y = y;
         this.t = 0;
         this.dead = false;
-        this.rate = kind === 'boom' ? 4 : kind === 'hit' ? 3 : 5;
+        this.rate = kind === 'boom' ? 3 : kind === 'hit' ? 2 : 4;
         this.frames = kind === 'boom' ? SPR.boom : kind === 'hit' ? SPR.hit : SPR.dust;
     }
     update() { this.t++; if (this.kind === 'dust')
@@ -23,7 +23,7 @@ class DeathOrb {
     draw() { if ((this.t >> 2) & 1)
         drawW(SPR.orb[this.pal], this.x, this.y);
     else
-        drawW(SPR.hit[1], this.x, this.y); }
+        drawW(SPR.orbFlash[this.pal], this.x, this.y); }
 }
 // ---------- Enemy projectiles ----------
 class EShot {

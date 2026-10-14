@@ -14,10 +14,13 @@ interface ChordInfo { root: number; third: number; fifth: number; }
 interface SongNote { m: number; d: number; }
 interface CompiledSong {
   len: number; lead: (SongNote | null)[]; bass: (SongNote | null)[]; arp: (SongNote | null)[];
-  drums: (string | null)[]; step: number; loop: boolean;
+  counter: (SongNote | null)[]; drums: (string | null)[]; step: number; loop: boolean;
+  leadWave: string; counterWave: string; swing: number;
 }
 interface SongDef {
   bpm: number; chords: string; bass: string; drums: string; arp: number; lead: string; loop?: boolean;
+  // optional arrangement layers: second melody, voice timbres, chord-tone arpeggio pattern, 16th swing
+  counter?: string; leadWave?: string; counterWave?: string; arpPat?: string; swing?: number;
   _c?: CompiledSong;
 }
 interface MusicT {
@@ -26,7 +29,7 @@ interface MusicT {
   bassLp?: BiquadFilterNode;
   play(name: string): void; stop(): void;
   note(type: string, m: number, t: number, dur: number, vol: number, dest: AudioNode, vib?: boolean): void;
-  drum(ch: string, t: number): void; tick(): void;
+  drum(ch: string, t: number): void; playStep(s: CompiledSong, i: number, t: number): void; tick(): void;
 }
 interface Window { webkitAudioContext?: typeof AudioContext; }
 
@@ -70,7 +73,7 @@ interface SpriteCatalog {
   pellet: Sprite; charge1: Sprite[]; charge2: Sprite[]; fireball: Sprite[]; flame: Sprite[]; iceOrb: Sprite; spark: Sprite[];
   ebullet: Sprite; eball: Sprite[]; missile: Sprite[]; shock: Sprite[]; icicle: Sprite; iceSpike: Sprite;
   hpS: Sprite[]; hpB: Sprite[]; wpS: Sprite[]; wpB: Sprite[]; checkpoint: Sprite[];
-  boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[]; wicon: Sprite[];
+  boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[]; orbFlash: Sprite[]; wicon: Sprite[];
   enemyCache: Record<string, EnemySpriteSet>;
   rosterCache?: Record<string, EnemySpriteSet>;
   gale: Sprite[]; quakePod: Sprite[]; quakeWave: Sprite[]; tidal: Sprite[]; hive: Sprite[]; gravityOrb: Sprite[]; gravityField: Sprite[];

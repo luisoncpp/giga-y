@@ -71,7 +71,7 @@ Base `Enemy.kill` rolls `loot` times (once except for the Lancer, Juggernaut and
 
 ## Effects and shared state
 
-`Fx` provides `boom`, `hit`, and `dust` animation sequences from generated sprites. Their frame rates are 4, 3, and 5 ticks respectively; dust drifts upward 0.3 px/tick. `DeathOrb` moves at its assigned velocity, alternates orb/hit art, and dies after 220 ticks; player death creates 16 such effects in `G.fx`. The array also accepts effects from other subsystems. `game.js` updates and filters effects alongside entities and shots.
+`Fx` provides `boom`, `hit`, and `dust` animation sequences from the native pixel maps in [`src/fx-art-data.ts`](../../src/fx-art-data.ts) ([graphics](graphics.md#effect-art)). Their frame rates are 3, 2, and 4 ticks (7, 4 and 4 frames: 21, 8 and 16 ticks); dust drifts upward 0.3 px/tick. `DeathOrb` moves at its assigned velocity, alternates its palette's orb and halo (`SPR.orbFlash`) every 4 ticks, and dies after 220 ticks; player death creates 16 such effects in `G.fx`. The array also accepts effects from other subsystems. `game.js` updates and filters effects alongside entities and shots.
 
 The subsystem reads `G.level.theme`, `G.player`, `G.camx/camy`, and shared collision, sprite, sound, and random helpers, and mutates `G.ents`, `G.eshots`, and `G.fx`. These are classic-script globals in the load order documented by [the architecture index](README.md).
 

@@ -37,6 +37,8 @@ type ThemeDef = {
   spikeArt?: (p: Painter, down: boolean) => void;
   terrain: ThemeTerrain;
   far: BgLayerFn; mid: BgLayerFn;
+  /** Far/mid strip height (default H); strips taller than the screen scroll vertically. */
+  bgH?: number;
   built?: boolean;
   tiles?: { spike: HTMLCanvasElement; spikeD: HTMLCanvasElement };
   skyC?: HTMLCanvasElement; farC?: HTMLCanvasElement; midC?: HTMLCanvasElement;

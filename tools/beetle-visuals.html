@@ -1,0 +1,53 @@
+<!doctype html><meta charset="utf-8"><title>Graviton Beetle pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0;max-width:100%;height:auto}iframe{display:none}button{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Graviton Beetle</h1><p>Twelve live checkerboard-guided poses at 3×, shared 64×52 canvas and (32,42) foot anchor. Red boxes show the 30×26 gameplay body. Arena pairs show the original art on the left and the rework on the right at 2×, with isolated in-memory saves.</p>
+<button id="build" disabled>Rebuild and check</button><button id="save" disabled>Save native captures</button><pre id="result">Loading...</pre>
+<canvas id="portrait" width="320" height="160"></canvas><canvas id="atlas" width="780" height="540"></canvas><canvas id="arena" width="1024" height="4480"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#16192b';g.fillRect(0,0,780,540);g.font='12px monospace';
+  const keys=['entry','idle0','idle1','warnRoll','roll0','roll1','rest','warnBolts','bolt','patch','stun','death'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`beetleSprites().${key}`),x=(i%4)*195+1,y=Math.floor(i/4)*180+1;
+    if(s.w!==64||s.h!==52||s.ax!==32||s.ay!==42)throw Error('anchor '+key);
+    const data=s.c.getContext('2d').getImageData(0,0,64,52).data,flip=s.f.getContext('2d').getImageData(0,0,64,52).data;
+    if(data.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    for(let y=0;y<52;y++)for(let x=0;x<64;x++)for(let c=0;c<4;c++)if(data[(y*64+x)*4+c]!==flip[(y*64+63-x)*4+c])throw Error('mirror '+key);
+    hashes.push(Array.from(data).join(','));g.drawImage(s.c,x,y,192,156);
+    g.strokeStyle='#ff4060';g.strokeRect(x+17*3+.5,y+15*3+.5,30*3-1,26*3-1);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+172);
+  });
+  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
+  const p=document.querySelector('#portrait').getContext('2d');p.imageSmoothingEnabled=false;p.fillStyle='#16192b';p.fillRect(0,0,320,160);
+  p.drawImage(run('beetleDraftPortrait().c'),0,0,160,160);p.drawImage(run('beetlePortrait().c'),160,0,160,160);
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes=[['idle',0],['roll-warning',20],['roll',10],['rest',0],['bolts-warning',20],['bolts',3],['patch-warning',20],['patch',20],['stun',0],['death',0]];
+  scenes.forEach(([name,t],i)=>{
+    run(`startStage('gravity');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;
+      const f=new Beetle(ROOM().mid+30);f.y=ROOM().floor-f.h;f.hp=28;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];f.face=-1;f.dir=-1;
+      const kind='${name}';f.setAI('idle');
+      if(kind==='roll-warning'){f.attack='roll';f.setAI('warning');f.warningT=${t};}
+      if(kind==='roll'){f.attack='roll';f.setAI('roll');f.aiT=${t};}
+      if(kind==='rest')f.restOverride=30;
+      if(kind==='bolts-warning'){f.attack='bolts';f.setAI('warning');f.warningT=${t};f.aimA=2.8;}
+      if(kind==='bolts'){f.attack='bolts';f.setAI('bolts');f.aiT=${t};f.aimA=2.8;}
+      if(kind==='patch-warning'||kind==='patch'){f.attack='patch';f.patchX=ROOM().mid-40;f.setAI(kind==='patch'?'patch':'warning');f.warningT=${t};f.aiT=${t};}
+      if(kind==='stun')f.stun=20;
+      if(kind==='death')f.state='dying';G.shake=0;`);
+    const before=run('JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,aiT:G.boss.aiT,warningT:G.boss.warningT,hp:G.boss.hp,shots:G.eshots.length})');
+    for(let side=0;side<2;side++){
+      run(`G.boss.S=${side?'beetleSprites()':'beetleDraftSprites()'};drawPlay();`);
+      a.drawImage(run('buf'),side*512,i*448,512,448);
+    }
+    if(before!==run('JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,aiT:G.boss.aiT,warningT:G.boss.warningT,hp:G.boss.hp,shots:G.eshots.length})'))throw Error('draw mutated state '+name);
+  });
+  const errors=run('JSON.stringify(validationErrors)');if(errors!=='[]')throw Error(errors);
+  result.textContent='PASS: twelve distinct native 64×52 poses; (32,42) anchors; binary alpha; exact mirrors; read-only drawing in ten arena states. Browser errors: '+errors;
+  document.querySelector('#save').disabled=false;
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{for(const id of ['portrait','atlas','arena'])await fetch('/__capture?name=beetle-v1-'+id,{method:'POST',body:document.querySelector('#'+id).toDataURL('image/png')});await fetch('/__report?name=beetle-v1',{method:'POST',body:JSON.stringify({result:result.textContent})});result.textContent+=' Captures saved.';};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelector('#build').disabled=false;build();};})();
+</script>

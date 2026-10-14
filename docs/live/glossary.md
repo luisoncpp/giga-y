@@ -30,14 +30,21 @@
 | Control | Nonsolid weapon target that disables a linked gimmick without consuming the cast. Scheduled for removal with gates. |
 | World gimmick | Loaded conveyor, crusher, force, platform (or legacy fan/thorn) record with deterministic state independent of camera visibility; see the [hazards rework](../plans/campaign-redesign/gameplay/hazards-rework.md). |
 | Collapsing floor / `T_SLAB` | `collapse` gimmick: a slab of solid cells that shakes (24 ticks by default) when Nova stands on it, then falls; reforms after 180 ticks unless `respawn: false`. The ice skin is thin ice. |
+| Frost / `frost` | Core Works skin of the collapsing floor: a frozen coolant film over a steel grate that cracks during its shake. Behaves exactly like thin ice (per-record `shake`, debris, `icecrack`). |
 | Tremor / rubble / `T_RUBBLE` | `tremor` gimmick: Nova entering its zone shakes the screen for a tell, then hanging rocks and boulders fall; a landing boulder settles into a solid rubble cell that crumbles after 360 world-clock ticks (never over an actor); see [world architecture](../architecture/world.md). |
 | Boulder ram | `crusher` with skin `ram`: Seismic Quarry's solid head, used as a lift and a hazard. |
-| Water / physics zone | `physics` gimmick (skin `water`): while Nova's centre point is inside its rect her gravity is ×0.6, her fall cap 2.5 and her horizontal speed ×0.75; jumps are as strong, so they rise much higher. No swimming and no effect on enemies; see [world architecture](../architecture/world.md). |
+| Water / physics zone | `physics` gimmick (skin `water`): while Nova's centre point is inside its rect her gravity is ×0.6, her fall cap 2.5 and her horizontal speed ×0.75; jumps are as strong, so they rise much higher. No swimming and no effect on enemies; see [world architecture](../architecture/world.md). The `lowgrav` skin is a low-gravity bay (gravity ×0.5, fall cap 3, no drag, no splash). |
+| Gravity well / roulette wheel | `physics` gimmick (skin `wheel`) with no `rect`: a timed circle (`hub`, `r`) that drags Nova horizontally toward its hub and adds vertical pull; off, warning and active phases follow the force-zone clock. Enemies and shots ignore it. |
+| Flux well / `flux` | Core Works skin of the gravity well: a caged hub sized from `r`. Behaves exactly like `wheel` (`worldIsWell`). |
 | Geyser / current | `force` skins of the Tidal Aqueduct: an updraft that lifts Nova (always on or timed) and an always-on eastward push through the culvert. |
 | Sluice gate | `crusher` with skin `sluice`: a 32 px head in a roof slot whose slammed top is a lift (it carries a rider 80 px up) and whose slam crushes. |
+| Portcullis gate / `portcullis` | `crusher` skin of Citadel Ramparts: a violet grille whose 20 px bottom rail is the head; a lift when a rider boards it, a pin when it slams on Nova. A jammed gate can stop 32 px above the floor. |
+| Trapdoor / `trapdoor` | `crusher` skin of Citadel Ramparts: a grille flush with a floor that carries a rider down into a hidden cellar on its slam and back up on its rise. |
+| Blower / gust / `blower` | `force` skin of Citadel Ramparts: bronze-housed gusts (timed, always-on or diagonal) that push or lift Nova; pennants and streaks are the tell. Gate-coupled blowers share their gate's `delay`. |
 | Raft | `platform` shuttle with skin `raft`, riding 8 px above the waterline. |
 | Water jet / frozen jet | Material `kind: 'jet'`: a nonsolid falling column that a Cryo Shield orb freezes into solid ice for 240 ticks (flashing for the last 60), never while Nova or an enemy overlaps it. |
 | Pulse block / `T_PULSE` | One-tile solid cell with authored on/off windows in the shared stage clock; its energy outline warns before it appears and it blinks before vanishing. |
+| Hard-light / `hardlight` | Core Works skin of the pulse block: a cyan-white projected panel. Same windows, lifts and shared 30-tick tell and 20-tick blink. |
 | Arc beam / `strike` | Timed vertical hazard with a warning line, active beam, damage, and push-out; part of Storm Reactor. |
 | Ride lift | `platform` with `mode: 'ride'`: departs only after Nova boards (12-tick tell), returns after 45 empty ticks at the top; unlike the timed shuttle. |
 | Material / `T_CRACK` | Stage `materials` record (tile rectangle) with a fixed reaction to weapons; the cracked block shatters under a charged Buster or Quake Driver shot; the ice block melts under Blaze Arc and shatters under Quake Driver. |

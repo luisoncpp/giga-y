@@ -5,17 +5,22 @@ const T_GATE = 8, T_SLAB = 9, T_CRACK = 10, T_PULSE = 11, T_RUBBLE = 12, T_FROZE
 const WORLD_GIMMICK_KINDS = new Set(['fan', 'conveyor', 'crusher', 'force', 'thorn', 'platform', 'collapse', 'pulse', 'strike', 'bounce', 'tremor', 'physics']);
 const WORLD_GIMMICK_CYCLES = { fan: 150, crusher: 180, force: 180, thorn: 225 };
 // A mechanic owns behavior; a skin owns only art and sound. Kinds listed here need
-// a skin, taken from the record or the stage theme (hazards-rework.md).
+// a skin, taken from the record or the stage theme (hazards-rework.md). `pulse` is the exception: a record may omit its skin
+// (Storm Reactor names `energy`), so it is validated only when it names one.
 const WORLD_SKINS = {
-    crusher: { fire: 'forge', earth: 'ram', water: 'sluice' },
-    force: { fire: 'steam', wind: 'wind', water: 'geyser' },
-    collapse: { city: 'road', ice: 'thin', earth: 'ledge' },
-    bounce: { wind: 'vent' },
+    crusher: { fire: 'forge', earth: 'ram', water: 'sluice', fortress: 'portcullis' },
+    force: { fire: 'steam', wind: 'wind', water: 'geyser', nature: 'spore', fortress: 'blower' },
+    collapse: { city: 'road', ice: 'thin', earth: 'ledge', fortress: 'frost' },
+    bounce: { wind: 'vent', nature: 'fungus', gravity: 'bumper' },
     tremor: { earth: 'rockfall' },
     physics: { water: 'water' },
+    pulse: { gravity: 'card', fortress: 'hardlight' },
 };
-// Skins a record may name that no theme defaults to (the Aqueduct's culvert current is a `force` zone that is not a geyser).
-const WORLD_EXTRA_SKINS = { force: ['current'] };
+// Skins a record may name that no theme defaults to (the Aqueduct's culvert current is a `force` zone that is not a geyser; the
+// Jackpot Orbit gravity well and low-gravity bay are `physics` skins a record must name, since a theme cannot pick between them;
+// Storm Reactor's pulse blocks name `energy`, the Jackpot marquee bulbs name `bulb`; the Citadel Ramparts sally trapdoor names `trapdoor`;
+// the Core Works flux well is the gravity well's twin and names `flux`).
+const WORLD_EXTRA_SKINS = { crusher: ['trapdoor'], force: ['current'], physics: ['wheel', 'flux', 'lowgrav'], pulse: ['energy', 'bulb'] };
 const CONVEYOR_SPEED = 0.8;
 // Raised heads leave standing room above them (the top is a platform) and below them.
 const CRUSHER_HEADROOM = 28, CRUSHER_HEAD = 20, CRUSHER_MIN_CLEARANCE = 28;
@@ -32,8 +37,17 @@ const RIDE_TELL = 12, RIDE_TRAVEL = 75, RIDE_RETURN_WAIT = 45;
 const TREMOR_TELL = 24, TREMOR_REGROW = 90, RUBBLE_LIFE = 360, RUBBLE_CRACK = 60;
 const STONE_GRAV = 0.3, STONE_FALL_CAP = 6, STONE_DMG = 3;
 // Water (hazards-rework.md, physics zone): while Nova's centre point is inside a `physics` rect her gravity is scaled, her fall
-// capped and her horizontal speed scaled. Jump, kick and wall-slide speeds are unchanged. Nothing else is affected.
+// capped and her horizontal speed scaled. Jump, kick and wall-slide speeds are unchanged. Nothing else is affected. The three
+// numbers are the `water` skin's defaults: a record may set its own `gravity`, `maxFall` and `drag`. The `lowgrav` skin (Jackpot
+// Orbit's Zero-G Lounge) is the same zone with its own defaults and no drag, and it never splashes.
 const WATER_GRAV = 0.6, WATER_MAXFALL = 2.5, WATER_DRAG = 0.75, WATER_SPLASH_GAP = 10;
+const LOWGRAV_GRAV = 0.5, LOWGRAV_MAXFALL = 3.0, LOWGRAV_DRAG = 1.0;
+// Gravity well (physics zone, skin `wheel` or `flux`): the timed cycle is a force zone's (after the 60-tick grace plus `delay`: warning 0-45,
+// active 45-120, off 120-180); `always` skips it. Defaults for a record's `pull` (px/tick shifted toward the hub) and `grav`
+// (px/tick² added to vertical speed toward it).
+const WHEEL_WARNING = 45, WHEEL_ACTIVE_END = 120, WHEEL_CYCLE = 180, WHEEL_PULL = 1.0, WHEEL_GRAV = 0.2;
+// One behaviour for both well skins: `flux` differs from `wheel` only in its art, so every check asks this helper.
+function worldIsWell(g) { return g.kind === 'physics' && (g.skin === 'wheel' || g.skin === 'flux'); }
 // Frozen jet (material kind `jet`): ticks of solid ice, of which the last stretch flashes before it melts back into a jet.
 const JET_ICE_LIFE = 240, JET_ICE_FLASH = 60;
 function worldSkin(g, theme) {
@@ -116,7 +130,7 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
     const materials = def.materials || [];
     unique(materials, 'material');
     for (const m of materials) {
-        if (!['cracked', 'ice', 'coil', 'reinforced', 'brittle', 'jet'].includes(m.kind))
+        if (!['cracked', 'ice', 'coil', 'reinforced', 'brittle', 'jet', 'bramble'].includes(m.kind))
             throw new Error('Unsupported material kind: ' + m.id);
         worldRectValid(m.rect, width, height, 'material ' + m.id);
         if (!m.rect.every(Number.isInteger))
@@ -156,6 +170,8 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
                 throw new Error('Invalid platform dwell time: ' + g.id);
         }
         else if (g.kind === 'pulse') {
+            if (g.skin !== undefined && !worldSkin(g, def.theme))
+                throw new Error('Unknown pulse skin: ' + g.id);
             if (!Number.isInteger(g.period) || g.period < 1 || !g.cells?.length)
                 throw new Error('Invalid pulse timing/cells: ' + g.id);
             for (const cell of g.cells) {
@@ -173,15 +189,68 @@ function validateWorldMetadata(stageId, def, rows, width, height, bossCol) {
                 claimCells(cell.rect[0], cell.rect[1], 1, 1, 'Pulse ' + g.id);
             }
         }
+        else if (g.kind === 'strike' && g.mode === 'trigger') {
+            // Snapper: `rect` is the bite, `trigger` the zone Nova's box must overlap; tell/active/rest are tick counts.
+            const bad = (what) => { throw new Error('Invalid snapper ' + what + ': ' + g.id); };
+            try {
+                worldRectValid(g.rect, width * 16, height * 16, 'snapper bite ' + g.id);
+            }
+            catch {
+                bad('bite rectangle');
+            }
+            try {
+                worldRectValid(g.trigger, width * 16, height * 16, 'snapper trigger ' + g.id);
+            }
+            catch {
+                bad('trigger rectangle');
+            }
+            if (!beforeArena((g.rect[0] + g.rect[2]) / 16) || !beforeArena((g.trigger[0] + g.trigger[2]) / 16))
+                bad('zone (reaches boss arena)');
+            for (const key of ['tell', 'active', 'rest'])
+                if (!Number.isInteger(g[key]) || g[key] < 1)
+                    bad(key + ' time');
+            if (g.pushDir !== undefined && g.pushDir !== -1 && g.pushDir !== 1)
+                bad('pushDir');
+            if (g.skin !== 'snapper')
+                bad('skin');
+        }
         else if (g.kind === 'strike') {
+            if (g.mode !== undefined)
+                throw new Error('Invalid strike mode: ' + g.id);
+            if (g.skin !== undefined && g.skin !== 'laser')
+                throw new Error('Unknown strike skin: ' + g.id); // laser is look only; Zenith Citadel's beams
             if (!Array.isArray(g.rect) || g.rect.length !== 4 || !g.rect.every(Number.isFinite) || g.rect[0] < 0 || g.rect[1] < 0 || g.rect[2] <= 0 || g.rect[3] <= 0 || g.rect[0] + g.rect[2] > width * 16 || g.rect[1] + g.rect[3] > height * 16 || !beforeArena((g.rect[0] + g.rect[2]) / 16) || !Number.isInteger(g.period) || !Number.isInteger(g.warning) || !Number.isInteger(g.active) || g.period <= g.warning + g.active || (g.phaseOffset !== undefined && (!Number.isInteger(g.phaseOffset) || g.phaseOffset < 0 || g.phaseOffset >= g.period)))
                 throw new Error('Invalid strike zone: ' + g.id);
+        }
+        else if (worldIsWell(g)) {
+            // Gravity well: a circle (`hub`, `r`) instead of a rectangle. The whole circle of pull stays out of the boss arena like any zone.
+            const hub = g.hub;
+            if (g.rect !== undefined)
+                throw new Error('A wheel takes hub and r, not a rectangle: ' + g.id);
+            if (!Array.isArray(hub) || hub.length !== 2 || !hub.every(Number.isFinite) || hub[0] < 0 || hub[1] < 0 || hub[0] > width * 16 || hub[1] > height * 16)
+                throw new Error('Invalid wheel hub: ' + g.id);
+            if (!Number.isFinite(g.r) || g.r <= 0 || !beforeArena((hub[0] + g.r) / 16))
+                throw new Error('Invalid wheel radius: ' + g.id);
+            for (const key of ['pull', 'grav'])
+                if (g[key] !== undefined && (!Number.isFinite(g[key]) || g[key] < 0))
+                    throw new Error('Invalid wheel ' + key + ': ' + g.id);
+            if (g.always !== undefined && typeof g.always !== 'boolean')
+                throw new Error('Invalid wheel always flag: ' + g.id);
         }
         else {
             if (!Array.isArray(g.rect) || g.rect.length !== 4 || !g.rect.every(Number.isFinite) || g.rect[0] < 0 || g.rect[1] < 0 ||
                 g.rect[2] <= 0 || g.rect[3] <= 0 || g.rect[0] + g.rect[2] > width * 16 || g.rect[1] + g.rect[3] > height * 16 ||
                 !beforeArena((g.rect[0] + g.rect[2]) / 16))
                 throw new Error('Invalid gimmick rectangle: ' + g.id);
+            if (g.kind === 'physics') {
+                // A rect zone (water, lowgrav): the skin supplies the numbers a record leaves out.
+                if (g.gravity !== undefined && (!Number.isFinite(g.gravity) || g.gravity < 0))
+                    throw new Error('Invalid physics gravity: ' + g.id);
+                if (g.maxFall !== undefined && (!Number.isFinite(g.maxFall) || g.maxFall <= 0))
+                    throw new Error('Invalid physics maxFall: ' + g.id);
+                if (g.drag !== undefined && (!Number.isFinite(g.drag) || g.drag <= 0))
+                    throw new Error('Invalid physics drag: ' + g.id);
+            }
             if (g.kind === 'fan' && g.direction !== -1 && g.direction !== 1)
                 throw new Error('Invalid fan direction: ' + g.id);
             if (WORLD_SKINS[g.kind] && !worldSkin(g, def.theme))
@@ -261,10 +330,11 @@ function installWorldMetadata(L, rows) {
     const m = validateWorldMetadata(L.id, L.def, rows, L.w, L.h, L.door ? L.door.col : L.w);
     L.gates = m.gates.map(g => ({ ...g, rect: g.rect.slice(), open: false }));
     L.controls = m.controls.map(c => ({ ...c, rect: c.rect.slice() }));
-    L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && g.rect.slice(), cells: g.cells?.map(cell => ({ ...cell, rect: cell.rect.slice(), active: false })), skin: worldSkin(g, L.def.theme), state: 'grace', disabled: false }));
+    L.gimmicks = m.gimmicks.map(g => ({ ...g, rect: g.rect && g.rect.slice(), hub: g.hub && g.hub.slice(), cells: g.cells?.map(cell => ({ ...cell, rect: cell.rect.slice(), active: false })), skin: worldSkin(g, L.def.theme), state: 'grace', disabled: false }));
     L.materials = m.materials.map(mat => ({ ...mat, rect: mat.rect.slice(), shattered: false }));
     L.debris = [];
     L.rubble = [];
+    L.brambleBurn = [];
     L.permanents = m.permanents.map(p => ({ ...UPGRADE_DATA[p.id], ...p, clueRect: (p.clueRect || (p.gateId && L.gates.find(g => g.id === p.gateId)?.rect) || UPGRADE_DATA[p.id].clueRect).slice() }));
     L.disabledGimmicks = new Set();
     L.playAge = 0;
@@ -360,6 +430,17 @@ function worldWeaponImpact(L, shot, from, to) {
         }
     for (const mat of L.materials || [])
         if (!mat.shattered) {
+            if (mat.kind === 'bramble') { // solid cell by cell: removed cells no longer catch shots
+                for (let y = mat.rect[1]; y < mat.rect[1] + mat.rect[3]; y++)
+                    for (let x = mat.rect[0]; x < mat.rect[0] + mat.rect[2]; x++) {
+                        if (brambleGone(mat, x, y))
+                            continue;
+                        const t = sweptRectTime(from, to, { x: x * 16, y: y * 16, w: 16, h: 16 }, shot.kind === 'gravityField' ? 'circle' : 'box');
+                        if (t !== null)
+                            contacts.push({ t, type: 'material', record: mat, cell: [x, y] });
+                    }
+                continue;
+            }
             if (mat.kind === 'jet' && mat.frozenAt === undefined && shot.weapon !== 2)
                 continue; // a running jet only reacts to Cryo Shield; every other shot flies through
             const t = sweptRectTime(from, to, worldRect(mat.rect, 16), shot.kind === 'gravityField' ? 'circle' : 'box');
@@ -384,7 +465,7 @@ function worldWeaponImpact(L, shot, from, to) {
         if (hit.type === 'solid')
             return passed ? 'pass' : 'deflect';
         if (hit.type === 'material')
-            return impactMaterial(L, hit.record, shot, from, to, hit.t);
+            return impactMaterial(L, hit.record, shot, from, to, hit.t, hit.cell);
         if (hit.type === 'rubble')
             return impactRubble(L, hit.record, shot, from, to, hit.t);
         const record = hit.record;
@@ -414,11 +495,13 @@ function materialBreaks(m, shot) {
         return shot.weapon === 1 || shot.weapon === 5;
     if (m.kind === 'reinforced')
         return shot.kind === 'charge3' && !!shot.arms || shot.weapon === 5;
-    if (m.kind === 'brittle')
+    if (m.kind === 'brittle' || m.kind === 'bramble')
         return false;
     return (shot.weapon === 0 && (shot.kind === 'charge2' || shot.kind === 'charge3')) || shot.weapon === 5;
 }
-function impactMaterial(L, m, shot, from, to, t) {
+function impactMaterial(L, m, shot, from, to, t, cell) {
+    if (m.kind === 'bramble')
+        return impactBramble(L, m, cell, shot, from, to, t);
     if (m.kind === 'jet')
         return impactJet(L, m, shot, from, to, t);
     if (m.kind === 'coil') {
@@ -516,6 +599,125 @@ function shatterMaterial(L, m) {
     if (worldOnScreen([c * 16, r * 16, w * 16, h * 16]))
         G.shake = Math.max(G.shake, 3);
 }
+// ---- Bramble (material kind `bramble`) ----
+// Solid thorny vine cells (T_CRACK) removed one cell at a time: Blaze Arc (fireball or its floor flame) burns the hit cell and the fire
+// spreads to touching bramble cells every BRAMBLE_SPREAD ticks; a Gale Cutter cuts one cell per leg (out, return); a snapper's bite chews
+// every cell it overlaps. Every other shot deflects. Removal lives on the loaded map: retry keeps it, a fresh load rebuilds the records.
+const BRAMBLE_SPREAD = 6;
+// Gale legs already used for a cut, so a blade removes at most one cell per leg.
+const galeCutLeg = new WeakMap();
+function brambleGone(m, x, y) {
+    return !!m.gone && !!m.gone[(y - m.rect[1]) * m.rect[2] + (x - m.rect[0])];
+}
+function brambleAt(L, x, y) {
+    return (L.materials || []).find(m => m.kind === 'bramble' && !m.shattered && x >= m.rect[0] && x < m.rect[0] + m.rect[2] && y >= m.rect[1] && y < m.rect[1] + m.rect[3] && !brambleGone(m, x, y));
+}
+function removeBrambleCell(L, m, x, y, cue) {
+    if (brambleGone(m, x, y))
+        return false;
+    if (!m.gone)
+        m.gone = new Array(m.rect[2] * m.rect[3]).fill(false);
+    m.gone[(y - m.rect[1]) * m.rect[2] + (x - m.rect[0])] = true;
+    if (L.t[y * L.w + x] === T_CRACK)
+        L.t[y * L.w + x] = T_EMPTY;
+    if (m.gone.every(Boolean))
+        m.shattered = true;
+    spawnWorldDebris(L, x * 16, y * 16, 16, 16, 'crack', 2, /*burst=*/ true);
+    if (worldOnScreen([x * 16, y * 16, 16, 16]))
+        SFX(cue);
+    return true;
+}
+// Removes every bramble cell overlapping a pixel rectangle (a snapper's bite). Returns how many went.
+function removeBrambleInRect(L, r) {
+    let n = 0;
+    for (let y = Math.floor(r[1] / 16); y < Math.ceil((r[1] + r[3]) / 16); y++)
+        for (let x = Math.floor(r[0] / 16); x < Math.ceil((r[0] + r[2]) / 16); x++) {
+            const m = brambleAt(L, x, y);
+            if (m && removeBrambleCell(L, m, x, y, 'bramblechew'))
+                n++;
+        }
+    return n;
+}
+// Burns a cell now and queues each touching bramble cell to catch BRAMBLE_SPREAD ticks later.
+function burnBrambleCell(L, m, x, y) {
+    if (!removeBrambleCell(L, m, x, y, 'brambleburn'))
+        return;
+    if (!L.brambleBurn)
+        L.brambleBurn = [];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = brambleAt(L, x + dx, y + dy);
+        if (n && !L.brambleBurn.some(b => b.col === x + dx && b.row === y + dy))
+            L.brambleBurn.push({ id: n.id, col: x + dx, row: y + dy, at: L.playAge + BRAMBLE_SPREAD });
+    }
+}
+function stepBrambleBurn(L) {
+    if (!L.brambleBurn || !L.brambleBurn.length)
+        return;
+    const due = L.brambleBurn.filter(b => b.at <= L.playAge);
+    if (!due.length)
+        return;
+    L.brambleBurn = L.brambleBurn.filter(b => b.at > L.playAge);
+    for (const b of due) {
+        const m = brambleAt(L, b.col, b.row);
+        if (m)
+            burnBrambleCell(L, m, b.col, b.row);
+    }
+}
+function impactBramble(L, m, cell, shot, from, to, t) {
+    if (shot.weapon === 1 && (shot.kind === 'fireball' || shot.kind === 'flame')) {
+        burnBrambleCell(L, m, cell[0], cell[1]);
+        return 'stop';
+    }
+    if (shot.weapon === 4 && shot.kind === 'gale') {
+        if (galeCutLeg.get(shot) === shot.flight)
+            return 'none'; // this leg has cut already: the next cell stops the outbound blade, the return leg flies on
+        galeCutLeg.set(shot, shot.flight);
+        removeBrambleCell(L, m, cell[0], cell[1], 'bramblecut');
+        return 'pass';
+    }
+    const lerp = (a, b) => (a || 0) + ((b || 0) - (a || 0)) * t;
+    spawnFx('hit', lerp(from.x, to.x) + (from.w || 0) / 2, lerp(from.y, to.y) + (from.h || 0) / 2);
+    return 'deflect';
+}
+// ---- Snapper (kind 'strike', mode 'trigger', skin 'snapper') ----
+// armed -> tell -> active -> rest -> armed, advanced by the world clock (stepSnapper) so it freezes outside normal traversal. `snapT` counts
+// ticks already spent in the current state; the tick that enters a state counts as its first. Damage is applied in updateWorldHazards.
+const snapperHit = new WeakMap(); // enemies already bitten in this bite
+function snapperBite(g) { return worldRect(g.rect); }
+function stepSnapper(L, P, g) {
+    if (g.disabled)
+        return;
+    if (!worldOnScreen(g.rect) && !worldOnScreen(g.trigger)) {
+        g.state = 'armed';
+        g.snapT = 0;
+        snapperHit.delete(g);
+        return;
+    }
+    if (g.state === 'armed' || g.state === 'grace') {
+        g.state = 'armed';
+        g.snapT = 0;
+        if (overlap(P, worldRect(g.trigger))) {
+            g.state = 'tell';
+            g.snapT = 0;
+        }
+        return;
+    }
+    g.snapT = (g.snapT || 0) + 1;
+    if (g.state === 'tell' && g.snapT >= g.tell) {
+        g.state = 'active';
+        g.snapT = 0;
+        snapperHit.set(g, new Set());
+        removeBrambleInRect(L, g.rect);
+    }
+    else if (g.state === 'active' && g.snapT >= g.active) {
+        g.state = 'rest';
+        g.snapT = 0;
+    }
+    else if (g.state === 'rest' && g.snapT >= g.rest) {
+        g.state = 'armed';
+        g.snapT = 0;
+    }
+}
 function ramBrittleCeilings(P) {
     if (P.vy >= 0)
         return;
@@ -566,11 +768,24 @@ function disableWorldGimmick(L, id, sound = 'valve') {
 function worldGraceAge(g) { return 60 + (g.delay || 0); }
 function platformTravel(g) { return g.travelTicks || (g.mode === 'ride' ? RIDE_TRAVEL : 75); }
 function platformDwell(g) { return g.dwellTicks || 45; }
+// A physics zone (water, lowgrav) is always on, even through the grace. A well runs a force zone's cycle after the grace plus
+// `delay` (grace, then warning 45, active 75, off 60, repeating) unless it is `always`.
+function worldPhysicsState(g, age) {
+    if (!worldIsWell(g) || g.always)
+        return 'active';
+    const elapsed = age - worldGraceAge(g);
+    if (elapsed < 0)
+        return 'grace';
+    const cycle = elapsed % WHEEL_CYCLE;
+    return cycle < WHEEL_WARNING ? 'warning' : cycle < WHEEL_ACTIVE_END ? 'active' : 'off';
+}
 function worldGimmickState(g, age) {
     if (g.disabled)
         return 'disabled';
-    if (g.kind === 'bounce' || g.kind === 'physics')
+    if (g.kind === 'bounce')
         return 'active';
+    if (g.kind === 'physics')
+        return worldPhysicsState(g, age);
     if (g.kind === 'tremor')
         return g.tremor ? g.tremor.phase : 'armed';
     if (g.kind === 'force' && g.unpowered)
@@ -583,6 +798,8 @@ function worldGimmickState(g, age) {
         return worldRideState(g);
     if (g.kind === 'pulse')
         return age < worldGraceAge(g) ? 'grace' : 'active';
+    if (g.kind === 'strike' && g.mode === 'trigger')
+        return g.state; // armed/tell/active/rest is advanced by stepSnapper, not by age
     if (g.kind === 'strike') {
         const cycle = ((age - worldGraceAge(g) + (g.phaseOffset || 0)) % g.period + g.period) % g.period;
         return age < worldGraceAge(g) ? 'grace' : cycle < g.warning ? 'warning' : cycle < g.warning + g.active ? 'active' : 'rest';
@@ -611,14 +828,30 @@ function worldGimmickState(g, age) {
     return 'inactive';
 }
 function worldPlayerAlive(P) { return !!P && P.state !== 'dead' && P.hp > 0; }
-// ---- Water (kind 'physics', skin 'water') ----
-// Nova is in water while her centre point (x + 7, y + 13) is inside a record's rect (half-open, so abutting records share no seam).
-// Enemies, items and shots never ask: only Player.update does.
-function worldWaterZone(L, x, y) {
+// ---- Physics zones (kind 'physics', skins 'water' and 'lowgrav'; the `wheel` and `flux` skins are circles, see applyWorldWheels) ----
+// Nova is in a zone while her centre point (x + 7, y + 13) is inside a record's rect (half-open, so abutting records share no seam);
+// the first matching record wins. A record's own `gravity`, `maxFall` and `drag` beat its skin's defaults. Enemies, items and
+// shots never ask: only Player.update does.
+function worldPhysicsZone(L, x, y) {
     return L ? (L.gimmicks || []).find(g => g.kind === 'physics' && !g.disabled && g.rect &&
         x >= g.rect[0] && x < g.rect[0] + g.rect[2] && y >= g.rect[1] && y < g.rect[1] + g.rect[3]) : undefined;
 }
-function worldWater(P) { return !!worldWaterZone(G.level, P.x + 7, P.y + 13); }
+// A physics rect zone is water unless its skin says `lowgrav`.
+function worldIsWaterZone(g) { return g.kind === 'physics' && !!g.rect && g.skin !== 'lowgrav'; }
+// The numbers Player.update uses while Nova's centre is in a zone (undefined outside every zone). `water` marks the zones that splash.
+function worldPhysics(P) {
+    const g = worldPhysicsZone(G.level, P.x + 7, P.y + 13);
+    if (!g)
+        return undefined;
+    const low = g.skin === 'lowgrav';
+    return {
+        gravity: g.gravity ?? (low ? LOWGRAV_GRAV : WATER_GRAV),
+        maxFall: g.maxFall ?? (low ? LOWGRAV_MAXFALL : WATER_MAXFALL),
+        drag: g.drag ?? (low ? LOWGRAV_DRAG : WATER_DRAG),
+        water: !low,
+    };
+}
+function worldWater(P) { const zone = worldPhysics(P); return !!zone && zone.water; }
 // Entering or leaving the water: droplets and a splash cue, at most one per WATER_SPLASH_GAP ticks so surface bobbing stays quiet.
 let lastSplashAt = -1000;
 function worldSplash(P, entering) {
@@ -650,6 +883,7 @@ function resetWorldClock() {
         if (L.t[cell.row * L.w + cell.col] === T_RUBBLE)
             L.t[cell.row * L.w + cell.col] = T_EMPTY;
     L.rubble = [];
+    L.brambleBurn = []; // a retry cancels fires still spreading; cells already gone stay gone
     for (const m of L.materials || [])
         if (m.kind === 'jet' && m.frozenAt !== undefined) {
             setTileRect(L, m.rect, T_EMPTY);
@@ -661,10 +895,14 @@ function resetWorldClock() {
 // Ordinary retry and fresh load both start from the authored state: slabs solid, lifts at stop 0. A force zone
 // powered by a coil keeps its power through retry (only a fresh load, which rebuilds the records, clears it).
 function worldRestState(g) {
-    if (g.kind === 'bounce' || g.kind === 'physics')
+    if (g.kind === 'bounce')
         return 'active';
+    if (g.kind === 'physics')
+        return worldPhysicsState(g, 0); // water and lowgrav are always on; a timed wheel restarts in the grace, an `always` wheel is on
     if (g.kind === 'force')
         return g.unpowered ? 'unpowered' : g.powered ? 'active' : 'grace';
+    if (g.kind === 'strike' && g.mode === 'trigger')
+        return 'armed';
     return 'grace';
 }
 function resetWorldGimmick(L, g) {
@@ -690,6 +928,10 @@ function resetWorldGimmick(L, g) {
     }
     if (g.kind === 'tremor')
         resetTremor(L, g);
+    if (g.kind === 'strike' && g.mode === 'trigger') {
+        g.snapT = 0;
+        snapperHit.delete(g);
+    }
 }
 function stepWorldMechanics(L, P) {
     stepRubble(L);
@@ -703,7 +945,10 @@ function stepWorldMechanics(L, P) {
             stepCollapse(L, P, g);
         if (g.kind === 'platform' && g.mode === 'ride')
             stepRidePlatform(L, P, g);
+        if (g.kind === 'strike' && g.mode === 'trigger')
+            stepSnapper(L, P, g);
     }
+    stepBrambleBurn(L);
 }
 function pulseCellWindows(cell) {
     return cell.windows ? cell.windows : [[cell.on, cell.off]];
@@ -735,8 +980,13 @@ function pulseTicksToOff(cell, period, phase) {
     });
     return best;
 }
+// Cue for a pulse cell turning on or off: a card flips and a bulb buzzes on; the off cue and the other skins' on cue are the shared pair.
+function pulseCue(g, on) {
+    return !on ? 'pulseoff' : g.skin === 'card' ? 'cardflip' : g.skin === 'bulb' ? 'bulbbuzz' : 'pulse';
+}
 function stepPulseCells(L, P, g) {
     const elapsed = L.playAge - worldGraceAge(g), period = g.period;
+    const rang = new Set(); // the cells of one card or bulb record ring once per tick, not once each
     for (const cell of g.cells || []) {
         const phase = elapsed < 0 ? -1 : ((elapsed % period) + period) % period;
         const active = phase >= 0 && pulseCellActive(cell, phase);
@@ -757,8 +1007,12 @@ function stepPulseCells(L, P, g) {
         }
         L.t[y * L.w + x] = active ? T_PULSE : T_EMPTY;
         cell.active = active;
-        if (worldOnScreen([x * 16, y * 16, 16, 16]))
-            SFX(active ? 'pulse' : 'pulseoff');
+        if (worldOnScreen([x * 16, y * 16, 16, 16])) {
+            const cue = pulseCue(g, active);
+            if (!rang.has(cue) || (g.skin !== 'card' && g.skin !== 'bulb'))
+                SFX(cue);
+            rang.add(cue);
+        }
     }
 }
 // ---- Collapsing floor ----
@@ -772,12 +1026,12 @@ function slabSupports(L, P, g) {
 }
 // The skin picks only the debris and the sound; shake, fall and reform timing never depend on it.
 function dropSlab(L, g) {
-    const r = g.rect, thin = g.skin === 'thin', ledge = g.skin === 'ledge';
+    const r = g.rect, icy = g.skin === 'thin' || g.skin === 'frost', ledge = g.skin === 'ledge';
     setSlabCells(L, g, T_EMPTY);
     g.phase = 'fallen';
     g.phaseT = 0;
-    spawnWorldDebris(L, r[0], r[1], r[2], r[3], thin ? 'ice' : ledge ? 'rock' : 'road', 2);
-    SFX(thin ? 'icecrack' : ledge ? 'ledgefall' : 'crumble');
+    spawnWorldDebris(L, r[0], r[1], r[2], r[3], icy ? 'ice' : ledge ? 'rock' : 'road', 2);
+    SFX(icy ? 'icecrack' : ledge ? 'ledgefall' : 'crumble');
 }
 function restoreSlab(L, g, tell) {
     setSlabCells(L, g, T_SLAB);
@@ -1231,6 +1485,23 @@ function updateWorldHazards(P = G.player) {
     if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt'))
         return;
     for (const g of G.level.gimmicks || []) {
+        if (g.kind === 'strike' && g.mode === 'trigger') {
+            if (g.state !== 'active')
+                continue;
+            const bite = snapperBite(g), hit = snapperHit.get(g) || new Set();
+            snapperHit.set(g, hit);
+            for (const e of G.ents)
+                if (e.enemy && !e.boss && !e.dead && !hit.has(e) && overlap(e, bite) && e.hurt) {
+                    hit.add(e);
+                    e.hurt({ dmg: 3, weapon: 0, kind: 'charge1' });
+                }
+            if (overlap(P, bite)) {
+                P.damage(3, bite.x + bite.w / 2);
+                if (P.state !== 'dead')
+                    worldPushOut(P, bite, g.pushDir);
+            }
+            continue;
+        }
         if (g.kind === 'strike') {
             const phase = ((G.level.playAge - worldGraceAge(g) + (g.phaseOffset || 0)) % g.period + g.period) % g.period;
             if (G.level.playAge < worldGraceAge(g) || phase < g.warning || phase >= g.warning + g.active)
@@ -1261,26 +1532,75 @@ function worldOnScreen(r) {
 }
 // One-shot cues on state changes, then machine effects on other actors. Runs
 // after ordinary entities update and before the player.
+// Gravity well cues (the circle of pull is the audible area): a rattle as the warning starts, the spin whirr as it turns active and
+// again every WHEEL_SPIN_GAP ticks while it stays active (a loop of short whirrs; an `always` wheel's loop is staggered by its hub
+// column so neighbours do not click in unison), the slow-down when it goes off.
+const WHEEL_SPIN_GAP = 30;
+function worldWheelBounds(g) { return [g.hub[0] - g.r, g.hub[1] - g.r, g.r * 2, g.r * 2]; }
+function stepWheelCues(L, g, was) {
+    if (g.state === 'disabled' || !worldOnScreen(worldWheelBounds(g)))
+        return;
+    if (was !== undefined && was !== g.state) {
+        if (g.state === 'warning')
+            SFX('wheelrattle');
+        else if (g.state === 'active')
+            SFX('wheelspin');
+        else if (g.state === 'off')
+            SFX('wheelslow');
+    }
+    else if (g.state === 'active') {
+        const e = L.playAge - worldGraceAge(g), since = g.always ? e + (g.hub[0] >> 4) : e % WHEEL_CYCLE - WHEEL_WARNING; // ticks into the pull
+        if (since > 0 && since % WHEEL_SPIN_GAP === 0)
+            SFX('wheelspin');
+    }
+}
+// Low-gravity landing: the dust Nova kicks up drifts instead of settling (the dust sprite already rises). updateWorldActors runs before
+// Player.update, so the tick after a landing sees `landT` at its starting value of 5. Cosmetic only.
+function stepLowgravDust(L) {
+    const P = G.player;
+    if (!P || G.state !== 'play' || G.phase !== 'play' || P.state !== 'normal' || P.landT !== 5 || !P.onGround)
+        return;
+    const zone = worldPhysicsZone(L, P.x + 7, P.y + 13);
+    if (!zone || zone.skin !== 'lowgrav')
+        return;
+    for (const [dx, dy] of [[-6, 0], [0, -3], [6, 0]])
+        spawnFx('dust', cx(P) + dx, P.y + P.h + dy - 2);
+}
 function updateWorldActors() {
     const L = G.level;
     if (!L)
         return;
     stepWorldDebris(L);
+    stepLowgravDust(L);
     for (const g of L.gimmicks || []) {
         const was = g.lastState;
         g.lastState = g.state;
         // A raft's travel legs creak (platforms carry no rect; their path bounds decide whether Nova can hear it).
         if (g.kind === 'platform' && g.skin === 'raft' && was !== undefined && was !== g.state && (g.state === 'travel01' || g.state === 'travel10') && worldOnScreen(worldPlatformBounds(g)))
             SFX('creak');
+        if (worldIsWell(g)) {
+            stepWheelCues(L, g, was);
+            continue;
+        } // a well has a hub, not a rect
         if (was === undefined || was === g.state || !g.rect || !worldOnScreen(g.rect))
             continue;
-        if (g.kind === 'crusher' && g.skin === 'sluice' && g.state === 'warning')
+        if (g.kind === 'crusher' && (g.skin === 'sluice' || g.skin === 'portcullis' || g.skin === 'trapdoor') && g.state === 'warning')
             SFX('chain');
-        if (g.kind === 'strike' && g.state === 'warning')
-            SFX('arcwarn');
-        if (g.kind === 'strike' && g.state === 'active') {
-            SFX('arcstrike');
-            G.shake = Math.max(G.shake, 2);
+        if (g.kind === 'strike' && g.mode === 'trigger') {
+            if (g.state === 'tell')
+                SFX('snaprattle');
+            else if (g.state === 'active') {
+                SFX('snap');
+                G.shake = Math.max(G.shake, 2);
+            }
+        }
+        else {
+            if (g.kind === 'strike' && g.state === 'warning')
+                SFX('arcwarn');
+            if (g.kind === 'strike' && g.state === 'active') {
+                SFX('arcstrike');
+                G.shake = Math.max(G.shake, 2);
+            }
         }
         if (g.kind === 'crusher' && g.state === 'hold') {
             const r = g.rect, floor = r[1] + r[3];
@@ -1291,7 +1611,7 @@ function updateWorldActors() {
             spawnFx('hit', r[0] + 4, floor - 2);
             spawnFx('hit', r[0] + r[2] - 4, floor - 2);
         }
-        if (g.kind === 'force' && g.skin === 'wind') {
+        if (g.kind === 'force' && (g.skin === 'wind' || g.skin === 'blower')) {
             if (g.state === 'warning')
                 SFX('gustwarn');
             else if (g.state === 'active' && was !== 'unpowered' && !g.always)
@@ -1302,6 +1622,10 @@ function updateWorldActors() {
                 SFX('geyserhiss');
             else if (g.state === 'active')
                 SFX('steam');
+        }
+        else if (g.kind === 'force' && g.skin === 'spore') {
+            if (g.state === 'warning' || g.state === 'active')
+                SFX('sporepuff');
         }
         else if (g.kind === 'force' && g.skin !== 'current' && g.state === 'active')
             SFX('steam');
@@ -1346,6 +1670,8 @@ function ventUnder(L, box) {
     return (L.gimmicks || []).find(g => g.kind === 'bounce' && !g.disabled && g.rect && Math.abs(feet - g.rect[1]) <= 1 &&
         box.x + box.w > g.rect[0] && box.x < g.rect[0] + g.rect[2]);
 }
+// The launch cue: a pinball bumper rings its bell over the usual `bounce` thump; every other pad is the plain `bounce`.
+function ventCue(pad) { return pad.skin === 'bumper' ? 'bumperding' : 'bounce'; }
 // Enemies that ran physics this tick (the caller checks) and rest on a pad leave at the plain speed. Items are not launched.
 function launchEnemyFromVent(L, e) {
     const pad = ventUnder(L, e);
@@ -1355,7 +1681,7 @@ function launchEnemyFromVent(L, e) {
     e.onGround = false;
     pad.launchAt = G.t;
     if (worldOnScreen(pad.rect))
-        SFX('bounce');
+        SFX(ventCue(pad));
 }
 // Called by Player.update after landing resolution. Horizontal speed is untouched; a dash into the pad becomes a dash
 // jump like an ordinary jump from a dash. `ventLaunch` suppresses the jump-release cut until the rise ends.
@@ -1371,7 +1697,7 @@ function launchPlayerFromVent(P) {
     P.onGround = false;
     P.ventLaunch = true;
     pad.launchAt = G.t;
-    SFX('bounce');
+    SFX(ventCue(pad));
     spawnFx('dust', cx(P), pad.rect[1] - 2);
 }
 // 0..VENT_COMPRESS-1 while the pad squashes after a launch, otherwise -1. Reads only; drawing never advances it.
@@ -1386,6 +1712,38 @@ function moveWorldForce(P, dx) {
         P.airDashT = 0;
     }
     return hit;
+}
+// ---- Gravity well (kind 'physics', skin 'wheel' or 'flux') ----
+// While a well is active and Nova's centre point (x + 7, y + 13) is within `r` of its hub she is shifted `pull` px toward the hub
+// through ordinary collision (after her own move, like a force-zone push), and `grav` px/tick² is added to her vertical speed toward
+// it. The upward part follows the updraft rules (it stops at FORCE_RISE_CAP and clears onGround); the downward part never takes her past
+// her fall cap (the zone's `maxFall` inside a physics zone, MAXFALL otherwise). Wheels sum when their circles overlap. Air dash ignores
+// them. Enemies, items and shots never ask. A step never carries her past the hub (that matters only within `pull` px of it).
+function applyWorldWheels(P) {
+    if (P.airDashT > 0)
+        return;
+    for (const g of G.level.gimmicks || []) {
+        if (!worldIsWell(g) || g.state !== 'active' || !g.hub)
+            continue;
+        const dx = g.hub[0] - (P.x + 7), dy = g.hub[1] - (P.y + 13), d = Math.hypot(dx, dy);
+        if (d > g.r || d < 0.01)
+            continue;
+        const pull = g.pull === undefined ? WHEEL_PULL : g.pull, grav = g.grav === undefined ? WHEEL_GRAV : g.grav;
+        if (pull)
+            moveWorldForce(P, Math.min(pull, d) * dx / d);
+        const gy = grav * dy / d;
+        if (gy < 0) {
+            if (P.vy > FORCE_RISE_CAP) {
+                P.vy = Math.max(P.vy + gy, FORCE_RISE_CAP);
+                if (P.vy < 0)
+                    P.onGround = false;
+            }
+        }
+        else if (gy > 0) {
+            const zone = worldPhysics(P), cap = zone ? zone.maxFall : MAXFALL;
+            P.vy = Math.min(P.vy + gy, Math.max(P.vy, cap));
+        }
+    }
 }
 function applyWorldForces(P) {
     if (!P || !G.level || G.state !== 'play' || G.phase !== 'play' || P !== G.player || P.state !== 'normal')
@@ -1413,6 +1771,7 @@ function applyWorldForces(P) {
     push = clamp(push, -FORCE_AIR, FORCE_AIR);
     if (push)
         moveWorldForce(P, push);
+    applyWorldWheels(P);
     if (!P.onGround || P.platformRiddenThisTick || groundType(P) === T_ICE)
         return;
     const feet = P.y + P.h;

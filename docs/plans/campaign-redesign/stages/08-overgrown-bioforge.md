@@ -1,5 +1,7 @@
 # Overgrown Bioforge — Verdant Hornet
 
+> **Superseded (2026-10-08):** the stage layout is now the [redesign page](08-overgrown-bioforge-redesign.md) (a 320×28 swing with triggered thorn snappers, brambles, fungus caps and spore updrafts), implemented in `src/levels.ts`. This page's arena, Hive Needle reward and Verdant Hornet attack table still describe the encounter; its screen-by-screen route, gates and thorn shutters are superseded.
+>
 > **Rework note (2026-10-05):** `heart-nature` (Blaze thorn seal) and `armor-helmet` (Gale leaf screen) use gated sealed chambers. Candidates: bramble curtains that Blaze burns or Gale cuts, in cave/greenhouse geometry rather than a hatch; gas sacs that Hive punctures. Helmet becomes the Ram Crest (brittle ceilings), which may suit a vertical Bioforge secret. Weapon-coded doors are being removed; follow the [obstacles and upgrades rework](../gameplay/obstacles-and-upgrades-rework.md). Gate tables, sealed-chamber rules and gate acceptance checks below are superseded.
 >
 > **Hazards (2026-10-05):** signature hazard is triggered thorn snappers and bounce pods (timed thorns are superseded); see the [hazards rework](../gameplay/hazards-rework.md). Piston/steam/thorn/fan timings below are superseded.

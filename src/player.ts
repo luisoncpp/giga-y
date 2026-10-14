@@ -156,14 +156,16 @@ class Player {
     }
     if (airDashing) { this.face = this.airDashDir; this.vx = this.airDashDir * DASH; this.vy = 0; this.sliding = false; }
 
-    // water (world.ts physics zone): scaled gravity, capped fall and slowed horizontal speed while her centre is submerged
-    const wet = typeof worldWater === 'function' && worldWater(this);
+    // physics zone (world.ts): water or low gravity scales gravity, caps the fall and scales horizontal speed (per record, skin defaults)
+    // while her centre is inside; only water splashes
+    const zone = typeof worldPhysics === 'function' ? worldPhysics(this) : undefined;
+    const wet = !!zone && zone.water;
     if (this.wet !== undefined && this.wet !== wet && typeof worldSplash === 'function') worldSplash(this, wet);
     this.wet = wet;
-    const maxFall = wet ? WATER_MAXFALL : MAXFALL;
+    const maxFall = zone ? zone.maxFall : MAXFALL;
 
     // gravity
-    if (!airDashing) this.vy += wet ? GRAV * WATER_GRAV : GRAV;
+    if (!airDashing) this.vy += zone ? GRAV * zone.gravity : GRAV;
     if (this.sliding) {
       this.vy = Math.min(this.vy, WALLSLIDE); this.face = -this.wallDir; this.dashJump = false;
       if ((this.stT & 7) === 0) spawnFx('dust', this.wallDir > 0 ? this.x + this.w : this.x, this.y + this.h - 4);
@@ -173,7 +175,7 @@ class Player {
     // movement & collision
     const wasGround = this.onGround;
     const prevX = this.x, prevY = this.y, prevBottom = this.y + this.h;
-    if (moveX(this, wet ? this.vx * WATER_DRAG : this.vx)) {
+    if (moveX(this, zone ? this.vx * zone.drag : this.vx)) {
       if (this.dashT) this.dashT = 0;
       if (this.airDashT) this.airDashT = 0;
     }

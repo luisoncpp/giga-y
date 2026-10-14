@@ -375,9 +375,11 @@ function drawBolt(s) {
     }
 }
 // ===== OVERLORD ZENITH : final boss =====
-function zenithSprites() {
-    if (SPR.boss.zenith)
-        return SPR.boss.zenith;
+let ZENITH_DRAFT_SPRITES;
+// The original set remains authoritative for the transformation effect.
+function zenithDraftSprites() {
+    if (ZENITH_DRAFT_SPRITES)
+        return ZENITH_DRAFT_SPRITES;
     const A = rampOf('#7348be', 0.32, 1.7), Ad = rampOf('#352649', 0.38, 1.5), Gd = rampOf('#edc15b', 0.35, 1.6), C = rampOf('#b53051', 0.34, 1.5);
     const art = (pose) => mkSpr(selout(paint(46, 56, p => {
         const flow = pose === 'float' || pose === 'dash';
@@ -427,12 +429,35 @@ function zenithSprites() {
         if (pose === 'cast')
             blob(p, SH.ell(43.5, 22, 2.2, 2.2), ['#a01040', '#ff2060', '#ff80b0', '#ffe0f0', '#ffffff'], { ol: null });
     }, null)), 21, 53);
-    return SPR.boss.zenith = { idle: art('idle'), cast: art('cast'), dash: art('dash'), float: art('float'), hurt: art('hurt') };
+    return ZENITH_DRAFT_SPRITES = { idle: art('idle'), cast: art('cast'), dash: art('dash'), float: art('float'), hurt: art('hurt') };
 }
+// Overlord Zenith attack contract (docs/plans/campaign-redesign/stages/12-zenith-citadel-redesign.md#overlord-zenith). Every attack runs on its
+// own clock (aiT) and owns its shots (`o.owner`); it rests until they are gone. Phase one shuffles four attacks per bag. In phase two, below
+// 14 HP, each first attack hands over to its partner after a 24-tick halo tell (link); the pair ends with one 90-tick float.
+const ZENITH_PHASE1 = ['spread', 'dash', 'orbs', 'warp'];
+const ZENITH_PHASE2 = ['laser', 'rain', 'spiral', 'dive'];
+const ZENITH_PAIR = { laser: 'dive', dive: 'rain', rain: 'spiral', spiral: 'laser' };
+const ZENITH_LANES = [37, 112, 187]; // centres of the three 64 px rain lanes, from the room's left edge
+const ZENITH_SPIRAL = [24, 29, 34, 39, 60, 65, 70, 75, 96, 101, 106, 111];
 class Zenith extends Boss {
-    constructor(x) { super(x, 20, 42, 'OVERLORD ZENITH'); this.S = zenithSprites(); this.phase = 1; this.vis = true; this.orbs = []; }
+    constructor(x) {
+        super(x, 20, 42, 'OVERLORD ZENITH');
+        this.S = zenithDraftSprites();
+        this.firstS = zenithSprites();
+        this.secondS = zenithSecondSprites();
+        this.phase = 1;
+        this.vis = true;
+        this.side = 1;
+        this.restT = 0;
+        this.restDur = 0;
+        this.paired = false;
+        this.next = '';
+        this.lane = -1;
+        this.dest = 0;
+    }
     dmgMod(s, d) { return s.weapon > 0 ? 2 : d; }
     onWeak() { }
+    setAI(n) { this.ai = n; this.aiT = 0; this.restT = 0; }
     enter() {
         const R = ROOM();
         this.y = R.floor - this.h;
@@ -457,6 +482,11 @@ class Zenith extends Boss {
             SFX('bigexplode');
             this.vx = 0;
             this.vy = 0;
+            this.attackBag = [];
+            this.lastAttack = undefined;
+            this.paired = false;
+            this.lane = -1;
+            this.setAI('idle');
             return;
         }
         this.die();
@@ -488,18 +518,21 @@ class Zenith extends Boss {
             if (this.aiT > 40 && this.hp >= this.maxhp) {
                 this.state = 'fight';
                 this.intangible = false;
-                this.setAI('float');
+                this.restDur = 70;
+                this.setAI('rest');
             }
             return;
         }
         super.update();
     }
     fight() {
-        const P = G.player, R = ROOM();
+        const P = G.player, R = ROOM(), ai = this.ai;
         if (this.phase === 1)
             this.fight1(P, R);
         else
             this.fight2(P, R);
+        if (this.ai === ai)
+            this.aiT++; // an attack's first frame is tick 0; a change in this frame already reset the clock
         this.physics();
     }
     fight1(P, R) {
@@ -507,182 +540,275 @@ class Zenith extends Boss {
             case 'idle':
                 this.vx = 0;
                 this.facePlayer();
-                if (++this.aiT > 30) {
-                    const r = Math.random();
-                    this.setAI(r < 0.3 ? 'spread' : r < 0.55 ? 'dash' : r < 0.8 ? 'orbs' : 'warp');
-                }
+                if (this.aiT > 30)
+                    this.nextAttack();
                 break;
             case 'spread':
                 this.vx = 0;
                 this.facePlayer();
-                if (this.aiT === 15 || this.aiT === 38) {
-                    const mx = cx(this) + this.face * 20, my = this.y + 22, base = Math.atan2(cy(P) - my, cx(P) - mx);
-                    for (let i = -2; i <= 2; i++)
-                        G.eshots.push(new EShot('ball', mx, my, Math.cos(base + i * 0.25) * 2.7, Math.sin(base + i * 0.25) * 2.7, { w: 8, h: 8, dmg: 3 }));
-                    SFX('laser');
-                }
-                if (++this.aiT > 58)
-                    this.setAI('idle');
+                if (this.aiT === 24 || this.aiT === 47)
+                    this.fan(P);
+                if (this.aiT === 67)
+                    this.endAttack(30);
                 break;
             case 'dash':
-                if (this.aiT < 16) {
+                if (this.aiT < 24) {
                     this.vx = 0;
                     if (this.aiT === 0)
                         this.facePlayer();
+                    break;
                 }
-                else {
-                    if (this.aiT === 16)
-                        SFX('dash');
-                    this.vx = this.face * 5;
-                    if (this.aiT % 2 === 0)
-                        G.fx.push(new AfterImage(this.S.dash, cx(this), this.y + this.h + 1, this.face < 0));
-                }
-                if (++this.aiT > 70 || (this.aiT > 18 && this.atWall())) {
+                if (this.aiT === 24)
+                    SFX('dash');
+                this.vx = this.face * 5;
+                if (this.aiT % 2 === 0)
+                    G.fx.push(new AfterImage(this.firstS.dash, cx(this), this.y + this.h + 1, this.face < 0));
+                if (this.aiT >= 94 || (this.aiT > 24 && this.atWall())) {
                     this.vx = 0;
-                    this.setAI('idle');
+                    this.endAttack(36);
                 }
                 break;
             case 'orbs':
                 this.vx = 0;
                 if (this.aiT === 5) {
-                    this.orbs = [];
                     for (let i = 0; i < 4; i++) {
-                        const s = new EShot('ball', cx(this), cy(this), 0, 0, { w: 8, h: 8, dmg: 3, life: 300, upd: orbitOrb });
+                        const s = new EShot('ball', cx(this), cy(this), 0, 0, { w: 8, h: 8, dmg: 3, life: 300, upd: orbitOrb, drw: drawZenithOrb });
                         s.o.boss = this;
                         s.o.a = i * Math.PI / 2;
                         s.o.launch = 50 + i * 10;
-                        G.eshots.push(s);
+                        this.own(s);
                     }
                     SFX('spark');
                 }
-                if (++this.aiT > 100)
-                    this.setAI('idle');
+                if (this.aiT === 100)
+                    this.endAttack(30);
                 break;
             case 'warp':
                 this.intangible = true;
-                this.vis = (this.aiT >> 1) & 1;
-                if (this.aiT === 16) {
-                    const side = cx(P) < R.mid ? 1 : -1;
-                    this.x = clamp(cx(P) + side * 72, R.l + 10, R.r - 30) - this.w / 2;
+                this.vx = 0;
+                if (this.aiT === 0)
+                    this.dest = Math.abs(cx(P) - (R.l + 30)) >= Math.abs(cx(P) - (R.r - 30)) ? R.l + 30 : R.r - 30;
+                if (this.aiT === 24) {
+                    this.x = this.dest - this.w / 2;
                     this.y = R.floor - this.h;
                     SFX('warpin');
                 }
-                if (++this.aiT > 30) {
+                this.vis = this.aiT < 24 || ((this.aiT >> 1) & 1) === 1;
+                if (this.aiT === 42) {
                     this.vis = true;
                     this.intangible = false;
                     this.setAI('spread');
                 }
                 break;
+            case 'rest':
+                this.rest(R);
+                break;
         }
     }
     fight2(P, R) {
         switch (this.ai) {
-            case 'idle':
-            case 'float': {
-                const tx = R.mid + Math.sin(this.t * 0.02) * 80, ty = R.top + 38 + Math.sin(this.t * 0.05) * 16;
-                this.vx = (tx - cx(this)) * 0.05;
-                this.vy = (ty - cy(this)) * 0.05;
-                this.facePlayer();
-                if (++this.aiT > 70) {
-                    const r = Math.random();
-                    this.setAI(r < 0.3 ? 'laser' : r < 0.55 ? 'rain' : r < 0.8 ? 'spiral' : 'dive');
-                }
+            case 'rest':
+                this.rest(R);
                 break;
-            }
-            case 'laser': {
-                if (this.aiT === 0)
-                    this.side = cx(P) < R.mid ? 1 : -1;
-                const tx = this.side > 0 ? R.r - 24 : R.l + 24, ty = R.floor - 10 - this.h / 2 - 4;
-                this.face = -this.side;
-                if (this.aiT < 40) {
-                    this.vx = (tx - cx(this)) * 0.1;
-                    this.vy = (ty - cy(this)) * 0.1;
-                }
-                else {
-                    this.vx = 0;
-                    this.vy = 0;
-                }
-                if (this.aiT === 40)
-                    SFX('charge' in SFX_DEFS ? 'warpout' : 'warpout');
-                if (this.aiT === 70) {
-                    const y = this.y + 24, x0 = this.face > 0 ? cx(this) + 16 : R.l, x1 = this.face > 0 ? R.r : cx(this) - 16;
-                    G.eshots.push(new EShot('laser', (x0 + x1) / 2, y, 0, 0, { w: x1 - x0, h: 10, dmg: 5, life: 44, big: true, pierce: true, upd: () => { }, drw: drawLaser }));
-                    SFX('laser');
-                    G.shake = 4;
-                }
-                if (++this.aiT > 124)
-                    this.setAI('float');
+            case 'link':
+                this.link(R);
                 break;
-            }
+            case 'laser':
+                this.laser(P, R);
+                break;
             case 'rain':
-                this.vx = (R.mid - cx(this)) * 0.06;
-                this.vy = (R.top + 24 - cy(this)) * 0.06;
-                if (this.aiT > 20 && this.aiT < 120 && this.aiT % 7 === 0) {
-                    G.eshots.push(new EShot('ball', rnd(R.l + 8, R.r - 8), R.top + 4, 0, 1.6, { w: 8, h: 8, dmg: 3, grav: 0.04 }));
-                    if (this.aiT % 21 === 0)
-                        SFX('eshot');
-                }
-                if (++this.aiT > 130)
-                    this.setAI('float');
+                this.rain(P, R);
                 break;
             case 'spiral':
                 this.vx *= 0.9;
                 this.vy *= 0.9;
-                if (this.aiT > 15 && this.aiT < 100 && this.aiT % 5 === 0) {
+                if (ZENITH_SPIRAL.includes(this.aiT)) {
                     const a = this.aiT * 0.3;
                     for (const o of [0, Math.PI])
-                        G.eshots.push(new EShot('bullet', cx(this), cy(this), Math.cos(a + o) * 2.1, Math.sin(a + o) * 2.1, { dmg: 3 }));
+                        this.own(new EShot('bullet', cx(this), cy(this), Math.cos(a + o) * 2.1, Math.sin(a + o) * 2.1, { w: 6, h: 6, dmg: 3, life: 120, solid: true }));
                     SFX('eshot');
                 }
-                if (++this.aiT > 110)
-                    this.setAI('float');
+                if (this.aiT === 112)
+                    this.endAttack(70);
                 break;
             case 'dive':
-                if (this.aiT < 20) {
+                if (this.aiT < 24) {
                     this.vx *= 0.8;
                     this.vy *= 0.8;
                 }
-                if (this.aiT === 20) {
+                if (this.aiT === 24) {
                     const [vx, vy] = aimAt(cx(this), cy(this), 4.8);
                     this.vx = vx;
                     this.vy = vy;
                     SFX('dash');
                 }
-                if (this.aiT > 20 && this.aiT % 2 === 0)
-                    G.fx.push(new AfterImage(this.S.float, cx(this), this.y + this.h + 1, this.face < 0));
-                if (++this.aiT > 52 || (this.aiT > 22 && this.y + this.h >= R.floor - 1)) {
+                if (this.aiT > 24 && this.aiT % 2 === 0)
+                    G.fx.push(new AfterImage(this.secondS.dash, cx(this), this.y + this.h + 1, this.face < 0));
+                if (this.aiT >= 56 || (this.aiT > 24 && this.y + this.h >= R.floor - 1)) {
+                    this.vx = 0;
                     this.vy = -2;
-                    this.setAI('float');
+                    this.endAttack(70);
                 }
                 break;
         }
     }
+    // Phase-two beam: side and refuge fixed at tick 0; the beam is 10 px high at floor - 12 and burns for 44 ticks from tick 70.
+    laser(P, R) {
+        if (this.aiT === 0)
+            this.side = cx(P) < R.mid ? 1 : -1;
+        const tx = this.side > 0 ? R.r - 24 : R.l + 24, ty = R.floor - 56;
+        this.face = -this.side;
+        if (this.aiT < 40) {
+            this.vx = (tx - cx(this)) * 0.1;
+            this.vy = (ty - cy(this)) * 0.1;
+        }
+        else {
+            this.vx = 0;
+            this.vy = 0;
+        }
+        if (this.aiT === 40)
+            SFX('warpout');
+        if (this.aiT === 70) {
+            const x0 = this.face > 0 ? cx(this) + 16 : R.l, x1 = this.face > 0 ? R.r : cx(this) - 16;
+            this.own(new EShot('laser', (x0 + x1) / 2, R.floor - 12, 0, 0, { w: x1 - x0, h: 10, dmg: 5, life: 44, big: true, pierce: true, upd: () => { }, drw: drawLaser }));
+            SFX('laser');
+            G.shake = 4;
+        }
+        if (this.aiT >= 124)
+            this.endAttack(70);
+    }
+    // Rain: the safe lane is picked at tick 0 (the one nearest Nova), its balls fall from the ceiling outside it, and it stays shown until they are gone.
+    rain(P, R) {
+        if (this.aiT === 0)
+            this.lane = R.l + ZENITH_LANES[this.nearestLane(P, R)] - 32;
+        this.vx = (R.mid - cx(this)) * 0.06;
+        this.vy = (R.top + 24 - cy(this)) * 0.06;
+        if (this.aiT > 20 && this.aiT < 120 && this.aiT % 7 === 0)
+            this.rainBall(R);
+        if (this.aiT === 130)
+            this.endAttack(70);
+    }
+    nearestLane(P, R) {
+        let best = 0;
+        for (let i = 1; i < ZENITH_LANES.length; i++)
+            if (Math.abs(R.l + ZENITH_LANES[i] - cx(P)) < Math.abs(R.l + ZENITH_LANES[best] - cx(P)))
+                best = i;
+        return best;
+    }
+    rainBall(R) {
+        const lo = this.lane - 4, hi = this.lane + 68;
+        let x = rnd(R.l + 8, R.r - 8);
+        for (let i = 0; i < 16 && x >= lo && x <= hi; i++)
+            x = rnd(R.l + 8, R.r - 8);
+        this.own(new EShot('ball', x, R.top + 4, 0, 1.6, { w: 8, h: 8, dmg: 3, grav: 0.04, life: 140, solid: true }));
+        if (this.aiT % 21 === 0)
+            SFX('eshot');
+    }
+    fan(P) {
+        const mx = cx(this) + this.face * 20, my = this.y + 22, base = Math.atan2(cy(P) - my, cx(P) - mx);
+        for (let i = -2; i <= 2; i++)
+            this.own(new EShot('ball', mx, my, Math.cos(base + i * 0.25) * 2.7, Math.sin(base + i * 0.25) * 2.7, { w: 8, h: 8, dmg: 3, life: 90, solid: true }));
+        SFX('laser');
+    }
+    // Emission is over. A first attack below 14 HP in phase two hands over to its partner once its shots are gone; anything else rests.
+    endAttack(rest) {
+        if (this.phase === 2 && !this.paired && this.hp < 14 && ZENITH_PAIR[this.ai]) {
+            this.next = ZENITH_PAIR[this.ai];
+            this.setAI('link');
+            return;
+        }
+        this.restDur = this.paired ? 90 : rest;
+        this.setAI('rest');
+    }
+    nextAttack() {
+        this.paired = false;
+        this.lane = -1;
+        this.setAI(nextBossAttack(this, this.phase === 2 ? ZENITH_PHASE2 : ZENITH_PHASE1));
+    }
+    // Recovery: stationary in phase one, the vulnerable float in phase two. Held while any owned shot is still alive.
+    rest(R) {
+        if (this.phase === 2)
+            this.floatBand(R);
+        else
+            this.vx = 0;
+        if (this.owned()) {
+            this.restT = 0;
+            return;
+        }
+        if (++this.restT >= this.restDur)
+            this.nextAttack();
+    }
+    link(R) {
+        this.floatBand(R);
+        if (this.owned()) {
+            this.restT = 0;
+            return;
+        }
+        if (++this.restT >= 24) {
+            this.paired = true;
+            this.setAI(this.next);
+        }
+    }
+    // Phase-two float band: the body's centre hovers 80 px above the floor, so a jump shot reaches it.
+    floatBand(R) {
+        const tx = R.mid + Math.sin(this.t * 0.02) * 80, ty = R.floor - 80 + Math.sin(this.t * 0.05) * 12;
+        this.vx = (tx - cx(this)) * 0.05;
+        this.vy = (ty - cy(this)) * 0.05;
+        this.facePlayer();
+    }
+    own(s) { s.o.owner = this; G.eshots.push(s); }
+    owned() { return G.eshots.some(s => s.o.owner === this); }
     draw() {
         if (!this.vis)
             return;
+        this.drawTells(ROOM());
         let s = this.S.idle;
         if (this.state === 'transform')
             s = (this.t >> 2) & 1 ? this.S.hurt : this.S.float;
         else if (this.phase === 2)
-            s = this.ai === 'laser' && this.aiT > 40 ? this.S.cast : this.S.float;
-        else if (this.ai === 'dash' && this.aiT >= 16)
-            s = this.S.dash;
-        else if ((this.ai === 'spread' || this.ai === 'orbs') && this.aiT > 8)
-            s = this.S.cast;
+            s = zenithSecondPose(this);
+        else
+            s = zenithFirstPose(this);
         if (this.phase === 2 || this.state === 'transform') {
-            const r = 20 + ((G.t >> 1) % 6);
-            ctx.fillStyle = (G.t & 4) ? '#ff2060' : '#a040ff';
+            const flare = this.ai === 'link', r = flare ? 28 : 20 + ((G.t >> 1) % 6);
+            ctx.fillStyle = flare && (this.restT & 2) ? '#ffffff' : (G.t & 4) ? '#ff2060' : '#a040ff';
             for (let i = 0; i < 10; i++) {
                 const a = G.t * 0.05 + i * 0.628;
                 ctx.fillRect(Math.round(cx(this) + Math.cos(a) * r - G.camx), Math.round(cy(this) + Math.sin(a) * r * 1.2 - G.camy), 2, 2);
             }
         }
         if (this.phase === 2 && this.ai === 'laser' && this.aiT > 40 && this.aiT < 70) {
-            const gx = cx(this) + this.face * 20 - G.camx, gy = this.y + 24 - G.camy, rr = (70 - this.aiT) / 3;
+            const gx = cx(this) + this.face * 20 - G.camx, gy = this.y + ZENITH_SECOND_CHARGE_Y - G.camy, rr = (70 - this.aiT) / 3;
             ctx.fillStyle = (G.t & 2) ? '#ffffff' : '#ff60a0';
             ctx.fillRect(Math.round(gx - rr / 2), Math.round(gy - rr / 2), Math.ceil(rr), Math.ceil(rr));
         }
         drawW(s, cx(this), this.y + this.h + 1, this.face < 0, this.fl());
+    }
+    // Warnings: a dashed outline of the warp destination, the exact beam with its refuge strip (green) before the laser, and the rain lane's
+    // two edges and floor mark while balls are still falling. Shapes carry each meaning; colour is secondary.
+    drawTells(R) {
+        const dash = (x, y, w, h, col) => {
+            ctx.strokeStyle = col;
+            ctx.setLineDash([4, 3]);
+            ctx.strokeRect(Math.round(x - G.camx) + 0.5, Math.round(y - G.camy) + 0.5, w, h);
+            ctx.setLineDash([]);
+        };
+        if (this.ai === 'warp' && this.aiT < 24)
+            dash(this.dest - 10, R.floor - 42, 20, 42, '#ff60a0');
+        if (this.ai === 'laser' && this.phase === 2 && this.aiT < 70) {
+            const beamLeft = this.face < 0, bx0 = beamLeft ? R.l : cx(this) + 16, bx1 = beamLeft ? cx(this) - 16 : R.r;
+            const sx0 = beamLeft ? cx(this) - 16 : R.l, sx1 = beamLeft ? R.r : cx(this) + 16;
+            ctx.fillStyle = (G.t & 4) ? 'rgba(80,255,152,0.35)' : 'rgba(80,255,152,0.2)';
+            ctx.fillRect(Math.round(sx0 - G.camx), Math.round(R.top - G.camy), sx1 - sx0, R.floor - R.top);
+            dash(bx0, R.floor - 17, bx1 - bx0, 10, '#ff60a0');
+        }
+        if (this.lane >= 0) {
+            ctx.fillStyle = '#50ff98';
+            for (const lx of [this.lane, this.lane + 63])
+                for (let y = R.top; y < R.floor; y += 6)
+                    ctx.fillRect(Math.round(lx - G.camx), Math.round(y - G.camy), 1, 3);
+            ctx.fillRect(Math.round(this.lane - G.camx), Math.round(R.floor - 2 - G.camy), 64, 2);
+        }
     }
 }
 class AfterImage {
@@ -704,11 +830,21 @@ function orbitOrb(s) {
     else {
         if (s.t === o.launch) {
             [s.vx, s.vy] = aimAt(cx(s), cy(s), 3);
+            s.life = 90;
             SFX('eshot');
         }
         s.x += s.vx;
         s.y += s.vy;
     }
+}
+// Orbit orb (drw): dark-edged 8x8 that brightens for its last 12 orbit ticks before the launch.
+function drawZenithOrb(s) {
+    const o = s.o, x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy);
+    const charging = s.t >= o.launch - 12 && s.t < o.launch;
+    ctx.fillStyle = '#801040';
+    ctx.fillRect(x - 1, y - 1, 10, 10);
+    ctx.fillStyle = charging ? '#ffffff' : '#ff60a0';
+    ctx.fillRect(x, y, 8, 8);
 }
 function drawLaser(s) {
     const x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy), f = G.t & 2;
@@ -1943,21 +2079,26 @@ class Manta extends Boss {
         }
     }
 }
-// A floor fountain: a column of water 12 px wide from the floor to the arena top (the whole damage rectangle), drawn as a bright core with foam edges.
+// A floor fountain: a column of water 12 px wide from the floor to the arena top (the whole damage rectangle), drawn like the
+// stage's geyser spouts (WORLD_TIDE): pale edges round braided foam strands that climb, droplets thrown off the sides, a churning
+// crown under the ceiling and a splash ring on the floor. Every pixel is an opaque ramp colour.
 function drawMantaFountain(s) {
-    const x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy), h = s.h;
-    const top = y;
-    ctx.fillStyle = '#28a0c8';
-    ctx.fillRect(x, top, 12, y + h - top);
-    ctx.fillStyle = '#80e0f8';
-    ctx.fillRect(x + 2, top, 8, y + h - top);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x + 5, top, 2, y + h - top);
-    for (let py = top + 2 + ((G.t * 3) % 9); py < y + h - 3; py += 9) {
-        ctx.fillStyle = '#d8faff';
-        ctx.fillRect(x + 1 + ((py >> 2) & 3), py, 3, 2);
-        ctx.fillRect(x + 8 - ((py >> 3) & 3), py + 3, 2, 2);
+    const T = WORLD_TIDE, x = Math.round(s.x - G.camx), top = Math.round(s.y - G.camy), h = s.h, bot = top + h, t = G.t;
+    const px = (X, Y, c) => { ctx.fillStyle = c; ctx.fillRect(X, Y, 1, 1); };
+    for (let Y = top; Y < bot; Y++) {
+        const ph = Y + t * 4;
+        for (let i = 0; i < 12; i++)
+            px(x + i, Y, i === 0 || i === 11 ? T.m : i === 1 || i === 10 ? T.b : i === 2 || i === 9 ? T.l : (ph + i * 3) % 9 < 5 ? T.foam : i === 4 ? T.w : T.h);
+        if (hash2((ph >> 1) + 5, s.x) < 0.08)
+            px(x + (((ph >> 2) & 1) ? 13 : -2), Y, T.h);
     }
-    ctx.fillStyle = '#d8faff';
-    ctx.fillRect(x - 1, top - 2, 14, 2);
+    for (let i = 0; i < 4; i++)
+        worldDisc(x + 2 + i * 3, top + 1 + ((t >> 1) + i) % 3, 2, i & 1 ? T.w : T.foam);
+    for (const side of [-1, 1])
+        for (let k = 0; k < 2; k++) {
+            const f = (t + k * 5) % 10;
+            px(x + (side < 0 ? -2 - (f >> 1) : 13 + (f >> 1)), bot - 2 - (f < 5 ? f : 10 - f), T.h);
+        }
+    ctx.fillStyle = T.foam;
+    ctx.fillRect(x - 2, bot - 2, 16, 2);
 }

@@ -7,18 +7,18 @@ const UPGRADE_DATA = {
     'heart-wind': { stage: 'wind', kind: 'heart', col: 230, floorRow: 6 },
     'heart-earth': { stage: 'earth', kind: 'heart', col: 13, floorRow: 16, clueRect: [30, 16, 2, 3] },
     'heart-water': { stage: 'water', kind: 'heart', col: 142, floorRow: 5, clueRect: [132, 3, 2, 3] },
-    'heart-nature': { stage: 'nature', kind: 'heart', col: 152, floorRow: 8 },
-    'heart-gravity': { stage: 'gravity', kind: 'heart', col: 136, floorRow: 8 },
+    'heart-nature': { stage: 'nature', kind: 'heart', col: 173, floorRow: 19, clueRect: [162, 17, 1, 2] },
+    'heart-gravity': { stage: 'gravity', kind: 'heart', col: 45, floorRow: 19, clueRect: [52, 7, 2, 1] },
     'armor-boots': { stage: 'wind', kind: 'boots', col: 219, floorRow: 28 },
     'armor-arms': { stage: 'fire', kind: 'arms', col: 129, floorRow: 9 },
     'armor-body': { stage: 'earth', kind: 'body', col: 188, floorRow: 9, clueRect: [195, 7, 1, 2] },
-    'armor-helmet': { stage: 'nature', kind: 'helmet', col: 232, floorRow: 7 },
+    'armor-helmet': { stage: 'nature', kind: 'helmet', col: 15, floorRow: 5, clueRect: [21, 5, 4, 1] },
     'tank-health-1': { stage: 'ice', kind: 'healthTank', col: 119, floorRow: 23, clueRect: [110, 21, 1, 2] },
     'tank-health-2': { stage: 'water', kind: 'healthTank', col: 34, floorRow: 20, clueRect: [44, 23, 4, 2] },
-    'tank-ammo': { stage: 'gravity', kind: 'ammoTank', col: 248, floorRow: 9 },
+    'tank-ammo': { stage: 'gravity', kind: 'ammoTank', col: 281, floorRow: 19, clueRect: [276, 19, 2, 1] },
 };
 // Redesigned stages place their permanents in the open: no weapon gate owns them.
-const UNGATED_IDS = ['heart-fire', 'heart-ice', 'armor-arms', 'heart-elec', 'tank-health-1', 'tank-health-2', 'heart-wind', 'armor-boots', 'heart-earth', 'armor-body', 'heart-water'];
+const UNGATED_IDS = ['heart-fire', 'heart-ice', 'armor-arms', 'heart-elec', 'tank-health-1', 'tank-health-2', 'heart-wind', 'armor-boots', 'heart-earth', 'armor-body', 'heart-water', 'heart-nature', 'armor-helmet', 'heart-gravity', 'tank-ammo'];
 for (const [id, item] of Object.entries(UPGRADE_DATA)) {
     item.id = id;
     if (!item.clueRect)

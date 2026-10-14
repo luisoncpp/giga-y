@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Verdant Hornet pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Verdant Hornet</h1><p>The twelve live checkerboard-guided v2 poses at 3× with the 24×28 hitbox outlined, plus the portrait and Overgrown Bioforge encounter at integer 2×. Native character pixels are preserved on 64×64 canvases with anchor (32,54).</p>
+<button id="build" disabled>Rebuild and check</button><button id="save" disabled>Save native captures</button><pre id="result">Loading...</pre>
+<canvas id="portrait" width="160" height="160"></canvas><canvas id="atlas" width="780" height="630"></canvas><canvas id="arena" width="1024" height="2240"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#16192b';g.fillRect(0,0,780,630);g.font='12px monospace';
+  const keys=['entry','hover0','hover1','warnFan','fanFire','warnDive','dive','warnPods','pods','ground','stun','death'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`hornetSprites().${key}`),x=(i%4)*195+3,y=Math.floor(i/4)*210+4;
+    if(s.w!==64||s.h!==64||s.ax!==32||s.ay!==54)throw Error('anchor '+key);
+    const data=s.c.getContext('2d').getImageData(0,0,64,64).data;
+    if(data.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    hashes.push(Array.from(data).join(','));g.drawImage(s.c,x,y,192,192);
+    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+20*3+.5,y+26*3+.5,24*3-1,28*3-1);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+204);
+  });
+  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
+  const portrait=document.querySelector('#portrait').getContext('2d');portrait.imageSmoothingEnabled=false;portrait.fillStyle='#16192b';portrait.fillRect(0,0,160,160);portrait.drawImage(run('hornetPortrait().c'),0,0,160,160);
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [['idle',0],['fan-warning',20],['fan-fire',18],['dive-warning',20],['dive',14],['pods-warning',22],['pods',20],['stun',0],['ground',0],['death',0]].forEach(([name,t],i)=>{
+    run(`startStage('nature');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;
+      const f=new Hornet(ROOM().mid);f.y=ROOM().floor-64-f.h/2;f.hp=28;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];f.face=-1;
+      const kind='${name}';
+      if(kind==='idle')f.setAI('idle');
+      if(kind==='fan-warning'){f.attack='fan';f.setAI('warning');f.warningT=${t};f.aimA=0.2;}
+      if(kind==='fan-fire'){f.attack='fan';f.setAI('fan');f.aiT=${t};f.aimA=0.2;}
+      if(kind==='dive-warning'){f.attack='dive';f.tx=ROOM().mid;f.setAI('warning');f.warningT=${t};}
+      if(kind==='dive'){f.attack='dive';f.tx=ROOM().mid;f.arrived=false;f.setAI('dive');f.aiT=${t};}
+      if(kind==='pods-warning'){f.attack='pods';f.setAI('warning');f.warningT=${t};}
+      if(kind==='pods'){f.attack='pods';f.setAI('pods');f.aiT=${t};}
+      if(kind==='stun'){f.setAI('idle');f.stun=20;}
+      if(kind==='ground'||kind==='death'){f.stance='ground';f.y=ROOM().floor-f.h;f.setAI('idle');if(kind==='death')f.state='dying';}
+      G.shake=0;drawPlay();`);
+    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
+  });
+  result.textContent='PASS: twelve distinct 64×64 poses at the shared (32,54) foot anchor, binary alpha. Browser errors: '+run('JSON.stringify(validationErrors)');document.querySelector('#save').disabled=false;
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{for(const id of ['portrait','atlas','arena']){await fetch('/__capture?name=hornet-v2-'+id,{method:'POST',body:document.querySelector('#'+id).toDataURL('image/png')});}await fetch('/__report?name=hornet-v2',{method:'POST',body:JSON.stringify({result:result.textContent})});result.textContent+=' Captures saved.';};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&hornet=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelector('#build').disabled=false;build();};})();
+</script>

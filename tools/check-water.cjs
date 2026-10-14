@@ -377,7 +377,7 @@ inVM(() => {
     a(sounds === 0, 'draw is silent in every state');
   } finally { SFX = old; }
   const S = mantaSprites();
-  for (const k of ['entry', 'hover0', 'hover1', 'warnBlades', 'blades', 'warnSweep', 'sweep', 'warnFountain', 'fountain', 'ground', 'stun', 'death']) a(S[k].w === 56 && S[k].h === 40 && S[k].ax === 28 && S[k].ay === 38 && mantaSprites()[k] === S[k], 'shared anchor and cached pose ' + k);
+  for (const k of ['entry', 'hover0', 'hover1', 'warnBlades', 'blades', 'warnSweep', 'sweep', 'warnFountain', 'fountain', 'ground', 'stun', 'death']) a(S[k].w === 80 && S[k].h === 56 && S[k].ax === 54 && S[k].ay === 52 && mantaSprites()[k] === S[k], 'shared anchor and cached pose ' + k); // the reworked pixel poses (manta-art.ts)
 });
 console.log('PASS manta: draw() is pure and silent in every pose; twelve poses share one cached anchor');
 

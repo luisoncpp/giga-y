@@ -36,10 +36,7 @@ document.querySelector('#offline').onclick=async()=>{
       const song=compileSong(SONGS.${key}),loopTime=song.len*song.step,sampleRate=22050,ac=new OfflineAudioContext(2,Math.ceil((loopTime*2+.75)*sampleRate),sampleRate);
       try{Music.pending=null;AudioSys.ac=null;AudioSys.muted=false;AudioSys.waves={};window.AudioContext=function(){return ac;};AudioSys.init();
         Music.bus=ac.createGain();Music.bus.connect(AudioSys.musicBus);Music.bassLp=ac.createBiquadFilter();Music.bassLp.type='lowpass';Music.bassLp.frequency.value=900;Music.bassLp.connect(Music.bus);
-        for(let loop=0;loop<2;loop++)for(let i=0;i<song.len;i++){const t=.05+(loop*song.len+i)*song.step,st=song.step;
-          for(const [part,type,vol,dest,factor] of [['lead','p0.25',.15,Music.bus,.95],['bass','p0.5',.2,Music.bassLp,.9],['arp','p0.125',.035,Music.bus,.8]]){const n=song[part][i];if(n)Music.note(type,n.m,t,n.d*st*factor,vol,dest,part==='lead');}
-          if(song.drums[i])Music.drum(song.drums[i],t);
-        }
+        for(let loop=0;loop<2;loop++)for(let i=0;i<song.len;i++)Music.playStep(song,i,.05+(loop*song.len+i)*song.step);
         const buffer=await ac.startRendering(),samples=buffer.getChannelData(0);let peak=0,sum=0;for(let channel=0;channel<buffer.numberOfChannels;channel++)for(const value of buffer.getChannelData(channel)){if(!Number.isFinite(value))throw Error('nonfinite signal');}for(const value of samples){peak=Math.max(peak,Math.abs(value));sum+=value*value;}
         if(!peak)throw Error('silent signal');const join=Math.floor((.05+loopTime)*sampleRate),joinDelta=Math.abs(samples[join]-samples[join-1]);
         const bins=Array.from({length:384},(_,b)=>{let p=0;for(let i=Math.floor(b*samples.length/384);i<Math.floor((b+1)*samples.length/384);i++)p=Math.max(p,Math.abs(samples[i]));return p;});

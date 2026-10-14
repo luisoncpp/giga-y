@@ -14,9 +14,15 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `music.js` | Eight-bar expansion tracks and traversal arrangements using the shared compiler |
 | `art.js` | Hero pixel maps and pose layouts |
 | `sprites.js` | Sprite generation, palettes, shaded-shape helpers |
+| `fx-art-data.js`, `fx-art.js` | Native explosion/hit/dust/orb/weapon-impact pixel maps and `buildFxSprites()`; called from `buildSprites()` at boot |
 | `enemy-sprites.js` | Enemy palettes and art per theme for all regular enemies (`enemySprites`, `rosterSprites`) |
 | `stage-art.js` | Stage art ramps: foreground terrain functions, cached back-wall modules and parallax painters ([art direction](art-direction.md)) |
+| `zenith-art-data.js`, `zenith-art.js`, `zenith-backdrop.js` | Embedded native Zenith pixels, approved fortress terrain/back walls, and generated sky/far/mid modules; synchronous lazy canvas construction |
+| `works-art.js` | Core Works interior back walls (`paintWorksBackWalls`, called from `loadLevel()`); the whole stage is interior, so every carved cell is backed |
+| `ramparts-art-data.js`, `ramparts-art.js` | Approved Citadel Ramparts native masonry, stage-specific terrain/girders and interior walls; precedes level prerendering |
 | `wind-art-data.js`, `wind-art.js`, `wind-fittings.js`, `wind-backdrop.js` | Embedded native detail pixels, Sky Turbine materials/platform finishes and three parallax layers; canvases build lazily |
+| `bioforge-art-data.js`, `bioforge-art.js`, `bioforge-rooms.js`, `bioforge-hazards.js` | Overgrown Bioforge v3 palette and native modules, bronze terrain/backdrop, glass/earth/honeycomb interiors with root growth (`bioforgeFinishLevel`, called once per level from `loadLevel()`), and snapper/bramble/spore/fungus skins |
+| `jackpot-art.js`, `jackpot-rooms.js` | Jackpot Orbit ramps, terrain, spikes, sky/far/mid (`gravity` theme), interior back walls and the marquee sign (`paintJackpotDetails`) |
 | `levels.js` | Themes, maps, loading/prerender, collision, doors |
 | `themes.js` | Five lazy expansion themes and fortress ice terrain |
 | `wind-interiors.js` | Sky Turbine rear walls, machinery and concealed Mooring Well clue |
@@ -27,7 +33,11 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `world-art.js` | Cached gate/control/mechanic art, warning regions and platform direction cues |
 | `bosses.js` | Boss base, Goliath, Mantis, Tortoise and art |
 | `bosses2.js` | Serpent/segments, Zenith, Raptor, Rhino, Manta and encounter effects; preserved Manta procedural draft |
+| `zenith-first-art-data.js`, `zenith-first-art.js`, `zenith-second-art-data.js`, `zenith-second-art.js` | Checkerboard-guided native Zenith pose maps and synchronous factories for both forms; transformation uses the procedural set in `bosses2.js` |
 | `manta-art-data.js`, `manta-art.js` | Recovered Manta pixel maps and lazy pose/portrait factories |
+| `beetle-art-data.js`, `beetle-art.js`, `beetle.js` | Native Graviton Beetle pose/portrait maps, synchronous sprite construction and Jackpot Orbit encounter; art precedes actor and registry |
+| `warden-art-data.js`, `warden-art.js`, `warden.js` | Native Aegis Warden pose/portrait maps, synchronous sprite construction and Citadel Ramparts encounter; art precedes actor and registry |
+| `architect-art-data.js`, `architect-art.js`, `architect.js` | Null Architect recovered native pose/bust maps, cached sprite factories, retained procedural draft, orb and telegraph art, then the class and its boss-owned floor-wipe slabs (after `warden.js`) |
 | `boss-registry.js` | Authoritative constructors, display names, sprites/themes and portrait/reveal offsets |
 | `game.js` | Screen/phase transitions, actor orchestration, UI/HUD, boot/frame loop |
 

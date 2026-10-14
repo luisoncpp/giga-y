@@ -158,75 +158,14 @@ const THEMES = {
         mid: (p, w, h) => stormMid(p, w, h),
     },
     fortress: {
-        sky: ['#040208', '#08040e', '#0e0618', '#160a24', '#1e0e30'],
+        sky: ZENITH_SKY,
         spike: ['#a0a0c0', '#ffffff', '#1c1030'],
         spikeArt: citadelSpikes,
         terrain: {
-            wall: panelOf({ base: '#34204e', light: '#503674', dark: '#26163a', seam: '#140a22', bolt: '#9a80c0', vent: '#1a0e2a', trace: '#40e088', traceD: '#1c4a38', lamp: '#ff40a0', speck: '#3a2656' }),
-            top: (x, y, ly) => {
-                if (ly === 0)
-                    return '#e0d0f8';
-                if (ly === 1)
-                    return '#9a88c0';
-                if (ly === 2)
-                    return (x % 24) < 16 ? '#50ff98' : '#2a8a58';
-                if (ly === 3)
-                    return '#6a58a0';
-                return ly === 4 ? '#1c1030' : null;
-            },
-            alt: (x, y, lx, ly) => {
-                if (ly === 0 || lx === 0)
-                    return '#b0b0cc';
-                if (ly === 15 || lx === 15)
-                    return '#1a1a26';
-                if (ly === 1 || lx === 1)
-                    return '#7a7a98';
-                if (ly === 14 || lx === 14)
-                    return '#2a2a3a';
-                if (lx >= 5 && lx <= 10 && ly >= 5 && ly <= 10)
-                    return (lx === 5 || ly === 5) ? '#1a1a26' : (lx >= 7 && lx <= 8 && ly >= 7 && ly <= 8) ? '#50ff98' : '#2a2a3a';
-                return '#4a4a64';
-            },
+            wall: zenithMaterialPx, top: zenithDeckPx, alt: zenithGirderPx, openAlt: true,
         },
-        far(p, w, h, R) {
-            for (let i = 0; i < 6; i++)
-                bgEll(p, R() * w, 30 + R() * 100, 40 + R() * 40, 12 + R() * 14, i & 1 ? '#2a0e3e' : '#1e0a30', 0.5);
-            for (let i = 0; i < 4; i++)
-                bgEll(p, R() * w, 40 + R() * 80, 20 + R() * 20, 6 + R() * 6, '#4a1a5a', 0.25);
-            for (let i = 0; i < 160; i++)
-                p.px(Math.floor(R() * w), Math.floor(R() * h * 0.8), R() < 0.2 ? '#ffffff' : '#6a5a9a');
-            // ringed planet
-            bgEll(p, 120, 60, 58, 9, '#3a2a6a', 0.5);
-            p.circ(120, 60, 30, '#3a1a5a');
-            p.circ(114, 55, 26, '#5a2a80');
-            p.circ(110, 51, 14, '#7a4aa0');
-            p.circ(106, 47, 5, '#9a6ac0');
-            for (let x = 64; x < 177; x++) {
-                const y = Math.round(60 + (x - 120) * 0.06);
-                if (Math.abs(x - 120) > 26 || y > 62)
-                    p.px(x, y, '#8a6ac8');
-            }
-            for (let x = 0; x < w; x += 40 + Math.floor(R() * 40)) {
-                const th = 60 + Math.floor(R() * 80);
-                p.r(x, h - th, 14, th, '#140a24');
-                p.r(x - 3, h - th, 20, 4, '#140a24');
-                p.px(x + 6, h - th - 2, '#ff40a0');
-                for (let y = h - th + 10; y < h; y += 12)
-                    p.r(x + 5, y, 4, 2, R() < 0.5 ? '#50ff98' : '#241440');
-            }
-        },
-        mid(p, w, h, R) {
-            for (let x = 0; x < w; x += 96) {
-                p.r(x + 10, 0, 20, h, '#0e0818');
-                p.r(x + 8, 40, 24, 6, '#1c1030');
-                p.r(x + 8, 140, 24, 6, '#1c1030');
-                p.r(x + 18, 0, 3, h, '#1a0e2c');
-                p.px(x + 19, 60 + Math.floor(R() * 60), '#50ff98');
-            }
-            p.r(0, h - 40, w, 40, '#0c0616');
-            for (let x = 0; x < w; x += 16)
-                p.r(x, h - 40, 10, 3, '#1c1030');
-        },
+        // 304 px strips: the escalade stages scroll them vertically (see drawBackground).
+        bgH: 304, far: (p, w, h) => zenithFar(p, h), mid: (p, w, h) => zenithMid(p, h),
     },
 };
 function buildTheme(name) {
@@ -243,9 +182,10 @@ function buildTheme(name) {
         spike: paint(16, 16, p => th.spikeArt ? th.spikeArt(p, false) : spikes(p, ...th.spike), null),
         spikeD: paint(16, 16, p => th.spikeArt ? th.spikeArt(p, true) : spikes(p, ...th.spike, true), null),
     };
-    th.skyC = name === 'wind' ? windSkyCanvas() : paint(W, H, p => bandFill(p.g, th.sky, 0, H, W), null);
-    th.farC = paint(512, H, p => th.far(p, 512, H, srng(name.length * 977 + 1)), null);
-    th.midC = paint(512, H, p => th.mid(p, 512, H, srng(name.length * 131 + 7)), null);
+    th.skyC = name === 'wind' ? windSkyCanvas() : name === 'fortress' ? zenithSkyCanvas() : paint(W, H, p => bandFill(p.g, th.sky, 0, H, W), null);
+    const bgH = th.bgH ?? H;
+    th.farC = paint(512, bgH, p => th.far(p, 512, bgH, srng(name.length * 977 + 1)), null);
+    th.midC = paint(512, bgH, p => th.mid(p, 512, bgH, srng(name.length * 131 + 7)), null);
     th.built = true;
     return th;
 }
@@ -832,6 +772,208 @@ const aqueductMaterials = [
     { id: 'aqueduct-valve-door', kind: 'cracked', rect: [240, 9, 1, 2] },
     { id: 'aqueduct-pipe-jet', kind: 'jet', rect: [225, 4, 1, 7] },
 ];
+// Overgrown Bioforge follows docs/plans/campaign-redesign/stages/08-overgrown-bioforge-redesign.md: a 320x28 swing carved from a
+// solid mass (atrium and scaffold in the middle band, the canopy at the top, the root cellar at the bottom, then the engine and
+// the arena back in the middle band). Rectangles and markers mirror the plan's tables in order. Snappers, brambles, caps, updrafts
+// and brittle cells are metadata records (bioforgeGimmicks and bioforgeMaterials below); the plan's grid overlays are plain air.
+const natureRects = [
+    [0, 0, 320, 28, '#'], // 1 Bioforge mass; every space below is carved from it
+    [0, 6, 38, 11, '.'], // 2 Greenhouse Atrium (ceiling row 5, floor row 17)
+    [21, 3, 4, 3, '.'], // 3 Spore funnel in the atrium ceiling (visible)
+    [8, 3, 13, 2, '.'], // 4 Crown room (hidden)
+    [7, 0, 6, 2, '.'], // 5 Crown loft (hidden)
+    [9, 2, 2, 1, '.'], // 6 Brittle cells (materials)
+    [25, 16, 2, 1, '#'], // 7 Stump under cap C0
+    [29, 12, 5, 1, '='], // 8 Planter shelf
+    [38, 14, 4, 3, '.'], // 9 Glasshouse doorway (the bramble hedge sits in col 40)
+    [42, 2, 12, 15, '.'], // 10 Vine Scaffold hall
+    [49, 13, 5, 1, '='], // 11 Floating ledge L1
+    [46, 5, 4, 1, '='], // 12 Held-bounce shelf
+    [54, 2, 134, 5, '.'], // 13 Canopy air
+    [54, 8, 58, 9, '.'], // 14 Grow chamber under the canopy
+    [62, 7, 3, 1, '.'], // 15 Canopy gap G1
+    [74, 7, 3, 1, '.'], // 16 Canopy gap G2, snapper C
+    [86, 7, 3, 1, '.'], // 17 Canopy gap G3
+    [118, 7, 3, 2, '.'], // 18 Thorn gap TG1
+    [118, 9, 3, 1, '^'], // 19 TG1 thorn bed
+    [130, 7, 3, 2, '.'], // 20 Thorn gap TG2, snapper D
+    [130, 9, 3, 1, '^'], // 21 TG2 thorn bed
+    [144, 7, 3, 2, '.'], // 22 Thorn gap TG3, snappers D2 and D3
+    [144, 9, 3, 1, '^'], // 23 TG3 thorn bed
+    [124, 6, 1, 1, '#'], // 24 Canopy turret perch
+    [160, 7, 2, 12, '.'], // 25 Root Well shaft (floor row 19)
+    [162, 17, 13, 2, '.'], // 26 Heart tunnel (col 162 is the bramble plug)
+    [184, 7, 4, 18, '.'], // 27 The Plunge (floor row 25)
+    [188, 21, 20, 4, '.'], // 28 Root tunnel T1
+    [208, 13, 22, 12, '.'], // 29 Root Hall
+    [230, 9, 42, 10, '.'], // 30 Pollination Engine hall (floor W at row 19, cols 230-244)
+    [245, 19, 9, 2, '.'], // 31 Thorn pit
+    [245, 21, 9, 1, '^'], // 32 Thorn pit bed
+    [246, 19, 2, 3, '#'], // 33 Cap island in the pit
+    [250, 13, 4, 1, '='], // 34 Overhang catwalk E
+    [254, 13, 18, 6, '#'], // 35 Engine block
+    [272, 9, 32, 8, '.'], // 36 Approach
+    [268, 12, 1, 1, '#'], // 37 Engine turret perch on the catwalk
+    [20, 6, 1, 1, '#'], // 38 Hanging root beside the funnel mouth
+];
+const natureMarkers = [
+    [2, 16, '@'], [17, 16, 'w'], [31, 11, 'e'], [43, 16, 'C'], [47, 4, 'p'], [55, 4, 'f'], [68, 6, 'w'], [81, 4, 'f'],
+    [92, 3, 'H'], [104, 6, 'C'], [108, 6, 'E'], [124, 5, 't'], [138, 6, 'p'], [161, 18, 'p'], [12, 1, 'L'], [184, 24, 'C'],
+    [187, 24, 'E'], [197, 24, 'c'], [214, 24, 'l'], [222, 24, 'h'], [225, 24, 'p'], [233, 18, 'C'], [258, 10, 'b'], [268, 11, 't'],
+    [290, 16, 'E'], [294, 16, 'P'], [315, 16, 'B'],
+];
+// Crown room and loft: air painted as ground behind fake walls (the same fake-wall rule as the Highway hidden cells).
+const natureHiddenCells = [[7, 0, 6, 2, '.'], [9, 2, 2, 1, '.'], [8, 3, 13, 2, '.']];
+function natureChunks() {
+    const grid = authoredGrid(320, 28);
+    stampRects(grid, natureRects);
+    stampMarkers(grid, natureMarkers);
+    // BOSS_ROOM copied at rows 6-19: its door is rows 14-16, which makes bossRoomY 96 through the loader.
+    for (let y = 0; y < BOSS_ROOM.length; y++)
+        for (let x = 0; x < 16; x++)
+            grid[6 + y][304 + x] = BOSS_ROOM[y][x];
+    return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+// Thorn snapper (strike, trigger mode; skin snapper): the trigger zone starts an 18-tick tell, the 10-tick bite covers the whole
+// rect and the rest is 72 ticks. pushDir -1 pushes Nova back toward the trigger; omitted pushes away from the rect's centre.
+const bioSnapper = (id, rect, trigger, pushDir) => ({ id: `bioforge-snap-${id}`, kind: 'strike', mode: 'trigger', skin: 'snapper', rect, trigger, tell: 18, active: 10, rest: 72, ...(pushDir ? { pushDir } : {}) });
+// Spore updraft (force, skin spore, rising): timed zones use the usual 60-tick grace and delay; always-on lifts the scaffold rider.
+const bioUpdraft = (id, rect, extra) => ({ id: `bioforge-spore-${id}`, kind: 'force', skin: 'spore', dir: [0, -1], rect, ...extra });
+// Fungus cap (bounce, skin fungus): a 32 x 16 pad of solid cells; its top launches Nova.
+const bioCap = (id, rect) => ({ id: `bioforge-cap-${id}`, kind: 'bounce', skin: 'fungus', rect });
+const bioforgeGimmicks = [
+    bioSnapper('a', [160, 224, 32, 48], [112, 224, 48, 48]),
+    bioSnapper('b', [624, 224, 32, 48], [592, 224, 64, 48], -1),
+    bioSnapper('c', [1232, 64, 32, 48], [1136, 64, 48, 48], -1),
+    bioSnapper('d', [2080, 48, 64, 64], [2064, 48, 16, 64], -1),
+    bioSnapper('d2', [2304, 48, 64, 64], [2288, 48, 16, 64], -1),
+    bioSnapper('d3', [2400, 64, 48, 48], [2352, 64, 96, 48], -1),
+    bioSnapper('well', [2560, 272, 48, 32], [2560, 272, 32, 32], -1),
+    bioSnapper('tunnel', [2720, 272, 32, 32], [2688, 272, 64, 32], -1),
+    bioSnapper('e', [3088, 336, 32, 48], [3056, 336, 64, 64]),
+    bioSnapper('f', [3216, 352, 32, 48], [3184, 336, 64, 64]),
+    bioSnapper('g', [4192, 160, 32, 48], [4160, 160, 64, 48]),
+    bioUpdraft('crown', [336, 48, 64, 48], { delay: 0 }),
+    bioUpdraft('scaffold', [752, 192, 32, 80], { always: true }),
+    bioUpdraft('hall', [3648, 272, 32, 128], { delay: 0 }),
+    bioCap('atrium', [400, 256, 32, 16]), bioCap('scaffold', [832, 208, 32, 16]),
+    bioCap('crown', [144, 80, 32, 16]), bioCap('engine', [3936, 304, 32, 16]),
+];
+// Bramble (kind bramble): the doorway hedge and the heart's plug, both chewed by a snapper's bite. Brittle cells are the crown ceiling.
+const bioforgeMaterials = [
+    { id: 'bioforge-hedge', kind: 'bramble', rect: [40, 14, 1, 3] },
+    { id: 'bioforge-well-plug', kind: 'bramble', rect: [162, 17, 1, 2] },
+    { id: 'bioforge-crown-brittle-1', kind: 'brittle', rect: [9, 2, 1, 1] },
+    { id: 'bioforge-crown-brittle-2', kind: 'brittle', rect: [10, 2, 1, 1] },
+];
+// Jackpot Orbit (stage gravity): a 320x28 switchback descent. Terrain and markers transcribe the redesign page's tables
+// (docs/plans/campaign-redesign/stages/09-jackpot-orbit-redesign.md); later rects overwrite earlier ones, markers come last.
+const jackpotRects = [
+    [0, 0, 320, 28, '#'], // 1 Station mass; every space below is carved from it
+    [0, 0, 28, 7, '.'], // 2 Arrival Dock, open to space
+    [8, 6, 2, 1, '#'], // 3 Plinth under bumper B0
+    [12, 2, 3, 1, '='], // 4 Dock gantry: bumper lesson reward
+    [22, 7, 2, 1, '.'], // 5 Dish under wheel W0
+    [29, 1, 95, 6, '.'], // 6 Casino Floor hall
+    [28, 4, 1, 3, '.'], // 7 Casino doorway
+    [34, 6, 1, 1, '#'], // 8 Slot turret perch 1
+    [39, 3, 3, 1, '='], // 9 Card shelf: card lesson reward
+    [46, 7, 3, 2, '.'], // 10 Ball trough under wheel W1
+    [58, 7, 10, 2, '.'], // 11 Chip trench (cards A and B)
+    [76, 7, 3, 1, '.'], // 12 Pocket P1
+    [76, 8, 3, 1, '^'], // 13 Pocket P1 spikes
+    [86, 7, 3, 1, '.'], // 14 Pocket P2
+    [86, 8, 3, 1, '^'], // 15 Pocket P2 spikes
+    [96, 7, 3, 1, '.'], // 16 Pocket P3
+    [96, 8, 3, 1, '^'], // 17 Pocket P3 spikes
+    [104, 6, 1, 1, '#'], // 18 Slot turret perch 2
+    [120, 7, 4, 10, '.'], // 19 Pachinko shaft A (160 px drop into the lounge)
+    [56, 10, 68, 7, '.'], // 20 Zero-G Lounge
+    [106, 13, 3, 1, '='], // 21 Lounge shelf L1: low-gravity lesson reward
+    [92, 13, 4, 4, '#'], // 22 Bar counter (64 px)
+    [80, 17, 4, 2, '.'], // 23 Lounge trough under wheel W4
+    [64, 17, 5, 1, '.'], // 24 Chip pit (80 px)
+    [64, 18, 5, 1, '^'], // 25 Chip pit spikes
+    [56, 17, 4, 3, '.'], // 26 Pachinko shaft B (128 px drop)
+    [56, 20, 84, 5, '.'], // 27 Counting Room west
+    [68, 25, 3, 1, '.'], // 28 Pocket Q1
+    [68, 26, 3, 1, '^'], // 29 Pocket Q1 spikes
+    [84, 25, 10, 1, '.'], // 30 Card trench T (160 px)
+    [84, 26, 10, 1, '^'], // 31 Trench T spikes
+    [98, 24, 1, 1, '#'], // 32 Counting turret perch
+    [128, 19, 2, 1, '.'], // 33 Cage hatch in the Counting Room ceiling
+    [126, 14, 28, 5, '.'], // 34 Cashier gallery over the cage wall
+    [154, 14, 4, 6, '.'], // 35 Gallery drop (96 px)
+    [154, 20, 22, 5, '.'], // 36 Counting Room east
+    [158, 20, 9, 2, '#'], // 37 Counting-machine hood over Q2
+    [160, 25, 5, 1, '^'], // 38 Q2 spike bed, flush with the floor
+    [52, 7, 2, 18, '.'], // 39 Coin chute (288 px deep)
+    [44, 16, 8, 3, '.'], // 40 Chute alcove (heart)
+    [176, 0, 64, 25, '.'], // 41 Exterior Marquee, open to space
+    [176, 0, 10, 10, '#'], // 42 Marquee crown: the sign against the west wall
+    [177, 6, 6, 3, '.'], // 43 Crown room (hidden)
+    [183, 6, 3, 3, '.'], // 44 Crown mouth, open on the sign's east face
+    [186, 19, 16, 1, '='], // 45 Marquee walkway
+    [187, 18, 2, 1, '#'], // 46 Chip stack under bumper B2
+    [190, 20, 2, 5, '#'], // 47 Marquee post: closes the hull, so B1 is the way on
+    [210, 25, 14, 3, '.'], // 48 Void V (224 px), open to the map bottom
+    [228, 25, 3, 1, '.'], // 49 Pocket X1
+    [228, 26, 3, 1, '^'], // 50 Pocket X1 spikes
+    [240, 20, 64, 5, '.'], // 51 High-roller Vault
+    [248, 25, 2, 1, '.'], // 52 Pocket V1
+    [248, 26, 2, 1, '^'], // 53 Pocket V1 spikes
+    [256, 25, 2, 1, '.'], // 54 Pocket V2
+    [256, 26, 2, 1, '^'], // 55 Pocket V2 spikes
+    [264, 25, 2, 1, '.'], // 56 Pocket V3
+    [264, 26, 2, 1, '^'], // 57 Pocket V3 spikes
+    [276, 19, 2, 1, '.'], // 58 Vault hatch, a gold-lit notch in the vault ceiling
+    [270, 15, 14, 4, '.'], // 59 High-roller suite (hidden)
+];
+const jackpotMarkers = [
+    [2, 6, '@'], [13, 1, 'p'], [17, 6, 'w'], [34, 5, 't'], [40, 2, 'e'], [53, 24, 'e'], [58, 24, 'C'], [70, 6, 'C'],
+    [78, 24, 'r'], [82, 3, 'f'], [88, 12, 'f'], [98, 23, 't'], [100, 16, 'w'], [104, 5, 't'], [107, 12, 'p'], [108, 6, 'l'],
+    [110, 24, 'l'], [120, 16, 'C'], [144, 18, 'h'], [172, 24, 'E'], [178, 8, 'L'], [178, 24, 'C'], [198, 18, 'p'], [205, 24, 'w'],
+    [290, 24, 'E'], [294, 24, 'P'], [315, 24, 'B'],
+];
+// Crown room and high-roller suite: air painted as ground behind fake walls (the Highway and Bioforge hidden-cell rule).
+const jackpotHiddenCells = [[177, 6, 6, 3, '.'], [270, 15, 14, 4, '.']];
+function jackpotChunks() {
+    const grid = authoredGrid(320, 28);
+    stampRects(grid, jackpotRects);
+    stampMarkers(grid, jackpotMarkers);
+    // BOSS_ROOM copied at rows 14-27: its door is rows 22-24, which makes bossRoomY 224 through the loader.
+    for (let y = 0; y < BOSS_ROOM.length; y++)
+        for (let x = 0; x < 16; x++)
+            grid[14 + y][304 + x] = BOSS_ROOM[y][x];
+    return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
+}
+// Roulette wheels (kind physics, skin wheel): a gravity well centred on `hub` (world px) with pull radius `r`. Timed wheels follow the
+// force-zone cycle after the 60-tick grace plus `delay`; `always` wheels run at full strength (the vault pockets).
+const jackpotWheel = (id, hub, r, grav, extra = {}) => ({ id: `jackpot-wheel-${id}`, kind: 'physics', skin: 'wheel', hub, r, pull: 1, grav, ...extra });
+// Hologram cards and marquee bulbs (kind pulse): one-tile cells with windows in the shared world clock. Cards use skin card, bulbs bulb.
+const jackpotPulse = (id, skin, period, cells, windows) => ({ id: `jackpot-${id}`, kind: 'pulse', skin, period, cells: cells.map(([col, row]) => ({ rect: [col, row, 1, 1], windows })) });
+// Pinball bumper (kind bounce, skin bumper): a 32 x 16 pad of solid map cells; its top launches Nova.
+const jackpotBumper = (id, rect) => ({ id: `jackpot-bumper-${id}`, kind: 'bounce', skin: 'bumper', rect });
+const jackpotGimmicks = [
+    jackpotBumper('dock', [128, 96, 32, 16]), jackpotBumper('hull', [2928, 400, 32, 16]), jackpotBumper('walkway', [2992, 288, 32, 16]),
+    jackpotWheel('dish', [368, 128], 56, 0.2), jackpotWheel('trough', [760, 144], 64, 0.2), jackpotWheel('p1', [1240, 128], 56, 0.2),
+    jackpotWheel('p2', [1400, 128], 56, 0.2), jackpotWheel('p3', [1560, 128], 56, 0.2, { delay: 90 }),
+    jackpotWheel('lounge', [1312, 304], 64, 0.2), jackpotWheel('q1', [1112, 416], 56, 0.2), jackpotWheel('cage', [2064, 256], 112, 0.6),
+    jackpotWheel('q2', [2600, 416], 56, 0.2), jackpotWheel('x1', [3672, 416], 56, 0.2),
+    jackpotWheel('v1', [3984, 416], 48, 0.2, { always: true }), jackpotWheel('v2', [4112, 416], 48, 0.2, { always: true }),
+    jackpotWheel('v3', [4240, 416], 48, 0.2, { always: true }), jackpotWheel('suite', [4432, 256], 112, 0.6, { delay: 30 }),
+    // Zero-G Lounge: always-on low-gravity bay (kind physics, skin lowgrav), cols 56-113, rows 10-16.
+    { id: 'jackpot-lounge', kind: 'physics', skin: 'lowgrav', rect: [896, 160, 928, 112], gravity: 0.5, maxFall: 3 },
+    jackpotPulse('cards-lesson', 'card', 120, [[38, 5]], [[0, 80]]),
+    jackpotPulse('cards-trench-a', 'card', 180, [[60, 7], [61, 7]], [[0, 100]]),
+    jackpotPulse('cards-trench-b', 'card', 180, [[64, 7], [65, 7]], [[50, 150]]),
+    jackpotPulse('cards-count-a', 'card', 180, [[86, 25], [87, 25]], [[0, 100]]),
+    jackpotPulse('cards-count-b', 'card', 180, [[90, 25], [91, 25]], [[50, 150]]),
+    jackpotPulse('cards-q2', 'card', 180, [[161, 24], [162, 24], [163, 24]], [[0, 90]]),
+    jackpotPulse('bulbs-a', 'bulb', 180, [[212, 25], [213, 25]], [[0, 100]]),
+    jackpotPulse('bulbs-b', 'bulb', 180, [[216, 25], [217, 25]], [[40, 140]]),
+    jackpotPulse('bulbs-c', 'bulb', 180, [[220, 25], [221, 25]], [[80, 180]]),
+];
 const LEVEL_DATA = {
     intro: {
         name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
@@ -903,25 +1045,6 @@ const LEVEL_DATA = {
             BOSS_ROOM,
         ],
     },
-    final: {
-        name: 'ZENITH CITADEL', theme: 'fortress', music: 'final', boss: 'zenith',
-        campaign: { category: 'fortress', clearField: 'final', rewardWeapon: null, nextStage: null, compatibilityFinal: true },
-        chunks: [
-            flat(20, '..@..........w...s..'),
-            ['', '', '', '', '', '', '', '', '', '..........f',
-                '..h', '######.m..........######', '######^^^^^^^^^^^^######', '########################'],
-            ['', '', '...............P', '.........#....##########', '.........#....##########', '......g..#....##########', '....g....#....##########', '.........#....##########', '.........#....##########', '....t....#....##########',
-                '.........#....##########', '##########^^^^##########', '##########^^^^##########', '########################'],
-            ['', '', '.....h', '##########', '##########', '##########', '##########', '##########', '##########', '##########',
-                '##########.....C....r.l.', '########################', '########################', '########################'],
-            ['', '', '', '.................#######', '.................#######', '.................#######', '.................#######', '.................#######', '.................#######', '.............M...#######',
-                '.....w....==.....#######', '########.........#######', '########^^^^^^^^^#######', '########################'],
-            ['', '', '', '######', '######..........f', '######', '######....==......==', '######........==', '######', '######',
-                '######.................E', '######^^^^^^^^^^^^^^####', '########################', '########################'],
-            DOOR_APPROACH('..........t', '....w.....h'),
-            BOSS_ROOM,
-        ],
-    },
 };
 Object.assign(LEVEL_DATA.elec, {
     permanents: [{ id: 'heart-elec', stage: 'elec', kind: 'heart', col: 178, floorRow: 21, clueRect: [199, 11, 2, 3] }],
@@ -941,6 +1064,7 @@ Object.assign(LEVEL_DATA, {
     gravity: { name: 'JACKPOT ORBIT', theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
     fortress1: { name: 'CITADEL RAMPARTS', theme: 'fortress', music: 'fortress1', boss: 'warden', campaign: { category: 'fortress', clearField: 'fortress1', rewardWeapon: null, nextStage: 'fortress2' } },
     fortress2: { name: 'CORE WORKS', theme: 'fortress', music: 'fortress2', boss: 'architect', campaign: { category: 'fortress', clearField: 'fortress2', rewardWeapon: null, nextStage: 'final' } },
+    final: { name: 'ZENITH CITADEL', theme: 'fortress', music: 'final', boss: 'zenith', campaign: { category: 'fortress', clearField: 'final', rewardWeapon: null, nextStage: null, compatibilityFinal: true } },
 });
 Object.assign(LEVEL_DATA.earth, {
     permanents: [
@@ -960,6 +1084,23 @@ Object.assign(LEVEL_DATA.water, {
     materials: aqueductMaterials,
     chunks: aqueductChunks(), bossRoomY: 224,
 });
+Object.assign(LEVEL_DATA.nature, {
+    permanents: [
+        { id: 'heart-nature', stage: 'nature', kind: 'heart', col: 173, floorRow: 19, clueRect: [162, 17, 1, 2] },
+        { id: 'armor-helmet', stage: 'nature', kind: 'helmet', col: 15, floorRow: 5, clueRect: [21, 5, 4, 1] },
+    ],
+    gimmicks: bioforgeGimmicks,
+    materials: bioforgeMaterials,
+    chunks: natureChunks(),
+});
+Object.assign(LEVEL_DATA.gravity, {
+    permanents: [
+        { id: 'heart-gravity', stage: 'gravity', kind: 'heart', col: 45, floorRow: 19, clueRect: [52, 7, 2, 1] },
+        { id: 'tank-ammo', stage: 'gravity', kind: 'ammoTank', col: 281, floorRow: 19, clueRect: [276, 19, 2, 1] },
+    ],
+    gimmicks: jackpotGimmicks,
+    chunks: jackpotChunks(), bossRoomY: 224,
+});
 Object.assign(LEVEL_DATA.wind, {
     permanents: [
         { id: 'heart-wind', kind: 'heart', col: 230, floorRow: 6 },
@@ -969,6 +1110,862 @@ Object.assign(LEVEL_DATA.wind, {
     materials: [{ id: 'gallery-fan-coil', kind: 'coil', rect: [113, 33, 1, 1], powers: 'gallery-fan' }],
     chunks: windChunks(), bossRoomY: 0,
 });
+// ---------- Citadel Ramparts (fortress1): 384x28 escalade ----------
+// The authored grid from docs/plans/campaign-redesign/stages/10-citadel-ramparts-redesign.md, with its metadata overlays removed: '#' solid, '=' siege platform, '^' caltrops,
+// '.' air, 'D' shutter. Rows are 64-column bands (the last ends at column 367), cut into 16-column screen chunks. The arena copies
+// BOSS_ROOM and gives its lower 14 rows solid cells, because a short chunk row would pad with air.
+function rampartsChunks() {
+    const bands = [
+        // band 0: cols 0-63
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '...........................L....................................',
+            '..................g...###..###..................................',
+            '......................###..###..................................',
+            '...............p......###..###..................................',
+            '..............===...............................................',
+            '................................................................',
+            '................................................................',
+            '...................t............................................',
+            '..@................#.w..........................................',
+            '####################################...........######..........#',
+            '####################################................#^^^^^^^^^^#',
+            '#####################################...............############',
+            '#####################################...............############',
+            '######################################..............############',
+            '######################################....e.........############',
+            '################################################################',
+        ],
+        // band 1: cols 64-127
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '....................................E...........................',
+            '..............#################..#####################...###...#',
+            '..............###...............................................',
+            '................#...............................................',
+            '................#...............................................',
+            '................#...............................................',
+            '................#...............................c...............',
+            '................#######..#######################################',
+            '................#......................#########################',
+            '................#......................#########################',
+            '.......................................#########################',
+            '.......................................#########################',
+            '...C........................l..........#########################',
+            '##################################..############################',
+            '##################################..############################',
+            '##################################..############################',
+            '############################...........#########################',
+            '############################...........#########################',
+            '############################..L.P......#########################',
+            '################################################################',
+        ],
+        // band 2: cols 128-191
+        [
+            '......................##########................................',
+            '......................##########................................',
+            '......................##########................................',
+            '......................####....##............................b...',
+            '......................####..p.##................................',
+            '......................####..####................................',
+            '................................................................',
+            '....................................................t...........',
+            '...................................C...........w....#...........',
+            '######...###...#################################################',
+            '....##^^^###^^^#################################################',
+            '....############################################################',
+            '....############################################################',
+            '....############################################################',
+            '..e.############################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 3: cols 192-255
+        [
+            '........################................####....................',
+            '........################................####....................',
+            '........################................####....................',
+            '........###..######..###................####....................',
+            '........###..######..###................####....................',
+            '........###..######..###................####....................',
+            '........................................####....................',
+            '........................................####....................',
+            '...l..........................s.........####....................',
+            '######################################..####....................',
+            '######################################..####....................',
+            '######################################..####....................',
+            '######################################..####....................',
+            '##########################..............####....................',
+            '##########################.E.P..........####....................',
+            '######################################..####....................',
+            '######################################..........................',
+            '######################################..........................',
+            '######################################..........C.............h.',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 4: cols 256-319
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '......................H.........................................',
+            '................................................................',
+            '......g.............................############..##########....',
+            '..g....................................#########..##########^^^^',
+            '.......................................#########..##############',
+            '.......................................#..................######',
+            '.......................................#..................######',
+            '..........................................................######',
+            '..................................t.......................######',
+            '............J.....................#...................l...######',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 5: cols 320-367
+        [
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '................................................',
+            '....................................E.P.........',
+            '......###..........#############################',
+            '^^^^^^###^^^^^^^^^^#############################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+            '################################################',
+        ],
+    ];
+    const rows = Array.from({ length: 28 }, (_, y) => bands.map(b => b[y]).join(''));
+    const chunks = [];
+    for (let c = 0; c < rows[0].length; c += 16)
+        chunks.push(rows.map(r => r.slice(c, c + 16)));
+    chunks.push([...BOSS_ROOM, ...Array.from({ length: 14 }, () => '################')]);
+    return chunks;
+}
+// Sally cellar and postern tunnel: air painted as ground behind fake walls (see the stage plan's Secrets section).
+const rampartsHiddenCells = [[92, 24, 11, 3, '.'], [218, 13, 11, 2, '.']];
+// Gusts (force, blower) and portcullis gates (crusher, portcullis) plus the sally trapdoor. Rects are world pixels; a crusher's head
+// travels rect height minus 48 px. Timings are extra ticks after the 60-tick traversal grace.
+const rampartsGimmicks = [
+    { id: 'ramparts-gust-field', kind: 'force', skin: 'blower', dir: [1, -1], rect: [112, 240, 96, 96], delay: 0 },
+    { id: 'ramparts-wind-barbican', kind: 'force', skin: 'blower', dir: [-1, 0], rect: [352, 256, 128, 80], delay: 0 },
+    { id: 'ramparts-gust-ditch', kind: 'force', skin: 'blower', dir: [1, -1], rect: [576, 256, 176, 96], delay: 0, always: true },
+    { id: 'ramparts-gust-moat', kind: 'force', skin: 'blower', dir: [1, -1], rect: [848, 256, 160, 96], delay: 0 },
+    { id: 'ramparts-updraft-tower', kind: 'force', skin: 'blower', dir: [0, -1], rect: [1520, 128, 32, 112], delay: 0 },
+    { id: 'ramparts-wind-lesson', kind: 'force', skin: 'blower', dir: [1, 0], rect: [1664, 64, 160, 80], delay: 0 },
+    { id: 'ramparts-wind-b12', kind: 'force', skin: 'blower', dir: [1, 0], rect: [1888, 64, 144, 80], delay: 0 },
+    { id: 'ramparts-wind-b34', kind: 'force', skin: 'blower', dir: [1, 0], rect: [2144, 64, 144, 80], delay: 90 },
+    { id: 'ramparts-wind-t1', kind: 'force', skin: 'blower', dir: [-1, 0], rect: [2400, 96, 160, 48], delay: 0 },
+    { id: 'ramparts-wind-t2w', kind: 'force', skin: 'blower', dir: [-1, 0], rect: [3200, 96, 80, 48], delay: 0 },
+    { id: 'ramparts-wind-t2e', kind: 'force', skin: 'blower', dir: [-1, 0], rect: [3280, 96, 176, 48], delay: 120 },
+    { id: 'ramparts-gust-keep-a', kind: 'force', skin: 'blower', dir: [1, -1], rect: [5056, 96, 160, 96], delay: 0 },
+    { id: 'ramparts-gust-keep-b', kind: 'force', skin: 'blower', dir: [1, -1], rect: [5264, 96, 160, 96], delay: 90 },
+    { id: 'ramparts-gate-barbican', kind: 'crusher', skin: 'portcullis', rect: [400, 208, 32, 96], delay: 0 },
+    { id: 'ramparts-lift-tower', kind: 'crusher', skin: 'portcullis', rect: [1392, 208, 32, 128], delay: 0 },
+    { id: 'ramparts-trapdoor', kind: 'crusher', skin: 'trapdoor', rect: [1568, 308, 32, 124], delay: 30 },
+    { id: 'ramparts-gate-t1', kind: 'crusher', skin: 'portcullis', rect: [2464, 48, 32, 96], delay: 0 },
+    { id: 'ramparts-gate-t2w', kind: 'crusher', skin: 'portcullis', rect: [3248, 48, 32, 96], delay: 0 },
+    { id: 'ramparts-gate-t2e', kind: 'crusher', skin: 'portcullis', rect: [3376, 48, 32, 96], delay: 120 },
+    { id: 'ramparts-lift-gatehouse', kind: 'crusher', skin: 'portcullis', rect: [4864, 144, 32, 160], delay: 0 },
+];
+Object.assign(LEVEL_DATA.fortress1, { gimmicks: rampartsGimmicks, chunks: rampartsChunks() });
+// ---------- Core Works (fortress2): 384x28 ascending switchback ----------
+// The authored grid from docs/plans/campaign-redesign/stages/11-core-works-redesign.md ("Full layout grid"), with the metadata overlays
+// removed: '+' hard-light, 'x' overbuilt steps, '_' frost, 'O' flux hub and ';' hidden air. Their records are in worksGimmicks below.
+// Rows are 64-column bands cut into 16-column screen chunks. The arena copies BOSS_ROOM and gives its lower 14 rows solid cells.
+function worksChunks() {
+    const bands = [
+        // band 0: cols 0-63
+        [
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '..@.................w.........................................C.',
+            '############.....#########......#..e..######..........##########',
+            '##########################......############...............#####',
+            '#############################################..............#####',
+            '#############################################..............#####',
+            '##############################################.............#####',
+            '##############################################.............#####',
+            '################################################################',
+        ],
+        // band 1: cols 64-127
+        [
+            '############################....................................',
+            '############################....................................',
+            '############################....................................',
+            '##..............................................................',
+            '##..........................................E...................',
+            '##..L.......................######..############################',
+            '####################........######..############################',
+            '####################............................................',
+            '####################............................................',
+            '####################............................................',
+            '####################............................................',
+            '####################..................w.........................',
+            '#########################..###############....................##',
+            '#####################.......##############^^^^^^^^^^^^^^^^^^^^##',
+            '#####################.......####################################',
+            '....................#E..P##.###.................................',
+            '....................##..#######.................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '..........c.................s...................................',
+            '################################..............########..........',
+            '################################...................###..........',
+            '#################################..................#############',
+            '#################################..................#############',
+            '##################################.................#############',
+            '##################################........e........#############',
+            '################################################################',
+        ],
+        // band 2: cols 128-191
+        [
+            '................................................................',
+            '..............g.......................b.........................',
+            '......................g.........................................',
+            '..t.............................................................',
+            '..#...............................................J...........s.',
+            '################################################################',
+            '################################################################',
+            '.......................................................#########',
+            '................................................................',
+            '.............................................................L..',
+            '............................................g........###########',
+            '....l.............................C..................###########',
+            '############..........##################.............###########',
+            '############^^^^^^^^^^##################.............###########',
+            '########################################.............###########',
+            '.....................................................###########',
+            '.....................................................###########',
+            '.....................................................###########',
+            '.....................................................###########',
+            '.....................................................###########',
+            '................................h....................###########',
+            '.#############...........#######################################',
+            '.#############^^^^^^^^^^^#######################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 3: cols 192-255
+        [
+            '..........................................######################',
+            '..........................................######################',
+            '..........................................######################',
+            '..........................................######################',
+            '..........................................######################',
+            '########....................................vvvvvvvvvvvvvvvvvv..',
+            '########........................................................',
+            '########........................................................',
+            '.#######........................................................',
+            '.#######........................................................',
+            '########..............P.........................................',
+            '########.............###..............########............######',
+            '########.................................#####^^^^^^^^^^^^######',
+            '########..................g..............#######################',
+            '########.................................#######################',
+            '########.................................#######################',
+            '########....C............................#######################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 4: cols 256-319
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '..................................H.............................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '..................l.............................w.............s.',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 5: cols 320-383
+        [
+            '................................................################',
+            '................................................################',
+            '................................................#..............#',
+            '................................................#..............#',
+            '................................................#..............#',
+            '................................................#..............#',
+            '................................................#..............#',
+            '................................................#..............#',
+            '................................................D..............#',
+            '......................t.........................D..............#',
+            '..........J...........#.............E.P.........D..........B...#',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+    ];
+    const rows = Array.from({ length: 28 }, (_, y) => bands.map(b => b[y]).join(''));
+    const chunks = [];
+    for (let c = 0; c < 368; c += 16)
+        chunks.push(rows.map(r => r.slice(c, c + 16)));
+    chunks.push([...BOSS_ROOM, ...Array.from({ length: 14 }, () => '################')]);
+    return chunks;
+}
+// Overflow duct and frost duct far end: air painted as ground behind fake walls (see the stage plan's Secrets section).
+const worksHiddenCells = [[183, 8, 10, 2, '.'], [66, 3, 14, 3, '.']];
+// Core Works (fortress2) hazard records, generated from the stage plan tables: 8 hard-light (pulse), 21 frost (collapse) and 7 flux wells (physics).
+const worksGimmicks = [
+    { id: 'works-light-h0', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [12, 21, 1, 1], on: 0, off: 100 },
+            { rect: [13, 21, 1, 1], on: 8, off: 108 },
+            { rect: [14, 21, 1, 1], on: 16, off: 116 },
+            { rect: [15, 21, 1, 1], on: 24, off: 124 },
+            { rect: [16, 21, 1, 1], on: 32, off: 132 },
+        ] },
+    { id: 'works-light-h1', kind: 'pulse', skin: 'hardlight', period: 200, delay: 0, cells: [
+            { rect: [44, 21, 1, 1], on: 0, off: 110 },
+            { rect: [45, 21, 1, 1], on: 8, off: 118 },
+            { rect: [46, 21, 1, 1], on: 16, off: 126 },
+            { rect: [47, 21, 1, 1], on: 24, off: 134 },
+            { rect: [48, 21, 1, 1], on: 32, off: 142 },
+            { rect: [49, 21, 1, 1], on: 40, off: 150 },
+            { rect: [50, 21, 1, 1], on: 48, off: 158 },
+            { rect: [51, 21, 1, 1], on: 56, off: 166 },
+            { rect: [52, 21, 1, 1], on: 64, off: 174 },
+            { rect: [53, 21, 1, 1], on: 72, off: 182 },
+        ] },
+    { id: 'works-light-stair', kind: 'pulse', skin: 'hardlight', period: 240, delay: 0, cells: [
+            { rect: [176, 19, 1, 1], on: 0, off: 120 },
+            { rect: [178, 17, 1, 1], on: 30, off: 150 },
+            { rect: [174, 15, 1, 1], on: 60, off: 180 },
+            { rect: [171, 13, 1, 1], on: 90, off: 210 },
+        ] },
+    { id: 'works-light-overflow', kind: 'pulse', skin: 'hardlight', period: 240, delay: 0, cells: [
+            { rect: [175, 11, 1, 1], on: 130, off: 230 },
+            { rect: [178, 10, 1, 1], windows: [[0, 40], [150, 240]] },
+        ] },
+    { id: 'works-light-h2', kind: 'pulse', skin: 'hardlight', period: 200, delay: 0, cells: [
+            { rect: [149, 12, 1, 1], on: 0, off: 110 },
+            { rect: [148, 12, 1, 1], on: 8, off: 118 },
+            { rect: [147, 12, 1, 1], on: 16, off: 126 },
+            { rect: [146, 12, 1, 1], on: 24, off: 134 },
+            { rect: [145, 12, 1, 1], on: 32, off: 142 },
+            { rect: [144, 12, 1, 1], on: 40, off: 150 },
+            { rect: [143, 12, 1, 1], on: 48, off: 158 },
+            { rect: [142, 12, 1, 1], on: 56, off: 166 },
+            { rect: [141, 12, 1, 1], on: 64, off: 174 },
+            { rect: [140, 12, 1, 1], on: 72, off: 182 },
+        ] },
+    { id: 'works-light-relay-a', kind: 'pulse', skin: 'hardlight', period: 280, delay: 0, cells: [
+            { rect: [125, 12, 1, 1], on: 0, off: 100 },
+            { rect: [124, 12, 1, 1], on: 8, off: 108 },
+            { rect: [123, 12, 1, 1], on: 16, off: 116 },
+            { rect: [122, 12, 1, 1], on: 24, off: 124 },
+            { rect: [121, 12, 1, 1], on: 32, off: 132 },
+            { rect: [120, 12, 1, 1], on: 40, off: 140 },
+        ] },
+    { id: 'works-light-core', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [238, 11, 1, 1], on: 20, off: 150 },
+            { rect: [239, 11, 1, 1], on: 20, off: 150 },
+            { rect: [240, 11, 1, 1], on: 20, off: 150 },
+            { rect: [241, 11, 1, 1], on: 20, off: 150 },
+            { rect: [242, 11, 1, 1], on: 20, off: 150 },
+            { rect: [243, 11, 1, 1], on: 20, off: 150 },
+            { rect: [244, 11, 1, 1], on: 20, off: 150 },
+            { rect: [245, 11, 1, 1], on: 20, off: 150 },
+            { rect: [248, 11, 1, 1], on: 20, off: 179 },
+            { rect: [249, 11, 1, 1], on: 20, off: 179 },
+        ] },
+    { id: 'works-light-relay-b', kind: 'pulse', skin: 'hardlight', period: 280, delay: 0, cells: [
+            { rect: [115, 12, 1, 1], on: 80, off: 190 },
+            { rect: [114, 12, 1, 1], on: 88, off: 198 },
+            { rect: [113, 12, 1, 1], on: 96, off: 206 },
+            { rect: [112, 12, 1, 1], on: 104, off: 214 },
+            { rect: [111, 12, 1, 1], on: 112, off: 222 },
+            { rect: [110, 12, 1, 1], on: 120, off: 230 },
+            { rect: [109, 12, 1, 1], on: 128, off: 238 },
+            { rect: [108, 12, 1, 1], on: 136, off: 246 },
+            { rect: [107, 12, 1, 1], on: 144, off: 254 },
+            { rect: [106, 12, 1, 1], on: 152, off: 262 },
+        ] },
+    { id: 'works-frost-i0-0', kind: 'collapse', skin: 'frost', rect: [416, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i0-1', kind: 'collapse', skin: 'frost', rect: [448, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i0-2', kind: 'collapse', skin: 'frost', rect: [480, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i1-0', kind: 'collapse', skin: 'frost', rect: [1568, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i1-1', kind: 'collapse', skin: 'frost', rect: [1600, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i1-2', kind: 'collapse', skin: 'frost', rect: [1632, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i1-3', kind: 'collapse', skin: 'frost', rect: [1664, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i1-4', kind: 'collapse', skin: 'frost', rect: [1696, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-i1-5', kind: 'collapse', skin: 'frost', rect: [1728, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c1-0', kind: 'collapse', skin: 'frost', rect: [1888, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c1-1', kind: 'collapse', skin: 'frost', rect: [1920, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c1-2', kind: 'collapse', skin: 'frost', rect: [1952, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c1-3', kind: 'collapse', skin: 'frost', rect: [1984, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c2-0', kind: 'collapse', skin: 'frost', rect: [2272, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c2-1', kind: 'collapse', skin: 'frost', rect: [2304, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c2-2', kind: 'collapse', skin: 'frost', rect: [2336, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-c2-3', kind: 'collapse', skin: 'frost', rect: [2368, 336, 32, 16], shake: 40 },
+    { id: 'works-frost-relay-0', kind: 'collapse', skin: 'frost', rect: [1856, 192, 32, 16], shake: 40 },
+    { id: 'works-frost-relay-1', kind: 'collapse', skin: 'frost', rect: [1888, 192, 32, 16], shake: 40 },
+    { id: 'works-frost-runway-0', kind: 'collapse', skin: 'frost', rect: [1344, 96, 64, 16], shake: 30 },
+    { id: 'works-frost-runway-1', kind: 'collapse', skin: 'frost', rect: [1408, 96, 64, 16], shake: 30 },
+    { id: 'works-well-w0', kind: 'physics', skin: 'flux', hub: [568, 352], r: 56, pull: 1.0, grav: 0.2, delay: 0 },
+    { id: 'works-well-c1', kind: 'physics', skin: 'flux', hub: [2040, 368], r: 64, pull: 1.0, grav: 0.2, delay: 0 },
+    { id: 'works-well-c2', kind: 'physics', skin: 'flux', hub: [2424, 352], r: 64, pull: 1.0, grav: 0.2, delay: 0 },
+    { id: 'works-well-lift', kind: 'physics', skin: 'flux', hub: [1584, 48], r: 112, pull: 1.0, grav: 0.6, delay: 0 },
+    { id: 'works-well-f1', kind: 'physics', skin: 'flux', hub: [3400, 150], r: 100, pull: 1.0, grav: 0.2, delay: 0 },
+    { id: 'works-well-f2', kind: 'physics', skin: 'flux', hub: [3672, 150], r: 100, pull: 1.0, grav: 0.2, delay: 0 },
+    { id: 'works-well-f3', kind: 'physics', skin: 'flux', hub: [3952, 40], r: 150, pull: 1.0, grav: 0.2, delay: 30 },
+];
+Object.assign(LEVEL_DATA.fortress2, { gimmicks: worksGimmicks, chunks: worksChunks() });
+// ---------- Zenith Citadel (final, fortress): 384x28 loop ----------
+// The authored grid from docs/plans/campaign-redesign/stages/12-zenith-citadel-redesign.md ("Full layout grid"), with the metadata overlays
+// removed ('+' hard-light, '_' frost, '|' laser, '/<>A' gusts and updraft, 'H' gate heads, 'O' well hub, ';' hidden air). Their records are
+// in zenithGimmicks below. Six 64-column bands are cut into 16-column screen chunks; the arena copies BOSS_ROOM over solid rows.
+function zenithChunks() {
+    const bands = [
+        // band 0: cols 0-63
+        [
+            '##################################..............................',
+            '##############################..................................',
+            '##############################.PE...............................',
+            '##################################..............................',
+            '##################################..............................',
+            '##################################..............................',
+            '##################################........C.....................',
+            '######################################..################....e...',
+            '########################....................####################',
+            '########################....................####################',
+            '########################....................####################',
+            '########################....................##..................',
+            '########################....................##..................',
+            '################################..###....#####..................',
+            '########################....................##..................',
+            '########################.................g..##....@..........w..',
+            '########################....................####################',
+            '########################....................####################',
+            '########################....................####################',
+            '##################################..##########..................',
+            '########################........................................',
+            '########################........................................',
+            '########################........................................',
+            '########################............................s...........',
+            '########################....................####################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 1: cols 64-127
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '............................b...................................',
+            '................................................................',
+            '....................................t...........................',
+            '....................................#.....w...........C.........',
+            '..######............############################################',
+            '########^^^^^^^^^^^^############################################',
+            '################################################################',
+            '################################################################',
+            '............##..###.............................................',
+            '............##..###.............................................',
+            '................................................................',
+            '................................................................',
+            '..........s.......c..........C..................l...............',
+            '##################################........############..........',
+            '##################################...e....############^^^^^^^^^^',
+            '################################################################',
+            '................................................................',
+            'g...............................................................',
+            '................................................................',
+            '................................................................',
+            '..........J.............................w.............h.........',
+            '######################..............############..############..',
+            '######################^^^^^^^^^^^^^^####..........############..',
+            '########################################.E.L.....###############',
+            '################################################################',
+        ],
+        // band 2: cols 128-191
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '......................l.........................................',
+            '..........############################..........................',
+            '^^^^^^^^^^############################..........................',
+            '######################################.........g................',
+            '######################################..........................',
+            '..................................####..........................',
+            '.................g................####................J.........',
+            '..................................##############################',
+            '..........t.......................##############################',
+            '..........#.......................##############################',
+            '######################....................######################',
+            '######################..................L.######################',
+            '######################............##############################',
+            '..................................##############################',
+            '..................................##############################',
+            '..................................##############################',
+            '..................................##############################',
+            '...................C...........p..##############################',
+            '..........######################################################',
+            '...p......######################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 3: cols 192-255
+        [
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '................................................................',
+            '..........C...........................................E.P.......',
+            '....################..........###..................#############',
+            '.......#############^^^^^^^^^^###^^^^^^^^^^^^^^^^^^#############',
+            '.......#########################################################',
+            '.......#########################################################',
+            '.......#########################################################',
+            '.......#########################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 4: cols 256-319
+        [
+            '............................................................####',
+            '............................................................####',
+            '............H...............................b...............##..',
+            '............................................................##..',
+            '................................................................',
+            '........................t.......................................',
+            '........................#...........s.............l.............',
+            '############################################################....',
+            '############################################################^^^^',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+        // band 5: cols 320-383
+        [
+            '###.............................................################',
+            '###.............................................################',
+            '###.............................................#..............#',
+            '###.............................................#..............#',
+            '................................................#..............#',
+            '................................................#..............#',
+            '................................................#..............#',
+            '...#######################......................#..............#',
+            '^^^#######################......................D..............#',
+            '#############################...................D..............#',
+            '#############################.......E.P.........D..........B...#',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+            '################################################################',
+        ],
+    ];
+    const rows = Array.from({ length: 28 }, (_, y) => bands.map(b => b[y]).join(''));
+    const chunks = [];
+    for (let c = 0; c < 368; c += 16)
+        chunks.push(rows.map(r => r.slice(c, c + 16)));
+    chunks.push([...BOSS_ROOM, ...Array.from({ length: 14 }, () => '################')]);
+    return chunks;
+}
+// Hidden air painted as ground behind fake walls: the beam-well cellar, the gallery's far part and the lantern loft (see the plan's secrets).
+const zenithHiddenCells = [[104, 25, 8, 2, '.'], [164, 16, 6, 2, '.'], [30, 1, 4, 2, '.']];
+// Every record's cycle is 180 ticks on the shared clock. Beams are active while (clock + phaseOffset) mod 180 is in [45, 75); pulse windows
+// are [from, to) ticks. Gates, the lift and the wells keep the Ramparts and Core Works numbers.
+const zenithGimmicks = [
+    { id: 'zenith-laser-l0', kind: 'strike', skin: 'laser', rect: [916, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 0, delay: 0 },
+    { id: 'zenith-laser-l1a', kind: 'strike', skin: 'laser', rect: [1012, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 0, delay: 0 },
+    { id: 'zenith-laser-l1b', kind: 'strike', skin: 'laser', rect: [1060, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 156, delay: 0 },
+    { id: 'zenith-laser-l1c', kind: 'strike', skin: 'laser', rect: [1108, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 132, delay: 0 },
+    { id: 'zenith-laser-l2', kind: 'strike', skin: 'laser', rect: [1364, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 45, delay: 0 },
+    { id: 'zenith-laser-l3', kind: 'strike', skin: 'laser', rect: [1700, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 0, delay: 0 },
+    { id: 'zenith-laser-l4a', kind: 'strike', skin: 'laser', rect: [1956, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 0, delay: 0 },
+    { id: 'zenith-laser-l4b', kind: 'strike', skin: 'laser', rect: [2052, 176, 8, 80], period: 180, warning: 45, active: 30, phaseOffset: 21, delay: 0 },
+    { id: 'zenith-laser-b1-0', kind: 'strike', skin: 'laser', rect: [2164, 304, 8, 112], period: 180, warning: 45, active: 30, phaseOffset: 145, delay: 0 },
+    { id: 'zenith-laser-b1-1', kind: 'strike', skin: 'laser', rect: [2116, 304, 8, 112], period: 180, warning: 45, active: 30, phaseOffset: 113, delay: 0 },
+    { id: 'zenith-laser-b1-2', kind: 'strike', skin: 'laser', rect: [2068, 304, 8, 112], period: 180, warning: 45, active: 30, phaseOffset: 81, delay: 0 },
+    { id: 'zenith-laser-b1-3', kind: 'strike', skin: 'laser', rect: [2020, 304, 8, 112], period: 180, warning: 45, active: 30, phaseOffset: 49, delay: 0 },
+    { id: 'zenith-laser-well', kind: 'strike', skin: 'laser', rect: [1796, 304, 8, 128], period: 180, warning: 45, active: 30, phaseOffset: 0, delay: 0 },
+    { id: 'zenith-laser-b2-0', kind: 'strike', skin: 'laser', rect: [1556, 304, 8, 96], period: 180, warning: 45, active: 30, phaseOffset: 155, delay: 0 },
+    { id: 'zenith-laser-b2-1', kind: 'strike', skin: 'laser', rect: [1508, 304, 8, 96], period: 180, warning: 45, active: 30, phaseOffset: 123, delay: 0 },
+    { id: 'zenith-laser-b2-2', kind: 'strike', skin: 'laser', rect: [1460, 304, 8, 96], period: 180, warning: 45, active: 30, phaseOffset: 91, delay: 0 },
+    { id: 'zenith-laser-b2-3', kind: 'strike', skin: 'laser', rect: [1412, 304, 8, 96], period: 180, warning: 45, active: 30, phaseOffset: 59, delay: 0 },
+    { id: 'zenith-laser-a1', kind: 'strike', skin: 'laser', rect: [1076, 0, 8, 112], period: 180, warning: 45, active: 30, phaseOffset: 95, delay: 0 },
+    { id: 'zenith-laser-a2', kind: 'strike', skin: 'laser', rect: [1252, 0, 8, 128], period: 180, warning: 45, active: 30, phaseOffset: 130, delay: 0 },
+    { id: 'zenith-laser-court', kind: 'strike', skin: 'laser', rect: [3140, 0, 8, 112], period: 180, warning: 45, active: 30, phaseOffset: 155, delay: 0 },
+    { id: 'zenith-laser-ga', kind: 'strike', skin: 'laser', rect: [3492, 0, 8, 128], period: 180, warning: 45, active: 30, phaseOffset: 115, delay: 0 },
+    { id: 'zenith-laser-lift', kind: 'strike', skin: 'laser', rect: [556, 304, 8, 76], period: 180, warning: 45, active: 30, phaseOffset: 0, delay: 0 },
+    { id: 'zenith-light-b1', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [137, 24, 1, 1], windows: [[0, 110]] },
+            { rect: [136, 24, 1, 1], windows: [[8, 118]] },
+            { rect: [135, 24, 1, 1], windows: [[16, 126]] },
+            { rect: [134, 24, 1, 1], windows: [[24, 134]] },
+            { rect: [133, 24, 1, 1], windows: [[32, 142]] },
+            { rect: [132, 24, 1, 1], windows: [[40, 150]] },
+            { rect: [131, 24, 1, 1], windows: [[48, 158]] },
+            { rect: [130, 24, 1, 1], windows: [[56, 166]] },
+            { rect: [129, 24, 1, 1], windows: [[64, 174]] },
+            { rect: [128, 24, 1, 1], windows: [[0, 2], [72, 180]] },
+            { rect: [127, 24, 1, 1], windows: [[0, 10], [80, 180]] },
+            { rect: [126, 24, 1, 1], windows: [[0, 18], [88, 180]] },
+        ] },
+    { id: 'zenith-light-b2', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [99, 24, 1, 1], windows: [[0, 110]] },
+            { rect: [98, 24, 1, 1], windows: [[8, 118]] },
+            { rect: [97, 24, 1, 1], windows: [[16, 126]] },
+            { rect: [96, 24, 1, 1], windows: [[24, 134]] },
+            { rect: [95, 24, 1, 1], windows: [[32, 142]] },
+            { rect: [94, 24, 1, 1], windows: [[40, 150]] },
+            { rect: [93, 24, 1, 1], windows: [[48, 158]] },
+            { rect: [92, 24, 1, 1], windows: [[56, 166]] },
+            { rect: [91, 24, 1, 1], windows: [[64, 174]] },
+            { rect: [90, 24, 1, 1], windows: [[0, 2], [72, 180]] },
+            { rect: [89, 24, 1, 1], windows: [[0, 10], [80, 180]] },
+            { rect: [88, 24, 1, 1], windows: [[0, 18], [88, 180]] },
+            { rect: [87, 24, 1, 1], windows: [[0, 26], [96, 180]] },
+            { rect: [86, 24, 1, 1], windows: [[0, 34], [104, 180]] },
+        ] },
+    { id: 'zenith-light-h1', kind: 'pulse', skin: 'hardlight', period: 180, delay: 120, cells: [
+            { rect: [128, 7, 1, 1], windows: [[0, 110]] },
+            { rect: [129, 7, 1, 1], windows: [[8, 118]] },
+            { rect: [130, 7, 1, 1], windows: [[16, 126]] },
+            { rect: [131, 7, 1, 1], windows: [[24, 134]] },
+            { rect: [132, 7, 1, 1], windows: [[32, 142]] },
+            { rect: [133, 7, 1, 1], windows: [[40, 150]] },
+            { rect: [134, 7, 1, 1], windows: [[48, 158]] },
+            { rect: [135, 7, 1, 1], windows: [[56, 166]] },
+            { rect: [136, 7, 1, 1], windows: [[64, 174]] },
+            { rect: [137, 7, 1, 1], windows: [[0, 2], [72, 180]] },
+        ] },
+    { id: 'zenith-light-ga', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [212, 7, 1, 1], windows: [[0, 90]] },
+            { rect: [215, 7, 1, 1], windows: [[30, 120]] },
+            { rect: [218, 7, 1, 1], windows: [[60, 150]] },
+            { rect: [221, 7, 1, 1], windows: [[90, 180]] },
+        ] },
+    { id: 'zenith-light-gb', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [225, 7, 1, 1], windows: [[0, 110]] },
+            { rect: [226, 7, 1, 1], windows: [[8, 118]] },
+            { rect: [227, 7, 1, 1], windows: [[16, 126]] },
+            { rect: [228, 7, 1, 1], windows: [[24, 134]] },
+            { rect: [229, 7, 1, 1], windows: [[32, 142]] },
+            { rect: [230, 7, 1, 1], windows: [[40, 150]] },
+            { rect: [231, 7, 1, 1], windows: [[48, 158]] },
+            { rect: [232, 7, 1, 1], windows: [[56, 166]] },
+        ] },
+    { id: 'zenith-light-gate', kind: 'pulse', skin: 'hardlight', period: 180, delay: 0, cells: [
+            { rect: [316, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+            { rect: [317, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+            { rect: [318, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+            { rect: [319, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+            { rect: [320, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+            { rect: [321, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+            { rect: [322, 7, 1, 1], windows: [[0, 50], [110, 180]] },
+        ] },
+    { id: 'zenith-light-stair', kind: 'pulse', skin: 'hardlight', period: 180, delay: 150, cells: [
+            { rect: [31, 17, 1, 1], windows: [[0, 110]] },
+            { rect: [32, 16, 1, 1], windows: [[30, 150]] },
+        ] },
+    { id: 'zenith-frost-f1-0', kind: 'collapse', skin: 'frost', rect: [1568, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f1-1', kind: 'collapse', skin: 'frost', rect: [1600, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f1-2', kind: 'collapse', skin: 'frost', rect: [1632, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f1-3', kind: 'collapse', skin: 'frost', rect: [1664, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f2-0', kind: 'collapse', skin: 'frost', rect: [1888, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f2-1', kind: 'collapse', skin: 'frost', rect: [1920, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f2-2', kind: 'collapse', skin: 'frost', rect: [1952, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f2-3', kind: 'collapse', skin: 'frost', rect: [1984, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-f2-4', kind: 'collapse', skin: 'frost', rect: [2016, 256, 32, 16], shake: 40 },
+    { id: 'zenith-frost-updraft-0', kind: 'collapse', skin: 'frost', rect: [592, 208, 32, 16], shake: 40 },
+    { id: 'zenith-frost-updraft-1', kind: 'collapse', skin: 'frost', rect: [624, 208, 32, 16], shake: 40 },
+    { id: 'zenith-gust-hall', kind: 'force', skin: 'blower', dir: [1, 0], rect: [2400, 176, 192, 96], delay: 0 },
+    { id: 'zenith-updraft-spire', kind: 'force', skin: 'blower', dir: [0, -1], rect: [608, 96, 32, 112], delay: 0 },
+    { id: 'zenith-gust-g1', kind: 'force', skin: 'blower', dir: [1, -1], rect: [896, 32, 160, 96], delay: 0 },
+    { id: 'zenith-gust-g2', kind: 'force', skin: 'blower', dir: [1, -1], rect: [1152, 32, 192, 96], delay: 0 },
+    { id: 'zenith-wind-h1', kind: 'force', skin: 'blower', dir: [-1, 0], rect: [2032, 48, 192, 64], delay: 0 },
+    { id: 'zenith-gust-gc', kind: 'force', skin: 'blower', dir: [1, -1], rect: [3728, 32, 160, 96], delay: 31 },
+    { id: 'zenith-gate-p1', kind: 'crusher', skin: 'portcullis', rect: [1248, 160, 32, 96], delay: 0 },
+    { id: 'zenith-lift-spire', kind: 'crusher', skin: 'portcullis', rect: [544, 272, 32, 128], delay: 0 },
+    { id: 'zenith-gate-last', kind: 'crusher', skin: 'portcullis', rect: [5088, 16, 32, 96], delay: 0 },
+    { id: 'zenith-well-lantern', kind: 'physics', skin: 'flux', hub: [536, 30], r: 44, pull: 1.0, grav: 0.2, delay: 0 },
+    { id: 'zenith-well-court', kind: 'physics', skin: 'flux', hub: [3128, 86], r: 100, pull: 1.0, grav: 0.2, delay: 0 },
+];
+Object.assign(LEVEL_DATA.final, { gimmicks: zenithGimmicks, chunks: zenithChunks() });
 // ---------- Loading & prerender ----------
 function loadLevel(id) {
     const def = LEVEL_DATA[id];
@@ -1012,7 +2009,7 @@ function loadLevel(id) {
         throw new Error('Invalid boss arena view: ' + id);
     installWorldMetadata(L, rows);
     // prerender static tiles: per-pixel autotiling (caps on exposed tops, lit/shaded sides, rounded corners)
-    const th = buildTheme(def.theme), T = th.terrain;
+    const th = buildTheme(def.theme), T = id === 'fortress1' ? RAMPARTS_TERRAIN : th.terrain;
     L.theme = def.theme;
     L.th = th;
     const PW = LW * 16, PH = LH * 16;
@@ -1024,7 +2021,8 @@ function loadLevel(id) {
         const k = f === 1 ? hex : hex + f;
         let v = cache.get(k);
         if (v === undefined) {
-            const n = parseInt((f === 1 ? hex : shade(hex, f)).slice(1), 16);
+            const shaded = f === 1 ? hex : shade(hex, f);
+            const n = parseInt((id === 'fortress1' && f !== 1 ? rampartsNearestTerrainColor(shaded) : shaded).slice(1), 16);
             v = (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
             cache.set(k, v);
         }
@@ -1032,13 +2030,17 @@ function loadLevel(id) {
     };
     // Hidden rooms are air painted as ground: they count as solid mass for exposure and depth,
     // so no cap, edge or shading change outlines them before their slabs fall.
-    const hiddenRects = id === 'intro' ? highwayHiddenCells : id === 'elec' ? stormHiddenCells : id === 'earth' ? quarryHiddenCells : id === 'water' ? aqueductHiddenCells : [];
+    const hiddenRects = id === 'intro' ? highwayHiddenCells : id === 'elec' ? stormHiddenCells : id === 'earth' ? quarryHiddenCells : id === 'water' ? aqueductHiddenCells : id === 'nature' ? natureHiddenCells : id === 'gravity' ? jackpotHiddenCells : id === 'fortress1' ? rampartsHiddenCells : id === 'fortress2' ? worksHiddenCells : id === 'final' ? zenithHiddenCells : [];
     const hidden = (x, y) => hiddenRects.some(([hx, hy, hw, hh]) => x >= hx && x < hx + hw && y >= hy && y < hy + hh);
     L.fakeWalls = [
         ...(id === 'water' ? aqueductFakeCells : hiddenRects).map(([x, y, w, h]) => [x * 16, y * 16, w * 16, h * 16]),
         ...(def.fakeWalls || []),
     ];
     const isS = (x, y) => { const v = tileAt2(L, x, y); return v === 1 || v === 2 || v === 6 || v === 7 || hidden(x, y); };
+    if (id === 'fortress1')
+        prepareRampartsTerrain(L, (x, y) => tileAt2(L, x, y) === T_SOLID || hidden(x, y));
+    if (id === 'gravity')
+        jackpotPanelMask((x, y) => isS(x, y) && (tileAt2(L, x, y) !== T_ALT || hidden(x, y)));
     // 4-neighbour tile distance to open air, capped at 3 (map edges count as solid).
     const depth = new Uint8Array(LW * LH);
     // Alternate tiles may be open girders, so they count as air here (not for exposed tops);
@@ -1156,6 +2158,16 @@ function loadLevel(id) {
         paintQuarryDetails(g, L);
     if (id === 'water')
         paintAqueductDetails(g, L);
+    if (id === 'final')
+        paintZenithBackWalls(g, L);
+    if (id === 'fortress1')
+        paintRampartsBackWalls(g, L);
+    if (id === 'fortress2')
+        paintWorksBackWalls(g, L);
+    if (id === 'nature')
+        bioforgeFinishLevel(L);
+    if (id === 'gravity')
+        paintJackpotDetails(g, L);
     return L;
 }
 // Highway Ruins static details; modules and ramps live in stage-art.ts. Back walls are painted
@@ -2234,8 +3246,10 @@ function drawBackground() {
     ctx.drawImage(th.skyC, 0, 0);
     const drawLayer = (c, f) => {
         const o = -Math.floor((cx * f) % 512);
-        ctx.drawImage(c, o, 0);
-        ctx.drawImage(c, o + 512, 0);
+        // Taller strips (bgH) rise with the camera; the clamp keeps their bottom edge on screen.
+        const y = -Math.min(Math.round(Math.max(0, G.camy) * f), c.height - H);
+        ctx.drawImage(c, o, y);
+        ctx.drawImage(c, o + 512, y);
     };
     drawLayer(th.farC, 0.12);
     drawLayer(th.midC, 0.35);

@@ -97,13 +97,15 @@ interface LevelGimmick {
   lastState?: string;
   centerX0?: number; topY0?: number; centerX1?: number; topY1?: number; width?: number; height?: number;
   /** platform: 'shuttle' (default) runs the timed cycle; 'ride' departs only while Nova stands on it. */
-  mode?: 'shuttle' | 'ride';
+  mode?: 'shuttle' | 'ride' | 'trigger';
   /** collapse: ticks of shaking before the slab falls (default 24); respawn false keeps it fallen until retry. */
   shake?: number; respawn?: boolean;
   /** pulse: one-tile cells with solid windows in the shared world clock. */
   period?: number; cells?: { rect: Rect4; on?: number; off?: number; windows?: [number, number][]; active?: boolean }[];
   /** strike: beam timing in ticks; phase offsets stagger beams in a shared period. */
   warning?: number; active?: number; phaseOffset?: number; pushDir?: -1 | 1;
+  /** strike, mode 'trigger' (snapper): `rect` is the bite, `trigger` the zone Nova's box must overlap, `tell`/`active`/`rest` the phase lengths in world-clock ticks; `state` is armed|tell|active|rest and `snapT` the ticks spent in it. */
+  trigger?: Rect4; rest?: number; snapT?: number;
   /** platform: travel duration for each shuttle leg. unpowered: lifts stay at stop 0 and force zones push nothing until a coil powers them. */
   travelTicks?: number; dwellTicks?: number; unpowered?: boolean;
   /** Runtime collapse state: phase, ticks in phase, and the reform-tell countdown after a respawn. */
@@ -114,6 +116,10 @@ interface LevelGimmick {
   powered?: boolean; launchAt?: number;
   /** tremor (`rect` is the trigger zone, world px): ticks of shaking before the first drop (default 24), the stones it releases, and its runtime state. */
   tell?: number; drops?: TremorDrop[]; tremor?: TremorState;
+  /** physics, skin `wheel` (gravity well; takes `hub` and `r` instead of `rect`): `hub` and radius `r` in world px; while active and Nova's centre is within `r`, she is shifted `pull` px/tick (default 1) toward the hub and `grav` px/tick² (default 0.2) is added to her vertical speed toward it. Timed like a force zone unless `always`. */
+  hub?: [number, number]; r?: number; pull?: number; grav?: number;
+  /** physics, skins `water` and `lowgrav` (`rect` zones): gravity scale, fall cap (px/tick) and horizontal speed scale while Nova's centre is inside; each defaults from the skin (water 0.6 / 2.5 / 0.75, lowgrav 0.5 / 3 / 1). */
+  gravity?: number; maxFall?: number; drag?: number;
 }
 /** One stone hanging in tile (col, row); it releases `tell + at` ticks after the trigger. */
 interface TremorDrop { kind: 'rock' | 'boulder'; col: number; row: number; at: number; }
@@ -122,9 +128,11 @@ interface TremorState { phase: 'armed' | 'tell' | 'fall' | 'spent' | 'regrow'; t
 /** A settled boulder: one solid T_RUBBLE cell with an age in world-clock ticks. */
 interface RubbleCell { col: number; row: number; age: number; id: string; }
 /** Breakable terrain material record (tile rectangle, like gates). */
-/** `cracked` and `ice` use their weapon reactions; `reinforced` needs Arms charge3 or Quake; `brittle` is Helmet-only; `jet` is a nonsolid water column that Cryo Shield freezes into temporary ice. */
+/** `bramble` is solid and removed cell by cell by Blaze Arc (spreading), a Gale Cutter leg or a snapper bite; every other shot deflects. `cracked` and `ice` use their weapon reactions; `reinforced` needs Arms charge3 or Quake; `brittle` is Helmet-only; `jet` is a nonsolid water column that Cryo Shield freezes into temporary ice. */
 interface LevelMaterial {
-  id: string; kind: 'cracked' | 'ice' | 'coil' | 'reinforced' | 'brittle' | 'jet'; rect: Rect4; shattered: boolean; powered?: boolean;
+  id: string; kind: 'cracked' | 'ice' | 'coil' | 'reinforced' | 'brittle' | 'jet' | 'bramble'; rect: Rect4; shattered: boolean; powered?: boolean;
+  /** bramble: cells removed so far (row-major inside `rect`); the record is `shattered` once all are gone. Kept on retry, rebuilt by a fresh load. */
+  gone?: boolean[];
   /** coil: id of the platform or force gimmick this coil powers when a Spark Seeker shot reaches it. */
   powers?: string;
   /** jet: world-clock age (L.playAge) at which a Cryo Shield orb froze it into solid ice; undefined while it runs as a liquid jet. */
@@ -156,6 +164,8 @@ interface Level {
   materials: LevelMaterial[]; debris: WorldDebris[]; rubble: RubbleCell[];
   fakeWalls: Rect4[];
   disabledGimmicks: Set<string>; playAge: number;
+  /** Bramble cells burning after a Blaze hit: removed when `playAge` reaches `at`, then they ignite touching cells. */
+  brambleBurn?: { id: string; col: number; row: number; at: number }[];
   worldPlatformsSpawned?: boolean;
   weaponImpact: (shot: PShot, from: ShotRect, to: ShotRect) => WeaponImpactResult;
 }

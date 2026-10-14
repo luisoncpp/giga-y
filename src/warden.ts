@@ -1,0 +1,207 @@
+'use strict';
+// ===== AEGIS WARDEN : citadel ramparts boss (docs/plans/campaign-redesign/stages/10-citadel-ramparts-redesign.md, "Aegis Warden") =====
+// 28x40 bulwark knight: 32 HP, contact 4, shots and grilles 3, no elemental weakness. Buster damage follows the shared rule and every
+// special weapon deals 2 (dmgMod, as Zenith). A shuffled three-attack bag (shield rush, battery fan, portcullis drop) with no repeat
+// across bag boundaries. Warnings are harmless and never shortened. Recovery is 36 ticks (42 after the drop) and 8 shorter below
+// 16 HP. Attack timers count active ticks: the active clock restarts at zero when each warning ends. Every position comes from ROOM().
+// Art is in warden-art.ts.
+const WARDEN_OPENING = 50;                                          // rest before the first attack (the masters' opening; not in the spec)
+const WARDEN_WARN: Record<string, number> = { rush: 30, fan: 24, plant: 45 };
+const WARDEN_RECOVER: Record<string, number> = { rush: 36, fan: 36, plant: 42 };
+const WARDEN_RUSH_SPEED = 3.2, WARDEN_RUSH_MAX = 70;
+const WARDEN_FAN_VOLLEYS = [24, 48], WARDEN_FAN_END = 138;
+const WARDEN_DROP = { fall: 8, hold: 20, lift: 8 };                 // active ticks; 36 in all
+const WARDEN_RAIL = 20;                                             // the grille's rail, the only part that hurts
+// Registered native fire pose: muzzle at frame (59,21), foot anchor (32,54), drawn at feet+1.
+const WARDEN_MUZZLE = { x: 27, y: 8 };
+
+class Warden extends Boss {
+  declare S: WardenSprites; declare attack: string; declare dir: number; declare lanes: number[];
+  declare shots: EShot[]; declare grilles: EShot[]; declare restLen: number;
+  constructor(x: number) {
+    super(x, 28, 40, 'AEGIS WARDEN'); setBossWeaknesses(this, 'warden'); this.S = wardenSprites();
+    this.maxhp = 32; // the spec's 32 HP; the base class defaults to 28
+    this.dmg = 4; this.attack = ''; this.dir = -1; this.lanes = []; this.shots = []; this.grilles = []; this.restLen = 0;
+  }
+  override dmgMod(s: PShot, d: number) { return s.weapon > 0 ? 2 : d; }
+  // The shield turns Buster and special shots away only while it is raised for the rush: the warning and the charge itself.
+  override guard() { return this.ai === 'rush' || (this.ai === 'warning' && this.attack === 'rush'); }
+  override onDie() { this.clearOwned(); this.vx = 0; this.attack = ''; }
+  // Movement stays inside the arena bounds (never across the shutter); every call resolves against terrain first.
+  override physics() { super.physics(); const R = ROOM(); this.x = clamp(this.x, R.l, R.r - this.w); }
+  // At equal x the current facing (and therefore a locked direction) is kept.
+  override facePlayer() { const d = sign(cx(G.player) - cx(this)); if (d) this.face = d; }
+
+  chooseAttack() {
+    this.attack = nextBossAttack(this, ['rush', 'fan', 'plant']);
+    this.facePlayer(); this.dir = this.face;
+    if (this.attack === 'plant') this.lanes = this.dropLanes();
+    this.setAI('warning');
+    SFX(this.attack === 'rush' ? 'gustwarn' : this.attack === 'fan' ? 'arcwarn' : 'chain');
+  }
+  // Drop lanes are fixed at the warning start: one 32 px lane centred on Nova and one on her mirror image, both 24 px inside the room.
+  dropLanes(): number[] {
+    const R = ROOM(), c = cx(G.player), m = R.l + R.r - c;
+    return [c, m].map(v => clamp(v - 16, R.l + 24, R.r - 24 - 32));
+  }
+  // Recovery is the only part that shortens below 16 HP; the next attack is drawn as soon as it ends.
+  recover() { this.vx = 0; this.restLen = WARDEN_RECOVER[this.attack] - (this.hp < 16 ? 8 : 0); this.setAI('recover'); }
+
+  fight() {
+    switch (this.ai) {
+      case 'idle':
+        this.vx = 0; this.facePlayer(); this.physics();
+        if (++this.aiT >= WARDEN_OPENING) this.chooseAttack();
+        return;
+      case 'warning':
+        this.vx = 0; this.physics();
+        if (this.attack === 'rush') this.pushNova(); // the shield vents its gust toward Nova for the whole warning
+        if (++this.aiT >= WARDEN_WARN[this.attack]) this.setAI(this.attack);
+        return;
+      case 'rush': this.fightRush(); return;
+      case 'fan': this.fightFan(); return;
+      case 'plant': this.fightPlant(); return;
+      case 'recover':
+        this.vx = 0; this.physics();
+        if (++this.aiT >= this.restLen) this.chooseAttack();
+        return;
+    }
+  }
+  // Rush at 3.2 px/tick until a room wall or 70 active ticks; zero velocity on stop, then recovery with the shield down.
+  fightRush() {
+    if (this.aiT === 0) SFX('dash');
+    this.face = this.dir; this.vx = this.dir * WARDEN_RUSH_SPEED; this.physics();
+    if (this.hitWall || this.atWall() || ++this.aiT >= WARDEN_RUSH_MAX) this.recover();
+  }
+  // Stationary and vulnerable. Volleys at active 24 and 48; surviving bolts are cleaned at 138 before recovery.
+  fightFan() {
+    if (this.aiT === WARDEN_FAN_END) { this.clearOwned(); this.recover(); return; }
+    this.vx = 0; this.physics();
+    if (WARDEN_FAN_VOLLEYS.includes(this.aiT)) this.volley();
+    ++this.aiT;
+  }
+  // Stationary and vulnerable while the grilles fall. The grilles are big: they neither stop nor get intercepted by Cryo.
+  fightPlant() {
+    this.vx = 0; this.physics();
+    if (this.aiT === 0) this.dropGrilles();
+    this.placeGrilles();
+    if (++this.aiT >= WARDEN_DROP.fall + WARDEN_DROP.hold + WARDEN_DROP.lift) { this.clearOwned(); this.recover(); }
+  }
+  // Three aimed bolts per volley: aim and the aim +-0.28 rad, from the cannon, at the speed and life of the spec.
+  volley() {
+    const P = G.player, mx = cx(this) + this.face * WARDEN_MUZZLE.x, my = this.y + WARDEN_MUZZLE.y;
+    const a = Math.atan2(cy(P) - my, cx(P) - mx);
+    for (const da of [-0.28, 0, 0.28]) {
+      const s = new EShot('bolt', mx, my, Math.cos(a + da) * 2.6, Math.sin(a + da) * 2.6, { w: 8, h: 8, dmg: 3, life: 90, solid: true, drw: drawWardenBolt });
+      G.eshots.push(s); this.shots.push(s);
+    }
+    SFX('eshot');
+  }
+  dropGrilles() {
+    const R = ROOM();
+    for (const l of this.lanes) {
+      const s = new EShot('grille', l + 16, R.top + 10, 0, 0, { w: 32, h: WARDEN_RAIL, dmg: 3, life: 60, big: true, drw: drawWardenGrille });
+      G.eshots.push(s); this.grilles.push(s);
+    }
+    SFX('slam');
+  }
+  placeGrilles() {
+    const y = this.grilleY(this.aiT);
+    for (const s of this.grilles) s.y = y;
+    this.pushOutNova();
+  }
+  // Rail top at active tick a: falls from the ceiling in 8 ticks, holds on the floor for 20, lifts back to the ceiling in 8.
+  grilleY(a: number): number {
+    const R = ROOM(), rest = R.floor - WARDEN_RAIL, D = WARDEN_DROP;
+    if (a < D.fall) return R.top + (rest - R.top) * (a + 1) / D.fall;
+    if (a < D.fall + D.hold) return rest;
+    return rest + (R.top - rest) * Math.min(1, (a - D.fall - D.hold + 1) / D.lift);
+  }
+  // Strike-zone push-out: on every tick Nova overlaps a grille she is shoved 4 px/tick away from its centre, invulnerable or not.
+  pushOutNova() {
+    const P = G.player;
+    if (P.state !== 'normal' && P.state !== 'hurt') return;
+    const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
+    for (const s of this.grilles) if (overlap(hb, s)) { moveX(P, (sign(cx(P) - cx(s)) || 1) * 4); return; }
+  }
+  // The gust is Raptor's push: 1.0 px/tick grounded, 1.4 airborne, resolved against terrain; an air dash ignores it.
+  pushNova() {
+    const P = G.player;
+    if (P.state !== 'normal' || P.airDashT > 0) return;
+    moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
+  }
+  clearOwned() {
+    for (const s of this.shots) s.dead = true;
+    for (const s of this.grilles) s.dead = true;
+    this.shots = []; this.grilles = [];
+  }
+
+  currentSprite(): Sprite {
+    const S = this.S;
+    if (this.state === 'dying') return S.hurt;
+    if (this.state !== 'fight') return S.idle;
+    if (this.inv > 8) return S.hurt; // a short recoil on each accepted hit
+    switch (this.ai) {
+      case 'warning': return this.attack === 'rush' ? S.raise : this.attack === 'fan' ? S.fire : S.plant;
+      case 'rush': return S.rush;
+      case 'fan': return S.fire;
+      case 'plant': return S.plant;
+      case 'recover': return this.attack === 'plant' ? S.plant : S.idle;
+    }
+    return S.idle;
+  }
+  draw() {
+    const warn = this.state === 'fight' && this.ai === 'warning';
+    const mx = cx(this) + this.face * WARDEN_MUZZLE.x, my = this.y + WARDEN_MUZZLE.y;
+    if (warn && this.attack === 'rush') this.drawGust();
+    if (warn && this.attack === 'fan') this.drawCharge(mx, my);
+    if (warn && this.attack === 'plant') this.drawDropTell();
+    drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
+    if (this.state === 'fight' && this.ai === 'fan' && WARDEN_FAN_VOLLEYS.some(v => this.aiT >= v && this.aiT < v + 4)) {
+      ctx.fillStyle = '#fff4c0'; ctx.fillRect(Math.round(mx - 3 - G.camx), Math.round(my - 3 - G.camy), 6, 6);
+    }
+  }
+  // Gust streaks leave the shield toward Nova through the warning: sparse and slow, the same streak shape as the Raptor's gust.
+  drawGust() {
+    const R = ROOM(), ox = cx(this) + this.dir * 13, span = this.dir > 0 ? R.r - ox : ox - R.l, t = this.aiT;
+    ctx.fillStyle = (G.t >> 2) & 1 ? '#9cffc4' : '#ffffff';
+    for (let i = 0; i < 6; i++) {
+      const row = R.top + 12 + ((i * 37) % (R.floor - R.top - 24)), len = 8 + (i % 3) * 4;
+      const travel = Math.floor(t * 1.5 + i * 61) % Math.max(1, span - len);
+      const x = this.dir > 0 ? ox + travel : ox - travel - len;
+      ctx.fillRect(Math.round(x - G.camx), Math.round(row - G.camy), len, 1);
+    }
+  }
+  // Four pips close in on the muzzle over the 24-tick charge and the ring blinks, so the telegraph reads by motion as well as glow.
+  drawCharge(mx: number, my: number) {
+    const r = Math.max(2, 12 - this.aiT / 2);
+    ctx.fillStyle = (G.t >> 1) & 1 ? '#ffffff' : '#9cffc4';
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.fillRect(Math.round(mx + ox * r - G.camx) - 1, Math.round(my + oy * r - G.camy) - 1, 2, 2);
+  }
+  // Crusher tell: a floor shadow with footprint brackets and dust falling down each lane (motion), for the lanes in the warning.
+  drawDropTell() {
+    const R = ROOM(), blink = (G.t >> 2) & 1, fy = Math.round(R.floor - G.camy);
+    for (const l of this.lanes) {
+      const sx = Math.round(l - G.camx);
+      ctx.fillStyle = blink ? WARDEN_SLOT : '#3a2a4a';
+      ctx.fillRect(sx, fy - 3, 32, 3);
+      ctx.fillStyle = blink ? '#ffffff' : '#f2a92e';
+      ctx.fillRect(sx - 2, fy - 6, 2, 6); ctx.fillRect(sx + 32, fy - 6, 2, 6);
+      ctx.fillStyle = '#d8c4a0';
+      for (let k = 0; k < 6; k++) ctx.fillRect(sx + 3 + k * 5, Math.round(R.top + 8 + ((G.t * 2 + k * 17) % (R.floor - R.top - 12)) - G.camy), 1, 2);
+    }
+  }
+}
+
+function drawWardenBolt(s: EShot) { drawW(wardenSprites().bolt, cx(s), cy(s)); }
+// Portcullis: a bronze winch housing on the ceiling, violet bars down to the 20 px rail (14 px bar, 6 px spikes below it).
+function drawWardenGrille(s: EShot) {
+  const R = ROOM(), x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy), top = Math.round(R.top - G.camy);
+  ctx.fillStyle = '#6e4a24'; ctx.fillRect(x - 1, top - 1, 34, 6);
+  ctx.fillStyle = '#4a2e74';
+  for (let k = 2; k < 32; k += 6) ctx.fillRect(x + k, top + 5, 2, Math.max(0, y - top - 5));
+  ctx.fillStyle = '#6a44a0'; ctx.fillRect(x, y, 32, 14);
+  ctx.fillStyle = '#a86e34'; ctx.fillRect(x, y, 32, 2);
+  ctx.fillStyle = '#4a2e74';
+  for (let k = 1; k < 32; k += 4) ctx.fillRect(x + k, y + 14, 2, 6);
+}

@@ -395,7 +395,7 @@ const GROUND_PIT = '######......####'; // pit under cols 6-11 (x 96..192)
   rejects('overlapping collapse records', [slab('x', 96), slab('y', 112)], [], /overlap/);
   rejects('collapse overlapping a material', [slab('x', 96)], [{ id: 'm', kind: 'cracked', rect: [6, 11, 1, 1] }], /overlap/);
   rejects('fractional material rect', [], [{ id: 'm', kind: 'cracked', rect: [6.5, 11, 1, 1] }], /integer|Invalid/);
-  rejects('unknown material kind', [], [{ id: 'm', kind: 'bramble', rect: [6, 11, 1, 1] }], /material kind/);
+  rejects('unknown material kind', [], [{ id: 'm', kind: 'glass', rect: [6, 11, 1, 1] }], /material kind/);
   rejects('invalid platform mode', [{ id: 'p', kind: 'platform', mode: 'bounce', centerX0: 40, topY0: 100, centerX1: 80, topY1: 100, width: 32, height: 8 }], [], /mode/);
   rejects('collapse past the boss arena', [{ id: 'x', kind: 'collapse', rect: [16 * 17 * 16, 176, 32, 16] }], [], /Invalid/);
   console.log('PASS world: city debris skin and road mechanic validation');
@@ -1119,6 +1119,437 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     g.run('G.level.materials[0].frozenAt = 5; setTileRect(G.level, G.level.materials[0].rect, T_FROZEN); startStage("intro");');
     assert.equal(g.run('G.level.materials[0].frozenAt'), undefined, 'a fresh load starts liquid');
     pass('jet validation, liquid pass-through, Cryo freeze, no freeze over Nova or an enemy, 240 ticks with a 60-tick flash, retry thaw, pause');
+  }
+}
+
+// ---- Jackpot Orbit mechanics: the gravity well (physics skin wheel), the low-gravity bay (physics skin lowgrav) and the card, bulb and
+// bumper skins (fixtures on the 14-row intro map: the floor is row 11, y176, and Nova's centre stands 13 px above it) ----
+// A floor wheel's hub sits on the floor line; its circle of pull reaches into the air above it. The numbers are checked as behaviour: the
+// pull toward the hub, the lift and fall caps, the force-zone clock, retry, and what a low-gravity bay does to jump and fall.
+{
+  const wheel = (extra = {}) => ({ id: 'wh', kind: 'physics', skin: 'wheel', hub: [128, 176], r: 56, pull: 1, grav: 0.2, ...extra });
+  const lowgrav = (extra = {}) => ({ id: 'lg', kind: 'physics', skin: 'lowgrav', rect: [0, 16, 256, 160], gravity: 0.5, maxFall: 3, ...extra });
+  const water = (extra = {}) => ({ id: 'w', kind: 'physics', skin: 'water', rect: [0, 16, 256, 160], ...extra });
+  const world = (gimmicks, rows = mapRows('#'.repeat(16)), def = {}) => roadFixture(rows, gimmicks, [], def).game;
+  const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-9, label + ': ' + a + ' vs ' + b);
+  const rejects = (label, gimmicks, re, theme = 'city') => {
+    const game = roadFixture(mapRows('#'.repeat(16)), []).game;
+    const msg = game.run(`(() => { LEVEL_DATA.intro.theme = ${JSON.stringify(theme)}; LEVEL_DATA.intro.gimmicks = ${JSON.stringify(gimmicks)}; try { loadLevel('intro'); return ''; } catch (e) { return e.message; } })()`);
+    assert.ok(re.test(msg), label + ' (got "' + msg + '")');
+  };
+  const cards = (extra = {}) => ({ id: 'cd', kind: 'pulse', skin: 'card', period: 120, cells: [{ rect: [5, 5, 1, 1], windows: [[0, 80]] }, { rect: [6, 5, 1, 1], windows: [[0, 80]] }], ...extra });
+  const bulbs = (extra = {}) => ({ id: 'bb', kind: 'pulse', skin: 'bulb', period: 180, cells: [{ rect: [9, 5, 1, 1], windows: [[40, 140]] }, { rect: [10, 5, 1, 1], windows: [[40, 140]] }], ...extra });
+  const bumper = (skin = 'bumper') => ({ id: 'bm', kind: 'bounce', skin, rect: [96, 176, 32, 16] });
+  const POCKET = { 11: '######...#######', 12: '######^^^#######' }; // a 3-wide pocket (cols 6-8, x96..144): 16 px of air over spikes
+
+  // Skin registry: the explicit-only physics skins, the pulse and bounce defaults of the gravity theme, and that unknown skins stay rejected.
+  {
+    const g = world([]);
+    const skin = (kind, name, theme) => g.run(`worldSkin(${JSON.stringify({ kind, skin: name })}, ${JSON.stringify(theme)})`);
+    assert.equal(skin('physics', 'wheel', 'city'), 'wheel', 'a record may name wheel on any theme');
+    assert.equal(skin('physics', 'lowgrav', 'city'), 'lowgrav');
+    assert.equal(skin('physics', undefined, 'gravity'), undefined, 'no theme defaults to a wheel or a low-gravity bay: the record names them');
+    assert.equal(skin('physics', undefined, 'water'), 'water', 'the water theme still defaults to water');
+    assert.equal(skin('physics', 'bogus', 'gravity'), undefined, 'an unknown physics skin is rejected');
+    assert.equal(skin('pulse', undefined, 'gravity'), 'card', 'the gravity theme defaults pulse blocks to cards');
+    assert.equal(skin('pulse', 'bulb', 'gravity'), 'bulb', 'a record may name bulb');
+    assert.equal(skin('pulse', 'energy', 'elec'), 'energy', "Storm Reactor's named skin still resolves");
+    assert.equal(skin('pulse', undefined, 'elec'), undefined, 'a pulse record on another theme keeps no skin');
+    assert.equal(skin('pulse', 'bogus', 'gravity'), undefined, 'an unknown pulse skin is rejected');
+    assert.equal(skin('bounce', undefined, 'gravity'), 'bumper', 'the gravity theme defaults bounce pads to bumpers');
+    assert.equal(skin('bounce', 'bumper', 'city'), 'bumper');
+    assert.equal(skin('bounce', undefined, 'wind'), 'vent', 'existing bounce defaults are unchanged');
+    const loaded = world([wheel(), lowgrav(), cards(), bulbs(), bumper(), { id: 'plain', kind: 'pulse', period: 120, cells: [{ rect: [12, 5, 1, 1], windows: [[0, 80]] }] }]);
+    assert.equal(loaded.run('G.level.gimmicks.map(m => m.skin).join()'), 'wheel,lowgrav,card,bulb,bumper,', 'records load with their skins; a pulse record without one keeps none');
+    assert.equal(loaded.run('G.level.gimmicks[0].hub !== LEVEL_DATA.intro.gimmicks[0].hub && G.level.gimmicks[0].hub.join() === "128,176"'), true, 'the installed hub is a copy');
+  }
+
+  // Validation.
+  rejects('a wheel needs a hub', [{ id: 'w', kind: 'physics', skin: 'wheel', r: 56 }], /Invalid wheel hub/);
+  rejects('a wheel hub is two finite numbers', [wheel({ hub: [128] })], /Invalid wheel hub/);
+  rejects('a wheel hub lies inside the map', [wheel({ hub: [128, 9999] })], /Invalid wheel hub/);
+  rejects('a wheel takes no rectangle', [wheel({ rect: [0, 0, 16, 16] })], /not a rectangle/);
+  rejects('a wheel needs a positive radius', [wheel({ r: 0 })], /Invalid wheel radius/);
+  rejects('a wheel needs a radius', [{ id: 'w', kind: 'physics', skin: 'wheel', hub: [128, 176] }], /Invalid wheel radius/);
+  rejects('the circle of pull cannot reach the boss arena', [wheel({ hub: [200, 100], r: 112 })], /Invalid wheel radius/);
+  rejects('pull is a non-negative number', [wheel({ pull: -1 })], /Invalid wheel pull/);
+  rejects('grav is a number', [wheel({ grav: 'x' })], /Invalid wheel grav/);
+  rejects('always is a boolean', [wheel({ always: 1 })], /Invalid wheel always/);
+  rejects('a wheel delay is a non-negative integer', [wheel({ delay: -1 })], /Invalid gimmick delay/);
+  rejects('a low-gravity bay needs a rectangle', [{ id: 'l', kind: 'physics', skin: 'lowgrav' }], /Invalid gimmick rectangle/);
+  rejects('per-record gravity is non-negative', [lowgrav({ gravity: -1 })], /Invalid physics gravity/);
+  rejects('per-record maxFall is positive', [lowgrav({ maxFall: 0 })], /Invalid physics maxFall/);
+  rejects('per-record drag is positive', [water({ drag: 0 })], /Invalid physics drag/);
+  rejects('a pulse record rejects an unknown skin', [cards({ skin: 'neon' })], /Unknown pulse skin/);
+  rejects('a bounce record rejects an unknown skin', [bumper('trampoline')], /Unknown bounce skin/);
+
+  // Timing: a wheel runs the force-zone clock (grace, warning, active, off) with the record's delay; `always` is on from the first tick;
+  // water and the low-gravity bay are always on, even through the grace. Retry restarts the timed wheel in the grace.
+  {
+    const g = world([wheel(), wheel({ id: 'late', delay: 30 }), wheel({ id: 'on', always: true }), lowgrav(), water({ id: 'w2', rect: [0, 16, 16, 16] })]);
+    const seq = (i, ages) => ages.map(a => g.run(`worldGimmickState(G.level.gimmicks[${i}], ${a})`)).join();
+    assert.equal(seq(0, [0, 59, 60, 104, 105, 179, 180, 239, 240, 284, 285]), 'grace,grace,warning,warning,active,active,off,off,warning,warning,active', 'warning, active, off after the grace, repeating');
+    assert.equal(seq(1, [89, 90, 134, 135, 209, 210]), 'grace,warning,warning,active,active,off', 'delay shifts the whole cycle');
+    assert.equal(seq(2, [0, 61, 100, 5000]), 'active,active,active,active', 'an always wheel is on from the first tick');
+    assert.equal(seq(3, [0, 100]), 'active,active', 'the low-gravity bay is on through the grace');
+    assert.equal(seq(4, [0, 100]), 'active,active', 'water is unchanged');
+    assert.equal(g.run('(() => { const force = { kind: "force", dir: [0, -1], delay: 0 }, w = G.level.gimmicks[0]; for (let a = 0; a < 500; a++) if (worldGimmickState(w, a) !== worldGimmickState(force, a)) return a; return -1; })()'), -1, 'the wheel follows the force-zone clock on every tick');
+    assert.equal(g.run('G.level.gimmicks.map(m => m.state).join()'), 'grace,grace,active,active,active', 'a timed wheel installs in the grace; always, lowgrav and water start on');
+    g.run('standOn(40, 176); clock(130);');
+    assert.equal(g.run('G.level.gimmicks.map(m => m.state).join()'), 'active,warning,active,active,active', 'the clock advances the states (the delayed wheel is 30 ticks behind)');
+    g.run('for (const m of G.level.gimmicks) m.lastState = "x"; resetWorldClock();');
+    assert.equal(g.run('G.level.playAge + ":" + G.level.gimmicks.map(m => m.state).join() + ":" + G.level.gimmicks.map(m => m.lastState).join()'), '0:grace,grace,active,active,active:,,,,', 'retry resets the world clock, and the wheels restart in the grace');
+    pass('wheel and low-gravity skins resolve, validation, force-zone clock, delay, always-on, retry reset');
+  }
+
+  // The pull: toward the hub, after her own move, through ordinary collision, only inside r, only while active, ignored by air dash.
+  {
+    const g = world([wheel({ always: true })]);
+    const pull = (x, feet = 176) => g.run(`(() => { standOn(${x}, ${feet}); const P = G.player, x0 = P.x; applyWorldForces(P); return P.x - x0; })()`);
+    near(pull(80), 41 / Math.hypot(41, 13), 'left of the hub she is shifted pull * dx / d toward it');
+    near(pull(160), -39 / Math.hypot(39, 13), 'right of the hub the pull points left');
+    assert.equal(pull(121), 0, 'straight above the hub there is no sideways pull');
+    assert.equal(pull(20), 0, 'outside the circle of pull nothing happens');
+    near(world([wheel({ always: true, pull: undefined, grav: undefined })]).run('(() => { standOn(80, 176); const P = G.player, x0 = P.x; applyWorldForces(P); return P.x - x0; })()'), 41 / Math.hypot(41, 13), 'pull defaults to 1 px/tick');
+    assert.equal(world([wheel({ always: true, hub: [0, 176] })]).run('(() => { standOn(0, 176); const P = G.player; applyWorldForces(P); return P.x; })()'), 0, 'the pull goes through ordinary collision: she is not pulled through a wall');
+    // vertical part, on one fixture whose wheel record is rewritten per call
+    const set = extra => g.run(`Object.assign(G.level.gimmicks[0], ${JSON.stringify({ hub: [128, 176], r: 56, pull: 1, grav: 0.2, ...extra })});`);
+    const air = (cx, cy, vy0 = 0, extra = {}) => { set(extra); return g.run(`(() => { standOn(${cx - 7}, ${cy + 13}); const P = G.player; P.onGround = false; P.vy = ${vy0}; applyWorldForces(P); return P.vy; })()`); };
+    near(air(128, 140), 0.2, 'grav * dy / d is added to her vertical speed toward the hub');
+    near(air(100, 140), 0.2 * 36 / Math.hypot(28, 36), 'the vertical part follows the direction to the hub');
+    near(air(128, 140, 5.45), 5.5, 'the downward part stops at her fall cap');
+    near(air(128, 140, 5.5), 5.5, 'and never pushes past it');
+    const ceil = { hub: [128, 100], grav: 0.6, r: 112 };
+    near(air(128, 130, 0, ceil), -0.6, 'the upward part lifts');
+    near(air(128, 130, -2.7, ceil), -2.8, 'the lift stops at the force-zone rise cap');
+    near(air(128, 130, -3, ceil), -3, 'a faster rise is left alone');
+    // a step never carries her past the hub; at the hub itself nothing happens (and no NaN)
+    set({ hub: [128, 100] });
+    near(g.run('(() => { standOn(121.5, 113); const P = G.player; P.onGround = false; applyWorldForces(P); return P.x; })()'), 121, 'within one step of the hub she lands on it, not past it');
+    assert.equal(g.run('(() => { standOn(121, 113); const P = G.player; P.onGround = false; applyWorldForces(P); return P.x + ":" + P.vy; })()'), '121:0', 'at the hub she is untouched');
+    set({});
+    // air dash ignores it, like a force zone; a disabled wheel is off
+    assert.equal(g.run('(() => { standOn(80, 176); const P = G.player; P.airDashT = 5; const x0 = P.x; applyWorldForces(P); return P.x - x0; })()'), 0, 'air dash ignores the wheel');
+    g.run('disableWorldGimmick(G.level, "wh", null);');
+    assert.equal(pull(80), 0, 'a disabled wheel does nothing');
+    // only while active
+    const timed = world([wheel()]);
+    const at = age => timed.run(`(() => { resetWorldClock(); standOn(80, 176); clock(${age}); const P = G.player, x0 = P.x; applyWorldForces(P); return P.x - x0; })()`);
+    for (const age of [0, 59, 60, 104, 180, 239, 240, 284]) assert.equal(at(age), 0, 'no pull at world age ' + age + ' (grace, warning or off)');
+    for (const age of [105, 179, 285]) near(at(age), 41 / Math.hypot(41, 13), 'pull at world age ' + age + ' (active)');
+    // enemies, items and shots never ask
+    const live = world([wheel({ always: true, hub: [120, 100] })]), none = world([]);
+    for (const game of [live, none]) game.run('G.ents = []; const w = new Walker(120, 20); G.ents.push(w); window.w = w; G.player.state = "dead"; for (let i = 0; i < 20; i++) { w.update(); updateWorldActors(); }');
+    assert.equal(live.run('w.x + ":" + w.y + ":" + w.vy'), none.run('w.x + ":" + w.y + ":" + w.vy'), 'a Walker moves identically inside and outside a wheel');
+    pass('wheel pull direction and size, caps, collision, range, active-only, air dash, disabled, enemies unaffected');
+  }
+
+  // Through the real player: a floor wheel never lifts, a ceiling wheel lifts at 0.35 px/tick² under the hub and caps at -2.8 (jump held),
+  // and with jump released the release cut applies first (about -1.55 px/tick).
+  {
+    const rg = world([wheel({ always: true })]);
+    const run = (extra, setup, n) => {
+      rg.run(`Object.assign(G.level.gimmicks[0], ${JSON.stringify({ hub: [128, 176], r: 56, pull: 1, grav: 0.2, ...extra })});`);
+      return JSON.parse(rg.run(`(() => { inCur = {}; inPrev = {}; standOn(100, 150); const P = G.player; P.onGround = false; P.vx = 0; P.vy = 0; P.x = 121; P.y = 117; ${setup}; const out = []; for (let i = 0; i < ${n}; i++) { P.update(); out.push(P.vy); } return JSON.stringify(out); })()`));
+    };
+    const floor = run({ hub: [128, 100] }, '', 30);
+    assert.ok(floor.every(v => v >= 0), 'a floor wheel (grav 0.2 against gravity 0.25) drags and holds but never lifts');
+    near(floor[0], 0.05, 'gravity 0.25 minus the pull 0.2');
+    const lift = run({ hub: [128, 60], grav: 0.6, r: 112 }, 'inCur.jump = true; inPrev.jump = true', 12);
+    near(lift[0], -0.35, 'a ceiling wheel lifts at 0.6 - 0.25 straight under the hub');
+    near(Math.min(...lift), -2.8, 'the lift is capped at the updraft rise cap');
+    const cut = run({ hub: [128, 60], grav: 0.6, r: 112 }, 'P.vy = -5', 1);
+    near(cut[0], -1.55, 'with jump released the release cut applies first: -1.2 + 0.25 - 0.6');
+    pass('real-player wheel lift and hold, rise cap, jump-release cut');
+  }
+
+  // Real input over a pocket (3 wide, 16 px of air over spikes; hub on the spike line): standing near the lip while it pulls drags Nova in,
+  // walking away escapes.
+  {
+    const rows = mapRows('#'.repeat(16), POCKET);
+    const pocket = () => { const s = roadFixture(rows, [wheel({ always: true, hub: [120, 192] })]); advance(s, [], 180); s.game.run('standOn(72, 176);'); return s; };
+    let s = pocket(); advance(s, [], 120, { assertAlive: false });
+    assert.equal(s.game.run('G.player.state'), 'dead', 'standing 1-2 tiles from the lip, she is dragged into the spikes');
+    s = pocket(); advance(s, ['left'], 30);
+    assert.equal(s.game.run('G.player.state + ":" + (Math.hypot(120 - (G.player.x + 7), 192 - (G.player.y + 13)) > 56)'), 'normal:true', 'walking away from the lip escapes the pull');
+    const off = roadFixture(rows, []); advance(off, [], 180); off.game.run('standOn(72, 176);'); advance(off, [], 120);
+    assert.equal(off.game.run('G.player.state'), 'normal', 'control: without the wheel she stands there');
+    pass('wheel drags Nova into a spike pocket and lets her walk away');
+  }
+
+  // Low-gravity bay: gravity x0.5 (0.125), fall cap 3, no drag; jump speed unchanged so a full jump rises 105.6 px (51.5 in air);
+  // the centre-point rule; per-record numbers; no splash; enemies unaffected.
+  {
+    const low = world([lowgrav()]), dry = world([]), wet = world([water()]);
+    const phys = (game, x, y) => game.run(`JSON.stringify(worldPhysics({ x: ${x}, y: ${y}, w: 14, h: 26 }) || null)`);
+    assert.equal(phys(low, 100, 3), '{"gravity":0.5,"maxFall":3,"drag":1,"water":false}', 'the bay: gravity 0.5, fall cap 3, no drag, not water');
+    assert.equal(phys(low, 100, 2.99), 'null', 'the centre-point rule: a hair above the bay is out');
+    assert.equal(phys(low, 100, 162.99) === 'null', false, 'a hair above the bay floor is in'); assert.equal(phys(low, 100, 163), 'null', 'the bay is half-open: a centre at y176 is out');
+    assert.equal(phys(low, 248.99, 100) === 'null', false); assert.equal(phys(low, 249, 100), 'null', 'a centre at x256 is outside'); assert.equal(phys(low, -7, 100) === 'null', false, 'the left edge is in');
+    assert.equal(phys(wet, 100, 100), '{"gravity":0.6,"maxFall":2.5,"drag":0.75,"water":true}', 'a water record without numbers takes the water skin defaults');
+    assert.equal(phys(world([water({ gravity: 0.3, maxFall: 4 })]), 100, 100), '{"gravity":0.3,"maxFall":4,"drag":0.75,"water":true}', 'a record\'s own numbers beat the defaults');
+    assert.equal(phys(world([lowgrav({ gravity: 0.25, maxFall: 2, drag: 0.5 })]), 100, 100), '{"gravity":0.25,"maxFall":2,"drag":0.5,"water":false}');
+    assert.equal(phys(world([lowgrav({ gravity: undefined, maxFall: undefined })]), 100, 100), '{"gravity":0.5,"maxFall":3,"drag":1,"water":false}', 'lowgrav defaults when a record omits them');
+    assert.equal(low.run('worldWater({ x: 100, y: 100, w: 14, h: 26 })'), false, 'low gravity is not water');
+    for (const game of [low, dry, wet]) game.run('window.setNova = (x, top) => { standOn(x, top + 26); const P = G.player; P.onGround = false; P.vy = 0; P.wet = undefined; }; window.fall = (top, n) => { setNova(100, top); let m = 0; for (let i = 0; i < n; i++) { G.player.update(); m = Math.max(m, G.player.vy); } return m; };');
+    low.run('setNova(100, 70); G.player.update();');
+    assert.equal(low.run('G.player.vy'), 0.125, 'gravity 0.25 x 0.5');
+    assert.equal(low.run('fall(70, 60)'), 3, 'the fall is capped at 3 px/tick');
+    assert.equal(dry.run('fall(0, 60)'), 5.5, 'the dry fall cap is 5.5'); assert.equal(wet.run('fall(70, 60)'), 2.5, 'the water fall cap is 2.5');
+    const walk = (buttons, zone) => {
+      const s = roadFixture(mapRows('#'.repeat(16)), zone ? [lowgrav()] : []);
+      advance(s, [], 180); s.game.run('standOn(60, 176);');
+      const x0 = s.game.run('G.player.x'); advance(s, buttons, 1);
+      return Math.round((s.game.run('G.player.x') - x0) * 1000) / 1000;
+    };
+    assert.equal(walk(['right'], true), 1.5, 'walk speed is unchanged in low gravity'); assert.equal(walk(['right', 'dash'], true), 3.5, 'dash speed is unchanged');
+    const rise = zone => {
+      const s = roadFixture(mapRows('#'.repeat(16)), zone ? [lowgrav()] : []);
+      advance(s, [], 180); s.game.run('standOn(60, 176);');
+      let min = 176; for (let i = 0; i < 100; i++) { advance(s, ['jump'], 1); min = Math.min(min, s.game.run('G.player.y + G.player.h')); }
+      return 176 - min;
+    };
+    const normalRise = rise(false), lowRise = rise(true);
+    assert.ok(Math.abs(normalRise - 51.5) < 0.1, 'a full jump rises 51.5 px in air: ' + normalRise);
+    assert.ok(Math.abs(lowRise - 105.6) < 0.1, 'a full jump rises 105.6 px in the bay: ' + lowRise);
+    // no splash, with a water control
+    for (const game of [low, wet]) game.run(sfxSpy + 'standOn(100, 60); G.player.onGround = false; G.player.wet = undefined; G.player.update(); G.player.y = 0; G.player.vy = 0; G.player.wet = false; G.player.update(); G.player.y = 60; G.player.update();');
+    assert.equal(low.run('sfx.some(n => n.startsWith("splash")) || G.level.debris.some(d => d.kind === "splash")'), false, 'entering a low-gravity bay makes no splash');
+    assert.equal(wet.run('sfx.includes("splash") && G.level.debris.some(d => d.kind === "splash")'), true, 'control: water splashes');
+    // enemies, items and shots do not feel the bay
+    for (const game of [low, dry]) game.run('G.ents = []; const w = new Walker(120, 20); G.ents.push(w); window.w = w; G.player.state = "dead"; for (let i = 0; i < 20; i++) w.update();');
+    assert.equal(low.run('w.y + ":" + w.vy'), dry.run('w.y + ":" + w.vy'), 'a Walker falls identically inside and outside the bay');
+    pass('low-gravity numbers, centre-point rule, per-record values, no drag, no splash, jump 105.6 px, enemies unaffected');
+  }
+
+  // Landing dust floats up in the bay only: updateWorldActors runs the tick after the landing, when landT is still 5.
+  {
+    const low = world([lowgrav()]), dry = world([]);
+    const dust = game => game.run('(() => { standOn(100, 150); const P = G.player; P.onGround = true; P.landT = 5; G.fx = []; updateWorldActors(); return G.fx.filter(f => f.kind === "dust").length; })()');
+    assert.equal(dust(low), 3, 'a landing in the bay kicks up three dust puffs'); assert.equal(dust(dry), 0, 'a landing outside it makes none');
+    assert.equal(low.run('(() => { G.player.landT = 4; G.fx = []; updateWorldActors(); return G.fx.length; })()'), 0, 'only the tick after the landing');
+    pass('low-gravity landing dust');
+  }
+
+  // Cues and draws: the wheel rattles (warning), whirrs (active, repeated) and slows (off) in time; cards flip, bulbs buzz, a bumper rings;
+  // every skin draws in every state without error, and a wheel shows its ring of rim lights only while it warns or pulls.
+  {
+    const g = world([wheel(), cards(), bulbs()]);
+    g.run('window.log = []; SFX = n => { log.push(G.level.playAge + ":" + n); }; standOn(100, 176); G.camx = 0; G.camy = 0; for (let a = 59; a < 240; a++) { G.level.playAge = a; for (const m of G.level.gimmicks) m.state = worldGimmickState(m, a); updateWorldActors(); }');
+    assert.deepEqual(JSON.parse(g.run('JSON.stringify(log.filter(e => /wheel/.test(e)))')), ['60:wheelrattle', '105:wheelspin', '135:wheelspin', '165:wheelspin', '180:wheelslow'], 'rattle as the warning starts, whirr as it pulls and every 30 ticks after, slow-down when it goes off');
+    // cells flip once per record, not once per cell, and bulbs buzz on their own window: cards on at 60, 180 (off at 140, 260); bulbs on at 100 (off at 200)
+    const c = world([cards(), bulbs(), { id: 'en', kind: 'pulse', skin: 'energy', period: 300, cells: [{ rect: [12, 5, 1, 1], windows: [[0, 100]] }, { rect: [13, 5, 1, 1], windows: [[0, 100]] }] }]);
+    c.run('window.log = []; SFX = n => { log.push(G.level.playAge + ":" + n); }; standOn(100, 176); clock(260);');
+    assert.deepEqual(JSON.parse(c.run('JSON.stringify(log)')), ['60:cardflip', '60:pulse', '60:pulse', '100:bulbbuzz', '140:pulseoff', '160:pulseoff', '160:pulseoff', '180:cardflip', '200:pulseoff', '260:pulseoff'],
+      'a card pair flips once, a bulb pair buzzes once, energy blocks keep the shared cues per cell, and every skin goes off with the shared cue');
+    const ding = skin => { const b = world([bumper(skin)]); b.run(sfxSpy + 'standOn(100, 176); launchPlayerFromVent(G.player);'); return b.run('sfx.join() + ":" + G.player.vy'); };
+    assert.equal(ding('bumper'), 'bumperding:-7.5', 'a bumper rings over the ordinary launch'); assert.equal(ding('vent'), 'bounce:-7.5', 'a vent keeps the plain bounce cue');
+    // the ring of rim lights is the only thing that makes a wheel draw many rectangles; the grace and the rest draw none
+    const lit = world([wheel()]);
+    const fills = age => lit.run(`(() => { G.camx = 0; G.camy = 0; standOn(100, 176); G.level.playAge = ${age}; for (const m of G.level.gimmicks) m.state = worldGimmickState(m, ${age}); window.fillCount = 0; ctx.fillRect = () => { fillCount++; }; drawWorldMechanics(); return fillCount; })()`);
+    const grace = fills(10), warning = fills(70), active = fills(150), off = fills(200);
+    assert.ok(warning > off + 8 && active > off + 8, 'the ring of rim lights (and the streaming chips) show while it warns and pulls: ' + [grace, warning, active, off]);
+    assert.equal(grace, off, 'and not in the grace or while it rests');
+    assert.equal(world([wheel({ hub: [32, 176] }), wheel({ id: 'air', hub: [120, 60], r: 112 }), wheel({ id: 'spk', hub: [120, 192] })], mapRows('#'.repeat(16), POCKET)).run('G.level.gimmicks.map(m => worldWheelHangs(G.level, m)).join()'), 'false,true,false', 'a hub in terrain or spikes is a floor wheel; a hub in open air hangs');
+    const all = world([wheel(), wheel({ id: 'air', hub: [120, 60], r: 112, grav: 0.6, delay: 30 }), wheel({ id: 'on', hub: [64, 176], r: 48, always: true }), lowgrav(), cards(), bulbs(), bumper()]);
+    all.run('(() => { standOn(100, 176); G.camx = 0; G.camy = 0; for (const age of [0, 30, 45, 52, 58, 60, 70, 90, 104, 105, 150, 179, 180, 215, 239, 240, 285]) { G.level.playAge = age; for (const m of G.level.gimmicks) m.state = worldGimmickState(m, age); for (let t = 0; t < 3; t++) { G.t += 3; drawWorldMechanics(); } } const b = G.level.gimmicks[6]; b.launchAt = G.t - 3; drawWorldMechanics(); b.launchAt = G.t - 12; drawWorldMechanics(); b.launchAt = undefined; drawWorldMechanics(); })()');
+    pass('wheel rattle, whirr and slow-down cues, card flip, bulb buzz, bumper ding, ring of rim lights, every new skin draws in every state');
+  }
+}
+
+// ---- Citadel Ramparts skins and runtime contracts: a diagonal gust, a rider on a winch head, a column above the floor ----
+{
+  // A 14-row yard: rows 0-10 are air and rows 11-13 are floor. With `slot`, cols 6-7 are a two-tile shaft through the floor.
+  const yard = slot => Array.from({ length: 14 }, (_, y) => y < 11 ? '.'.repeat(16) : slot ? '######..########' : '#'.repeat(16));
+  const fixture = (rows, gimmicks, setup = '') => {
+    const g = createGame();
+    g.run(`(() => {
+      const d = LEVEL_DATA.intro;
+      d.chunks = [${JSON.stringify(rows)}, BOSS_ROOM]; d.gates = []; d.controls = []; d.permanents = []; d.materials = [];
+      d.gimmicks = ${JSON.stringify(gimmicks)};
+      G.progress = defaultProgress(); G.lives = 3; Input.keyDown = {}; Input.keyHit = {}; startStage('intro');
+      window.place = (x, feet) => { const P = G.player; G.state = 'play'; G.phase = 'play'; P.state = 'normal'; P.hp = P.maxhp; P.x = x; P.y = feet - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.ride = null; G.camx = Math.max(0, x - 120); G.camy = 0; };
+      window.setAge = a => { G.level.playAge = a; for (const m of G.level.gimmicks) m.state = worldGimmickState(m, a); };
+      window.winchHead = () => G.ents.find(e => e.crusher);
+    })(); ${setup}`);
+    return g;
+  };
+  // A rider on a raised trapdoor head (flush with the floor, 76 px of travel with a 28 px slam) rides the slam down and the rise back up.
+  {
+    const g = fixture(yard(true), [{ id: 'trap', kind: 'crusher', skin: 'trapdoor', rect: [96, 148, 32, 76], delay: 0 }]);
+    g.run('place(100, 176); setAge(40); window.trace = []; while (G.level.playAge < 230) { tick(); const h = winchHead(); trace.push([G.level.playAge, h.y, G.player.y + G.player.h, G.player.ride === h, G.player.state]); }');
+    const trace = JSON.parse(g.run('JSON.stringify(trace)'));
+    assert.ok(trace.every(([, hy, feet, riding, state]) => Math.abs(feet - hy) < 1e-6 && riding && state === 'normal'), 'a rider stays on the trapdoor head through the slam and the rise');
+    assert.equal(Math.max(...trace.map(t => t[1])), 204, 'the head slams 28 px down into the slot (screen y grows downward)');
+    assert.equal(trace[trace.length - 1][1], 176, 'and is flush with the floor again at rest');
+  }
+  // A column whose bottom is 32 px above the floor never pins a standing Nova (her top is 6 px under the slammed head); the same column on the floor does.
+  {
+    const g = fixture(yard(false), [{ id: 'gate', kind: 'crusher', skin: 'portcullis', rect: [96, 48, 32, 96], delay: 0 }]);
+    g.run('place(100, 176); setAge(60); window.span = { dead: false, minY: 1e9, maxY: -1e9, bottom: 0 }; while (G.level.playAge < 260) { tick(); const h = winchHead(); span.dead = span.dead || G.player.state === "dead"; span.minY = Math.min(span.minY, G.player.y); span.maxY = Math.max(span.maxY, G.player.y); span.bottom = Math.max(span.bottom, h.y + h.h); }');
+    assert.equal(g.run('span.dead'), false, 'a column that stops 32 px above the floor never kills a standing Nova');
+    assert.equal(g.run('[span.minY, span.maxY, span.bottom].join()'), '150,150,144', 'she is never moved, and the head does slam to 144');
+    const pin = fixture(yard(false), [{ id: 'press', kind: 'crusher', skin: 'portcullis', rect: [96, 80, 32, 96], delay: 0 }]);
+    pin.run('place(100, 176); setAge(60); while (G.level.playAge < 260 && G.player.state !== "dead") tick();');
+    assert.equal(pin.run('G.player.state'), 'dead', 'the same column resting on the floor pins her at the slam');
+  }
+  // A diagonal gust lifts and pushes on the same tick; an airborne Nova with jump held walks at 1.5 plus the 1.4 push and floats at the zone top.
+  {
+    const gust = { id: 'gust', kind: 'force', skin: 'blower', dir: [1, -1], always: true, rect: [32, 80, 208, 96], delay: 0 };
+    const g = fixture(yard(false), [gust]);
+    g.run('place(70, 176); setAge(100); tick();');
+    assert.equal(g.run('JSON.stringify([G.player.x, G.player.onGround, G.player.vy < 0, G.player.y < 150])'), '[71,false,true,true]', 'a grounded diagonal gust pushes and lifts on the same tick');
+    const air = fixture(yard(false), [gust]);
+    air.run('place(40, 176); G.player.onGround = false; G.player.y = 120; setAge(100); Input.keyDown.ArrowRight = true; Input.keyDown.KeyZ = true; window.tops = []; window.dx = []; for (let i = 0; i < 60; i++) { const x0 = G.player.x; tick(); dx.push(G.player.x - x0); tops.push(G.player.y + G.player.h); }');
+    const dx = JSON.parse(air.run('JSON.stringify(dx)')), tops = JSON.parse(air.run('JSON.stringify(tops)'));
+    assert.ok(Math.abs(dx[0] - 2.9) < 1e-9, 'an airborne Nova walks 1.5 and is pushed 1.4 in the first tick');
+    assert.ok(tops[0] < 146, 'and is lifted in that same tick');
+    assert.ok(Math.min(...tops) > 40 && Math.max(...tops.slice(40)) < 110, 'a held jump keeps her floating near the zone top, neither lost above it nor dropped out of it');
+    assert.ok(dx.every(d => d > 1.4), 'and she keeps moving across the zone');
+    assert.equal(air.run('G.player.state'), 'normal');
+  }
+  // Warnings: a portcullis rings the chain cue like the sluice, a blower warns and blows on the wind gust cues, and an always-on blower never gusts.
+  {
+    const g = fixture(yard(false), [
+      { id: 'gate', kind: 'crusher', skin: 'portcullis', rect: [96, 48, 32, 96], delay: 0 },
+      { id: 'gust', kind: 'force', skin: 'blower', dir: [1, -1], rect: [160, 80, 64, 96], delay: 0 },
+    ], 'window.sfx = []; SFX = n => { sfx.push(G.level.playAge + ":" + n); };');
+    g.run('place(20, 176); setAge(50); while (G.level.playAge < 250) tick();');
+    assert.deepEqual(JSON.parse(g.run('JSON.stringify(sfx.filter(n => /chain|gust/.test(n)))')), ['60:chain', '60:gustwarn', '105:gust', '240:chain', '240:gustwarn'], 'the gate rings the chain cue at each warning and the blower uses the wind cues');
+    const always = fixture(yard(false), [{ id: 'on', kind: 'force', skin: 'blower', dir: [1, -1], always: true, rect: [160, 80, 64, 96], delay: 0 }], 'window.sfx = []; SFX = n => { sfx.push(n); };');
+    always.run('place(20, 176); setAge(50); while (G.level.playAge < 250) tick();');
+    assert.deepEqual(JSON.parse(always.run('JSON.stringify(sfx.filter(n => /gust/.test(n)))')), [], 'an always-on blower never gusts');
+  }
+  // Skin names: the fortress theme defaults, the explicit trapdoor, and the existing themes are unchanged.
+  {
+    const s = createGame();
+    assert.equal(s.run("[worldSkin({ kind: 'crusher', skin: 'portcullis' }, 'fortress'), worldSkin({ kind: 'crusher', skin: 'trapdoor' }, 'fire'), worldSkin({ kind: 'crusher' }, 'fortress'), worldSkin({ kind: 'force', skin: 'blower' }, 'fire'), worldSkin({ kind: 'force' }, 'fortress'), worldSkin({ kind: 'crusher' }, 'fire'), worldSkin({ kind: 'crusher', skin: 'blower' }, 'fortress'), worldSkin({ kind: 'force', skin: 'trapdoor' }, 'fortress')].join()"), 'portcullis,trapdoor,portcullis,blower,blower,forge,,', 'portcullis, trapdoor and blower validate; a skin on the wrong kind does not');
+  }
+  pass('Citadel Ramparts skins validate, a diagonal gust lifts and pushes and floats a held jump, a rider rides a trapdoor head down and up, a column above the floor never pins, and the chain and gust cues fire');
+}
+
+// ---- Core Works mechanics: the flux well (the wheel's twin), a float well, the hard-light panel and the frost slab (fortress theme) ----
+// Nova moves through real input and the real tick; the pulse and collapse steps are checked on the world clock they run on.
+{
+  const well = (skin, extra = {}) => ({ id: 'well', kind: 'physics', skin, hub: [128, 176], r: 56, pull: 1, grav: 0.2, always: true, ...extra });
+  const rejects = (label, gimmicks, re, theme = 'fortress') => {
+    const msg = roadFixture(mapRows('#'.repeat(16)), []).game.run(`(() => { LEVEL_DATA.intro.theme = ${JSON.stringify(theme)}; LEVEL_DATA.intro.gimmicks = ${JSON.stringify(gimmicks)}; try { loadLevel('intro'); return ''; } catch (e) { return e.message; } })()`);
+    assert.ok(re.test(msg), label + ' (got "' + msg + '")');
+  };
+
+  // Skins and validation: flux is a well like wheel; the fortress theme defaults pulse blocks to hard-light and collapses to frost.
+  {
+    const g = roadFixture(mapRows('#'.repeat(16)), []).game;
+    const skin = (kind, name, theme) => g.run(`worldSkin(${JSON.stringify({ kind, skin: name })}, ${JSON.stringify(theme)})`);
+    assert.equal(skin('physics', 'flux', 'fortress'), 'flux', 'a record may name flux');
+    assert.equal(skin('pulse', undefined, 'fortress'), 'hardlight', 'the fortress theme defaults pulse blocks to hard-light');
+    assert.equal(skin('pulse', 'hardlight', 'city'), 'hardlight', 'a record may name hardlight on any theme');
+    assert.equal(skin('pulse', 'bogus', 'fortress'), undefined, 'an unknown pulse skin is rejected');
+    assert.equal(skin('collapse', undefined, 'fortress'), 'frost', 'the fortress theme defaults collapsing floors to frost');
+    assert.equal(skin('collapse', 'bogus', 'fortress'), undefined, 'an unknown collapse skin is rejected');
+    assert.equal(g.run('[worldIsWell({ kind: "physics", skin: "flux" }), worldIsWell({ kind: "physics", skin: "wheel" }), worldIsWell({ kind: "physics", skin: "lowgrav" }), worldIsWell({ kind: "collapse", skin: "flux" })].join()'), 'true,true,false,false', 'one helper names the two well skins');
+    rejects('a flux well takes no rectangle', [well('flux', { rect: [0, 0, 16, 16] })], /not a rectangle/);
+    rejects('a flux well needs a hub', [{ id: 'f', kind: 'physics', skin: 'flux', r: 56 }], /Invalid wheel hub/);
+    rejects('a flux well needs a radius', [{ id: 'f', kind: 'physics', skin: 'flux', hub: [128, 176] }], /Invalid wheel radius/);
+    const hard = roadFixture(mapRows('#'.repeat(16)), [{ id: 'pl', kind: 'pulse', skin: 'hardlight', period: 120, cells: [{ rect: [8, 10, 1, 1], windows: [[0, 80]] }] }], [], { theme: 'fortress' });
+    assert.equal(hard.game.run('G.level.gimmicks[0].skin'), 'hardlight', 'an explicit hard-light record loads');
+    pass('flux is a well skin; hard-light and frost resolve on the fortress theme; unknown names are rejected');
+  }
+
+  // A flux well and the wheel it copies share one timeline, pull and lift: the same traces, tick for tick (draws run on every tick too).
+  {
+    const trace = (gimmick, setup, held, ticks) => {
+      const s = roadFixture(mapRows('#'.repeat(16)), [gimmick], [], { theme: 'fortress' });
+      s.game.run(setup);
+      const out = [];
+      for (let i = 0; i < ticks; i++) {
+        advance(s, held(i), 1);
+        s.game.run('drawWorldMechanics()');
+        out.push(s.game.run('[G.player.x, G.player.y, G.player.vy, G.player.onGround, G.level.gimmicks[0].state].join()'));
+      }
+      return out;
+    };
+    const pull = skin => trace(well(skin), 'standOn(80, 176)', () => [], 60);
+    const lift = skin => trace(well(skin, { hub: [128, 60], r: 112, grav: 0.6 }), 'standOn(121, 176)', i => (i < 70 ? ['jump'] : []), 80);
+    const timed = skin => trace(well(skin, { always: false, delay: 20 }), 'standOn(80, 176)', () => [], 260);
+    assert.deepEqual(pull('flux'), pull('wheel'), 'a flux well pulls a standing Nova exactly like a wheel');
+    assert.deepEqual(lift('flux'), lift('wheel'), 'a flux lift carries a held jump exactly like a wheel');
+    assert.deepEqual(timed('flux'), timed('wheel'), 'a timed flux well runs the wheel clock, pull and state on every tick');
+    assert.ok(Number(pull('flux')[59].split(',')[0]) > 80.5, 'the pull really moved her toward the hub');
+    assert.ok(Math.min(...lift('flux').map(s => Number(s.split(',')[1]))) < 150 - 40, 'and the lift really raised her');
+    assert.ok(timed('flux').some(s => s.endsWith('active')) && timed('flux').some(s => s.endsWith('warning')), 'the timed trace covers warning and active');
+    pass('flux pulls, lifts and cycles exactly like wheel; draws run in every state');
+  }
+
+  // A float well: a ceiling well (grav 0.2) under a standing Nova is never lifted; a held jump rises far past the control jump,
+  // and a released jump rises under 20 px. Real input and the real tick.
+  {
+    const float = [well('flux', { hub: [100, 26], r: 150, grav: 0.2 })];
+    const s = roadFixture(mapRows('#'.repeat(16)), float, [], { theme: 'fortress' });
+    s.game.run('standOn(93, 176);');
+    const feet = [];
+    for (let i = 0; i < 120; i++) { advance(s, [], 1); feet.push(s.game.run('G.player.y + G.player.h + ":" + G.player.onGround')); }
+    assert.ok(feet.every(f => f === '176:true'), 'a standing Nova under a float well is never lifted: ' + [...new Set(feet)].join(' '));
+    const rise = (gimmicks, jumpTicks, after) => {
+      const r = roadFixture(mapRows('#'.repeat(16)), gimmicks, [], { theme: 'fortress' });
+      r.game.run('standOn(93, 176);');
+      let top = 150;
+      for (let i = 0; i < jumpTicks + after; i++) { advance(r, i < jumpTicks ? ['jump'] : [], 1); top = Math.min(top, r.game.run('G.player.y')); }
+      return 150 - top;
+    };
+    const control = rise([], 90, 0), held = rise(float, 90, 0), released = rise(float, 1, 60);
+    assert.ok(held > 2 * control, 'a held jump under the float well rises well past the control jump (' + held + ' vs ' + control + ')');
+    assert.ok(released > 5 && released < 20, 'a released jump under the float well rises under 20 px (' + released + ')');
+    pass('float well never lifts a standing Nova, stretches a held jump and keeps a released one under 20 px');
+  }
+
+  // Hard-light cells lighting under Nova (the world clock lights the cell at tick 60): feet within 8 px of its top lift her onto it,
+  // deeper she is pushed out sideways. A cell in the floor row she stands on stays under her feet.
+  {
+    const hardlight = (rows, row) => roadFixture(rows, [{ id: 'pl', kind: 'pulse', skin: 'hardlight', period: 120, cells: [{ rect: [8, row, 1, 1], windows: [[0, 80]] }] }], [], { theme: 'fortress' });
+    const lightAt = (s, x, feet) => {
+      s.game.run(`standOn(${x}, ${feet}); resetWorldClock(); clock(59);`);
+      const before = s.game.run('G.player.x + "," + G.player.y + "," + G.player.onGround');
+      s.game.run('clock(1); drawWorldMechanics();');
+      return before + ' > ' + s.game.run('G.player.x + "," + G.player.y + "," + G.player.onGround + "," + G.level.gimmicks[0].cells[0].active');
+    };
+    const hole = mapRows('#'.repeat(16), { 11: '#'.repeat(8) + '.' + '#'.repeat(7) }), air = mapRows('#'.repeat(16));
+    assert.equal(lightAt(hardlight(hole, 11), 121, 176), '121,150,true > 121,150,true,true', 'a cell lit in the floor row under a standing Nova leaves her on it');
+    assert.equal(lightAt(hardlight(air, 10), 121, 168), '121,142,true > 121,134,true,true', 'feet 8 px below the cell top: lifted onto it');
+    assert.equal(lightAt(hardlight(air, 10), 121, 169), '121,143,true > 114,143,true,true', 'feet 9 px below the cell top: pushed out sideways, not lifted');
+    pass('hard-light cell: 8 px lift onto the cell, deeper pushed out sideways, flush stays on top');
+  }
+
+  // A 64 px frost slab with shake 30: a walking Nova starts it and falls 30 ticks later; a dasher clears it first and holds.
+  // The slab cells and the pit are the fall's; the fall is ice (the frost skin uses the thin ice's debris and sound).
+  {
+    const pit = mapRows('#'.repeat(16), { 11: '#'.repeat(6) + '....' + '#'.repeat(6), 12: '#'.repeat(6) + '....' + '#'.repeat(6) });
+    const frostPit = () => roadFixture(pit, [{ id: 'frost', kind: 'collapse', rect: [96, 176, 64, 16], shake: 30 }], [], { theme: 'fortress' });
+    const walker = frostPit();
+    walker.game.run('standOn(70, 176); window.sfx = []; SFX = n => { sfx.push(n); };');
+    assert.equal(walker.game.run('G.level.gimmicks[0].skin'), 'frost', 'the fortress theme resolves the slab to frost');
+    let shakeAt = -1, fallAt = -1, iceOnFall = false;
+    for (let i = 0; i < 80; i++) {
+      advance(walker, ['right'], 1);
+      const ph = phaseOf(walker.game, 'frost');
+      if (ph === 'shake' && shakeAt < 0) shakeAt = i;
+      if (ph === 'fallen' && fallAt < 0) { fallAt = i; iceOnFall = walker.game.run('G.level.debris.length > 0 && G.level.debris.every(d => d.kind === "ice")'); }
+    }
+    assert.ok(shakeAt > 0 && fallAt - shakeAt === 30, 'a walker starts the shake and the record falls 30 ticks later (' + shakeAt + ', ' + fallAt + ')');
+    assert.equal(walker.game.run('G.player.state + ":" + (G.player.y + G.player.h)'), 'normal:208', 'the walker drops through the pit to the floor below');
+    assert.equal(walker.game.run('sfx.includes("icecrack")') && iceOnFall, true, 'the frost slab cracks icily and sheds ice');
+    walker.game.run('(() => { const m = G.level.gimmicks[0]; for (let t = 0; t <= 30; t++) { m.phase = "shake"; m.phaseT = t; drawWorldMechanics(); } m.phase = "intact"; m.reformT = 5; drawWorldMechanics(); })();');
+
+    const dasher = frostPit();
+    dasher.game.run('standOn(70, 176);');
+    let dropAt = -1;
+    for (let i = 0; i < 60; i++) {
+      advance(dasher, ['right', 'dash'], 1);
+      if (dropAt < 0 && phaseOf(dasher.game, 'frost') === 'fallen') dropAt = i;
+    }
+    assert.ok(dropAt > 0, 'the slab still falls on its own clock');
+    assert.equal(dasher.game.run('G.player.state + ":" + (G.player.y + G.player.h) + ":" + (G.player.x > 160)'), 'normal:176:true', 'a dasher clears the 64 px slab before it falls and holds');
+    pass('64 px frost slab with shake 30: a walker falls through 30 ticks after the trigger, a dasher holds; ice fall and frost draw smoke');
   }
 }
 

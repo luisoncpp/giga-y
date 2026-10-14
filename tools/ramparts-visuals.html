@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova Vanguard — Citadel Ramparts mechanic skins</title>
+<style>
+body{background:#151421;color:#eee;font:14px system-ui;margin:16px}h1{font-size:22px;margin:8px 0}p{max-width:960px}
+button,input,select{padding:7px;font:inherit;margin-right:8px}#grid{display:grid;grid-template-columns:repeat(3,max-content);gap:12px;margin-top:18px}
+figure{margin:0}figcaption{margin:4px 0;color:#c6bfd4;font-size:12px}canvas{image-rendering:pixelated;display:block;border:1px solid #51465f}iframe{display:none}pre{white-space:pre-wrap}
+</style>
+<h1>Citadel Ramparts — gates, trapdoor and blowers</h1>
+<p>Production map and production art: every portcullis gate, the trapdoor and every blower posed through its cycle on the real stage, with Nova and the enemies in view. Weather motes are switched off so frames compare pixel for pixel. <em>Save PNGs</em> writes 1× frames to <code>.captures/rampartsm-gate-&lt;tag&gt;-NN.png</code> and <code>rampartsm-gust-&lt;tag&gt;-NN.png</code>; review them with <code>python tools/contact-sheet.py rampartsm-gate-&lt;tag&gt; 2 6</code>. Saves are isolated in memory.</p>
+<label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
+<input id="tag" value="before" aria-label="Capture tag"><button id="render" disabled>Render</button><button id="save" disabled>Save PNGs</button>
+<pre id="result">Loading isolated game…</pre><div id="grid"></div><iframe id="game" title="Isolated review game"></iframe>
+<script>
+'use strict';
+// [group, label, camera x, camera y, Nova feet x, Nova feet y, gimmick id whose cycle the frames step through, cycle ticks]
+const GATE_TICKS = [8, 40, 49, 60, 110, 160], GUST_TICKS = [150, 8, 40, 70];
+const SCENES = [
+ ['gate', 'Barbican P0 + headwind', 300, 160, 356, 336, 'ramparts-gate-barbican', GATE_TICKS],
+ ['gate', 'Lift gate L1', 1300, 140, 1340, 336, 'ramparts-lift-tower', GATE_TICKS],
+ ['gate', 'Trapdoor', 1480, 224, 1530, 336, 'ramparts-trapdoor', GATE_TICKS],
+ ['gate', 'Tower gate T1 + headwind', 2380, 0, 2420, 144, 'ramparts-gate-t1', GATE_TICKS],
+ ['gate', 'Tower gates T2', 3196, 0, 3330, 144, 'ramparts-gate-t2w', GATE_TICKS],
+ ['gate', 'Lift gate L2', 4770, 100, 4820, 304, 'ramparts-lift-gatehouse', GATE_TICKS],
+ ['gust', 'G0 field gust', 40, 160, 90, 336, 'ramparts-gust-field', GUST_TICKS],
+ ['gust', 'G1 ditch (always)', 520, 180, 560, 336, 'ramparts-gust-ditch', GUST_TICKS],
+ ['gust', 'G2 moat gust', 790, 180, 830, 336, 'ramparts-gust-moat', GUST_TICKS],
+ ['gust', 'U1 updraft', 1440, 40, 1490, 240, 'ramparts-updraft-tower', GUST_TICKS],
+ ['gust', 'Tailwind lesson', 1620, 0, 1700, 144, 'ramparts-wind-lesson', GUST_TICKS],
+ ['gust', 'Breaches B1/B2', 1860, 0, 1880, 144, 'ramparts-wind-b12', GUST_TICKS],
+ ['gust', 'Breaches B3/B4', 2120, 0, 2136, 144, 'ramparts-wind-b34', GUST_TICKS],
+ ['gust', 'Inner moat G3a/G3b', 5010, 40, 5040, 176, 'ramparts-gust-keep-a', GUST_TICKS],
+];
+const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), result = document.querySelector('#result');
+const pictures = [];
+function show(native, label) {
+ const scale = +document.querySelector('#scale').value, c = document.createElement('canvas');
+ c.width = native.width * scale; c.height = native.height * scale;
+ const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(native, 0, 0, c.width, c.height);
+ const fig = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = label; fig.append(c, cap); grid.append(fig);
+}
+function render() {
+ document.querySelector('#render').disabled = document.querySelector('#save').disabled = true; grid.textContent = ''; pictures.length = 0;
+ try {
+  const w = frame.contentWindow, run = code => w.eval(code), counts = { gate: 0, gust: 0 };
+  run("G.progress = defaultProgress(); G.progress.intro = true; G.lives = 3; startStage('fortress1');");
+  for (const [group, label, camx, camy, feetX, feetY, id, ticks] of SCENES) {
+   const delay = run(`(G.level.gimmicks.find(m => m.id === '${id}') || {}).delay`);
+   if (delay === undefined) throw Error('missing record ' + id);
+   for (const tick of ticks) {
+    const age = 60 + (delay || 0) + 180 + tick, native = w.rvPose(camx, camy, feetX, feetY, age);
+    const copy = document.createElement('canvas'); copy.width = 256; copy.height = 224; copy.getContext('2d').drawImage(native, 0, 0);
+    const name = 'rampartsm-' + group + '-TAG-' + String(counts[group]++).padStart(2, '0');
+    pictures.push([name, copy]);
+    show(copy, `${name.replace('TAG-', '')} · ${label} · ${run(`worldGimmickState(G.level.gimmicks.find(m => m.id === '${id}'), ${age})`)} t${tick}`);
+   }
+  }
+  const errors = w.validationErrors;
+  result.textContent = (errors.length ? 'FAIL: browser errors ' + JSON.stringify(errors) : 'PASS: ') + `${pictures.length} frames (${counts.gate} gate, ${counts.gust} gust). Browser errors: ${errors.length}.`;
+  document.querySelector('#save').disabled = false;
+ } catch (e) { result.textContent = 'FAIL ' + (e.stack || e); }
+ document.querySelector('#render').disabled = false;
+}
+document.querySelector('#render').onclick = render;
+document.querySelector('#scale').onchange = render;
+document.querySelector('#save').onclick = async () => {
+ try {
+  const tag = document.querySelector('#tag').value.replace(/[^\w.-]/g, '') || 'review';
+  for (const [name, c] of pictures) {
+   const r = await fetch('/__capture?name=' + name.replace('TAG', tag), { method: 'POST', body: c.toDataURL('image/png') });
+   if (!r.ok) throw Error('capture ' + r.status);
+  }
+  result.textContent += `\nSaved ${pictures.length} frames as .captures/rampartsm-{gate,gust}-${tag}-NN.png.`;
+ } catch (e) { result.textContent += '\nSave failed: ' + e.message; }
+};
+frame.addEventListener('load', () => {
+ try {
+  const w = frame.contentWindow;
+  // Poses only: production map, production painters. Weather motes are random, so they are switched off for comparable frames.
+  w.eval(`window.rvPose = (camx, camy, feetX, feetY, age) => {
+    const L = G.level, P = G.player;
+    G.state = 'play'; G.phase = 'play'; G.ents = []; G.pshots = []; G.eshots = []; G.fx = []; G.boss = null; G.shake = G.flash = 0;
+    if (L.debris) L.debris.length = 0;
+    L.playAge = age; G.t = age;
+    for (const m of L.gimmicks) m.state = worldGimmickState(m, age);
+    L.worldPlatformsSpawned = false; spawnWorldPlatforms(L);
+    for (const e of G.ents) if (e.update) e.update();
+    G.camx = clamp(camx, 0, L.w * 16 - W); G.camy = clamp(camy, 0, L.h * 16 - H);
+    for (const s of L.spawns) if (s.k !== 'B' && s.x >= G.camx && s.x < G.camx + W && s.y >= G.camy && s.y < G.camy + H) { const e = spawnEntity(s); if (e) G.ents.push(e); }
+    P.state = 'normal'; P.t = 0; P.inv = 0; P.x = feetX - P.w / 2; P.y = feetY - P.h; P.face = 1; P.onGround = true; P.vx = P.vy = 0;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); drawWorld(); drawHUD();
+    return buf;
+  }; drawWeather = () => {};`);
+  document.querySelectorAll('button').forEach(b => b.disabled = false);
+  render();
+ } catch (e) { result.textContent = 'Startup failed: ' + (e.stack || e); }
+});
+(async () => {
+ const html = await (await fetch('../index.html')).text();
+ const bootstrap = `<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));addEventListener('unhandledrejection',e=>validationErrors.push(String(e.reason)));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+ frame.srcdoc = html.replace(/src="(js\/[^"]+)"/g, (_, src) => `src="${src}&rv=${Date.now()}"`).replace('<head>', '<head>' + bootstrap);
+})();
+</script></html>

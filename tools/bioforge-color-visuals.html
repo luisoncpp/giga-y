@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Nova Vanguard — Overgrown Bioforge art review</title>
+<style>body{background:#111c28;color:#dfebe6;font:14px system-ui;margin:20px}h1{font-size:22px}p{max-width:940px}button{padding:8px 15px;margin-right:8px}#grid{display:grid;grid-template-columns:repeat(2,512px);gap:14px}figure{margin:0}canvas{image-rendering:pixelated;display:block;border:1px solid #3c5961}figcaption{padding:5px;color:#a7c8bd}iframe{display:none}</style>
+<h1>Overgrown Bioforge — palette revision</h1>
+<p>Left: the previous proposal. Right: the revision, at the same camera on exactly the same fixture map. Color-only revision: emerald glass, navy framing, copper/gold foundations and yellow-green foliage. All module pixels and placements are retained from v2. Real renderer and actors; production remains unchanged.</p>
+<button id="render" disabled>Render comparison</button><button id="save" disabled>Save native evidence</button>
+<p id="status">Loading runtime…</p><div id="grid"></div><iframe id="game" title="Isolated renderer"></iframe>
+<script>
+'use strict';
+const frame=document.querySelector('#game'),grid=document.querySelector('#grid'),status=document.querySelector('#status');
+let reviewReport;
+async function capture(name,c) {
+  const r=await fetch('/__capture?name=bioforge-v3-'+name,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error('Capture server returned '+r.status);
+}
+function show(c,label) {
+  const out=document.createElement('canvas');out.width=c.width*2;out.height=c.height*2;
+  const g=out.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(c,0,0,out.width,out.height);
+  const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=label;f.append(out,cap);grid.append(f);
+}
+async function render(save=false) {
+  const w=frame.contentWindow;grid.textContent='';
+  const views=w.eval('BIO_VIEWS');
+  for(let i=0;i<views.length;i++)for(const candidate of [false,true]) {
+    const c=document.createElement('canvas');c.width=256;c.height=224;c.getContext('2d').drawImage(w.eval('buf'),0,0);
+    if(candidate) {
+      w.bioLoad(true);w.bioPose(i);c.getContext('2d').drawImage(w.eval('buf'),0,0);
+    } else {
+      const image=new Image();image.src='../assets/overgrown-bioforge-v2/scenes/'+String(i).padStart(2,'0')+'-after.png';await image.decode();
+      c.getContext('2d').drawImage(image,0,0);
+    }
+    show(c,views[i][0]+' — '+(candidate?'COLOR REVISION V3':'PREVIOUS V2'));
+    if(save)await capture(String(i).padStart(2,'0')+(candidate?'-after':'-before'),c);
+  }
+  const swatch=w.bioSwatch();show(swatch,'Representative native terrain swatch — 16 px grid; not exhaustive autotiles');
+  if(save) {
+    await capture('terrain-swatch',swatch);
+    for(const [name,c] of Object.entries(w.eval('bioLayers')))await capture(name,c);
+    for(const [name,modules] of [['material',w.eval('bioV2Cells')],['background',w.eval('bioV2Scenery')]]) {
+      const atlas=document.createElement('canvas');atlas.width=atlas.height=128;
+      modules.forEach((c,i)=>atlas.getContext('2d').drawImage(c,(i%2)*64,Math.floor(i/2)*64));
+      await capture(name+'-atlas',atlas);
+    }
+    const r=await fetch('/__report?name=bioforge-v3-validation',{method:'POST',body:JSON.stringify({...reviewReport,ramps:w.eval('BIO_RAMPS'),errors:w.eval('validationErrors'),scenes:views,collisionIdentity:true},null,2)});if(!r.ok)throw Error('Report capture failed');
+  }
+  status.textContent=(save?'Saved':'Rendered')+' 9 previous/revised pairs. Same fixture geometry, collision, spawns, checkpoint and door as V2. Sky/far/mid '+Object.values(reviewReport.audits).map(a=>a.colors).join('/')+' colors, binary alpha. Browser errors: '+JSON.stringify(w.eval('validationErrors'));
+}
+document.querySelector('#render').onclick=()=>render().catch(e=>status.textContent=String(e));
+document.querySelector('#save').onclick=()=>render(true).catch(e=>status.textContent=String(e));
+frame.onload=async()=>{
+  try {
+    const w=frame.contentWindow;
+    for(const name of ['bioforge-art-preview','bioforge-v3-structure','bioforge-v3-preview']) {
+      const s=w.document.createElement('script');s.src='tools/'+name+'.js?bioforge=v3-color-1';
+      await new Promise((resolve,reject)=>{s.onload=resolve;s.onerror=reject;w.document.head.append(s);});
+    }
+    reviewReport=await w.installBioforgeReview();
+    for(const id of ['render','save'])document.querySelector('#'+id).disabled=false;
+    await render();
+  }catch(e){status.textContent='Review failed: '+e;}
+};
+(async()=>{
+  const html=await(await fetch('../index.html')).text();
+  const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+  frame.srcdoc=html.replace('<head>','<head>'+bootstrap);
+})();
+</script></html>

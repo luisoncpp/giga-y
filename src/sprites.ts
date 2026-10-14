@@ -346,38 +346,7 @@ function buildSprites() {
   }, null)), 6, 31));
 
   // ---- FX ----
-  const bumpy = (cx: number, cy: number, r: number, amp: number, seed: number) => (x: number, y: number) => { const dx = x + 0.5 - cx, dy = y + 0.5 - cy, a = Math.atan2(dy, dx); return Math.hypot(dx, dy) <= r + Math.sin(a * 5 + seed) * amp + Math.sin(a * 3 - seed * 2) * amp * 0.6; };
-  const cut = (p: Painter, sh: ShapeFn) => { p.g.globalCompositeOperation = 'destination-out'; tint(p, sh, () => '#000'); p.g.globalCompositeOperation = 'source-over'; };
-  SPR.boom = [0, 1, 2, 3, 4].map(i => mkSpr(paint(30, 30, p => {
-    const c = 15;
-    if (i === 0) { tint(p, SH.ell(c, c, 5, 5), () => '#ffe070'); tint(p, SH.ell(c, c, 3.5, 3.5), () => '#ffffff'); }
-    if (i === 1) { tint(p, bumpy(c, c, 9, 1, 1), () => '#ff9a20'); tint(p, bumpy(c, c, 7, 1, 2), () => '#ffe070'); tint(p, SH.ell(c, c, 4.5, 4.5), () => '#ffffff'); }
-    if (i === 2) { tint(p, bumpy(c, c, 12, 1.4, 3), () => '#d84818'); tint(p, bumpy(c - 1, c - 1, 9.5, 1.3, 4), () => '#ff9a20'); tint(p, bumpy(c - 1, c - 1, 6.5, 1, 5), () => '#ffe070'); tint(p, SH.ell(c - 1, c - 1, 3, 3), () => '#fff8e0'); }
-    if (i === 3) {
-      tint(p, bumpy(c, c, 13, 1.6, 6), () => '#8a2a14'); tint(p, bumpy(c - 1, c - 1, 11, 1.5, 7), () => '#e05a18');
-      tint(p, bumpy(c - 1, c - 1, 8, 1.4, 8), (x, y) => ((x + y) & 1) ? '#ffb030' : '#e05a18');
-      cut(p, SH.ell(c, c, 4.5, 4.5));
-    }
-    if (i === 4) {
-      for (const [x, y, r, k] of [[c - 6, c - 4, 5, 1], [c + 5, c + 3, 5.5, 2], [c + 2, c - 7, 4.5, 3], [c - 4, c + 6, 4, 4]]) {
-        tint(p, bumpy(x, y, r, 0.8, k), () => '#4a2a2a'); tint(p, bumpy(x - 1, y - 1, r - 1.8, 0.6, k + 1), () => '#6a4038');
-      }
-    }
-  }, null), 15, 15));
-  SPR.hit = [0, 1, 2].map(i => mkSpr(paint(15, 15, p => {
-    const r = 2.5 + i * 2.2, C = i === 2 ? '#ffb040' : '#ffffff';
-    const star = (rr: number, rot: number) => SH.poly(Array.from({ length: 8 }, (_, k) => { const a = k * Math.PI / 4 + rot, d = k & 1 ? rr * 0.35 : rr; return [7.5 + Math.cos(a) * d, 7.5 + Math.sin(a) * d]; }));
-    tint(p, star(r + 1, i * 0.4), () => i === 2 ? '#ff7020' : '#ffe070');
-    tint(p, star(r, i * 0.4), () => C);
-    if (i < 2) tint(p, SH.ell(7.5, 7.5, 1.6, 1.6), () => '#ffffff');
-  }, null), 7, 7));
-  SPR.dust = [0, 1, 2].map(i => mkSpr(paint(12, 12, p => {
-    const c = ['#e8e8f0', '#b0b0c0', '#787888'][i], d = ['#a8a8b8', '#787888', '#50505e'][i];
-    tint(p, SH.ell(6, 6.5, 2 + i * 1.3, 2 + i * 1.2), () => d);
-    tint(p, SH.ell(5.4, 5.8, 1.4 + i * 1.1, 1.4 + i), () => c);
-    if (i === 2) cut(p, SH.ell(6, 6.5, 2.2, 2.2));
-  }, null), 6, 6));
-  SPR.orb = HERO_PALS.map(M => mkSpr(paint(14, 14, p => glow(p, 7, 7, 5.5, 5.5, [M[2], M[0], M[1], '#ffffff'], 0, null), null), 7, 7));
+  buildFxSprites();
 
   // ---- weapon icons ----
   SPR.wicon = [
@@ -445,14 +414,7 @@ function buildWeaponSprites() {
   for (const [kind, frames] of Object.entries(legacy)) SPR.projectile[kind] = { frames, bottom: kind === 'flame', flip: ['pellet', 'charge1', 'charge2', 'charge3', 'fireball'].includes(kind) };
   for (const kind of ['gale', 'quakePod', 'quakeWave', 'tidal', 'hive', 'gravityOrb', 'gravityField']) SPR.projectile[kind] = { frames: SPR[kind as 'gale'], bottom: kind === 'quakeWave', flip: kind !== 'gravityField', localAge: true };
   SPR.weaponImpact = {};
-  [GALE, QUAKE, TIDAL, HIVE, GRAVITY].forEach((ramp, i) => {
-    SPR.weaponImpact[i + 4] = framePair(22, 22, (p, f) => {
-      const radius = f ? 9 : 5;
-      tint(p, SH.and(SH.ell(11, 11, radius, radius), SH.not(SH.ell(11, 11, radius - 1.5, radius - 1.5))), () => ramp[2]);
-      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; p.r(Math.round(10 + Math.cos(a) * radius), Math.round(10 + Math.sin(a) * radius), 2, 2, ramp[4]); }
-      if (!f) p.r(9, 9, 4, 4, ramp[3]);
-    });
-  });
+  [GALE, QUAKE, TIDAL, HIVE, GRAVITY].forEach((ramp, i) => { SPR.weaponImpact[i + 4] = fxImpactFrames(ramp, i); });
   const iconShapes = [
     SH.or(SH.poly([[0, 2], [8, 1], [11, 5], [6, 4], [3, 6]]), SH.poly([[0, 9], [8, 10], [11, 6], [6, 7], [3, 5]])),
     SH.poly([[1, 10], [1, 4], [5, 1], [10, 3], [11, 8], [7, 11]]),

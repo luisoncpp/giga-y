@@ -164,7 +164,7 @@ The boss becomes a gold, jewelled scarab, a nod to Egyptian-themed casinos witho
 
 - Palette: deep navy space, magenta and cyan neon, gold trim, felt green, crimson carpet. Neon stays in its own ramps and must not blur the boundary between solid terrain and backdrop; follow the [art direction](../../../architecture/art-direction.md) and the stage-art skill.
 - Backdrop: far layer of stars with Earth below; mid layer of strip towers and marquee signs with chasing bulbs; interior back walls with slot-machine rows and drapes.
-- Music: keep the 146 BPM `gravity` song and its eight-bar structure. A lounge or swing feel (walking bass, bell phrases like a jackpot chime) suits the theme; any change to the song goes through the [shared music specification](../gameplay/interface-and-presentation.md#music-and-sound-specification).
+- Music: implemented 2026-10-09 (listening review pending). The 146 BPM `gravity` song was recomposed as a sixteen-bar swung casino lounge: the original F#m D A C# F#m D Bm C# A section with a seventh-coloured lead, triangle off-beat stabs and a falling chime arpeggio, then a walking-bass B section (Bm E A D G#dim C# F#m C#) ending on a jackpot chime run. Source: `gravity` in [`music.ts`](../../../../src/music.ts); see the [shared music specification](../gameplay/interface-and-presentation.md#music-and-sound-specification).
 
 ## Generated presentation
 

@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>Aegis Warden pixel art inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0;max-width:100%;height:auto}iframe{display:none}button{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Aegis Warden</h1><p>Six checkerboard-guided mechanical poses, native 64×64 canvas and (32,54) foot anchor. Red boxes show the 28×40 collision body. Original / rework arena pairs use the production Citadel Ramparts map and isolated in-memory saves. The cannon, bolt origin and charge tell share the new muzzle.</p>
+<button id="build" disabled>Rebuild and check</button><button id="save" disabled>Save native captures</button><pre id="result">Loading...</pre>
+<canvas id="portrait" width="320" height="160"></canvas><canvas id="atlas" width="624" height="440"></canvas><canvas id="arena" width="1024" height="4480"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#172139';g.fillRect(0,0,atlas.width,atlas.height);g.font='12px monospace';
+  const keys=['idle','raise','rush','fire','plant','hurt'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`wardenSprites().${key}`),x=i%3*208,y=Math.floor(i/3)*220;
+    if(s.w!==64||s.h!==64||s.ax!==32||s.ay!==54)throw Error('anchor '+key);
+    const data=s.c.getContext('2d').getImageData(0,0,64,64).data,flip=s.f.getContext('2d').getImageData(0,0,64,64).data;
+    if(data.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++)for(let c=0;c<4;c++)if(data[(y*64+x)*4+c]!==flip[(y*64+63-x)*4+c])throw Error('mirror '+key);
+    hashes.push(Array.from(data).join(','));g.drawImage(s.c,x,y,192,192);
+    g.strokeStyle='#ff4060';g.strokeRect(x+18*3+.5,y+13*3+.5,28*3-1,40*3-1);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+210);
+  });
+  if(new Set(hashes).size!==6)throw Error('poses indistinct');
+  const p=document.querySelector('#portrait').getContext('2d');p.imageSmoothingEnabled=false;p.fillStyle='#172139';p.fillRect(0,0,320,160);
+  p.drawImage(run('wardenDraftPortrait().c'),0,0,160,160);p.drawImage(run('wardenPortrait().c'),160,0,160,160);
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes=['idle','rush-warning','rush','fan-warning','fan','plant-warning','plant','recover','hurt','death'];
+  const snapshot=()=>run('JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,aiT:G.boss.aiT,hp:G.boss.hp,shots:G.eshots.length,lanes:G.boss.lanes})');
+  scenes.forEach((kind,i)=>{
+    run(`startStage('fortress1');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;
+      const f=new Warden(ROOM().mid+30);f.y=ROOM().floor-f.h;f.hp=f.maxhp;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];G.flash=0;G.shake=0;G.t=120;f.face=-1;f.dir=-1;f.inv=0;f.setAI('idle');
+      const kind='${kind}';
+      if(kind.endsWith('-warning')){f.attack=kind.split('-')[0];f.setAI('warning');f.aiT=20;f.lanes=f.dropLanes();}
+      if(['rush','fan','plant'].includes(kind)){f.attack=kind;f.setAI(kind);f.aiT=24;if(kind==='plant'){f.lanes=f.dropLanes();f.dropGrilles();f.placeGrilles();}if(kind==='fan')f.volley();}
+      if(kind==='recover'){f.attack='rush';f.setAI('recover');}
+      if(kind==='hurt')f.inv=12;
+      if(kind==='death')f.state='dying';`);
+    const before=snapshot();
+    for(let side=0;side<2;side++){
+      run(`G.boss.S=${side?'wardenSprites()':'wardenDraftSprites()'};drawPlay();`);
+      a.drawImage(run('buf'),side*512,i*448,512,448);
+    }
+    if(before!==snapshot())throw Error('draw mutated state '+kind);
+  });
+  const errors=run('JSON.stringify(validationErrors)');if(errors!=='[]')throw Error(errors);
+  result.textContent='PASS: six distinct native poses; shared (32,54) anchors; binary alpha; exact mirrors; read-only drawing in ten arena states. Browser errors: '+errors;
+  document.querySelector('#save').disabled=false;
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{for(const id of ['portrait','atlas','arena'])await fetch('/__capture?name=warden-v1-'+id,{method:'POST',body:document.querySelector('#'+id).toDataURL('image/png')});result.textContent+=' Captures saved.';};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelector('#build').disabled=false;build();};})();
+</script>

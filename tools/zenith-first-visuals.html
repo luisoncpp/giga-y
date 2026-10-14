@@ -1,0 +1,66 @@
+<!doctype html><meta charset="utf-8"><title>Zenith first-form pixel review</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0;max-width:100%;height:auto}iframe{display:none}button{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Overlord Zenith — first form</h1>
+<p>Six native checkerboard-guided poses, 96×64 transparent cells, (48,54) foot anchor. Red boxes show the unchanged 20×42 gameplay body. Arena pairs: original first-form art left, new art right. Transformation and second-form pairs must be identical.</p>
+<button id="build" disabled>Rebuild and check</button><button id="save" disabled>Save native captures</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="912" height="456"></canvas><canvas id="arena" width="1024" height="4928"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+let report;
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.font='12px monospace';
+  for(let y=0;y<atlas.height;y+=24)for(let x=0;x<atlas.width;x+=24){g.fillStyle=((x+y)/24)%2?'#202a40':'#172139';g.fillRect(x,y,24,24);}
+  const keys=['idle','ready','dash','cast','orbit','hurt'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`zenithSprites().${key}`),x=i%3*304,y=Math.floor(i/3)*228;
+    if(s.w!==96||s.h!==64||s.ax!==48||s.ay!==54)throw Error('anchor '+key);
+    const data=s.c.getContext('2d').getImageData(0,0,96,64).data,flip=s.f.getContext('2d').getImageData(0,0,96,64).data;
+    if(!data.some((v,j)=>j%4===3&&v===255))throw Error('empty '+key);
+    if(data.some((v,j)=>j%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    for(let yy=0;yy<64;yy++)for(let xx=0;xx<96;xx++)for(let c=0;c<4;c++)if(data[(yy*96+xx)*4+c]!==flip[(yy*96+95-xx)*4+c])throw Error('mirror '+key);
+    hashes.push(Array.from(data).join(','));g.drawImage(s.c,x,y,288,192);
+    g.strokeStyle='#ff4060';g.strokeRect(x+38*3+.5,y+11*3+.5,20*3-1,42*3-1);
+    g.fillStyle='#ffe8b0';g.fillText(key,x+4,y+214);
+  });
+  if(new Set(hashes).size!==6)throw Error('poses indistinct');
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes=['entry','idle','dash-warning','dash','spread-warning','spread','orbs','warp','hurt','transform','second-form'];
+  const snapshot=()=>run('JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,aiT:G.boss.aiT,hp:G.boss.hp,phase:G.boss.phase,inv:G.boss.inv,state:G.boss.state,shots:G.eshots.length,fx:G.fx.length})');
+  scenes.forEach((kind,i)=>{
+    run(`startStage('final');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;
+      const f=new Zenith(ROOM().mid+42);f.y=ROOM().floor-f.h;f.hp=f.maxhp;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];G.flash=0;G.shake=0;G.t=120;f.face=-1;f.inv=0;f.vis=true;f.setAI('idle');
+      const kind='${kind}';
+      if(kind==='entry')f.state='pose';
+      if(kind==='dash-warning'){f.setAI('dash');f.aiT=16;}
+      if(kind==='dash'){f.setAI('dash');f.aiT=30;}
+      if(kind==='spread-warning'){f.setAI('spread');f.aiT=16;}
+      if(kind==='spread'){f.setAI('spread');f.aiT=26;f.fan(G.player);}
+      if(kind==='orbs'){f.setAI('orbs');f.aiT=5;f.fight1(G.player,ROOM());}
+      if(kind==='warp'){f.setAI('warp');f.aiT=10;f.dest=ROOM().l+30;}
+      if(kind==='hurt')f.inv=12;
+      if(kind==='transform'){f.phase=2;f.state='transform';f.t=12;}
+      if(kind==='second-form'){f.phase=2;f.setAI('laser');f.aiT=54;f.y=ROOM().floor-100;}`);
+    const before=snapshot();
+    for(let side=0;side<2;side++){
+      run(`G.boss.firstS=${side?'zenithSprites()':'(()=>{const s=zenithDraftSprites();return{idle:s.idle,ready:s.idle,dash:s.dash,cast:s.cast,orbit:s.cast,hurt:s.hurt};})()'};drawPlay();`);
+      a.drawImage(run('buf'),side*512,i*448,512,448);
+    }
+    if(before!==snapshot())throw Error('draw mutated state '+kind);
+    if(['transform','second-form'].includes(kind)){
+      const left=a.getImageData(0,i*448,512,448).data,right=a.getImageData(512,i*448,512,448).data;
+      if(left.some((v,j)=>v!==right[j]))throw Error('second-form changed '+kind);
+    }
+  });
+  const errors=JSON.parse(run('JSON.stringify(validationErrors)'));if(errors.length)throw Error(JSON.stringify(errors));
+  report={pass:true,poses:keys,frame:[96,64],anchor:[48,54],binaryAlpha:true,exactMirrors:true,distinctPoses:true,readOnlyDraw:scenes,secondFormUnchanged:true,browserErrors:errors};
+  result.textContent='PASS: six distinct native poses, exact mirrors, binary alpha, shared anchors, read-only draw in eleven scenes, identical transformation and second form. Browser errors: '+JSON.stringify(errors);
+  document.querySelector('#save').disabled=false;
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{
+  for(const id of ['atlas','arena']){const response=await fetch('/__capture?name=zenith-first-v1-'+id,{method:'POST',body:document.querySelector('#'+id).toDataURL('image/png')});if(!response.ok)throw Error('capture failed '+response.status);}
+  const response=await fetch('/__report?name=zenith-first-v1-validation',{method:'POST',body:JSON.stringify(report)});if(!response.ok)throw Error('report failed');result.textContent+=' Captures saved.';
+};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelector('#build').disabled=false;build();};})();
+</script>

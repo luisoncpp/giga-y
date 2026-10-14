@@ -2394,6 +2394,21 @@ function stormCapacitorLight(b, W, H, glows) {
 }
 // ----- gameplay skins: stage spikes, boss shutter and the cracked cabinet seal -----
 const CITADEL_RIG = { ...STORM_RIG, k: '#100c1a', d: '#292038', b: '#3a304c', m: '#504260', l: '#706080', h: '#a090b4', s: '#e0d0f0' };
+// Runtime recolor of the approved pixels: violet armor/orbit and powered green trim.
+const ZENITH_STEEL = ['#140a22', '#28153e', '#392052', '#503074', '#7950a0', '#b28cda', '#ead8ff'];
+// Citadel Ramparts material ramps; independent of the shared fortress backdrop.
+const RAMPARTS_ARMOR = ['#140a22', '#28153e', '#392052', '#503074', '#7950a0', '#b28cda', '#ead8ff'];
+const RAMPARTS_BRONZE = ['#241824', '#503132', '#865038', '#bb8050', '#e6bb78'];
+const RAMPARTS_REAR = ['#0b1020', '#19213a', '#293452', '#435373'];
+const ZENITH_TRUSS = ['#101624', '#293b51', '#4c6382', '#91a2be', '#d8e2f0'];
+const ZENITH_WALL = ['#0b1020', '#19213a', '#293452', '#435373'];
+const ZENITH_LAMP = ['#153e2e', '#2a8a58', '#50ff98'];
+const ZENITH_SKY = ['#040208', '#08040e', '#10071c', '#1b0c2d', '#28123d'];
+const ZENITH_PLANET = ['#27123f', '#4a216a', '#74419a', '#ae78d4'];
+const ZENITH_FAR = ['#171027', '#2a1940', '#472a64'];
+const ZENITH_MID = ['#102332', '#1c3848', '#31576b', '#507c90'];
+const ZENITH_HAZE = ['#12091e', '#20102f', '#331747'];
+const ZENITH_PORT = ['#1c4a38', '#40e088'];
 // A continuous mounting rail, with a bright edge, recessed fasteners and a dark underside.
 function spikeRail(p, R, down) {
     const Y = (y) => down ? 15 - y : y;

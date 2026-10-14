@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Null Architect pixel inspection</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0;max-width:100%;height:auto}iframe{display:none}button{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Null Architect — Core Works</h1><p>Checkerboard-guided native pixel poses. Red boxes show the unchanged 24×34 collision body. Original / rework pairs use the production Core Works arena and isolated in-memory saves.</p>
+<button id="build" disabled>Rebuild and check</button><button id="save" disabled>Save native captures</button><pre id="result">Loading...</pre>
+<canvas id="portrait" width="320" height="160"></canvas><canvas id="atlas" width="624" height="440"></canvas><canvas id="arena" width="1024" height="4480"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#172139';g.fillRect(0,0,atlas.width,atlas.height);g.font='12px monospace';
+  const keys=['idle','scan','wipe','field','hurt','blink'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`architectSprites().${key}`),x=i%3*208,y=Math.floor(i/3)*220;
+    if(s.w!==64||s.h!==64||s.ax!==32||s.ay!==32)throw Error('anchor '+key);
+    const data=s.c.getContext('2d').getImageData(0,0,64,64).data,flip=s.f.getContext('2d').getImageData(0,0,64,64).data;
+    if(data.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    for(let yy=0;yy<64;yy++)for(let xx=0;xx<64;xx++)for(let c=0;c<4;c++)if(data[(yy*64+xx)*4+c]!==flip[(yy*64+63-xx)*4+c])throw Error('mirror '+key);
+    hashes.push(Array.from(data).join(','));g.drawImage(s.c,x,y,192,192);
+    g.strokeStyle='#ff4060';g.strokeRect(x+20*3+.5,y+15*3+.5,24*3-1,34*3-1);
+    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+210);
+  });
+  if(new Set(hashes).size!==6)throw Error('poses indistinct');
+  const p=document.querySelector('#portrait').getContext('2d');p.imageSmoothingEnabled=false;p.fillStyle='#172139';p.fillRect(0,0,320,160);
+  p.drawImage(run('architectDraftPortrait().c'),0,0,160,160);p.drawImage(run('architectPortrait().c'),160,0,160,160);
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes=['idle','scan-warning','scan','wipe-warning','wipe','blink-warning','phased','field','hurt','death'];
+  const snapshot=()=>run('JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,aiT:G.boss.aiT,hp:G.boss.hp,shots:G.eshots.length,slabs:G.boss.slabs.map(s=>[s.x,s.y,s.mode,s.fade]),field:G.boss.field})');
+  scenes.forEach((kind,i)=>{
+    run(`startStage('fortress2');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;
+      const b=new Architect(ROOM().mid+40);b.y=ROOM().floor-80-b.h/2;b.hp=b.maxhp;b.start();G.boss=b;G.ents=[b];G.pshots=[];G.eshots=[];G.fx=[];G.flash=0;G.shake=0;G.t=120;b.face=-1;b.inv=0;b.setAI('idle');
+      const kind='${kind}';
+      if(kind.endsWith('-warning')){b.attack=kind.split('-')[0];b.setAI('warning');b.aiT=20;if(b.attack==='wipe'){b.raiseSlabs();for(const s of b.slabs)s.fade=.5;}if(b.attack==='blink')b.dest=b.blinkDest();}
+      if(kind==='scan'){b.attack='scan';b.setAI('scan');b.aiT=8;b.fireBeam();}
+      if(kind==='wipe'){b.attack='wipe';b.setAI('wipe');b.aiT=24;b.raiseSlabs();b.dropStrip();for(const s of b.slabs){s.platform=true;s.mode='live';}}
+      if(kind==='phased'){b.attack='blink';b.state='phased';b.intangible=true;b.field=true;}
+      if(kind==='field'){b.attack='blink';b.setAI('blink');b.aiT=60;b.field=true;b.fireOrb();}
+      if(kind==='hurt')b.inv=12;
+      if(kind==='death')b.state='dying';`);
+    const before=snapshot();
+    for(let side=0;side<2;side++){
+      run(`G.boss.S=${side?'architectSprites()':'architectDraftSprites()'};drawPlay();`);
+      a.drawImage(run('buf'),side*512,i*448,512,448);
+    }
+    if(before!==snapshot())throw Error('draw mutated state '+kind);
+  });
+  const errors=run('JSON.stringify(validationErrors)');if(errors!=='[]')throw Error(errors);
+  window.archReport={pass:true,poses:keys,canvas:[64,64],anchor:[32,32],collision:[24,34],binaryAlpha:true,exactMirrors:true,readOnlyDraw:true,scenes,errors:[]};
+  result.textContent='PASS: six distinct native poses; shared (32,32) anchors; binary alpha; exact mirrors; read-only drawing in ten arena states. Browser errors: '+errors;
+  document.querySelector('#save').disabled=false;
+}catch(e){window.archReport={pass:false,error:e.stack};result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+document.querySelector('#save').onclick=async()=>{for(const id of ['portrait','atlas','arena'])await fetch('/__capture?name=architect-v1-'+id,{method:'POST',body:document.querySelector('#'+id).toDataURL('image/png')});result.textContent+=' Captures saved.';};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelector('#build').disabled=false;build();};})();
+</script>

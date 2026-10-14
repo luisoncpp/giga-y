@@ -1,23 +1,59 @@
 'use strict';
-// Canonical eight-bar traversal arrangements; note spelling uses compiler-supported sharps.
+// Canonical traversal arrangements; note spelling uses compiler-supported sharps.
+// songBars(['a', 'b', 3], ...) repeats each group's patterns the given number of times and joins the bars with '|'.
+const songBars = (...groups: (string | number)[][]) => groups.map(g => {
+  const pats = g.slice(0, -1) as string[], n = g[g.length - 1] as number;
+  return Array.from({ length: n }, () => pats.join('|')).join('|');
+}).join('|');
 Object.assign(SONGS, {
-  wind: { bpm: 152, chords: 'G Em C D G Em C D', bass: 'r-o-r-f-r-o-r-f-', drums: 'k.h.s.h.k...s.h.', arp: 1,
-    lead: 'g5 b5 d6 g6 d6 b5 a5 g5|e5 g5 b5 e6 b5 g5 f#5 e5|c5 e5 g5 c6 g5 e5 d5 c5|d5 f#5 a5 d6:4 a5 f#5:4|g5:4 b5 d6 g6:4 d6 b5|e6:4 d6 b5 g5:4 e5:4|c6 e6 g6 e6 d6 c6 b5 a5|f#5:4 a5:4 d6:4 d5:4' },
-  earth: { bpm: 144, chords: 'Dm A A# C Dm A A# A', bass: 'r.rr..f.r.rr..o.', drums: 'k..ks.h.k..ks.hh', arp: 0,
-    lead: 'd4:4 r:2 d5 f5 a5:4 d5|c#5:4 e5:2 r:2 a5:4 e5:4|a#4:4 d5:4 f5:4 d5:4|c5:4 g5 e5 r:2 c5:2 g4:4|d5:4 a5 f5 d5:4 f5 a5|a5:4 e5 c#5 a4:4 c#5:4|a#5:4 f5 d5 a#4:4 f5:4|c#5 e5 a5 e5 c#5:4 a4:4' },
-  water: { bpm: 142, chords: 'Am F C G Am F Dm E', bass: 'r---f---o---f---', drums: 'k.h.s...k.h.s.h.', arp: 1,
-    lead: 'a4 c5 e5 a5 e5 c5 b4 a4|f4 a4 c5 f5 c5 a4 g4 f4|c5 e5 g5 c6 g5 e5 d5 c5|g4 b4 d5 g5 d5 b4 a4 g4|a5 e5 c5 e5 a5:4 b5:4|c6 a5 f5 a5 c6:4 a5:4|d5 f5 a5 d6 a5 f5 e5 d5|g#5:4 e5:4 b4:4 e5:4' },
+  // Sky Turbine: bright G major, soaring A section then a lifted B section with a two-octave arpeggio.
+  wind: { bpm: 156, chords: 'G D Em C G D C D Em C G D Em C A D', arp: 1,
+    bass: songBars(['r.r.o.r.r.r.o.r.', 'r.r.o.r.r.f.o.f.', 4], ['r.ro.ro.r.ro.rof', 8]),
+    drums: songBars(['k.h.s.hkk.h.s.h.', 'k.h.s.hkk.hks.ho', 3], ['k.h.s.hkk.h.s.h.', 'k.h.s.h.s.sstsll', 1],
+      ['k.hhs.hok.hhs.ho', 'x.hhs.hox.hks.hh', 3], ['k.hhs.hok.hhs.ho', 'k.s.s.sst.t.l.ll', 1]),
+    arpPat: songBars(['0.2.3.5.4.3.2.1.', 8], ['0123454301234543', 8]),
+    lead: 'd5 g5 a5 b5:4 a5 g5 a5|f#5:6 e5 d5:4 a4:4|b4 e5 g5 b5:4 a5 g5 f#5|g5:6 e5 c5:4 r d5|d5 g5 a5 b5:4 d6 c6 b5|a5:6 f#5 d5:4 f#5 a5|g5 e5 g5 c6:4 b5 a5 g5|a5:8 d5 e5 f#5 a5|' +
+      'b5:6 g5 e6:6 d6|c6:4 b5 a5 g5:4 e5:4|d6:6 b5 g6:6 f#6|e6 d6 a5:4 f#5:4 a5:4|b5 e6 g6 e6 b5 e6 g6 b6|g6:4 e6 c6 e6:4 g6:4|c#6:4 e6 a6 g6:4 e6:4|f#6:8 e6 d6 c6 a5',
+    counter: 'b4:8 d5:8|a4:8 f#4:8|g4:8 b4:8|e4:8 g4:8|b4:8 d5:8|d5:8 a4:8|e5:8 c5:8|f#4:8 a4:8|' +
+      'g4:8 e4:8|e4:8 g4:8|b4:8 d5:8|a4:8 f#4:8|e5:4 g5:4 b5:4 g5:4|e5:4 g5:4 c6:4 g5:4|e5:4 a5:4 c#6:4 a5:4|d5:4 f#5:4 a5:4 c6:4' },
+  // Seismic Quarry: D minor galloping riff over a doubled low counter, then a heroic Gm/Bb B section with tom grooves.
+  earth: { bpm: 144, chords: 'Dm Dm A# C Dm Dm A# A Gm A# F C Gm A# A A', arp: 0, leadWave: 'p0.25', counterWave: 'p0.5',
+    bass: songBars(['r.rrr.rrr.rro.f.', 'r.rrr.rrr.rrf.o.', 4], ['r..rr..rr..rr.of', 8]),
+    drums: songBars(['k.hks.hkk.hks.hh', 'k.hks.hkk.kks.tl', 3], ['k.hks.hkk.hks.hh', 'k.s.k.s.ttllttll', 1],
+      ['k.l.s.lkk.l.s.tl', 'k.l.s.lkk.lks.oo', 3], ['k.l.s.lkk.l.s.tl', 's.s.s.ssttttllll', 1]),
+    arpPat: songBars(['................', 8], ['0.2.3.2.0.2.3.2.', 8]),
+    lead: 'd5:3 d5:3 f5 e5 d5 a4:4|c5 d5 r f5 g5 a5:6|a#5:3 c6:3 d6 a#5:4 f5:4|g5:3 e5:3 c5 e5 g5 c6:4|d6:3 d6:3 c6 a5 f5 a5:4|g5 f5 e5 f5 d5:8|f5:3 a#5:3 d6 c6 a#5 f5:4|e5 a5 c#6:4 e6:4 c#6 a5|' +
+      'g5:6 a#5 d6:8|f6:4 d6 a#5 f5:4 a#5:4|a5:6 c6 f6:4 e6 c6|g5:6 e5 c5:4 e5:4|d6 d6 r d6 a#5 g5 a#5:4|f6 f6 r f6 d6 a#5 d6:4|e6:6 c#6 a5:4 c#6:4|e6 f6 e6 d6 c#6:4 a5:4',
+    counter: 'd4:3 d4:3 r d4 r a4:4|d4:3 d4:3 r d4 r f4:4|a#3:3 a#3:3 r a#3 r f4:4|c4:3 c4:3 r c4 r g4:4|d4:3 d4:3 r d4 r a4:4|d4:3 d4:3 r d4 r f4:4|a#3:3 a#3:3 r a#3 r f4:4|a3:3 a3:3 r a3 r e4:4|' +
+      'a#4:8 d5:8|d5:8 f5:8|c5:8 a4:8|e4:8 g4:8|g4 a#4 d5 g5 d5 a#4 g4:4|a#4 d5 f5 a#5 f5 d5 a#4:4|a4 c#5 e5 a5 e5 c#5 a4:4|e5:4 c#5:4 a4:4 e4:4' },
+  // Tidal Aqueduct: swung A minor groove, rippling arpeggio, square lead answered by a triangle counter-line.
+  water: { bpm: 136, chords: 'Am F C G Am F Dm E F G Em Am Dm Em F E', arp: 1, swing: 0.18, leadWave: 'p0.5',
+    bass: songBars(['r..o..r.f..o..r.', 8], ['r-----o-f-----o-', 8]),
+    drums: songBars(['k..hs.h.k.khs.ho', 'k..hs.h.k.khs.oh', 3], ['k..hs.h.k.khs.ho', 'k.h.s.hkt.t.l.ll', 1],
+      ['k.h.h.h.s.h.h.ho', 'k.h.h.hks.h.h.oo', 3], ['k.h.h.h.s.h.h.ho', 'k.s.s.sst.tll.ll', 1]),
+    arpPat: '0123543201235432',
+    lead: 'e5:6 a5 b5 c6 b5 a5|c6:6 a5 f5:4 a5:4|g5:6 e5 c5 d5 e5 g5|d5:8 b4 d5 g5:4|e6:6 c6 a5 b5 c6 e6|f6:4 e6 c6 a5:4 c6:4|d6:4 a5 f5 d6 e6 f6:4|e6:8 g#5 b5 d6:4|' +
+      'a5:4 c6:4 f6:6 e6|d6:4 b5:4 g5:6 a5|b5:4 g5 e5 b5 c6 d6:4|c6:8 a5:4 e5:4|f5 a5 d6 a5 f6:4 e6 d6|g5 b5 e6 b5 g6:4 f#6 e6|a6:6 g6 f6 e6 c6:4|b5:4 g#5:4 e5 g#5 b5 d6',
+    counter: 'r:8 a4 c5 e5:4|r:8 c5 a4 f4:4|r:8 e4 g4 c5:4|r:8 g4 b4 d5:4|r:8 e5 c5 a4:4|r:8 a4 c5 f5:4|r:8 f4 a4 d5:4|r:8 b4 d5 e5:4|' +
+      'f4:8 a4:8|g4:8 b4:8|e4:8 g4:8|a4:8 c5:8|d5:4 f5:4 a5:4 f5:4|e5:4 g5:4 b5:4 g5:4|f5:4 a5:4 c6:4 a5:4|g#5:4 e5:4 b4:4 g#4:4' },
   nature: { bpm: 150, chords: 'Em C G D Em C Am B', bass: 'r.r.f.r.o.r.f.r.', drums: 'k.h.s.h.k.h.s.hh', arp: 0,
     lead: 'e5 r g5 b5 r b5 g5 e5|c5 r e5 g5 r e5 d5 c5|g5 r b5 d6 r b5 a5 g5|f#5 a5 r d6 a5 r f#5 d5|e6 r d6 b5 r g5 b5 e6|g5 c6 r e6 c6 r b5 g5|a5 c6 e6 c6 a5:4 e5:4|d#5 f#5 b5 f#5 d#5:4 b4:4' },
-  gravity: { bpm: 146, chords: 'F#m D A C# F#m D Bm C#', bass: 'r---o-r-f---o-r-', drums: 'k...s.h.k.h.s.hh', arp: 1,
-    lead: 'c#6:4 a5:4 f#5:4 c#5:4|a5:4 f#5:4 d5:4 a4:4|e6:4 c#6:4 a5:4 e5:4|g#5:4 e#5:4 c#5:4 g#4:4|f#6 c#6 a5 f#5 e5 c#5 a4 f#4|d6 a5 f#5 d5 c#5 a4 f#4 d4|f#5:4 d5:4 b4:4 f#4:4|g#4 c#5 f5 g#5 c#6:4 g#5:4' },
+  // Jackpot Orbit: swung F# minor casino lounge; seventh-coloured lead over triangle "vibes" stabs and a falling chime
+  // arpeggio, then a walking-bass B section through a Bm-E-A-D turnaround and a G#dim lift to the jackpot chime.
+  gravity: { bpm: 146, chords: 'F#m D A C# F#m D Bm C# Bm E A D G#dim C# F#m C#', arp: 1, swing: 0.22, leadWave: 'p0.125',
+    bass: songBars(['r---f---r---f-o-', 'r---f---o---f-t-', 4], ['r---t---f---o---', 'o---f---t---r-f-', 4]),
+    drums: songBars(['k..hs.hhk..hs.ho', 'k..hs.hhk.khs.hh', 3], ['k..hs.hhk..hs.ho', 'k..hs.hht.tll.ss', 1],
+      ['x.hhs.hhx.hhs.ho', 'k.hhs.hox.hxs.hh', 3], ['x.hhs.hhx.hhs.ho', 'k.s.k.sst.tll.oo', 1]),
+    arpPat: songBars(['6.5.4.3.........', '........6.5.4.3.', 4], ['0235653202356532', 7], ['0123456543210...', 1]),
+    lead: 'f#5 a5 c#6:3 e6:3 c#6 a5:4|d6:3 c#6:3 a5 f#5:4 r e5|e5 a5 c#6:3 e6:3 g#6 e6:4|f6:6 d#6 c#6 b5:4 g#5|f#5 a5 c#6:3 e6:3 f#6 e6:4|d6 f#6 a6:3 f#6:3 e6 c#6:4|b5:3 d6:3 f#6 e6 d6 b5:4|c#6:4 g#5 f5 c#5:4 r g#5|' +
+      'd6:6 c#6 b5 f#5:4 a5|g#5:3 b5:3 d6 e6:6 d6|c#6:6 e6 a6:6 g#6|f#6:4 e6 d6 a5:4 f#5:4|g#5 b5 d6 f6:4 d6 b5 g#5|c#6 f6 g#6:4 f6 c#6 b5 g#5|a6:3 f#6:3 c#6 a6:3 f#6:3 c#6|f6:4 d#6 c#6 b5 g#5 f5 c#5',
+    counter: 'r a4 r:4 e5 r c#5:4|r f#4 r:4 c#5 r a4:4|r c#5 r:4 g#5 r e5:4|r f4 r:4 b4 r g#4:4|r a4 r:4 e5 r c#5:4|r f#4 r:4 c#5 r a4:4|r d5 r:4 a4 r f#4:4|r f4 r:4 b4 r c#5:4|' +
+      'd5:8 c#5:8|b4:8 d5:8|c#5:8 e5:8|f#5:8 a5:8|f5:8 d5:8|f5:8 g#5:8|a5:4 c#6:4 a5:4 f#5:4|g#5:4 f5:4 c#5:4 g#4:4' },
   fortress1: { bpm: 150, chords: 'Bm G A F# Bm G Em F#', bass: 'r.ror.f.r.ror.f.', drums: 'k.hks.h.k.hks.hs', arp: 1,
     lead: 'b4:4 f#5 b5 a5:4 f#5 d5|g5:4 d5 g5 b5:4 a5 g5|a5:4 e5 a5 c#6:4 b5 a5|a#5:4 f#5:4 c#5:4 f#5:4|b5 d6 f#6 d6 b5:4 a5:4|g5 b5 d6 b5 g5:4 f#5:4|e5 g5 b5 e6 b5:4 g5:4|a#5:4 c#6:4 f#6:4 f#5:4' },
   fortress2: { bpm: 156, chords: 'Bm Em G F# Bm Em A F#', bass: 'r.rr.f.or.rr.f.o', drums: 'x..hs.hkk.h.s.hh', arp: 0,
     lead: 'b5:2 r:1 b5:1 f#5 d5 f#5:4 a5:4|e5:2 r:1 e5:1 g5 b5 e6:4 b5:4|g5:2 r:1 g5:1 b5 d6 g6:4 d6:4|f#5:4 c#6 a#5 f#5:4 c#5:4|d6 f#6 d6 b5 a5:4 f#5:4|g5 b5 e6 d6 b5:4 g5:4|a5:4 c#6 e6 c#6:4 a5:4|a#5 c#6 f#6 e6 c#6:4 a#5:4' },
 });
-// E# is enharmonic F; the engine's note map supports only natural/sharp spellings.
-SONGS.gravity.lead = SONGS.gravity.lead.replaceAll('e#5', 'f5');
 SONGS.final.lead = 'b5:4 f#5:4 d5:4 b4:4|g5 b5 d6 b5 a5:4 g5:4|a5 c#6 e6 c#6 b5:4 a5:4|a#5:4 c#6:4 f#6:4 f#5:4|b5 d6 f#6 b6 f#6:4 d6:4|g6:4 d6 b5 g5:4 d5:4|a5:4 e6:4 c#6:4 a5:4|a#5 c#6 f#6 e6 c#6:4 a#5:4';
 const SECOND_PHRASES = {
   intro: 'e6:4 b5 g5 f#5:4 e5:4|g5 c6 e6 c6 b5:4 g5:4|d6:4 a5 f#5 e5:4 d5:4|d#6 f#6 b6 a6 f#6:4 d#6:4',

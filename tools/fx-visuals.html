@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova Vanguard — effect inspection</title>
+<style>
+  body{background:#151421;color:#eee;font:14px system-ui;margin:12px}
+  h1{font-size:20px;margin:6px 0}p{margin:6px 0;max-width:900px}
+  select,button{padding:6px;margin:2px;font:inherit}
+  #grid{display:flex;flex-wrap:wrap;gap:10px}
+  figure{margin:0}figcaption{font-size:12px;color:#bcb4d0}
+  canvas{display:block;image-rendering:pixelated;border:1px solid #444}
+  iframe{display:none}
+</style>
+<h1>Effect inspection</h1>
+<p>The atlas draws every frame of the shared effects (<code>SPR.boom</code>, <code>hit</code>, <code>dust</code>, death <code>orb</code>s and weapon impacts) at 1× on dark, mid and light strips. Scenes play real <code>Fx</code>/<code>DeathOrb</code> actors on stage terrain beside Nova at several ticks. Isolated in-memory game; saves are untouched.</p>
+<label>Scale <select id="scale"><option>1</option><option>2</option><option selected>3</option></select></label>
+<button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
+<p id="status">Loading…</p>
+<div id="grid"></div>
+<iframe id="game" src="../index.html" title="Hidden game instance"></iframe>
+<script>
+'use strict';
+// [stage, camx, camy] views with a readable floor across the screen.
+const VIEWS = [['intro', 0, 224], ['fire', 1000, 224], ['ice', 0, 0]];
+const TICKS = [1, 4, 7, 10, 13, 17];
+const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), status = document.querySelector('#status');
+// Every effect frame side by side on three backgrounds.
+const ATLAS = `() => {
+  const sets = [['boom', SPR.boom], ['hit', SPR.hit], ['dust', SPR.dust], ['orb', SPR.orb], ['orbFlash', SPR.orbFlash || []]];
+  for (const [k, f] of Object.entries(SPR.weaponImpact)) sets.push(['impact' + k, f]);
+  const rows = sets.map(([, f]) => Math.max(12, ...f.map(s => s.h)) + 4);
+  const c = document.createElement('canvas'); c.width = 3 * 320; c.height = rows.reduce((a, b) => a + b, 0);
+  const g = c.getContext('2d');
+  ['#0c0a18', '#4a5a6c', '#c8d0d8'].forEach((bg, i) => { g.fillStyle = bg; g.fillRect(i * 320, 0, 320, c.height); });
+  let y = 0;
+  sets.forEach(([, frames], r) => {
+    for (let i = 0; i < 3; i++) {
+      let x = i * 320 + 4;
+      for (const s of frames) { g.drawImage(s.c, x, y + 2); x += s.w + 3; }
+    }
+    y += rows[r];
+  });
+  return c;
+}`;
+// Spawns one of each effect at fixed points, then advances them to the tick.
+const SCENE = `(stage, camx, camy, tick) => {
+  if (G.stageId !== stage) { G.progress = defaultProgress(); G.progress.intro = true; G.lives = 3; startStage(stage); }
+  G.phase = 'play'; G.ents = []; G.fx = [];
+  G.camx = clamp(camx, 0, G.level.w * 16 - W); G.camy = clamp(camy, 0, G.level.h * 16 - H); G.t = tick;
+  const floorUnder = x => { for (let y = G.camy + 112; y < G.camy + H; y++) if (solidAt(x, y)) return y; return G.camy + 180; };
+  const at = (dx, up) => { const x = G.camx + dx; return [x, floorUnder(x) - up]; };
+  spawnFx('boom', ...at(48, 16)); spawnFx('boom', ...at(92, 40));
+  spawnFx('hit', ...at(124, 14)); spawnFx('dust', ...at(140, 3)); spawnFx('dust', ...at(150, 3));
+  [4, 5, 6, 7, 8].forEach((w, i) => spawnWeaponImpact(w, ...at(172 + i * 18, 18 + (i & 1) * 18)));
+  for (let i = 0; i < 4; i++) { const [x, y] = at(110, 70); G.fx.push(new DeathOrb(x, y, Math.cos(i * 1.57) * 1.2, Math.sin(i * 1.57) * 1.2, i)); }
+  for (let t = 0; t < tick; t++) for (const f of G.fx) f.update();
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  drawBackground(); drawLevelTiles(); drawWorldMechanics();
+  const [nx, ny] = at(20, 0); drawW(SPR.hero[0].idle, nx, ny);
+  for (const f of G.fx) if (!f.dead) f.draw();
+  return buf;
+}`;
+const win = () => frame.contentWindow;
+function scene(stage, x, y, tick) { return win().eval('(' + SCENE + ')')(stage, x, y, tick); }
+function atlas() { return win().eval('(' + ATLAS + ')')(); }
+function show(src, s, label) {
+  const c = document.createElement('canvas'); c.width = src.width * s; c.height = src.height * s;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, c.width, c.height);
+  const f = document.createElement('figure'), cap = document.createElement('figcaption');
+  cap.textContent = label; f.append(c, cap); grid.append(f);
+}
+function render() {
+  const s = +document.querySelector('#scale').value;
+  grid.textContent = '';
+  try {
+    show(atlas(), s, 'atlas');
+    for (const [stage, x, y] of VIEWS) for (const tick of TICKS) show(scene(stage, x, y, tick), s, `${stage} — tick ${tick}`);
+    status.textContent = 'Rendered atlas and ' + VIEWS.length * TICKS.length + ' scenes.';
+  } catch (e) { status.textContent = 'Render failed: ' + e.stack; }
+}
+frame.addEventListener('load', () => {
+  win().requestAnimationFrame = () => 0;
+  document.querySelector('#render').disabled = false; document.querySelector('#save').disabled = false; render();
+});
+document.querySelector('#render').onclick = render;
+document.querySelector('#scale').onchange = render;
+// With tools/capture-server.py, frames are posted at 1x as .captures/fx-<tag>-NN.png (00 is the atlas).
+document.querySelector('#save').onclick = async () => {
+  const tag = document.querySelector('#tag').value, shots = [['fx-' + tag + '-00', atlas().toDataURL('image/png')]];
+  for (const [stage, x, y] of VIEWS) for (const tick of TICKS)
+    shots.push([`fx-${tag}-${String(shots.length).padStart(2, '0')}`, scene(stage, x, y, tick).toDataURL('image/png')]);
+  for (const [name, url] of shots) await fetch('/__capture?name=' + name, { method: 'POST', body: url });
+  status.textContent = 'Saved ' + shots.length + ' PNGs to .captures/.';
+};
+</script>

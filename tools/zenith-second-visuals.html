@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Zenith second-form pixel review</title>
+<style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0;max-width:100%;height:auto}iframe{display:none}button{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Overlord Zenith — second form</h1>
+<p>Five checkerboard-guided native poses, 96×96 transparent cells, shared draw anchor (48,80) and stable reactor pin (51,42). Red boxes show the unchanged 20×42 gameplay body. Arena rows pose the attack and movement states; the left-facing scene checks the runtime mirror. <a href="../assets/zenith-second-form-v2/pixel-grid-16.png">Actual checkerboard guide</a> · <a href="../assets/zenith-second-form-v2/directions-preview-4x.png">Four directions</a></p>
+<button id="build" disabled>Rebuild and inspect</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="864" height="576"></canvas><canvas id="arena" width="1024" height="1792"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
+function build(){try{
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.font='12px monospace';
+  const keys=['idle','cast','dash','float','hurt'],hashes=[];
+  keys.forEach((key,i)=>{
+    const s=run(`zenithSecondSprites().${key}`),x=i%3*288,y=Math.floor(i/3)*288;
+    if(s.w!==96||s.h!==96||s.ax!==48||s.ay!==80)throw Error('anchor '+key);
+    const data=s.c.getContext('2d').getImageData(0,0,96,96).data,flip=s.f.getContext('2d').getImageData(0,0,96,96).data;
+    if(!data.some((v,j)=>j%4===3&&v===255))throw Error('empty '+key);
+    if(data.some((v,j)=>j%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+    for(let yy=0;yy<96;yy++)for(let xx=0;xx<96;xx++)for(let c=0;c<4;c++)if(data[(yy*96+xx)*4+c]!==flip[(yy*96+95-xx)*4+c])throw Error('mirror '+key);
+    hashes.push(Array.from(data).join(','));g.drawImage(s.c,x,y,288,288);
+    g.strokeStyle='#ff4060';g.strokeRect(x+(48-10)*3+.5,y+(80-42)*3+.5,20*3-1,42*3-1);
+    g.fillStyle='#ffe8b0';g.fillText(key,x+4,y+274);
+  });
+  if(new Set(hashes).size!==5)throw Error('poses are not distinct');
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes=[['rest','rest',2],['float / rain','rain',40],['laser warning','laser',30],['laser cast','laser',54],['dive tell','dive',12],['dive','dive',32],['hurt','rest',8],['transform','rest',8]];
+  const snapshots=[];
+  scenes.forEach(([label,ai,tick],i)=>{
+    run(`startStage('final');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;
+      const f=new Zenith(ROOM().mid+42);f.y=ROOM().floor-110;f.hp=f.maxhp;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];G.flash=0;G.shake=0;G.t=120;f.face=1;f.inv=0;f.vis=true;f.phase=2;f.state='fight';f.setAI('${ai}');f.aiT=${tick};f.restT=2;
+      if('${label}'==='hurt')f.inv=8;if('${label}'==='transform')f.state='transform';if('${label}'==='dive tell'||'${label}'==='dive')f.y=ROOM().floor-100;if(${i}===6)f.face=-1;`);
+    const before=run(`JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,ai:G.boss.ai,aiT:G.boss.aiT,hp:G.boss.hp,phase:G.boss.phase,inv:G.boss.inv,state:G.boss.state,shots:G.eshots.length})`);
+    run('drawPlay()');
+    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
+    const after=run(`JSON.stringify({x:G.boss.x,y:G.boss.y,t:G.boss.t,ai:G.boss.ai,aiT:G.boss.aiT,hp:G.boss.hp,phase:G.boss.phase,inv:G.boss.inv,state:G.boss.state,shots:G.eshots.length})`);
+    if(before!==after)throw Error('drawing mutated state '+label);snapshots.push(label);
+  });
+  const errors=JSON.parse(run('JSON.stringify(validationErrors)'));if(errors.length)throw Error(JSON.stringify(errors));
+  result.textContent='PASS: five distinct native poses, exact mirrors, binary alpha, shared draw anchor, read-only drawing in eight phase-two states. Reactor registration preserves body placement across cape and limb changes. Browser errors: '+JSON.stringify(errors);
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#build').onclick=build;
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+const resolved=html.replace(/src="js\//g,'src="'+new URL('../js/',location.href).href);frame.srcdoc=resolved.replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelector('#build').disabled=false;build();};})();
+</script>

@@ -21,6 +21,7 @@ Read the gameplay contracts before an individual stage. Each stage owns its rout
 | [Hazards rework](gameplay/hazards-rework.md) | Replaces piston/steam/thorn/fan behavior with distinct hazards (solid crushers, updrafts, crumbling floors, pulse blocks...) and one signature hazard per master. Overrides the pages above where they conflict |
 | [Obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md) | Removes weapon gates; material-based weapon obstacles; Arms/Body/Helmet review. Overrides the pages above where they conflict |
 | [Upgrade feedback](gameplay/upgrade-feedback.md) | Proposal: acquisition beat, names and how-to banners, HUD growth and tank gauges, per-ability use cues, proving grounds and collection record |
+| [Vanguard Base hub](gameplay/vanguard-base-hub.md) | Proposal (2026-10-10), implementation plan 2026-10-13, not implemented: MMZ2-style walkable hub replacing the menu-only select: Trans Server, trophy gallery, EX boss rematches, Zenith Gate, Highway lift, residents and the Nurse. Supersedes "no master rematch gauntlet" and clear/exit routing to select |
 
 ## Stage specifications
 
@@ -33,11 +34,11 @@ Read the gameplay contracts before an individual stage. Each stage owns its rout
 | 05 | `wind` | [Sky Turbine / Gale Raptor](stages/05-sky-turbine.md) |
 | 06 | `earth` | [Seismic Quarry / Seismic Rhino](stages/06-seismic-quarry.md) |
 | 07 | `water` | [Tidal Aqueduct / Tidal Manta](stages/07-tidal-aqueduct-redesign.md) (encounter contract: [original page](stages/07-tidal-aqueduct.md)) |
-| 08 | `nature` | [Overgrown Bioforge / Verdant Hornet](stages/08-overgrown-bioforge.md) |
-| 09 | `gravity` | [Jackpot Orbit / Graviton Beetle](stages/09-orbital-array.md) (casino theme) |
-| 10 | `fortress1` | [Citadel Ramparts / Aegis Warden](stages/10-citadel-ramparts.md) |
-| 11 | `fortress2` | [Core Works / Null Architect](stages/11-core-works.md) |
-| 12 | `final` | [Zenith Citadel / Overlord Zenith](stages/12-zenith-citadel.md) |
+| 08 | `nature` | [Overgrown Bioforge / Verdant Hornet](stages/08-overgrown-bioforge-redesign.md) (encounter contract: [original page](stages/08-overgrown-bioforge.md)) |
+| 09 | `gravity` | [Jackpot Orbit / Graviton Beetle](stages/09-jackpot-orbit-redesign.md) (casino theme; encounter contract: [original page](stages/09-orbital-array.md)) |
+| 10 | `fortress1` | [Citadel Ramparts / Aegis Warden](stages/10-citadel-ramparts-redesign.md) (implemented 2026-10-10, uncommitted; identity and exit rules: [original page](stages/10-citadel-ramparts.md)) |
+| 11 | `fortress2` | [Core Works / Null Architect](stages/11-core-works-redesign.md) (implemented 2026-10-10, uncommitted, not playtested; measured deviations on the page; identity and exit rules: [original page](stages/11-core-works.md)) |
+| 12 | `final` | [Zenith Citadel / Overlord Zenith](stages/12-zenith-citadel-redesign.md) (planned 2026-10-12, not implemented; identity, ending rules and Zenith contract: [original page](stages/12-zenith-citadel.md)) |
 
 ## Campaign route
 
@@ -61,7 +62,7 @@ Citadel Ramparts -> Core Works -> Zenith Citadel -> Ending
 - Each master has two equal weaknesses arranged in two different eight-master loops. Together the loops preserve all three original matchups and share no neighboring pair.
 - Tanks start empty, store overflow pickups, transfer partially through pause, and retain contents across stages/death/saves. No automatic checkpoint/stage refill.
 - Ordinary death keeps the checkpoint; Game Over Continue restarts the entire stage. Existing saves keep earned original progress; the five new masters start uncleared. Old Zenith completion does not unlock the expanded fortress.
-- Two fortress bosses precede the retained two-phase Zenith. No master rematch gauntlet, swimming, vertical scrolling, inverted controls, external art or new dependencies.
+- Two fortress bosses precede the retained two-phase Zenith. Optional EX boss rematches are proposed in the [Vanguard Base hub](gameplay/vanguard-base-hub.md) (owner request, 2026-10-10, superseding "no master rematch gauntlet"). No swimming, vertical scrolling, inverted controls, external art or new dependencies.
 
 ## Placement registry
 
@@ -78,14 +79,14 @@ Coordinates below are global tile columns and **supporting floor rows**. A picku
 | `heart-earth` | earth |13/16 | Implemented (2026-10-07): pit-wall entrance, tremor rubble route; see the [stage page](stages/06-seismic-quarry-redesign.md) |
 | `heart-water` | water |142/5 | Implemented (2026-10-07): ride the Gate 5 sluice head into the roof slot; see the [stage page](stages/07-tidal-aqueduct-redesign.md) |
 | `heart-nature` | nature |152/8 | Blaze thorn seal |
-| `heart-gravity` | gravity |136/8 | Spark socket |
+| `heart-gravity` | gravity |45/19 | Implemented in the working tree (2026-10-09): pit-wall alcove off an optional coin chute in the casino floor; see the [stage page](stages/09-jackpot-orbit-redesign.md) |
 | `armor-boots` | wind |88/7 | Base movement/Buster vent |
 | `armor-arms` | fire |129/9 | Press Line ceiling chimney; wall-kick climb |
 | `armor-body` | earth |188/9 | Implemented (2026-10-07): dash jump and kick climb; see the [stage page](stages/06-seismic-quarry-redesign.md) |
 | `armor-helmet` | nature |232/7 | Gale leaf screen |
 | `tank-health-1` | ice |119/23 | Tunnel off the grotto under the thin cave floor |
 | `tank-health-2` | water |34/20 | Implemented (2026-10-07): sump girder reached by a full-hold water jump; see the [stage page](stages/07-tidal-aqueduct-redesign.md) |
-| `tank-ammo` | gravity |248/9 | Hive mesh |
+| `tank-ammo` | gravity |281/19 | Implemented in the working tree (2026-10-09): hidden suite above the vault, reached by a hidden ceiling-wheel lift; see the [stage page](stages/09-jackpot-orbit-redesign.md) |
 
 ## Terminology and authority
 

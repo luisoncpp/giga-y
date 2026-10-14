@@ -20,14 +20,15 @@ User feedback requires a [level design rework](DESIGN-REWORK.md). Highway and Fo
 | 05 Sky Turbine | Pending |
 | 06 Seismic Quarry | Implemented 2026-10-07 (tremor rockfall, boulder rubble, rams, ledges, Seismic Rhino); `check-quarry.cjs` passes; awaiting user playtest; earth art pass done 2026-10-07, awaiting owner review |
 | 07 Tidal Aqueduct | Implemented 2026-10-07 (water physics zones, geysers and currents, sluice gates, rafts, Cryo water jet, Tidal Manta); `check-water.cjs` passes; Manta pixel art reworked; environment placeholder art awaits the water art pass and user playtest |
-| 08 Overgrown Bioforge | Pending |
-| 09 Jackpot Orbit | Pending |
-| 10 Citadel Ramparts | Pending |
-| 11 Core Works | Pending |
-| 12 Zenith Citadel | Pending |
+| 08 Overgrown Bioforge | Implemented 2026-10-08 in the working tree: 320×28 swing layout, triggered snappers, brambles, fungus caps, spore updrafts, Verdant Hornet (`hornet.ts`), owner-approved v3 palette art; `check-bioforge.cjs` (structure, real-input route, hazard runtime), `check-hornet.cjs` and `check-all.cjs` (20/20) pass; hidden-room reveal not implemented; awaiting user playtest |
+| 09 Jackpot Orbit | Implemented in the working tree 2026-10-09 (not committed; playtest and route acceptance pending): [redesign page](stages/09-jackpot-orbit-redesign.md) (320×28 switchback descent, roulette-wheel gravity wells, Zero-G Lounge low-gravity bay, hologram cards, bumpers; Graviton Beetle encounter class); open questions on the page |
+| 10 Citadel Ramparts | Implemented 2026-10-10 in the working tree (uncommitted, not playtested): [redesign page](stages/10-citadel-ramparts-redesign.md) (384×28 escalade; portcullis gates, sally trapdoor and blower gusts; no permanents; Aegis Warden at 32 HP).  `check-ramparts.cjs` covers structure, the main route with and without enemies, the three secret fixtures, negatives, recovery and the Warden fight (Buster and Arms). Deviations: field turret, perch and Walker moved to columns 19 and 21 so plain jumps clear the perch. Full `check-all.cjs` suite passes 22/22 (2026-10-10). Exterior fortress art pass pending; open questions on the page |
+| 11 Core Works | Implemented 2026-10-10 in the working tree (uncommitted, not playtested): [redesign page](stages/11-core-works-redesign.md) (384×28 switchback; hard-light bridges, frost runways and flux wells; no permanents). Null Architect (scan beam, blink volley with a flux field, floor wipe) in `src/architect.ts`. `check-stages.cjs` covers the map boot, and `tools/check-works.cjs` covers structure, the real-input main route, the three secrets, skips, recovery, checkpoint retries and the boss fight (wins with 4 of 28 HP at seed 2026). Measured deviations and open playtest items are on the page |
+| 12 Zenith Citadel | Planned 2026-10-12, not implemented: [redesign page](stages/12-zenith-citadel-redesign.md) (384×28 loop: Command Halls east, Undercroft west, the Spire climb, the Crown east to the throne; the five fortress machines paired with a laser grid, a new `laser` skin of the timed strike; no permanents). The runtime still loads the 176×14 compatibility map, and Overlord Zenith does not yet follow its contract (bag, warnings, drains) or the page's changes. The owner chose a native pixel-art rework of Zenith (2026-10-13), replacing its procedural sprites. Open questions on the page |
 | Integration and validation | Pending |
 | Hazards rework | Steps 1–2 implemented for the Foundry (push-out, crushers, steam updrafts, 0.8 belts); Foundry re-verified. Later steps not implemented; see [the hazards rework](gameplay/hazards-rework.md) |
 | Weapon obstacles and upgrades rework | Design decided, not implemented; remove gates/controls, add materials, revise Arms/Body/Helmet. See [the rework](gameplay/obstacles-and-upgrades-rework.md) |
+| Vanguard Base hub | Planned (proposal 2026-10-10, implementation plan 2026-10-13), not implemented. Phase 0 (checkpoint commit of the current tree) pending; phases 1a–6 in [the plan](gameplay/vanguard-base-hub.md#delivery-phases); no open questions (owner decisions 2026-10-14 on the page) |
 
 ## Verification
 

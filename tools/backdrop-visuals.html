@@ -14,11 +14,11 @@
 </style>
 <h1>Backdrop inspection</h1>
 <p>Renders real terrain, background layers and machinery at fixed camera views, with optional actors. Sky Turbine uses its production map and art; actor fixtures include the HUD. Sky/parallax use the same <code>drawBackground()</code> as play. Isolated in-memory game; saves are untouched.</p>
-<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option><option value="earth">earth — Seismic Quarry</option><option value="water">water — Tidal Aqueduct</option></select></label>
+<label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option><option value="earth">earth — Seismic Quarry</option><option value="water">water — Tidal Aqueduct</option><option value="nature">nature — Overgrown Bioforge</option><option value="gravity">gravity — Jackpot Orbit</option><option value="fortress1">fortress1 — Citadel Ramparts</option><option value="fortress2">fortress2 — Core Works</option><option value="final">final — Zenith Citadel art review</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
-<button id="rotor" disabled>Step rotors (Sky Turbine)</button> <button id="quarry">Save Quarry mechanic scenes</button> <button id="aqueduct">Save Aqueduct mechanic scenes</button>
+<button id="rotor" disabled>Step rotors (Sky Turbine)</button> <button id="quarry">Save Quarry mechanic scenes</button> <button id="aqueduct">Save Aqueduct mechanic scenes</button> <button id="jackpot">Save Jackpot mechanic scenes</button> <button id="works">Save Core Works mechanic scenes</button>
 <p id="status">Loading…</p>
 <div id="grid"></div>
 <iframe id="game" title="Hidden game instance"></iframe>
@@ -26,6 +26,7 @@
 'use strict';
 // Named camera views per stage, in world pixels (camx, camy).
 const VIEWS = {
+  final: [['Arrival',0,0],['Spike bridge',320,0],['Climb shaft',704,0],['Checkpoint corridor',1088,0],['Girder pit',1472,0],['Upper platforms',1840,0],['Boss approach',2240,0],['Zenith arena',2560,0]],
   wind: [
     ['Mooring field', 0, 448], ['Intake hall', 736, 448],
     ['Gust gallery', 1472, 336], ['Airship docks', 3120, 112],
@@ -60,6 +61,13 @@ const VIEWS = {
     ['Ram gallery', 2830, 224], ['Deep Cut floor', 3040, 224], ['Deep Cut lifts', 3200, 120], ['Deep Cut tier 2', 3420, 24],
     ['Lamp cave', 2920, 40], ['Crater A', 3800, 0], ['Gantry rams', 4150, 0], ['Crater B', 4440, 0], ['Arena', 4864, 0],
   ],
+  // Overgrown Bioforge: every zone of the 320x28 swing.
+  nature: [
+    ['Atrium start', 0, 176], ['Atrium bays', 300, 120], ['Spore funnel', 280, 32], ['Vine scaffold', 700, 0],
+    ['Canopy walk', 1000, 0], ['Grow chamber', 1000, 130], ['Thorn pits', 1850, 40], ['Canopy end', 2300, 0],
+    ['Root well', 2480, 100], ['Heart tunnel', 2640, 250], ['Plunge', 2900, 120], ['Root tunnel', 3200, 224],
+    ['Root hall', 3400, 200], ['Engine west', 3720, 144], ['Engine east', 4150, 144], ['Approach', 4450, 144], ['Arena', 4864, 144],
+  ],
   // Tidal Aqueduct: every zone of the sawtooth route (camera audit positions from the stage page) plus the arena.
   water: [
     ['Spillway start', 0, 0], ['Channel A lip', 608, 0], ['Cistern landing', 672, 224], ['Sump', 448, 224],
@@ -69,6 +77,28 @@ const VIEWS = {
     ['Valve house', 3700, 0], ['Gate 6 breach', 3880, 0], ['Intake lip', 4064, 0], ['Intake floor', 4130, 224],
     ['Culvert', 4300, 224], ['Approach', 4560, 224], ['Arena', 4864, 224],
   ],
+  // Jackpot Orbit: the switchback descent from the dock through the casino, lounge, counting room, marquee and vault.
+  gravity: [
+    ['Arrival dock', 0, 0], ['Casino doorway', 380, 0], ['Chute lip', 700, 0], ['Pockets P1-P2', 1150, 0],
+    ['Pocket P3 shaft', 1560, 0], ['Shaft A drop', 1720, 96], ['Lounge bar', 1300, 140], ['Lounge west', 880, 140],
+    ['Chute alcove', 640, 200], ['Counting west', 900, 224], ['Card trench', 1250, 224], ['Cashier gallery', 1960, 180],
+    ['Counting east Q2', 2440, 224], ['Marquee crown', 2800, 0], ['Marquee hull', 2830, 224], ['Bulb void', 3250, 224],
+    ['Pocket X1', 3560, 224], ['Vault pockets', 3880, 224], ['Vault hatch', 4300, 224], ['Arena', 4864, 224],
+  ],
+  // Citadel Ramparts: the escalade from the siege field up the walls to the keep (outdoor views show the shared fortress backdrop).
+  fortress1: [
+    ['Siege field', 0, 224], ['Siege platforms', 160, 160], ['Barbican gate', 320, 224], ['Stake moat', 800, 224],
+    ['Gate passage', 1248, 224], ['Winch hall', 1328, 112], ['Upper wall walk', 1648, 0], ['Open breaches', 1904, 0],
+    ['Tower passage', 2352, 0], ['Battlements', 2900, 0], ['Bailey', 3760, 224], ['Bailey high', 3400, 96],
+    ['Gatehouse', 4720, 128], ['Keep approach', 5488, 0], ['Keep mid', 5100, 112], ['Warden arena', 5888, 0],
+  ],
+  // Core Works: the coolant coil (sump east, fabrication line west, gantry east), the vessel plunge, the deck and the arena.
+  fortress2: [
+    ['Intake', 0, 224], ['Lesson pool', 400, 224], ['Channel', 700, 224], ['Sump frost', 1500, 224],
+    ['Pocket C1', 1880, 224], ['Pocket C2', 2250, 224], ['Riser hall', 2680, 112], ['Fabrication line', 1700, 64],
+    ['Valve pocket', 1280, 96], ['Frost duct', 1040, 0], ['Flux lift', 1450, 0], ['Gantry', 2200, 0],
+    ['Vessel', 3240, 48], ['Deck float', 3560, 0], ['Core', 3820, 0], ['Deck east', 4800, 0], ['Arena', 5888, 0],
+  ],
 };
 const frame = document.querySelector('#game'), grid = document.querySelector('#grid'), status = document.querySelector('#status');
 const btn = document.querySelector('#render');
@@ -77,6 +107,7 @@ function render() {
   const actors = document.querySelector('#actors').checked;
   grid.textContent = '';
   try {
+    if(stage==='final') { renderZenith().catch(e=>status.textContent='Zenith render failed: '+e); return; }
     if(stage !== 'wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
     else if(w.eval('G.stageId') !== 'wind') { status.textContent='Loading Sky Turbine…'; installWind().then(render).catch(e=>status.textContent='Render failed: '+e); return; }
     for (const [name, x, y] of VIEWS[stage]) {
@@ -102,8 +133,51 @@ frame.addEventListener('load', async () => {
     document.querySelector('#stage').value='wind'; document.querySelector('#actors').checked=true;
     await installWind();
   }
+  if(new URLSearchParams(location.search).get('stage')==='final') {
+    document.querySelector('#stage').value='final'; document.querySelector('#actors').checked=true;
+  }
   render();
 });
+let zenithInstall;
+async function installZenith() {
+  const w=frame.contentWindow;
+  if(!zenithInstall) zenithInstall=(async()=>{
+    const script=w.document.createElement('script');script.src='tools/zenith-art-preview.js?review='+Date.now();
+    await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;w.document.head.append(script);});
+    await w.installZenithArtPreview();
+  })();
+  await zenithInstall;
+}
+async function renderZenith(save=false) {
+  await installZenith();
+  const w=frame.contentWindow,s=+document.querySelector('#scale').value,actors=document.querySelector('#actors').checked;
+  const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');
+  grid.textContent='';
+  const baseline=await(await fetch('../assets/zenith-fortress-preview-v2/map-baseline.json')).json();
+  for(const [i,[name,x]] of VIEWS.final.entries()) for(const proposal of [false,true]) {
+    let native;
+    if(proposal) {
+      w.loadZenithReview();w.positionZenithReview(x);
+      if(w.eval('JSON.stringify(Array.from(G.level.t))')!==JSON.stringify(baseline.tiles))throw Error('Production art changed collision');
+      w.eval(`ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);${actors?'drawWorld();drawHUD();':'drawBackground();drawLevelTiles();'}`);
+      native=w.eval('buf');
+    } else {
+      const image=new Image();image.src='../assets/zenith-fortress-preview-v2/original-scenes/zenith-v2-'+String(i).padStart(2,'0')+'-before.png';await image.decode();
+      native=document.createElement('canvas');native.width=256;native.height=224;native.getContext('2d').drawImage(image,0,0);
+    }
+    const c=document.createElement('canvas');c.width=256*s;c.height=224*s;
+    const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(native,0,0,c.width,c.height);
+    const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=name+' — '+(proposal?'PRODUCTION':'ORIGINAL CAPTURE');fig.append(c,cap);grid.append(fig);
+    if(save)await fetch('/__capture?name=zenith-'+tag+'-'+String(i).padStart(2,'0')+'-'+(proposal?'after':'before'),{method:'POST',body:native.toDataURL('image/png')});
+  }
+  const swatch=w.zenithTerrainSwatch(),c=document.createElement('canvas');c.width=c.height=128*s;
+  const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(swatch,0,0,c.width,c.height);
+  const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent='Native terrain swatch — 16 px cells';fig.append(c,cap);grid.append(fig);
+  if(save)await fetch('/__capture?name=zenith-'+tag+'-tileset',{method:'POST',body:swatch.toDataURL('image/png')});
+  if(save) for(const layer of ['sky','far','mid'])await fetch('/__capture?name=zenith-'+tag+'-'+layer,{method:'POST',body:w.eval('G.level.th.'+layer+'C').toDataURL('image/png')});
+  status.textContent=(save?'Saved':'Rendered')+' 8 Zenith original/production pairs. Production terrain and generated sky/far/mid; collision identical; real actor fixtures. Original captures include actors. '+w.verifyZenithCanvasArt()+'. Browser errors: '+w.eval('JSON.stringify(validationErrors)');
+  document.querySelector('#rotor').disabled=true;
+}
 async function installWind() {
   const w=frame.contentWindow;
   if(!w.installSkyTurbinePreview) {
@@ -119,6 +193,7 @@ document.querySelector('#rotor').onclick=()=>{frame.contentWindow.advanceWindArt
 // With tools/capture-server.py, each view is posted at 1x as .captures/<stage>-<tag>-<n>.png.
 document.querySelector('#save').onclick = async () => {
   const w = frame.contentWindow, stage = document.querySelector('#stage').value, tag = document.querySelector('#tag').value;
+  if(stage==='final') { await renderZenith(true);return; }
   const shots = [];
   if(stage!=='wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
   for (const [i, [, x, y]] of VIEWS[stage].entries()) {
@@ -217,11 +292,12 @@ const AQUEDUCT_SCENES = [
   ['Bridge A active B warning', 3240, 0, [3376, 140], 'age(150)'],
   ['Jet running', 3440, 0, [3520, 176], 'age(200)'],
   ['Jet frozen', 3440, 0, [3570, 176], 'age(300);jet(30)'],
-  ['Jet flashing', 3440, 0, [3570, 176], 'age(300);jet(200)'],
+  ['Jet flashing', 3440, 0, [3570, 176], 'age(300);jet(204)'],
   ['Valve door', 3700, 0, [3800, 176], 'age(200)'],
   ['Gate 6 over current', 3880, 0, [3960, 176], 'age(110)'],
   ['Culvert hop', 4300, 224, [4420, 360], 'age(200)'],
   ['Intake splash', 4130, 224, [4250, 280], "age(200);splash(4250,266,6,3)"],
+  ['Cistern enemies underwater', 1090, 224, [1150, 360], 'age(200);G.ents.push(new Walker(1230,400));G.ents.push(new Drone(1200,300));G.ents.push(new Hopper(1110,400))'],
 ];
 function poseAqueduct(name, camx, camy, nova, setup) {
   frame.contentWindow.eval(`(()=>{
@@ -250,6 +326,94 @@ async function saveAqueductMechanics() {
   status.textContent = 'Saved ' + AQUEDUCT_SCENES.length + ' Tidal Aqueduct mechanic scenes. Browser errors: ' + frame.contentWindow.eval('JSON.stringify(validationErrors)');
 }
 document.querySelector('#aqueduct').onclick = () => saveAqueductMechanics().catch(e => status.textContent = 'Aqueduct scenes failed: ' + e);
+// ---- Jackpot Orbit mechanic scenes: roulette wheels, cards, bulbs, bumpers and the low-gravity lounge on the real stage ----
+// age(a) sets the world clock (G.t follows it); ding(id,k) marks bumper id as launched k ticks ago. Saved as
+// .captures/gravitym-<tag>-NN.png (python tools/contact-sheet.py gravitym-<tag> 2 3).
+const JACKPOT_SCENES = [
+  ['Dish warning', 220, 0, [300, 112], 'age(80)'],
+  ['Trough active', 640, 0, [700, 112], 'age(140)'],
+  ['Pocket P1 warning', 1150, 0, [1180, 112], 'age(95)'],
+  ['Pockets P1-P2 active', 1150, 0, [1180, 112], 'age(140)'],
+  ['Pockets at rest', 1150, 0, [1180, 112], 'age(200)'],
+  ['Chip trench cards', 880, 0, [920, 112], 'age(100)'],
+  ['Cards flicker', 880, 0, [920, 112], 'age(145)'],
+  ['Lounge low gravity', 1180, 140, [1300, 250], 'age(140)'],
+  ['Cage lift active', 1960, 180, [2064, 300], 'age(140)'],
+  ['Q2 cards and wheel', 2440, 224, [2520, 400], 'age(100)'],
+  ['Bumper B1 ding', 2830, 224, [2944, 360], "age(200);ding('jackpot-bumper-hull',4)"],
+  ['Marquee bulbs chase', 3300, 224, [3360, 400], 'age(135)'],
+  ['Vault wheels', 3880, 224, [3940, 400], 'age(200)'],
+];
+function poseJackpot(name, camx, camy, nova, setup) {
+  frame.contentWindow.eval(`(()=>{
+    G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage('gravity');
+    const L=G.level;
+    const age=a=>{L.playAge=a;G.t=a;for(const m of L.gimmicks)m.state=worldGimmickState(m,a);};
+    const ding=(id,k)=>{const g=L.gimmicks.find(m=>m.id===id);g.launchAt=G.t-k;};
+    ${setup};
+    const P=G.player;G.phase='play';P.state='normal';P.onGround=true;P.x=${nova[0]}-7;P.y=${nova[1]}-P.h;P.face=1;
+    G.shake=0;G.camx=clamp(${camx},0,L.w*16-W);G.camy=clamp(${camy},0,L.h*16-H);
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawWorld();
+  })()`);
+}
+async function saveJackpotMechanics() {
+  const tag = document.querySelector('#tag').value.replace(/[^\w.-]/g, '');
+  grid.textContent = '';
+  for (const [i, scene] of JACKPOT_SCENES.entries()) {
+    poseJackpot(...scene);
+    const url = frame.contentWindow.eval('buf').toDataURL('image/png');
+    await fetch('/__capture?name=gravitym-' + tag + '-' + String(i).padStart(2, '0'), { method: 'POST', body: url });
+    const c = document.createElement('canvas'); c.width = 512; c.height = 448; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(frame.contentWindow.eval('buf'), 0, 0, 512, 448);
+    const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = scene[0]; f.append(c, cap); grid.append(f);
+  }
+  status.textContent = 'Saved ' + JACKPOT_SCENES.length + ' Jackpot Orbit mechanic scenes. Browser errors: ' + frame.contentWindow.eval('JSON.stringify(validationErrors)');
+}
+document.querySelector('#jackpot').onclick = () => saveJackpotMechanics().catch(e => status.textContent = 'Jackpot scenes failed: ' + e);
+
+// ---- Core Works mechanic scenes: hard-light build/blink/fade, frost levels, fall and reform, flux wells off/warning/active ----
+// Saved as .captures/worksm-<tag>-NN.png (python tools/contact-sheet.py worksm-<tag> 2 3).
+const WORKS_SCENES = [
+  ['H1 bridge building', 650, 224, [690, 336], 'age(60+30)'],
+  ['H1 bridge lit, tail blinking', 650, 224, [760, 336], 'age(60+100)'],
+  ['H1 bridge fading', 650, 224, [880, 336], 'age(60+170)'],
+  ['Riser stair', 2660, 112, [2760, 336], 'age(60+100)'],
+  ['Frost levels 0-3', 1500, 224, [1520, 336], "age(60);slab('works-frost-i1-1','shake',12);slab('works-frost-i1-2','shake',22);slab('works-frost-i1-3','shake',34)"],
+  ['Frost fallen and reforming', 1500, 224, [1520, 336], "age(60);slab('works-frost-i1-1','fallen');slab('works-frost-i1-2','fallen');slab('works-frost-i1-4','intact',0,20)"],
+  ['W0 dish off', 420, 224, [470, 336], 'age(60+150)'],
+  ['W0 dish warning', 420, 224, [470, 336], 'age(60+40)'],
+  ['W0 dish pulling', 420, 224, [470, 336], 'age(60+80)'],
+  ['C2 pocket pulling', 2250, 224, [2300, 336], 'age(60+80)'],
+  ['Flux lift pulling', 1456, 0, [1500, 192], 'age(60+80)'],
+  ['Core float pulling', 3820, 0, [3860, 176], 'age(60+30+80)'],
+];
+function poseWorks(name, camx, camy, nova, setup) {
+  frame.contentWindow.eval(`(()=>{
+    G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage('fortress2');
+    const L=G.level, find=id=>L.gimmicks.find(g=>g.id===id);
+    const age=a=>{L.playAge=a;G.t=a;for(const m of L.gimmicks)m.state=worldGimmickState(m,a);};
+    const slab=(id,phase,t,reform)=>{const g=find(id);g.phase=phase;g.phaseT=t||0;g.reformT=reform||0;};
+    ${setup};
+    const P=G.player;G.phase='play';P.state='normal';P.onGround=true;P.x=${nova[0]}-7;P.y=${nova[1]}-P.h;P.face=1;
+    G.shake=0;G.camx=clamp(${camx},0,L.w*16-W);G.camy=clamp(${camy},0,L.h*16-H);
+    ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);drawWorld();
+  })()`);
+}
+async function saveWorksMechanics() {
+  const tag = document.querySelector('#tag').value.replace(/[^\w.-]/g, '');
+  grid.textContent = '';
+  for (const [i, scene] of WORKS_SCENES.entries()) {
+    poseWorks(...scene);
+    const url = frame.contentWindow.eval('buf').toDataURL('image/png');
+    await fetch('/__capture?name=worksm-' + tag + '-' + String(i).padStart(2, '0'), { method: 'POST', body: url });
+    const c = document.createElement('canvas'); c.width = 512; c.height = 448; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(frame.contentWindow.eval('buf'), 0, 0, 512, 448);
+    const f = document.createElement('figure'), cap = document.createElement('figcaption'); cap.textContent = scene[0]; f.append(c, cap); grid.append(f);
+  }
+  status.textContent = 'Saved ' + WORKS_SCENES.length + ' Core Works mechanic scenes. Browser errors: ' + frame.contentWindow.eval('JSON.stringify(validationErrors)');
+}
+document.querySelector('#works').onclick = () => saveWorksMechanics().catch(e => status.textContent = 'Core Works scenes failed: ' + e);
+
 (async()=>{
   const html=await(await fetch('../index.html')).text();
   const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;

@@ -5,7 +5,7 @@ class Fx {
   declare kind: FxKind; declare t: number; declare dead: boolean; declare rate: number; declare frames: Sprite[];
   constructor(kind: FxKind, x: number, y: number) {
     this.kind = kind; this.x = x; this.y = y; this.t = 0; this.dead = false;
-    this.rate = kind === 'boom' ? 4 : kind === 'hit' ? 3 : 5;
+    this.rate = kind === 'boom' ? 3 : kind === 'hit' ? 2 : 4;
     this.frames = kind === 'boom' ? (SPR as SprTable).boom : kind === 'hit' ? (SPR as SprTable).hit : (SPR as SprTable).dust;
   }
   update() { this.t++; if (this.kind === 'dust') this.y -= 0.3; if (this.t >= this.frames.length * this.rate) this.dead = true; }
@@ -17,7 +17,7 @@ class DeathOrb {
   declare vx: number; declare vy: number; declare pal: number; declare t: number; declare dead: boolean;
   constructor(x: number, y: number, vx: number, vy: number, pal: number) { this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.pal = pal; this.t = 0; this.dead = false; }
   update() { this.t++; this.x += this.vx; this.y += this.vy; if (this.t > 220) this.dead = true; }
-  draw() { if ((this.t >> 2) & 1) drawW((SPR as SprTable).orb[this.pal], this.x, this.y); else drawW((SPR as SprTable).hit[1], this.x, this.y); }
+  draw() { if ((this.t >> 2) & 1) drawW((SPR as SprTable).orb[this.pal], this.x, this.y); else drawW((SPR as SprTable).orbFlash[this.pal], this.x, this.y); }
 }
 
 // ---------- Enemy projectiles ----------

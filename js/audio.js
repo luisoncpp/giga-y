@@ -131,6 +131,14 @@ const SFX_DEFS = {
     pulseoff() { tone('triangle', 1050, 390, 0.08, 0.07); },
     arcwarn() { tone('sawtooth', 320, 920, 0.22, 0.09); noise(0.16, 0.08, 'bandpass', 900, 3200, 0, 2); },
     arcstrike() { noise(0.19, 0.22, 'highpass', 2200, 7600, 0, 2); tone('square', 980, 120, 0.18, 0.12); },
+    // Overgrown Bioforge: snapper rattle (tell) and snap (bite), bramble chewed / burned / cut, spore puff. Placeholder voices the art owner may retune.
+    snaprattle() { for (let i = 0; i < 4; i++)
+        tone('square', 700 + i * 60, 900 + i * 60, 0.03, 0.07, i * 0.045); noise(0.16, 0.06, 'bandpass', 2400, 3600, 0, 2); },
+    snap() { noise(0.1, 0.26, 'highpass', 1500, 5200, 0, 2); tone('square', 420, 110, 0.1, 0.16); tone('triangle', 160, 70, 0.14, 0.14, 0.03); },
+    bramblechew() { noise(0.18, 0.2, 'bandpass', 1200, 500, 0, 2); tone('triangle', 240, 130, 0.12, 0.1, 0.02); },
+    brambleburn() { noise(0.26, 0.2, 'lowpass', 500, 2600); tone('sawtooth', 180, 420, 0.14, 0.06); },
+    bramblecut() { noise(0.09, 0.2, 'highpass', 2200, 6000, 0, 2); tone('p0.25', 900, 400, 0.07, 0.1); },
+    sporepuff() { noise(0.2, 0.1, 'bandpass', 700, 1800, 0, 1.2); tone('sine', 520, 760, 0.12, 0.05); },
     valve() { tone('p0.25', 620, 310, 0.08, 0.11); tone('triangle', 440, 220, 0.13, 0.12, 0.06); },
     hp() { tone('p0.25', 1600, 1600, 0.03, 0.1); },
     oneup() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('p0.25', f, f, 0.09, 0.14, i * 0.07)); },
@@ -173,6 +181,17 @@ const SFX_DEFS = {
     bounce() { tone('triangle', 180, 520, 0.12, 0.2); tone('p0.25', 420, 980, 0.1, 0.08, 0.03); noise(0.08, 0.08, 'bandpass', 1500, 3200, 0, 2); },
     fanstart() { for (let i = 0; i < 5; i++)
         tone('p0.25', 140 + i * 70, 200 + i * 90, 0.11, 0.1, i * 0.07); noise(0.5, 0.1, 'bandpass', 500, 2400, 0.05, 1.8); },
+    // Jackpot Orbit: roulette wheel rattle (the warning), spin whirr (active; world.ts repeats it every 30 ticks while the wheel pulls) and slow-down
+    // (off); a hologram card flipping on, a marquee bulb buzzing on, a pinball bumper's bell over the usual bounce thump. Placeholder voices.
+    wheelrattle() { for (let i = 0; i < 7; i++)
+        tone('square', 1400 + (i % 3) * 260 + i * 40, 900, 0.025, 0.06, i * 0.05); noise(0.35, 0.06, 'bandpass', 2600, 4200, 0.02, 3); },
+    wheelspin() { noise(0.34, 0.1, 'bandpass', 500, 1700, 0, 1.6); for (let i = 0; i < 5; i++)
+        tone('square', 900 - i * 40, 700, 0.02, 0.05, i * 0.06); tone('triangle', 200, 340, 0.3, 0.06); },
+    wheelslow() { for (let i = 0; i < 6; i++)
+        tone('square', 700 - i * 60, 500, 0.025, 0.06, i * (0.05 + i * 0.03)); noise(0.5, 0.06, 'bandpass', 1700, 400, 0, 1.6); tone('triangle', 330, 150, 0.5, 0.06); },
+    cardflip() { noise(0.07, 0.12, 'highpass', 3000, 6500, 0, 2); tone('p0.25', 880, 1760, 0.08, 0.08, 0.02); tone('triangle', 1320, 1980, 0.09, 0.07, 0.07); },
+    bulbbuzz() { tone('sawtooth', 120, 120, 0.09, 0.06); tone('p0.125', 1480, 1480, 0.08, 0.05, 0.01); noise(0.08, 0.05, 'highpass', 4200, 6000, 0, 2); },
+    bumperding() { tone('triangle', 180, 520, 0.12, 0.2); noise(0.06, 0.08, 'bandpass', 1500, 3200, 0, 2); tone('triangle', 1760, 1760, 0.3, 0.12, 0.02); tone('sine', 2637, 2637, 0.24, 0.07, 0.03); },
     // Tidal Aqueduct: water entry and exit, the geyser warning hiss (the active roar reuses `steam`), sluice chain rattle, raft creak,
     // and a water jet freezing solid (`melt` is reused when it thaws).
     splash() { noise(0.26, 0.3, 'lowpass', 3200, 500, 0, 0.9); noise(0.12, 0.14, 'highpass', 2800, 6200, 0.03); tone('sine', 420, 190, 0.16, 0.09); },
@@ -231,7 +250,9 @@ const Charge = {
 // ---------- Music: compact song notation ----------
 // chords: one per bar (16 steps). lead: bars split by '|', tokens note[:steps] (default 2), 'r' = rest.
 // bass: 16-char rhythm per bar: r=root o=octave f=fifth t=third '-'=hold '.'=rest
-// drums: 16-char per bar: k=kick s=snare h=hat x=kick+hat c=crash
+// drums: 16-char per bar: k=kick s=snare h=hat x=kick+hat c=crash o=open hat t=high tom l=low tom
+// bass, drums and arpPat may hold several '|'-separated bars that cycle like lead bars.
+// arpPat digits pick chord tones: 0 root 1 third 2 fifth 3 octave 4 octave+third 5 octave+fifth 6 two octaves.
 const NOTE_IDX = { c: 0, 'c#': 1, d: 2, 'd#': 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, a: 9, 'a#': 10, b: 11 };
 const midiOf = (n) => { const m = /^([a-g]#?)(\d)$/.exec(n); return m ? NOTE_IDX[m[1]] + 12 * (+m[2] + 1) : null; };
 const freqOf = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -271,13 +292,12 @@ const SONGS = {
     gameover: { bpm: 100, chords: 'Am F E', bass: 'r-------r-------', drums: '', arp: 0, loop: false,
         lead: 'e5:4 c5:4 a4:8|f5:4 d5:4 a4:8|g#4:8 e4:8' },
 };
-function compileSong(s) {
-    const chords = s.chords.split(/\s+/).map(parseChord);
-    const bars = chords.length, len = bars * 16;
-    const lead = new Array(len).fill(null);
-    const leadBars = s.lead.split('|');
+const barOf = (pat, b) => { const bars = pat.split('|'); return bars[b % bars.length]; };
+const ARP_TONES = (c) => [0, c.third, c.fifth, 12, 12 + c.third, 12 + c.fifth, 24];
+function compileMelody(src, bars) {
+    const out = new Array(bars * 16).fill(null);
     for (let b = 0; b < bars; b++) {
-        const toks = leadBars[b % leadBars.length].trim().split(/\s+/);
+        const toks = barOf(src, b).trim().split(/\s+/);
         let st = 0;
         for (const tk of toks) {
             if (!tk || st >= 16)
@@ -285,14 +305,20 @@ function compileSong(s) {
             const [n, d] = tk.split(':');
             const dur = Math.min(d ? +d : 2, 16 - st);
             if (n !== 'r')
-                lead[b * 16 + st] = { m: midiOf(n), d: dur };
+                out[b * 16 + st] = { m: midiOf(n), d: dur };
             st += dur;
         }
     }
+    return out;
+}
+function compileSong(s) {
+    const chords = s.chords.split(/\s+/).map(parseChord);
+    const bars = chords.length, len = bars * 16;
+    const lead = compileMelody(s.lead, bars), counter = s.counter ? compileMelody(s.counter, bars) : new Array(len).fill(null);
     const bass = new Array(len).fill(null), arp = new Array(len).fill(null), drums = new Array(len).fill(null);
     for (let b = 0; b < bars; b++) {
         const c = chords[b], base = 36 + c.root; // C2 base
-        const pat = s.bass;
+        const pat = barOf(s.bass, b);
         for (let i = 0; i < 16; i++) {
             const ch = pat[i];
             if (ch === '-' || ch === '.')
@@ -303,14 +329,21 @@ function compileSong(s) {
                 d++;
             bass[b * 16 + i] = { m, d };
         }
-        if (s.arp) {
+        if (s.arpPat) {
+            const tones = ARP_TONES(c), ap = barOf(s.arpPat, b);
+            for (let i = 0; i < 16; i++)
+                if (ap[i] >= '0' && ap[i] <= '6')
+                    arp[b * 16 + i] = { m: 60 + c.root + tones[+ap[i]], d: 1 };
+        }
+        else if (s.arp) {
             const tones = [0, c.third, c.fifth, 12];
             for (let i = 0; i < 16; i++)
                 arp[b * 16 + i] = { m: 60 + c.root + tones[i % 4], d: 1 };
         }
         if (s.drums) {
-            const fill = b === bars - 1 ? 'k.s.s.ssk.s.ssss' : null;
-            const pat = fill && bars > 3 && s.drums.includes('s') ? fill : s.drums;
+            // single-pattern songs get an automatic last-bar fill; multi-bar patterns write their own
+            const fill = b === bars - 1 && !s.drums.includes('|') ? 'k.s.s.ssk.s.ssss' : null;
+            const pat = fill && bars > 3 && s.drums.includes('s') ? fill : barOf(s.drums, b);
             for (let i = 0; i < 16; i++)
                 if (pat[i] && pat[i] !== '.')
                     drums[b * 16 + i] = pat[i];
@@ -318,7 +351,8 @@ function compileSong(s) {
                 drums[0] = 'c';
         }
     }
-    return { len, lead, bass, arp, drums, step: 60 / s.bpm / 4, loop: s.loop !== false };
+    return { len, lead, bass, arp, counter, drums, step: 60 / s.bpm / 4, loop: s.loop !== false,
+        leadWave: s.leadWave || 'p0.25', counterWave: s.counterWave || 'triangle', swing: s.swing || 0 };
 }
 const Music = {
     name: null, song: null, pos: 0, next: 0, timer: null, bus: null, pending: null,
@@ -423,26 +457,43 @@ const Music = {
         }
         if (ch === 'c')
             nz('highpass', 4000, 0.6, 0.18);
+        if (ch === 'o')
+            nz('highpass', 6000, 0.16, 0.1);
+        if (ch === 't') {
+            hit('triangle', 300, 140, 0.16, 0.45);
+            nz('bandpass', 900, 0.06, 0.12);
+        }
+        if (ch === 'l') {
+            hit('triangle', 170, 70, 0.22, 0.55);
+            nz('bandpass', 500, 0.07, 0.12);
+        }
+    },
+    // Schedules every voice of one sixteenth step; swing delays the off-beat sixteenths.
+    playStep(s, i, st0) {
+        const st = s.step, t = st0 + (i % 2 ? s.swing * st : 0);
+        const L = s.lead[i];
+        if (L)
+            this.note(s.leadWave, L.m, t, L.d * st * 0.95, s.leadWave === 'p0.5' ? 0.12 : 0.15, this.bus, true);
+        const C = s.counter[i];
+        if (C)
+            this.note(s.counterWave, C.m, t, C.d * st * 0.92, s.counterWave === 'triangle' ? 0.17 : 0.065, this.bus);
+        const B = s.bass[i];
+        if (B)
+            this.note('p0.5', B.m, t, B.d * st * 0.9, 0.2, this.bassLp);
+        const A = s.arp[i];
+        if (A)
+            this.note('p0.125', A.m, t, st * 0.8, 0.035, this.bus);
+        const D = s.drums[i];
+        if (D)
+            this.drum(D, t);
     },
     tick() {
         const ac = AudioSys.ac, s = this.song;
         if (!s)
             return;
         while (this.next < ac.currentTime + 0.12) {
-            const i = this.pos, t = this.next, st = s.step;
-            const L = s.lead[i];
-            if (L)
-                this.note('p0.25', L.m, t, L.d * st * 0.95, 0.15, this.bus, true);
-            const B = s.bass[i];
-            if (B)
-                this.note('p0.5', B.m, t, B.d * st * 0.9, 0.2, this.bassLp);
-            const A = s.arp[i];
-            if (A)
-                this.note('p0.125', A.m, t, st * 0.8, 0.035, this.bus);
-            const D = s.drums[i];
-            if (D)
-                this.drum(D, t);
-            this.next += st;
+            this.playStep(s, this.pos, this.next);
+            this.next += s.step;
             this.pos++;
             if (this.pos >= s.len) {
                 if (s.loop)

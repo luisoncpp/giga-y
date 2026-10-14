@@ -72,7 +72,7 @@ Retain title/select/clear/weapon/boss/finalboss/ending/gameover track roles. Add
 | earth |144; Dm A Bb C Dm A Bb A | Low pulse, metallic syncopation; crusher accents |
 | water |142; Am F C G Am F Dm E | Rippling broken chords, restrained bass |
 | nature |150; Em C G D Em C Am B | Short plucked-synth lead, bright answers |
-| gravity |146; F#m D A C# F#m D Bm C# | Alternating bass, descending belllike pulse phrase |
+| gravity |146; F#m D A C# F#m D Bm C# · Bm E A D G#dim C# F#m C# (sixteen bars) | Swung casino lounge: alternating then walking bass, descending bell-like chime arpeggio |
 | fortress1 |150; Bm G A F# Bm G Em F# | Marching variant of current fortress motif |
 | fortress2 |156; Bm Em G F# Bm Em A F# | Mechanical syncopation and cooling passage answers |
 | final |148; existing Bm G A F# sequence | Distinct command-gallery lead arrangement, then existing finalboss |

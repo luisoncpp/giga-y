@@ -2,14 +2,16 @@
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},press=key=>{inCur={[key]:true};inPrev={};updateSelect();inCur={};};
-  const fortressChunks=LEVEL_DATA.fortress1.chunks;delete LEVEL_DATA.fortress1.chunks;
+  // Compatibility finale fixture: both preceding fortress maps must be unavailable.
+  const fortressChunks=LEVEL_DATA.fortress1.chunks,coreChunks=LEVEL_DATA.fortress2.chunks;
+  delete LEVEL_DATA.fortress1.chunks;delete LEVEL_DATA.fortress2.chunks;
   try{
   G.progress.intro=true;goSelect();G.st=20;press('ui_left');a(G.selCur===2,'grid horizontal wrap');press('ui_up');a(G.selCur===8,'grid vertical wrap');
   G.selCur=4;press('ui_ok');a(G.selectMenu==='grid'&&G.selectMessage==='CLEAR ALL 8 MASTERS'&&G.selectMessageT===60,'locked center');
   for(const id of availableMasterStages())G.progress[LEVEL_DATA[id].campaign.clearField]=true;
   press('ui_ok');a(G.selectMenu==='fortress','compat fortress access');G.fortressSel=0;press('ui_up');a(G.fortressSel===2,'fortress wraps');press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='final','compat finale remains playable');
   goSelect();G.selectMenu='fortress';press('ui_back');a(G.selCur===4&&G.selectMenu==='grid','submenu back');
-  }finally{if(fortressChunks)LEVEL_DATA.fortress1.chunks=fortressChunks;}
+  }finally{if(fortressChunks)LEVEL_DATA.fortress1.chunks=fortressChunks;if(coreChunks)LEVEL_DATA.fortress2.chunks=coreChunks;}
 })()`);
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},windChunks=LEVEL_DATA.wind.chunks,fortressChunks=LEVEL_DATA.fortress1.chunks,raptor=BOSS_TYPES.raptor;
   delete LEVEL_DATA.wind.chunks;
@@ -30,10 +32,11 @@ createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
 console.log('PASS presentation: wrapped menus, locks, compatibility finale, registry/launch guards, nine weapons, equipment, pause/config freeze');
 const game=createGame();
 for (const key of game.run('Object.keys(SONGS)')) {
-  assert.equal(game.run(`SONGS.${key}.bass.length`), 16);
-  assert.equal(game.run(`SONGS.${key}.drums.length===0||SONGS.${key}.drums.length===16`), true);
-  assert.equal(game.run(`SONGS.${key}.lead.split('|').every(bar=>bar.trim().split(/\\s+/).reduce((n,t)=>n+(t.includes(':')?+t.split(':')[1]:2),0)===16)`), true, key);
-  assert.equal(game.run(`(()=>{const s=compileSong(SONGS.${key});return ['lead','bass','arp'].every(k=>s[k].filter(Boolean).every(n=>Number.isFinite(n.m)&&n.d>0));})()`), true, key);
+  assert.equal(game.run(`SONGS.${key}.bass.split('|').every(bar=>bar.length===16)`), true, key);
+  assert.equal(game.run(`SONGS.${key}.drums.length===0||SONGS.${key}.drums.split('|').every(bar=>bar.length===16)`), true, key);
+  assert.equal(game.run(`!SONGS.${key}.arpPat||SONGS.${key}.arpPat.split('|').every(bar=>bar.length===16)`), true, key);
+  assert.equal(game.run(`[SONGS.${key}.lead,SONGS.${key}.counter].filter(Boolean).every(v=>v.split('|').every(bar=>bar.trim().split(/\\s+/).reduce((n,t)=>n+(t.includes(':')?+t.split(':')[1]:2),0)===16))`), true, key);
+  assert.equal(game.run(`(()=>{const s=compileSong(SONGS.${key});return ['lead','counter','bass','arp'].every(k=>s[k].filter(Boolean).every(n=>Number.isFinite(n.m)&&n.d>0));})()`), true, key);
 }
 console.log('PASS presentation: all20 song notation, full bars and finite compiled notes');
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};for(const key of Object.keys(EXPANSION_THEMES)){a(!THEMES[key].built,'lazy theme');const t=buildTheme(key);a(t===buildTheme(key)&&t.skyC.width===256&&t.farC.width===512&&t.midC.width===512,'theme cache/layers');}a(THEMES.fortress.terrain.ice(1,1,1,1)!==THEMES.fortress.terrain.wall(1,1),'fortress ice art');
@@ -53,3 +56,19 @@ createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
   ctx.drawImage=old;
 })()`);
 console.log('PASS presentation: production Sky Turbine art, read-only rotor animation and pause freeze');
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
+  startStage('wind');G.phase='play';G.player.state='normal';
+  const th=G.level.th,calls=[],old=ctx.drawImage,saved={far:th.farC,mid:th.midC,near:th.nearC,frames:th.nearFrames};
+  ctx.drawImage=(image,x,y)=>calls.push({image,y});
+  const drawnY=camy=>{G.camy=camy;calls.length=0;drawBackground();return calls.map(c=>c.y);};
+  const layerY=(camy,image)=>{drawnY(camy);return calls.find(c=>c.image===image).y;};
+  try{
+    a(drawnY(105).length===7&&drawnY(105).every(y=>y===0),'default strips stay screen-anchored (sky, far, mid, near)');
+    const far={width:512,height:448},mid={width:512,height:448},near={width:512,height:448};
+    th.farC=far;th.midC=mid;th.nearC=near;th.nearFrames=[near];
+    a(layerY(0,far)===0&&layerY(0,mid)===0&&layerY(0,near)===0,'camy zero draws tall strips at the top');
+    a(layerY(105,far)===-13&&layerY(105,mid)===-37&&layerY(105,near)===-68,'layers rise at 0.12, 0.35, 0.65 with rounding');
+    a(layerY(2000,far)===-224&&layerY(2000,mid)===-224&&layerY(2000,near)===-224,'layers clamp at strip bottom');
+  }finally{th.farC=saved.far;th.midC=saved.mid;th.nearC=saved.near;th.nearFrames=saved.frames;G.camy=0;ctx.drawImage=old;}
+})()`);
+console.log('PASS presentation: parallax strips rise with camy, clamp at strip bottom, default strips stay anchored');

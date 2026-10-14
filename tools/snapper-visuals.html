@@ -1,0 +1,27 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Nova Vanguard — snapper inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}canvas{image-rendering:pixelated;display:block;margin:12px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
+<h1>Overgrown Bioforge snapper</h1><p>Every snapper frame in drawing order (armed, rest, tell 0–9 with the glow phase the runtime shows, bite 0–2) for the production 32×48 floor rect and a 48×32 wall rect, on the stage's dark backdrop. Native pixels (strip) and 4× (atlas). Isolated memory saves; no animation loop.</p>
+<button id="render" disabled>Render</button><input id="tag" value="before" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="status">Loading…</pre>
+<canvas id="atlas"></canvas><canvas id="strip"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),status=document.querySelector('#status'),atlas=document.querySelector('#atlas'),strip=document.querySelector('#strip');
+const run=code=>frame.contentWindow.eval(code),S=4;
+const FRAMES=[['armed',0,false],['rest',0,false],...Array.from({length:10},(_,k)=>['tell',k,k%2===1]),['active',0,true],['active',1,true],['active',2,true]];
+const RECTS=[[32,48,{side:'floor',stem:16}],[48,32,{side:'left',stem:16}],[32,48,{side:'ceiling',stem:16}]];
+function render(){try{
+  const cell=56,cols=FRAMES.length;strip.width=cols*cell;strip.height=RECTS.length*cell;
+  const s=strip.getContext('2d');s.imageSmoothingEnabled=false;s.fillStyle='#1d3a3c';s.fillRect(0,0,strip.width,strip.height);
+  RECTS.forEach(([w,h,a],ri)=>FRAMES.forEach(([st,k,glow],fi)=>{
+    run(`delete WORLD_ART_CACHE['snapper:${w}:${h}:${a.side}:${a.stem}:${st}:${k}:${glow}']`);
+    const spr=run(`bioforgeSnapperSprite(${w},${h},${JSON.stringify(a)},'${st}',${k},${glow})`);
+    s.drawImage(spr.c||spr.canvas||spr.img||spr,fi*cell+(cell-w)/2,ri*cell+(cell-h)/2);
+  }));
+  atlas.width=strip.width*S;atlas.height=strip.height*S+16;const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#151421';g.fillRect(0,0,atlas.width,atlas.height);
+  g.drawImage(strip,0,16,atlas.width,strip.height*S);g.fillStyle='#eee';g.font='12px monospace';FRAMES.forEach(([st,k],fi)=>g.fillText(st+(st==='tell'||st==='active'?k:''),fi*cell*S+4,12));
+  status.textContent='Rendered '+FRAMES.length+' frames × '+RECTS.length+' orientations. Browser errors: '+run('JSON.stringify(validationErrors)');
+}catch(e){status.textContent='FAIL '+e.stack;}}
+document.querySelector('#render').onclick=render;
+document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['snapper-atlas',atlas],['snapper-native',strip]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}status.textContent+='\nSaved snapper captures ('+tag+').';}catch(e){status.textContent+='\nSave failed: '+e.message;}};
+(async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&snapper=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);render();};})();
+</script>

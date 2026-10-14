@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova Vanguard — Citadel Ramparts tileset review</title>
+<style>
+body{background:#151421;color:#eee;font:14px system-ui;margin:16px}h1{font-size:22px;margin:8px 0}p{max-width:960px}
+button,select{padding:7px;font:inherit;margin-right:8px}#grid{display:grid;grid-template-columns:repeat(2,max-content);gap:14px;margin-top:18px}
+figure{margin:0}figcaption{margin:5px 0;color:#c6bfd4}canvas{image-rendering:pixelated;display:block;border:1px solid #51465f}iframe{display:none}
+</style>
+<h1>Citadel Ramparts — approved tileset integrated</h1>
+<p>Approved v3 captures beside the production renderer at matching cameras. This inspector poses actors and checks map identity; it installs no art overrides. Saves are isolated in memory.</p>
+<label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
+<button id="render" disabled>Render comparison</button><button id="save" disabled>Save native PNGs</button>
+<p id="status">Loading isolated game…</p><div id="grid"></div><iframe id="game" title="Isolated review game"></iframe>
+<script>
+'use strict';
+const VIEWS = [
+ ['Siege field',0,224,56,336,110], ['Siege platforms',160,160,240,256,110],
+ ['Barbican gate',320,224,376,336,140], ['Stake moat',800,224,824,336,110],
+ ['Gate passage / checkpoint',1248,224,1336,336,140], ['Winch hall',1328,112,1376,240,110],
+ ['Upper wall walk',1648,0,1704,144,110], ['Open breaches',1904,0,1928,144,140],
+ ['Tower passage',2352,0,2408,144,110], ['Bailey / checkpoint',3760,224,3848,304,140],
+ ['Gatehouse interior',4720,128,4784,304,140], ['Keep approach',5488,0,5544,176,110],
+ ['Warden arena',5888,0,5936,176,110],
+];
+const frame=document.querySelector('#game'), grid=document.querySelector('#grid'), status=document.querySelector('#status');
+const pictures=[];
+const matches=[];
+function addCanvas(native,label){
+ const scale=+document.querySelector('#scale').value,c=document.createElement('canvas');c.width=native.width*scale;c.height=native.height*scale;
+ const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(native,0,0,c.width,c.height);
+ const fig=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=label;fig.append(c,cap);grid.append(fig);
+}
+async function render(){
+ document.querySelector('#render').disabled=true;document.querySelector('#save').disabled=true;grid.textContent='';pictures.length=0;matches.length=0;
+ try{
+  const w=frame.contentWindow;
+  for(const [i,view] of VIEWS.entries()){
+   const approvedImage=new Image();approvedImage.src='../assets/citadel-ramparts-tileset-v3/scenes/'+String(i).padStart(2,'0')+'-after.png';await approvedImage.decode();
+   const approved=document.createElement('canvas');approved.width=256;approved.height=224;approved.getContext('2d').drawImage(approvedImage,0,0);
+   addCanvas(approved,view[0]+' — APPROVED V3');
+   w.rrLoad();const native=w.rrPose(view);
+   pictures.push(['ramparts-integrated-'+String(i).padStart(2,'0'),native.toDataURL('image/png')]);
+   addCanvas(native,view[0]+' — PRODUCTION · '+view[1]+','+view[2]);
+   const a=approved.getContext('2d').getImageData(0,0,256,224).data,b=native.getContext('2d').getImageData(0,0,256,224).data;
+   // Fortress motes have random startup positions. Their exact exclusive color
+   // is outside every terrain ramp; retain raw differences and audit the rest.
+   const mote=(pixels,p)=>pixels[p]===112&&pixels[p+1]===80&&pixels[p+2]===192&&pixels[p+3]===255;
+   let differences=0,ambience=0;
+   for(let p=0;p<a.length;p+=4)if(a[p]!==b[p]||a[p+1]!==b[p+1]||a[p+2]!==b[p+2]||a[p+3]!==b[p+3]){
+    if(mote(a,p)||mote(b,p))ambience++;else differences++;
+   }
+   matches.push({view:view[0],changedPixels:differences,randomMotePixels:ambience,rawChangedPixels:differences+ambience});
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  const atlas=w.rampartsAtlasCanvas();pictures.push(['ramparts-integrated-atlas',atlas.toDataURL('image/png')]);addCanvas(atlas,'Production native atlas');
+  const errors=w.validationErrors;
+  if(errors.length)throw Error(errors.join('; '));
+  const total=matches.reduce((sum,m)=>sum+m.changedPixels,0);
+  if(total)throw Error(total+' non-weather pixels differ from approved captures');
+  status.textContent='Rendered 13 approved/production pairs. Non-weather changed pixels: '+total+'. Random fortress motes excluded. Collision and metadata identical; browser errors: 0.';
+  document.querySelector('#save').disabled=false;
+ }catch(e){status.textContent='Review failed: '+e;}
+ document.querySelector('#render').disabled=false;
+}
+document.querySelector('#render').onclick=render;
+document.querySelector('#scale').onchange=render;
+document.querySelector('#save').onclick=async()=>{
+ try{
+  for(const [name,png] of pictures){const response=await fetch('/__capture?name='+name,{method:'POST',body:png});if(!response.ok)throw Error('Capture '+response.status);}
+  const report={views:VIEWS,mapIdentity:true,browserErrors:frame.contentWindow.validationErrors,sceneCount:pictures.length,matches,comparisonLimit:'Random startup fortress motes (#7050c0) excluded; raw changes retained per view.',scope:'production Citadel Ramparts integration; no art overrides in fixture'};
+  const response=await fetch('/__report?name=ramparts-integrated-verification',{method:'POST',body:JSON.stringify(report,null,2)});
+  status.textContent='Saved 13 production frames and atlas. Non-weather changed pixels versus approved: '+matches.reduce((sum,m)=>sum+m.changedPixels,0)+'. Map and metadata identical; browser errors: 0. '+(response.ok?'Verification report saved.':'PNG-only capture server.');
+ }catch(e){status.textContent='Save failed: '+e;}
+};
+frame.addEventListener('load',async()=>{
+ try{
+  const w=frame.contentWindow;
+  for(const path of ['tools/ramparts-integrated-preview.js']){
+   const s=w.document.createElement('script');s.src=path+'?review='+Date.now();await new Promise((resolve,reject)=>{s.onload=resolve;s.onerror=reject;w.document.head.append(s);});
+  }
+  w.rrSetBaseline(await(await fetch('../assets/citadel-ramparts-tileset-v3/map-baseline.json')).json());
+  await render();
+ }catch(e){status.textContent='Startup failed: '+e;}
+});
+(async()=>{
+ const html=await(await fetch('../index.html')).text();
+ const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));addEventListener('unhandledrejection',e=>validationErrors.push(String(e.reason)));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+ frame.srcdoc=html.replace('<head>','<head>'+bootstrap);
+})();
+</script></html>
+
+

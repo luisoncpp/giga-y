@@ -5,7 +5,9 @@ const availableMasterStages = () => Object.keys(LEVEL_DATA).filter(id => LEVEL_D
 const masterClearFields = () => Object.keys(LEVEL_DATA).filter(id => LEVEL_DATA[id].campaign && LEVEL_DATA[id].campaign.category === 'master').map(id => LEVEL_DATA[id].campaign.clearField);
 const allMastersCleared = () => masterClearFields().every(field => G.progress[field]);
 const availableMastersCleared = () => availableMasterStages().every(id => G.progress[LEVEL_DATA[id].campaign.clearField]);
-const fortressContentAvailable = () => stageHasMap('fortress1');
+// The fortress chain (Ramparts -> Core Works -> Zenith) takes over once Core Works has a map. Until then the legacy Zenith unlock
+// stays, so the Zenith Citadel remains reachable after the masters even though Ramparts is playable.
+const fortressContentAvailable = () => stageHasMap('fortress2');
 const allBeaten = () => fortressContentAvailable() ? allMastersCleared() : availableMastersCleared();
 const isStageUnlocked = (id) => {
     const def = LEVEL_DATA[id], meta = def && def.campaign;

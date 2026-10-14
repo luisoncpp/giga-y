@@ -23,7 +23,7 @@ interface Entity {
 
 /** Shape of the SPR sprite table (sprites.ts / art.ts) for the keys used by player/enemies/world. */
 interface SprTable {
-  boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[];
+  boom: Sprite[]; hit: Sprite[]; dust: Sprite[]; orb: Sprite[]; orbFlash: Sprite[];
   ebullet: Sprite; eball: Sprite[]; missile: Sprite[]; shock: Sprite[]; icicle: Sprite; iceSpike: Sprite;
   fireball: Sprite[]; flame: Sprite[]; spark: Sprite[]; iceOrb: Sprite;
   hpS: Sprite[]; hpB: Sprite[]; wpS: Sprite[]; wpB: Sprite[]; oneUp: Sprite[];
@@ -70,6 +70,6 @@ interface WorldMetadata {
 }
 type WorldContact =
   { t: number; type: 'gate'; record: LevelGate } | { t: number; type: 'control'; record: LevelControl } |
-  { t: number; type: 'solid'; record: LevelGimmick } | { t: number; type: 'material'; record: LevelMaterial } |
+  { t: number; type: 'solid'; record: LevelGimmick } | { t: number; type: 'material'; record: LevelMaterial; cell?: [number, number] } |
   { t: number; type: 'rubble'; record: RubbleCell };
 interface UpgradeDataEntry { stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }
