@@ -67,8 +67,8 @@ game.run(`(() => {
   moves.length=0; P.platformRiddenThisTick=false; P.y=72; applyWorldForces(P); a(moves.length===1&&moves[0]===0.6,'conveyor does not act below its support top'); P.y=50;
   moves.length=0; P.x=20; P.y=50; P.state='hurt'; P.hurtT=1; P.inv=0; P.face=1; P.onGround=false; P.update(); a(P.state==='normal'&&moves.length===1&&moves[0]===-0.6,'final hurt tick does not gain traversal forces when state recovers');
   L.gimmicks=[{kind:'thorn',rect:[P.x,P.y,P.w,P.h],state:'active'}]; P.inv=0; P.hp=20;
-  G.progress.collectibles.push('armor-body'); moves.length=0; updateWorldHazards(P); a(P.hp===18&&moves.length===1&&Math.abs(moves[0])===4,'timed hazard calls normal damage with Body rounding and pushes out');
-  P.state='hurt'; moves.length=0; updateWorldHazards(P); a(P.hp===18&&moves.length===1,'invulnerable contact is still pushed out, so hits cannot be tanked');
+  G.progress.collectibles.push('armor-body'); moves.length=0; updateWorldHazards(P); a(P.hp===15&&moves.length===1&&Math.abs(moves[0])===4,'timed hazard calls normal damage (3 doubled, less a quarter for Body) and pushes out');
+  P.state='hurt'; moves.length=0; updateWorldHazards(P); a(P.hp===15&&moves.length===1,'invulnerable contact is still pushed out, so hits cannot be tanked');
   P.inv=0; P.state='auto'; P.hp=20; updateWorldHazards(P); a(P.hp===20,'auto state is hazard exempt');
 })();`);
 pass('overlap forces, single conveyor support, ice exclusion, and Body hazard damage');
@@ -172,7 +172,7 @@ const press = 'foundry-press-1'; // rect [1920,272,32,96]: raised head 300..320,
 let f = foundry(`age('${press}',40); place(1936,368,1800); ticks(16);`);
 assert.equal(f.run('G.player.state'), 'dead', 'pinned under the press center dies');
 f = foundry(`age('${press}',40); place(1916,368,1800); ticks(16);`);
-assert.equal(f.run('JSON.stringify([G.player.state==="hurt",G.player.hp,G.player.x+G.player.w<=1920])'), JSON.stringify([true, 25, true]), 'edge contact while slamming hurts 3 and shoves out');
+assert.equal(f.run('JSON.stringify([G.player.state==="hurt",G.player.hp,G.player.x+G.player.w<=1920])'), JSON.stringify([true, 22, true]), 'edge contact while slamming hurts 3 (lands as 6) and shoves out');
 f = foundry(`age('${press}',55); place(1900,368,1800); Input.keyDown.ArrowRight=true; ticks(20);`);
 assert.equal(f.run('G.player.x+G.player.w'), 1920, 'held head is a wall');
 f = foundry(`age('${press}',150); place(1936,300,1800); ticks(90);`);
@@ -190,7 +190,7 @@ const vent = 'foundry-steam-lesson'; // rect [1024,304,32,96], nozzle strip 392.
 f = foundry(`age('${vent}',60); place(1040,384,940); G.player.onGround=false; ticks(40);`);
 assert.equal(f.run('JSON.stringify([G.player.hp,G.player.y+G.player.h<330,G.player.vy>=-2.8])'), JSON.stringify([28, true, true]), 'updraft lifts without damage above the nozzle');
 f = foundry(`age('${vent}',60); place(1040,400,940); ticks(1);`);
-assert.equal(f.run('G.player.hp'), 26, 'standing on an active nozzle scalds 2');
+assert.equal(f.run('G.player.hp'), 24, 'standing on an active nozzle scalds 2 (lands as 4)');
 f.run('ticks(12)');
 assert.equal(f.run('G.player.x+G.player.w<=1026||G.player.x>=1054'), true, 'scald pushes Nova off the nozzle');
 f = foundry(`age('${vent}',125); place(1040,400,940); ticks(30);`);
@@ -839,7 +839,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     const y0 = g.run('stones()[0].y');
     g.run('sim(1);'); assert.ok(Math.abs(g.run('stones()[0].y') - y0 - 0.6) < 1e-9, 'falls 0.3 px/tick squared');
     g.run('sim(25);'); // it reaches Nova's head and shatters on her
-    assert.equal(g.run('G.player.hp'), 25, 'a rock deals 3'); assert.equal(g.run('stones().length'), 0, 'and is destroyed');
+    assert.equal(g.run('G.player.hp'), 22, 'a rock deals 3 (lands as 6)'); assert.equal(g.run('stones().length'), 0, 'and is destroyed');
     assert.equal(g.run('G.level.debris.length > 0'), true, 'it leaves chips');
     const f2 = fixture([tremor()]);
     f2.run('standOn(90, 176); sim(24 + 40);'); assert.equal(f2.run('stones().length + ":" + G.level.rubble.length + ":" + G.player.hp'), '0:0:28', 'a rock lands on the floor beside Nova and leaves nothing');
@@ -909,7 +909,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(g.run('G.level.rubble.length + ":" + G.level.t[10 * G.level.w + 7]'), '0:0');
     const f = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
     f.run('standOn(120, 176); G.player.hp = G.player.maxhp; sim(24 + 40);');
-    assert.equal(f.run('G.player.hp + ":" + G.level.rubble.length + ":" + stones().length'), '25:0:0', 'a boulder landing on Nova hurts for 3 and shatters');
+    assert.equal(f.run('G.player.hp + ":" + G.level.rubble.length + ":" + stones().length'), '22:0:0', 'a boulder landing on Nova hurts for 3 (lands as 6) and shatters');
     const e = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
     e.run('standOn(90, 176); const w = new Walker(120, 176); w.think = function () { this.physics(); }; G.ents.push(w); sim(24 + 40);');
     assert.equal(e.run('G.level.rubble.length + ":" + G.ents.filter(x => x.enemy && !x.faller && !x.dead).length'), '0:0', 'a boulder landing on a Walker (3 HP) kills it and leaves no rubble');

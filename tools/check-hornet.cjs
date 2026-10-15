@@ -77,9 +77,9 @@ game.run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
     a(b.state==='dying'&&G.eshots.length===0,'die clears shots');for(const e of G.ents)if(e!==b)e.update();a(!pods().length,'die removes owned pods');
     for(let i=0;i<60;i++)b.update();a(cy(b)===R.floor-14,'dead body on the floor');
     const c=make(28);c.attack='pods';c.setAI('pods');c.update();c.state='dying';for(const e of G.ents)e.update&&e!==c&&e.update();a(!pods().length,'pods vanish if owner dies without onDie'); }
-  // armour: contact 4 and shots 3 through Player.damage; Body armor halves them (ceil)
-  { const P=G.player,oldC=G.progress.collectibles;try{G.progress.collectibles=[];P.state='normal';P.inv=0;P.hp=28;P.damage(4,0);a(P.hp===24,'contact 4 plain');P.inv=0;P.state='normal';P.damage(3,0);a(P.hp===21,'projectile 3 plain');
-    G.progress.collectibles=['armor-body'];P.inv=0;P.state='normal';P.hp=28;P.damage(4,0);a(P.hp===26,'contact 4 with Body armor halves');P.inv=0;P.state='normal';P.damage(3,0);a(P.hp===24,'projectile 3 with Body armor halves');}finally{G.progress.collectibles=oldC;P.state='normal';P.inv=0;} }
+  // armour: contact 4 and shots 3 through Player.damage are doubled; Body armor takes a quarter off (at least 1)
+  { const P=G.player,oldC=G.progress.collectibles;try{G.progress.collectibles=[];P.state='normal';P.inv=0;P.hp=28;P.damage(4,0);a(P.hp===20,'contact 4 doubled to 8');P.inv=0;P.state='normal';P.damage(3,0);a(P.hp===14,'projectile 3 doubled to 6');
+    G.progress.collectibles=['armor-body'];P.inv=0;P.state='normal';P.hp=28;P.damage(4,0);a(P.hp===22,'contact 8 with Body armor is 6');P.inv=0;P.state='normal';P.damage(3,0);a(P.hp===17,'projectile 6 with Body armor is 5');}finally{G.progress.collectibles=oldC;P.state='normal';P.inv=0;} }
   // art is cached and anchored; drawing is read-only
   { const S=hornetSprites();a(hornetSprites()===S&&S.hover0.w===64&&S.hover0.h===64&&S.hover0.ax===32&&S.hover0.ay===54,'cached anchors');
     for(const k of ['entry','hover0','hover1','warnFan','fanFire','warnDive','dive','warnPods','pods','ground','stun','death'])a(S[k].w===64&&S[k].ax===32&&S[k].ay===54,'pose '+k);

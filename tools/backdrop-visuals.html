@@ -17,6 +17,7 @@
 <label>Stage <select id="stage"><option>fire</option><option>intro</option><option>ice</option><option>elec</option><option value="wind">wind — Sky Turbine</option><option value="earth">earth — Seismic Quarry</option><option value="water">water — Tidal Aqueduct</option><option value="nature">nature — Overgrown Bioforge</option><option value="gravity">gravity — Jackpot Orbit</option><option value="fortress1">fortress1 — Citadel Ramparts</option><option value="fortress2">fortress2 — Core Works</option><option value="final">final — Zenith Citadel art review</option></select></label>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <label><input type="checkbox" id="actors"> Draw actors</label>
+<label>Base palette <select id="base-palette"><option value="a">A — Hunter Command</option><option value="b">B — Resistance Bunker</option><option value="c">C — Hangar Ops</option><option value="original">Original graybox</option></select></label>
 <button id="render" disabled>Render</button> <button id="save" disabled>Save PNGs (capture server)</button> <input id="tag" value="now" size="8" aria-label="Capture tag">
 <button id="rotor" disabled>Step rotors (Sky Turbine)</button> <button id="quarry">Save Quarry mechanic scenes</button> <button id="aqueduct">Save Aqueduct mechanic scenes</button> <button id="jackpot">Save Jackpot mechanic scenes</button> <button id="works">Save Core Works mechanic scenes</button>
 <p id="status">Loading…</p>
@@ -26,6 +27,7 @@
 'use strict';
 // Named camera views per stage, in world pixels (camx, camy).
 const VIEWS = {
+  hub: [['Lower west wing',0,224],['Trans door',128,224],['Atrium low',576,224],['Atrium mid',576,112],['Atrium top',576,0],['Trophy door',128,0],['Zenith Gate',1152,0],['Hangar window',1136,224],['Trans Server',1440,224],['Simulator entrance',1728,224],['Simulator pads',2048,224],['Trophy Gallery',1440,0],['Gallery tier',1856,0]],
   final: [['Arrival',0,0],['Spike bridge',320,0],['Climb shaft',704,0],['Checkpoint corridor',1088,0],['Girder pit',1472,0],['Upper platforms',1840,0],['Boss approach',2240,0],['Zenith arena',2560,0]],
   wind: [
     ['Mooring field', 0, 448], ['Intake hall', 736, 448],
@@ -107,6 +109,7 @@ function render() {
   const actors = document.querySelector('#actors').checked;
   grid.textContent = '';
   try {
+    if(stage==='hub') { renderBaseReview().catch(e=>status.textContent='Base render failed: '+e); return; }
     if(stage==='final') { renderZenith().catch(e=>status.textContent='Zenith render failed: '+e); return; }
     if(stage !== 'wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
     else if(w.eval('G.stageId') !== 'wind') { status.textContent='Loading Sky Turbine…'; installWind().then(render).catch(e=>status.textContent='Render failed: '+e); return; }
@@ -129,6 +132,9 @@ frame.addEventListener('load', async () => {
   // Suppress the game's own frame loop so it never overwrites the buffer mid-capture.
   frame.contentWindow.requestAnimationFrame = () => 0;
   btn.disabled = false; document.querySelector('#save').disabled = false;
+  if(new URLSearchParams(location.search).get('stage')==='hub') {
+    document.querySelector('#stage').value='hub';document.querySelector('#actors').checked=true;
+  }
   if(new URLSearchParams(location.search).get('stage')==='wind') {
     document.querySelector('#stage').value='wind'; document.querySelector('#actors').checked=true;
     await installWind();
@@ -193,6 +199,7 @@ document.querySelector('#rotor').onclick=()=>{frame.contentWindow.advanceWindArt
 // With tools/capture-server.py, each view is posted at 1x as .captures/<stage>-<tag>-<n>.png.
 document.querySelector('#save').onclick = async () => {
   const w = frame.contentWindow, stage = document.querySelector('#stage').value, tag = document.querySelector('#tag').value;
+  if(stage==='hub') { await renderBaseReview(true);return; }
   if(stage==='final') { await renderZenith(true);return; }
   const shots = [];
   if(stage!=='wind') w.eval(`G.progress=defaultProgress();G.progress.intro=true;G.lives=3;startStage(${JSON.stringify(stage)});`);
@@ -218,6 +225,53 @@ document.querySelector('#save').onclick = async () => {
 document.querySelector('#stage').onchange = render;
 document.querySelector('#scale').onchange = render;
 document.querySelector('#actors').onchange = render;
+document.querySelector('#base-palette').onchange = render;
+// Archived candidates override the approved production palette only in this isolated review instance.
+document.querySelector('#stage').add(new Option('hub — Vanguard Base','hub'));
+let baseInstall;
+async function renderBaseReview(save=false) {
+  const w=frame.contentWindow,s=+document.querySelector('#scale').value,palette=document.querySelector('#base-palette').value;
+  const actors=document.querySelector('#actors').checked;
+  const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');
+  if(!baseInstall) baseInstall=(async()=>{
+    for(const file of ['base-palette-candidates','base-art-preview']) await new Promise((resolve,reject)=>{
+      const script=w.document.createElement('script');script.src='tools/'+file+'.js';script.onload=resolve;script.onerror=reject;w.document.head.append(script);
+    });
+  })();
+  await baseInstall;grid.textContent='';
+  if(palette!=='original') w.loadBaseReview(palette);
+  const baseline=await(await fetch('../assets/vanguard-base-v1/map-baseline.json')).json();
+  for(const [i,[name,x,y]] of VIEWS.hub.entries()) {
+    let native;
+    if(palette==='original') {
+      const source=new Image();source.src='../assets/vanguard-base-v1/captures/before/hub-before-'+String(i).padStart(2,'0')+'.png';await source.decode();
+      native=document.createElement('canvas');native.width=256;native.height=224;native.getContext('2d').drawImage(source,0,0);
+    } else {w.poseBaseReview(x,y);w.eval(actors?'drawWorld();drawHUD();':'drawBackground();drawLevelTiles();');native=w.eval('buf');}
+    const c=document.createElement('canvas');c.width=256*s;c.height=224*s;
+    const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(native,0,0,c.width,c.height);
+    const f=document.createElement('figure'),cap=document.createElement('figcaption');cap.textContent=name+' — '+palette;f.append(c,cap);grid.append(f);
+    if(save) await fetch('/__capture?name=hub-'+tag+'-'+String(i).padStart(2,'0'),{method:'POST',body:native.toDataURL('image/png')});
+  }
+  if(palette!=='original'&&w.eval('JSON.stringify(Array.from(G.level.t))')!==JSON.stringify(baseline.tiles)) throw Error('Base collision changed');
+  if(save&&palette!=='original') {
+    for(const layer of ['sky','far','mid']) await fetch('/__capture?name=hub-'+tag+'-'+layer,{method:'POST',body:w.eval('G.level.th.'+layer+'C').toDataURL('image/png')});
+    for(const [name,factory] of [['shuttle','baseHangarShuttle'],['carrier','baseHangarCarrier'],['crane','baseHangarCrane']])
+      await fetch('/__capture?name=hub-'+tag+'-'+name,{method:'POST',body:w.eval(factory+'()').toDataURL('image/png')});
+    await fetch('/__capture?name=hub-'+tag+'-swatch',{method:'POST',body:w.baseReviewSwatch().toDataURL('image/png')});
+    await fetch('/__capture?name=hub-'+tag+'-level',{method:'POST',body:w.eval('G.level.canvas').toDataURL('image/png')});
+    for(let i=0;i<9;i++) {
+      w.eval(`startHub('trans');G.player.state='normal';G.state='select';G.selectMenu='grid';G.selCur=${i%8};G.st=${i===8?4:24};for(const stage of MENU_STAGES)buildTheme(menuThemeOf(stage));drawSelect();`);
+      await fetch('/__capture?name=hub-'+tag+'-menu-'+i,{method:'POST',body:w.eval('buf').toDataURL('image/png')});
+    }
+    w.eval("G.state='hub';placeNova(264,400);useHubDoor('c-trans');");
+    for(const t of [0,8,15]) {
+      w.eval(`G.hub.fade.t=${t};drawWorld();drawHUD();`);
+      await fetch('/__capture?name=hub-'+tag+'-door-'+t,{method:'POST',body:w.eval('buf').toDataURL('image/png')});
+    }
+    w.eval('G.hub.fade=null;G.hub.doorX=null;');
+  }
+  status.textContent=(save?'Saved':'Rendered')+' 13 base views ('+palette+'). Collision identical; real Nova/residents; mixed pad states. Browser errors: '+w.eval('JSON.stringify(validationErrors)');
+}
 // ---- Seismic Quarry mechanic scenes: real stage loading with tremor, rubble, ledge and ram states posed for review ----
 // Each scene restarts the stage, applies its state through the same fields the runtime uses, places Nova for scale and
 // draws the full world. Saved as .captures/earthm-<tag>-NN.png (python tools/contact-sheet.py earthm-<tag> 2 3).

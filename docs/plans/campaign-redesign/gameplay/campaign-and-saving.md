@@ -30,9 +30,9 @@ All master missions unlock when `intro` is true. Clearing all eight master field
 Retain title/story, stage-introduction timings, ready/door/bossintro/boss/victory phases, and the existing 330-tick victory completion point. Use stage category/reward metadata instead of deciding that every non-intro/non-final clear awards a weapon.
 
 ```text
-NEW GAME -> clean/save progress -> story -> intro -> select
-CONTINUE -> normalize saved progress -> intro if uncleared, otherwise select
-select -> master -> clear/save -> weapon reward -> select
+NEW GAME -> clean/save progress -> story -> intro -> base (see the Vanguard Base hub plan)
+CONTINUE -> normalize saved progress -> intro if uncleared, otherwise base
+base -> master (Trans Server grid) -> clear/save -> weapon reward -> base
 all eight clear -> fortress submenu -> fortress1
 fortress1 clear/save -> stageintro(fortress2)
 fortress2 clear/save -> stageintro(final)
@@ -41,7 +41,7 @@ final clear/save -> ending -> title
 
 A master replay keeps its reward presentation but never duplicates a weapon or collectible. Replaying fortress1 or fortress2 still advances to the next mission; the player can exit that next mission through pause. Final replay still produces the ending. Title Continue always returns through intro/select, rather than automatically resuming a fortress run. No current stage, player location, checkpoint, or lives are stored.
 
-Pause EXIT STAGE remains unavailable inside intro and available after intro completion. It returns to select without setting a clear. Exiting does not undo collectibles or tank changes already saved. The fortress submenu may launch any unlocked fortress mission, including an uncleared next mission.
+Pause EXIT STAGE remains unavailable inside intro and available after intro completion. It returns to the base without setting a clear. Exiting does not undo collectibles or tank changes already saved. The fortress submenu may launch any unlocked fortress mission, including an uncleared next mission.
 
 ## Recovery matrix
 

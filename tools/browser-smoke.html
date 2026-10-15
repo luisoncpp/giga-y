@@ -5,6 +5,11 @@
 <h1>Nova Vanguard browser validation</h1>
 <p>Runs the real classic scripts with isolated in-memory saves and manual simulation ticks. The normal game and browser saves are unaffected.</p>
 <button id="smoke" disabled>Run playable smoke checks</button>
+<button id="hub-dust" disabled>Check hub dash effects</button>
+<button id="hub-art" disabled>Check Vanguard Base R4–R6</button>
+<button id="save-slots" disabled>Check save slots</button>
+<button id="save-preview" disabled>Show save slots</button>
+<button id="save-replace" disabled>Show replace confirmation</button>
 <label>Stage <select id="stage"></select></label>
 <button id="traverse" disabled>Show traversal</button>
 <button id="boss" disabled>Show boss</button>
@@ -12,9 +17,9 @@
 <button id="show-scene" disabled>Show scene</button>
 <button id="select" disabled>Show campaign menu</button>
 <button id="pause" disabled>Show full inventory pause</button>
-<button class="pause-input" data-action="ui_right" disabled>Pause next tab</button>
-<button class="pause-input" data-action="ui_down" disabled>Next row</button>
-<button class="pause-input" data-action="ui_ok" disabled>Confirm row</button>
+<button class="pause-input" data-action="ui_right" disabled>Pause right</button>
+<button class="pause-input" data-action="ui_down" disabled>Pause down</button>
+<button class="pause-input" data-action="ui_ok" disabled>Confirm</button>
 <pre id="result">Loading real game scripts...</pre>
 <iframe title="Game validation canvas" id="game"></iframe>
 <script>
@@ -22,19 +27,60 @@ const frame=document.querySelector('#game'), result=document.querySelector('#res
 const run=code=>frame.contentWindow.eval(code);
 const render=()=>run('STATES[G.state][1](); present();');
 const selected=()=>document.querySelector('#stage').value;
+document.querySelector('#save-slots').onclick=async()=>{
+  try {
+    if(!frame.contentWindow.checkSaveSlotsBrowser) {
+      const script=frame.contentWindow.document.createElement('script');script.src='tools/save-slots-browser-check.js';
+      await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;frame.contentWindow.document.head.append(script);});
+    }
+    result.textContent=frame.contentWindow.checkSaveSlotsBrowser();
+  } catch(e) {result.textContent='FAIL save slots: '+e.stack;}
+};
+document.querySelector('#save-preview').onclick=()=>report(()=>run("openSaveMenu('continue')"));
+document.querySelector('#save-replace').onclick=()=>report(()=>run("openSaveMenu('new');G.saves.slot=1;G.saves.confirm=true"));
+document.querySelector('#hub-art').onclick=async()=>{
+  const button=document.querySelector('#hub-art');button.disabled=true;
+  try {
+    if(!frame.contentWindow.checkBaseBrowser) {
+      const script=frame.contentWindow.document.createElement('script');script.src='tools/base-browser-check.js';
+      await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;frame.contentWindow.document.head.append(script);});
+    }
+    result.textContent=await frame.contentWindow.checkBaseBrowser();
+  } catch(e) {result.textContent='FAIL Vanguard Base: '+e.stack;}
+  finally {button.disabled=false;}
+};
 function report(action){try{action();render();result.textContent=run('JSON.stringify({state:G.state,phase:G.phase,stage:G.stageId,hp:G.player?.hp,playAge:G.level?.playAge,loadMs:window.validationLoadMs,errors:window.validationErrors},null,2)');}catch(e){result.textContent='FAIL: '+e.stack;}}
 function scenario(id){run(`G.lives=2;window.validationLoadStart=performance.now();startStage(${JSON.stringify(id)});window.validationLoadMs=Math.round((performance.now()-window.validationLoadStart)*10)/10;for(let i=0;i<180;i++)tick();`);}
 function fullInventory(){run(`G.progress.intro=true; for(const w of WPN)if(w.boss)G.progress[w.boss]=true;
 if(typeof COLLECTIBLE_IDS!=='undefined')G.progress.collectibles=COLLECTIBLE_IDS.slice();
 else if(typeof UPGRADE_REGISTRY!=='undefined')G.progress.collectibles=Object.keys(UPGRADE_REGISTRY);
 G.energy=WPN.map(()=>28);`);}
+document.querySelector('#hub-dust').onclick=()=>{
+try{
+run(`startHub('lift');
+window.hubKeys=(keys,n)=>{Input.keyDown={};for(const k of keys)Input.keyDown[k]=true;for(let i=0;i<n;i++)tick();};
+hubKeys([],2);hubKeys(['ArrowRight','KeyC'],8);
+if(!G.fx.some(f=>f.kind==='dust'))throw Error('dash emitted no dust');
+window.hubDust=G.fx.find(f=>f.kind==='dust');window.hubDustAge=hubDust.t;window.hubDustY=hubDust.y;`);
+render();
+run(`hubKeys([],1);
+if(hubDust.t!==hubDustAge+1||hubDust.y>=hubDustY)throw Error('dust did not animate');
+hubKeys(['KeyP'],1);window.hubDustAge=hubDust.t;hubKeys([],30);
+if(G.state!=='pause'||hubDust.t!==hubDustAge)throw Error('pause did not freeze dust');
+hubKeys(['Escape'],1);hubKeys([],40);
+if(G.state!=='hub'||G.fx.length)throw Error('dash effects did not expire');
+hubKeys(['ArrowRight','KeyC'],8);openDialog([['SYSTEM','DUST CLEANUP CHECK']]);hubKeys([],40);
+if(G.fx.length)throw Error('dialog kept dust alive');G.hub.dialog=null;`);
+render();result.textContent='PASS hub dash dust animates, freezes on pause, and expires after resuming and during dialog.\n'+run('JSON.stringify({state:G.state,effects:G.fx.length,errors:window.validationErrors})');
+}catch(e){result.textContent='FAIL hub dash effects: '+e.stack;}
+};
 document.querySelector('#traverse').onclick=()=>report(()=>scenario(selected()));
 document.querySelector('#show-scene').onclick=()=>report(()=>{
 scenario(selected());const scene=Math.max(1,Math.floor(+document.querySelector('#scene').value)||1);
 run(`G.camx=Math.min((${scene}-1)*W,G.level.w*16-W);G.player.x=G.camx+32;G.player.y=G.camy+150;G.player.state='normal';G.player.onGround=true;updateSpawns();`);
 });
 document.querySelector('#select').onclick=()=>report(()=>{fullInventory();run('goSelect();');});
-document.querySelector('#pause').onclick=()=>report(()=>{fullInventory();scenario(selected());run(`G.state='pause'; G.pauseSel=0; G.pauseTab=0;`);});
+document.querySelector('#pause').onclick=()=>report(()=>{fullInventory();scenario(selected());run(`openPause('play');`);});
 document.querySelectorAll('.pause-input').forEach(button=>button.onclick=()=>report(()=>run(`if(G.state==='pause'){inPrev={};inCur={${JSON.stringify(button.dataset.action)}:true};updatePause();inCur={};inPrev={};}`)));
 document.querySelector('#boss').onclick=()=>report(()=>{
 scenario(selected());run(`const L=G.level;G.camx=L.bossRoomX;G.camy=L.bossRoomY||0;G.player.x=L.bossRoomX+40;G.player.y=G.camy+150;G.player.onGround=true;
@@ -46,18 +92,19 @@ const button=document.querySelector('#smoke');button.disabled=true;
 const checks=[];try{
 run(`window.smokeAssert=(ok,msg)=>{if(!ok)throw Error(msg)};`);
 run(`goTitle();STATES[G.state][1]();`);checks.push('title draws');
-for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')){
+for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks)&&LEVEL_DATA[id].campaign.category!=="hub")')){
 result.textContent='Checking '+id+'...\n'+checks.join('\n');
 await new Promise(resolve=>setTimeout(resolve,0));
 scenario(id);
 run(`smokeAssert(G.player.state==='normal','${id}: warp/ready');smokeAssert(G.player.hp>0,'${id}: safe start');
+G.player.inv=80; // isolate the movement/jump check from incidental enemy contact at the start
 const startX=G.player.x;inCur={right:true};inPrev={};
 for(let i=0;i<20;i++){G.t++;updatePlay()}
 smokeAssert(G.player.x>startX,'${id}: movement');
 inCur={jump:true};inPrev={};G.t++;updatePlay();
 smokeAssert(G.player.vy<0,'${id}: jump');
 inCur={};inPrev={};G.player.fire(0);smokeAssert(G.pshots.length>0,'${id}: fire');
-const pausedX=G.player.x;G.state='pause';G.pauseSel=0;for(let i=0;i<5;i++)tick();
+const pausedX=G.player.x;openPause('play');for(let i=0;i<5;i++)tick();
 smokeAssert(G.player.x===pausedX,'${id}: pause freezes');STATES.pause[1]();
 G.state='play';G.player.die();for(let i=0;i<180;i++)tick();
 smokeAssert(G.player.hp>0&&G.player.state!=='dead','${id}: death retry');
@@ -80,6 +127,6 @@ const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventLis
 window.requestAnimationFrame=()=>0;const validationStore=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>validationStore.get(k)||null,setItem:(k,v)=>validationStore.set(k,String(v)),removeItem:k=>validationStore.delete(k)}});<\/script>`;
 const currentScripts=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&validation=${Date.now()}"`);
 frame.srcdoc=currentScripts.replace('<head>','<head>'+bootstrap);
-frame.onload=()=>{try{for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')){const option=document.createElement('option');option.value=id;option.textContent=id;document.querySelector('#stage').append(option);}document.querySelectorAll('button').forEach(b=>b.disabled=false);render();result.textContent='Ready. Isolated game booted.';}catch(e){result.textContent='Boot failure: '+e.stack;}};
+frame.onload=()=>{try{for(const id of run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks)&&LEVEL_DATA[id].campaign.category!=="hub")')){const option=document.createElement('option');option.value=id;option.textContent=id;document.querySelector('#stage').append(option);}document.querySelectorAll('button').forEach(b=>b.disabled=false);render();result.textContent='Ready. Isolated game booted.';}catch(e){result.textContent='Boot failure: '+e.stack;}};
 })();
 </script>

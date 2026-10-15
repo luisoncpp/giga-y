@@ -153,3 +153,56 @@ function wardenPortrait(): Sprite {
     });
   }, null), 20, 40));
 }
+
+// ---- Portcullis drop (the plant attack's grille), in the Warden's own palette ----
+// Head: 32x20, the hurting rail. A riveted top beam with chain lugs, a violet lattice, a bottom beam with a green core and six
+// spear tips. `heat` 0 cold steel (lift), 1 amber (hold), 2 white-hot (fall). Winch: 40x12 ceiling housing drawn 4 px left of
+// the lane, a bronze plate over a violet drum whose ribs roll with `phase` (0..2); `lit` turns the amber lamp on.
+const WARDEN_GRILLE_CHAINS = [6, 25];
+const WARDEN_CHAIN: RigRamp = { ...CITADEL_RIG, k: WARDEN_PIXEL_PAL.M, m: WARDEN_PIXEL_PAL['2'], l: WARDEN_PIXEL_PAL['5'], h: WARDEN_PIXEL_PAL['4'] };
+const WARDEN_GRILLE_CACHE: Record<string, Sprite> = {};
+function wardenGrilleHead(heat: number): Sprite {
+  const key = 'head' + heat; if (WARDEN_GRILLE_CACHE[key]) return WARDEN_GRILLE_CACHE[key];
+  const P = WARDEN_PIXEL_PAL, tip = [['F', 'E', 'D'], ['6', '5', '3'], ['N', '6', '4']][heat].map(k => P[k]);
+  return WARDEN_GRILLE_CACHE[key] = mkSpr(paint(32, 20, p => {
+    p.r(0, 0, 32, 14, P.M);
+    // top beam: bronze, lit along its top edge, rivets between the lugs
+    p.hl(1, 1, 30, P['5']); p.hl(1, 2, 30, P['4']); p.hl(1, 3, 30, P['2']);
+    for (const x of [3, 15, 16, 28]) p.px(x, 2, P['6']);
+    // lattice: dark violet void, cylinder-shaded bars every 5 px, one crossbar riveted where it meets each bar
+    p.r(1, 4, 30, 6, P['7']);
+    p.hl(1, 6, 30, P['8']); p.hl(1, 7, 30, P['7']);
+    for (let bx = 2; bx < 30; bx += 5) { p.vl(bx, 4, 6, P.A); p.vl(bx + 1, 4, 6, P['9']); p.vl(bx + 2, 4, 6, P['8']); p.px(bx + 1, 6, P['5']); }
+    // bottom beam: violet, lit top-left and shaded bottom-right
+    p.hl(1, 10, 30, P.B); p.hl(1, 11, 30, P.A); p.hl(1, 12, 30, P['9']); p.vl(1, 10, 3, P.B); p.vl(30, 10, 3, P['8']);
+    for (let bx = 3; bx < 30; bx += 5) if (bx !== 13 && bx !== 18) p.px(bx, 11, P['4']);
+    // green core set in the beam
+    p.r(13, 9, 6, 5, P.M); p.r(14, 10, 4, 3, P.I); p.hl(14, 10, 3, P.J); p.px(15, 10, P.L); p.hl(15, 12, 3, P.H);
+    // chain lugs on the top beam
+    for (const lx of WARDEN_GRILLE_CHAINS) { p.r(lx - 1, 0, 3, 3, P.M); p.px(lx, 1, P['6']); }
+    // spear tips under each bar: bronze collar, a steel blade, a one-pixel point that touches the floor
+    for (let bx = 2; bx < 30; bx += 5) {
+      p.vl(bx - 1, 14, 3, P.M); p.vl(bx + 3, 14, 3, P.M); p.vl(bx, 17, 3, P.M); p.vl(bx + 2, 17, 3, P.M);
+      p.hl(bx, 14, 3, P['3']); p.px(bx, 14, P['5']);
+      for (const y of [15, 16]) { p.px(bx, y, tip[0]); p.px(bx + 1, y, tip[1]); p.px(bx + 2, y, tip[2]); }
+      p.px(bx + 1, 17, tip[0]); p.px(bx + 1, 18, tip[1]); p.px(bx + 1, 19, tip[2]);
+    }
+  }, null), 0, 0);
+}
+function wardenGrilleWinch(phase: number, lit: boolean): Sprite {
+  const key = `winch${phase}${lit}`; if (WARDEN_GRILLE_CACHE[key]) return WARDEN_GRILLE_CACHE[key];
+  const P = WARDEN_PIXEL_PAL, drum = [P.B, P.A, P.A, P['9'], P['8'], P['7']];
+  return WARDEN_GRILLE_CACHE[key] = mkSpr(paint(40, 12, p => {
+    // ceiling plate with bolts and the lamp socket
+    p.r(0, 0, 40, 5, P.M); p.hl(1, 0, 38, P['3']); p.hl(1, 1, 38, P['4']); p.hl(1, 2, 38, P['3']); p.hl(1, 3, 38, P['2']);
+    for (const x of [3, 36]) p.px(x, 1, P['6']);
+    p.r(18, 1, 4, 4, P.M);
+    if (lit) { p.r(19, 2, 2, 2, P['5']); p.px(19, 2, P.N); } else p.r(19, 2, 2, 2, P['1']);
+    // hangers
+    for (const x of [1, 35]) { p.r(x, 4, 4, 8, P.M); p.vl(x + 1, 5, 6, P['4']); p.vl(x + 2, 5, 6, P['2']); p.px(x + 1, 8, P['6']); }
+    // drum, ribs rolling with the phase, bronze chain wraps over each chain
+    p.r(5, 4, 30, 8, P.M);
+    drum.forEach((c, i) => p.hl(6, 5 + i, 28, (i + phase) % 3 === 0 ? P['7'] : c));
+    for (const lx of WARDEN_GRILLE_CHAINS) for (let i = 0; i < 6; i++) p.hl(lx + 3, 5 + i, 3, (i + phase) & 1 ? P['5'] : i > 3 ? P['2'] : P['3']);
+  }, null), 0, 0);
+}

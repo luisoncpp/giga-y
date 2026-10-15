@@ -23,7 +23,7 @@ for(let i=0;full.game.run("G.phase==='boss'");i++){
   advance(full,keys,1);
 }
 assert.equal(full.game.run('G.phase'),'victory');assert.equal(full.game.run('G.lives'),3);console.log('PASS Glacier: real entry/fill and seeded baseline Buster Tortoise clear; HP='+full.game.run('G.player.hp'));
-advance(full,[],330);assert.equal(full.game.run('G.state'),'weaponget');assert.equal(full.game.run('G.progress.tortoise&&hasWeapon(2)&&!G.progress.collectibles.length'),true);advance(full,[],91);advance(full,['jump'],1);assert.equal(full.game.run('G.state'),'select');console.log('PASS Glacier: actual Cryo reward/selection lifecycle');
+advance(full,[],330);assert.equal(full.game.run('G.state'),'weaponget');assert.equal(full.game.run('G.progress.tortoise&&hasWeapon(2)&&!G.progress.collectibles.length'),true);advance(full,[],91);advance(full,['jump'],1);assert.equal(full.game.run('G.state'),'hub');console.log('PASS Glacier: actual Cryo reward/selection lifecycle');
 
 
 // Secrets: each is entered with base-kit movement (the Heart and cache also need Blaze Arc),

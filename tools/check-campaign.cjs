@@ -9,7 +9,10 @@ const pass = name => console.log('PASS', name);
 {
   const game = createGame();
   const fresh = json(game, 'G.progress');
-  assert.equal(fresh.version, 2);
+  assert.equal(fresh.version, 3);
+  assert.equal(fresh.gateOnline, false);
+  assert.deepEqual(fresh.rematches, []);
+  assert.deepEqual(fresh.achievements, []);
   assert.deepEqual(fresh.collectibles, []);
   assert.deepEqual(fresh.tanks, { health1: 0, health2: 0, ammo: 0 });
   assert.equal(game.run("Object.keys(LEVEL_DATA).filter(id=>LEVEL_DATA[id].campaign.category==='master').length"), 8);
@@ -22,7 +25,7 @@ const pass = name => console.log('PASS', name);
 {
   const game = createGame({ storage: { novavanguard_save: JSON.stringify(migratedLegacy) } });
   const p = json(game, 'G.progress');
-  assert.equal(p.version, 2);
+  assert.equal(p.version, 3);
   assert.equal(p.intro, true);
   assert.equal(p.mantis, true);
   assert.equal(p.tortoise, false);
@@ -30,7 +33,7 @@ const pass = name => console.log('PASS', name);
   assert.equal(p.legacyFinal, true);
   assert.equal(p.final, false);
   assert.equal(game.writes, 1);
-  assert.equal(JSON.parse(game.store.get('novavanguard_save')).version, 2);
+  assert.equal(JSON.parse(game.store.get('novavanguard_save')).version, 3);
   pass('legacy migration retains only original clears and remembers old finale');
 }
 
@@ -49,10 +52,10 @@ const pass = name => console.log('PASS', name);
 }
 
 {
-  for (const raw of ['null', '[]', '{broken', '{"version":3,"intro":true}']) {
+  for (const raw of ['null', '[]', '{broken', '{"version":4,"intro":true}']) {
     const game = createGame({ storage: { novavanguard_save: raw } });
     assert.equal(game.run('hasSave()'), false, raw);
-    assert.equal(game.run('G.progress.version'), 2);
+    assert.equal(game.run('G.progress.version'), 3);
   }
   const denied = createGame({ storage: { novavanguard_save: JSON.stringify(migratedLegacy) }, denyRead: true });
   assert.equal(denied.run('hasSave()'), false);
@@ -96,19 +99,24 @@ const pass = name => console.log('PASS', name);
 
 {
   const game = createGame({ storage: { novavanguard_save: JSON.stringify({ version: 2, mantis: true }) } });
+  const bootWrites = game.writes; // the v2 record is rewritten as v3 at boot
   game.run("G.audioReady=true; G.st=20; G.titleSel=0; Input.keyHit.Enter=true; inputUpdate(); updateTitle()");
-  const saved = JSON.parse(game.store.get('novavanguard_save'));
+  assert.equal(game.run("G.state==='saves' && G.saves.slot===2"), true);
+  assert.equal(game.writes, bootWrites, 'opening the slot picker never writes');
+  game.run("G.st=20; updateSaveMenu()");
+  const saved = JSON.parse(game.store.get('novavanguard_save_2'));
   assert.equal(game.run("G.state==='story'"), true);
-  assert.equal(saved.version, 2);
+  assert.equal(saved.version, 3);
   assert.equal(saved.mantis, false);
   assert.equal(saved.intro, false);
-  assert.equal(game.writes, 1);
+  assert.equal(game.writes - bootWrites, 1);
   const denied = createGame({ denyWrite: true });
   denied.run("G.audioReady=true; G.st=20; G.titleSel=0; Input.keyHit.Enter=true; inputUpdate(); updateTitle()");
+  denied.run("G.st=20; updateSaveMenu()");
   assert.equal(denied.run("G.state==='story'"), true);
   assert.equal(denied.run('G.saveWarning'), 180);
   assert.equal(denied.run('G.progress.mantis'), false);
-  pass('New Game immediately replaces prior progress even when writes are denied');
+  pass('New Game writes the chosen empty slot, including in-memory play when writes are denied');
 }
 
 {

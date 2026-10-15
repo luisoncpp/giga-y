@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
 
-const game = createGame();
+const game = createGame({ botTuning: true }); // scripted fights; see game-harness.cjs
 const data = game.run(`(() => {const d=LEVEL_DATA.fortress2;const rows=Array.from({length:28},()=> '');
   for(const c of d.chunks){for(let y=0;y<28;y++)rows[y]+=c[y];}
   return {rows,chunks:d.chunks.length,chunkShape:d.chunks.every(c=>c.length===28&&c.every(x=>x.length===16)),

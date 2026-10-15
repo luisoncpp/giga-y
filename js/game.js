@@ -25,12 +25,9 @@ const isStageUnlocked = (id) => {
         return !!G.progress.fortress2 || (!!meta.compatibilityFinal && !fortressContentAvailable() && availableMastersCleared());
     return false;
 };
-const STAGES = ['fire', 'ice', 'elec', 'wind', null, 'earth', 'water', 'nature', 'gravity'].map(id => id
-    ? { stage: id, key: LEVEL_DATA[id].campaign.clearField, boss: LEVEL_DATA[id].boss }
-    : { fortress: true });
+// The Trans Server menu lists MENU_STAGES (teleport-menu.ts); the fortress missions are opened from the Zenith Gate in the hub.
 const FORTRESS_STAGES = ['fortress1', 'fortress2', 'final'];
 const canLaunchStage = (id) => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
-const fortressCenterUnlocked = () => allMastersCleared() || (!fortressContentAvailable() && isStageUnlocked('final'));
 const STORY = [
     'YEAR 2247.', '', 'THE ORBITAL AI ZENITH HAS SEIZED', "CONTROL OF THE CITY'S ROBOTS.", '',
     'EIGHT OF ITS GENERALS GUARD THE', 'ROAD TO THE CITADEL.', '', 'ONE ANDROID STILL STANDS FREE.', '', "NOVA... IT'S UP TO YOU.",
@@ -93,28 +90,6 @@ function starfield(speed = 1, col = '#8078c0') {
         ctx.fillRect(Math.round(x), Math.round(s.y), s.s > 1 ? 2 : 1, 1);
     }
 }
-function drawBar(x, y, val, max, c1, c2, icon) {
-    const h = max * 2 + 2;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - 1, y - 1, 10, h + 2);
-    ctx.fillStyle = '#2a2a40';
-    ctx.fillRect(x, y, 8, h);
-    for (let i = 0; i < max; i++) {
-        const yy = y + h - 3 - i * 2;
-        ctx.fillStyle = i < val ? c1 : '#141420';
-        ctx.fillRect(x + 1, yy, 6, 1);
-        ctx.fillStyle = i < val ? c2 : '#141420';
-        ctx.fillRect(x + 2, yy + 1, 4, 1);
-    }
-    ctx.fillStyle = '#000';
-    ctx.fillRect(x - 3, y + h + 1, 14, 13);
-    ctx.fillStyle = '#4a4a6a';
-    ctx.fillRect(x - 2, y + h + 2, 12, 11);
-    ctx.fillStyle = '#6a6a8a';
-    ctx.fillRect(x - 2, y + h + 2, 12, 1);
-    if (icon)
-        drawSpr(icon, x + 4, y + h + 7);
-}
 function weaponIcon(i) { return SPR.wicon[i] || SPR.wicon[0]; }
 // ---------- title logo ----------
 let LOGO1, LOGO2;
@@ -123,18 +98,50 @@ function buildLogo() {
     LOGO2 = bigText('VANGUARD', 2, ['#fff8c0', '#ffd060', '#ff9030', '#e05818']);
 }
 // ---------- flow ----------
-function goTitle() { G.state = 'title'; G.st = 0; G.titleSel = 0; if (AudioSys.ac)
+function goTitle() { G.state = 'title'; G.st = 0; G.titleSel = 0; G.gauntlet = null; G.hub = null; if (AudioSys.ac)
     Music.play('title'); }
-function goSelect() { G.state = 'select'; G.st = 0; G.rewardDemo = null; G.selectMenu = 'grid'; Music.play('select'); G.selCur = Number.isInteger(G.selCur) ? clamp(G.selCur, 0, 8) : 0; }
-function goStageIntro(id) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; Music.stop(); SFX('start'); }
+// The Trans Server teleport menu, opened by the operator. The base stays loaded behind it.
+function goSelect() {
+    G.state = 'select';
+    G.st = 0;
+    G.rewardDemo = null;
+    G.selectMenu = 'grid';
+    Music.play('select');
+    G.selCur = Number.isInteger(G.selCur) ? clamp(G.selCur, 0, MENU_STAGES.length - 1) : 0;
+}
+// The Zenith Gate's fortress submenu, opened from the base once the gate is online.
+function openFortressMenu() {
+    G.state = 'select';
+    G.st = 0;
+    G.rewardDemo = null;
+    G.selectMenu = 'fortress';
+    G.selectMessage = '';
+    G.fortressSel = clamp(G.fortressSel || 0, 0, 2);
+    Music.play('select');
+    SFX('select');
+}
+function goStageIntro(id, rematch = false) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; G.stageRematch = rematch; Music.stop(); SFX('start'); }
 function startStage(id) {
     G.stageId = id;
     G.level = loadLevel(id);
     G.checkpoint = null;
     G.upgradeBanner = null;
+    G.hold = null;
+    G.gauntlet = null;
+    G.hub = null;
+    G.rematch = null;
     G.energy = Array(WPN.length).fill(28);
     G.state = 'play';
     spawnPlayer(true);
+}
+// Leaves a stage for the base: a full refill, except a rematch exit, which keeps the HP Nova has.
+function exitStage() {
+    Charge.stop();
+    if (G.rematch) {
+        exitRematch();
+        return;
+    }
+    startHub(G.stageId === 'intro' ? 'lift' : 'trans', { refill: true });
 }
 function spawnPlayer(fresh) {
     const L = G.level;
@@ -149,11 +156,14 @@ function spawnPlayer(fresh) {
     G.bossDefeated = false;
     G.healQueue = 0;
     G.upgradeBanner = null;
+    G.hold = null;
     resetSpawns();
     resetWorldClock();
     spawnWorldPlatforms(L);
     // TODO(types): LevelDef.permanents is Partial<LevelPermanent>[]; spawnPermanentActors takes (string | UpgradeRecord)[].
-    spawnPermanentActors((L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || [])));
+    // EX rematches place no permanent pickups.
+    if (!G.rematch)
+        spawnPermanentActors((L.permanents && L.permanents.length ? L.permanents : (L.def.permanents || [])));
     const sp = G.checkpoint || L.start;
     G.phase = 'ready';
     G.pt = 0;
@@ -176,21 +186,23 @@ function finishStage() {
     const id = G.stageId;
     const meta = LEVEL_DATA[id].campaign;
     Charge.stop();
+    const firstIntro = meta.category === 'intro' && !G.progress.intro;
     G.progress[meta.clearField] = true;
     if (meta.compatibilityFinal && !fortressContentAvailable()) {
         G.progress.final = false;
         G.progress.legacyFinal = true;
     }
+    checkCampaignAchievements();
     saveGame();
     if (meta.category === 'intro') {
-        goSelect();
+        startHub('trans', { refill: true, welcome: firstIntro });
         return;
     }
     if (meta.nextStage) {
         if (stageHasMap(meta.nextStage))
             goStageIntro(meta.nextStage);
         else
-            goSelect();
+            startHub('gate', { refill: true });
         return;
     }
     if (meta.rewardWeapon !== null) {
@@ -207,7 +219,7 @@ function finishStage() {
         Music.play('ending');
         return;
     }
-    goSelect();
+    startHub('trans', { refill: true });
 }
 // ---------- weather / ambience ----------
 const WX = Array.from({ length: 48 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.4, 1.4), p: rnd(0, 6.28) }));
@@ -248,6 +260,18 @@ function drawWeather() {
     }
 }
 // ---------- PLAY ----------
+// Subtank acquisition beat: the world, enemies, shots and Nova's timers stay frozen; only effects run. The jump or
+// shoot button ends the hold after a minimum time. Pause still opens above this, and resuming continues the hold.
+function updateHold() {
+    const hold = G.hold;
+    hold.t++;
+    for (const f of G.fx)
+        f.update();
+    G.fx = G.fx.filter(f => !f.dead);
+    const skipped = hold.t > 30 && (btnp('jump') || btnp('shoot'));
+    if (skipped || hold.t >= PERMANENT_HOLD_TICKS)
+        G.hold = null;
+}
 function updatePlay() {
     const P = G.player, L = G.level;
     G.pt++;
@@ -256,11 +280,7 @@ function updatePlay() {
     if (G.shake > 0)
         G.shake--;
     if (btnp('pause') && (G.phase === 'play' || G.phase === 'boss') && P.state !== 'dead') {
-        G.state = 'pause';
-        G.pauseTab = 0;
-        G.pauseSelByTab = G.pauseSelByTab || [0, 0, 0];
-        G.pauseSel = G.pauseSelByTab[0];
-        SFX('pause');
+        openPause('play');
         P.stopCharge();
         return;
     }
@@ -270,10 +290,14 @@ function updatePlay() {
         }
         return;
     }
+    if (G.hold) {
+        updateHold();
+        return;
+    }
     advanceWorldClock(P);
     doorUpdate();
-    if (G.phase === 'play')
-        updateSpawns();
+    if (G.phase === 'play' && !G.rematch)
+        updateSpawns(); // EX rematches hold no ordinary spawns or supply markers
     for (const e of G.ents)
         if (e.platform && !e.dead)
             e.update();
@@ -300,18 +324,24 @@ function updatePlay() {
                 continue;
             if (e.item && overlap(P, e)) {
                 e.collect(P);
+                if (G.hold)
+                    break;
                 continue;
-            }
+            } // a subtank starts its hold here: nothing else hits this frame
             if (e.enemy && !e.faller && !(e.boss && e.state !== 'fight') && overlap(hb, e))
-                P.damage(e.dmg, cx(e)); // falling stones hurt through TremorStone.update
+                P.damage(rematchNovaDamage(e.dmg), cx(e)); // falling stones hurt through TremorStone.update
         }
-        for (const s of G.eshots)
-            if (!s.dead && overlap(hb, s)) {
-                P.damage(s.dmg, cx(s));
-                if (!s.big && !s.pierce)
-                    s.dead = true;
-            }
+        if (!G.hold)
+            for (const s of G.eshots)
+                if (!s.dead && overlap(hb, s)) {
+                    P.damage(rematchNovaDamage(s.dmg), cx(s));
+                    if (!s.big && !s.pierce)
+                        s.dead = true;
+                }
     }
+    const armor = btnp('up') ? armorInReach(P) : null; // UP equips the armor capsule Nova is standing in
+    if (armor)
+        collectPermanent(armor.id);
     G.ents = G.ents.filter(e => !e.dead);
     G.eshots = G.eshots.filter(s => !s.dead);
     G.fx = G.fx.filter(f => !f.dead);
@@ -325,16 +355,17 @@ function updatePlay() {
         else
             G.healQueue = 0;
     }
-    // checkpoints
-    for (const cp of L.checkpoints) {
-        const traversing = G.phase === 'play' && (P.state === 'normal' || P.state === 'hurt');
-        const nearCheckpoint = L.h === 14 || (traversing && P.onGround && Math.abs(P.y + P.h - cp.y) <= 16);
-        if (!cp.on && nearCheckpoint && cx(P) >= cp.x) {
-            cp.on = true;
-            G.checkpoint = cp;
-            SFX('pickup');
+    // checkpoints (EX rematches keep their shutter checkpoint and light no markers)
+    if (!G.rematch)
+        for (const cp of L.checkpoints) {
+            const traversing = G.phase === 'play' && (P.state === 'normal' || P.state === 'hurt');
+            const nearCheckpoint = L.h === 14 || (traversing && P.onGround && Math.abs(P.y + P.h - cp.y) <= 16);
+            if (!cp.on && nearCheckpoint && cx(P) >= cp.x) {
+                cp.on = true;
+                G.checkpoint = cp;
+                SFX('pickup');
+            }
         }
-    }
     // phases
     const d = L.door;
     if (G.phase === 'play') {
@@ -347,7 +378,7 @@ function updatePlay() {
         if (d && d.state === 'closed' && P.state === 'normal' && P.x + P.w >= d.col * 16 - 1 && P.x < (d.col + 1) * 16 && P.onGround && atDoorRun && atDoorFloor) {
             G.phase = 'door';
             d.state = 'opening';
-            SFX('door');
+            SFX('dooropen');
             P.state = 'frozen';
             P.stopCharge();
             P.vx = 0;
@@ -425,11 +456,19 @@ function updatePlay() {
             P.beamY = P.y + P.h;
             SFX('warpout');
         }
-        if (G.vt === 330)
-            finishStage();
+        if (G.vt === 330) {
+            if (G.rematch)
+                finishRematch();
+            else
+                finishStage();
+        }
     }
     // death
     if (P.state === 'dead' && P.deadT === 170) {
+        if (G.rematch) {
+            endRematchDeath();
+            return;
+        }
         G.lives--;
         if (G.lives < 0) {
             G.state = 'gameover';
@@ -483,36 +522,45 @@ function drawFakeWalls() {
         ctx.drawImage(L.canvas, x, y, w, h, x - G.camx, y - G.camy, w, h);
     }
 }
-function drawHUD() {
-    const P = G.player;
-    drawBar(8, 20, P.hp, P.maxhp, '#fff4b0', '#e8a020', SPR.lifeIcon);
-    text('' + Math.max(0, G.lives), 12, 134, '#ffffff');
-    if (P.weapon > 0) {
-        const pal = WPN[P.weapon].palette;
-        drawBar(21, 20, G.energy[P.weapon], 28, HERO_PALS[pal][1], HERO_PALS[pal][0], weaponIcon(P.weapon));
-    }
-    const B = G.boss;
-    if (B && (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')) {
-        drawBar(W - 18, 20, B.hp, B.maxhp, '#ffb0c0', '#e03050', null);
-        const iconY = 20 + B.maxhp * 2 + 8;
-        ctx.fillStyle = '#e03050';
-        ctx.fillRect(W - 17, iconY, 6, 6);
-        ctx.fillStyle = '#000';
-        ctx.fillRect(W - 16, iconY + 2, 1, 1);
-        ctx.fillRect(W - 13, iconY + 2, 1, 1);
-    }
+// Centred card for a subtank's acquisition beat: icon, name, effect, and where to use it.
+function drawHoldCard(id) {
+    const tank = TANK_TEXT[id];
+    if (!tank)
+        return;
+    panel(40, 66, 176, 62);
+    drawSprCentred(pickupFrame(SPR.permanent[UPGRADE_DATA[id].kind], G.t), 128, 80);
+    text(tank.name, 128, 92, '#ffe070', 'center');
+    text(tank.effect, 128, 102, '#ffffff', 'center');
+    text('USE IT IN PAUSE (' + bindLabel('start') + ')', 128, 112, '#c8c0e8', 'center');
+}
+// Armor in reach: a ▲ over Nova and a small panel at the top of the screen. It waits for UP and never stops the world.
+function drawArmorPrompt(id) {
+    const info = ARMOR_TEXT[id];
+    const w = Math.max(176, textWidth(info.effect) + 16);
+    panel((W - w) >> 1, 22, w, 46);
+    text(info.name, W / 2, 28, '#ffe070', 'center');
+    text(info.effect, W / 2, 38, '#ffffff', 'center');
+    text(info.how(), W / 2, 48, '#c8c0e8', 'center');
+    text('PRESS ' + bindLabel('up') + ' TO EQUIP', W / 2, 58, '#ffe070', 'center');
+    drawInteractMarker();
 }
 function drawPlay() {
     drawWorld();
     drawHUD();
-    if (G.upgradeBanner && G.upgradeBanner.t > 0) {
+    if (G.hold)
+        drawHoldCard(G.hold.id);
+    else if (G.upgradeBanner && G.upgradeBanner.t > 0) {
         const info = UPGRADE_DATA[G.upgradeBanner.id];
-        const label = info.kind === 'heart' ? 'MAX HP +2' : info.kind === 'boots' ? 'AIR DASH' : info.kind === 'arms' ? 'RICOCHET BREAKER' : info.kind === 'body' ? 'ANCHOR PLATING' : info.kind === 'helmet' ? 'RAM CREST' : info.kind === 'healthTank' ? 'HEALTH RESERVE' : 'AMMO RESERVE';
-        const name = G.upgradeBanner.id.toUpperCase().replace(/-/g, ' ');
+        const tank = TANK_TEXT[G.upgradeBanner.id];
+        const label = tank ? tank.effect : info.kind === 'heart' ? 'MAX HP +2' : info.kind === 'boots' ? 'AIR DASH' : info.kind === 'arms' ? 'RICOCHET BREAKER' : info.kind === 'body' ? 'ANCHOR PLATING' : 'RAM CREST';
+        const name = tank ? tank.name : G.upgradeBanner.id.toUpperCase().replace(/-/g, ' ');
         panel(38, 180, 180, 28);
         text(name, 128, 186, '#ffe070', 'center');
         text(label, 128, 196, '#ffffff', 'center');
     }
+    const armor = armorInReach(G.player);
+    if (armor)
+        drawArmorPrompt(armor.id);
     if (G.phase === 'ready' && (G.pt >> 3) & 1)
         text('READY', W / 2, H / 2 - 12, '#ffffff', 'center');
     if (G.phase === 'ready' && G.pt < 50)
@@ -521,137 +569,319 @@ function drawPlay() {
         text(G.boss.name, W / 2, 48, '#ffffff', 'center');
     if (G.phase === 'victory' && G.vt > 60 && G.vt < 260)
         text(G.stageId === 'final' ? 'ZENITH DEFEATED' : 'MISSION COMPLETE', W / 2, 70, '#ffe070', 'center');
+    drawAchievementBanner();
     if (G.flash > 0) {
         ctx.fillStyle = 'rgba(255,255,255,0.7)';
         ctx.fillRect(0, 0, W, H);
     }
 }
 // ---------- PAUSE ----------
-const PAUSE_EQUIPMENT = [
-    { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH' }, { id: 'armor-arms', label: 'ARMS', help: 'RICOCHET BREAKER' },
-    { id: 'armor-body', label: 'BODY', help: 'HALF DAMAGE / STEADY' }, { id: 'armor-helmet', label: 'HELMET', help: 'RAM BRITTLE CEILINGS' },
-    { tank: 'health1', label: 'HEALTH 1' }, { tank: 'health2', label: 'HEALTH 2' }, { tank: 'ammo', label: 'AMMO' },
+// One screen: weapons on the left; Nova wearing her armor, heart cores and tanks on the right; system buttons below.
+// Every focusable item carries its screen rect, and the D-pad moves focus to the nearest item in that direction.
+const PAUSE_ARMOR = [
+    { id: 'armor-helmet', label: 'HELMET', help: 'RAM BRITTLE CEILINGS', x: 122, y: 26 },
+    { id: 'armor-arms', label: 'ARMS', help: 'RICOCHET BREAKER', x: 122, y: 60 },
+    { id: 'armor-body', label: 'BODY', help: 'LESS DAMAGE / STEADY', x: 212, y: 26 },
+    { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH', x: 212, y: 60 },
 ];
-const PAUSE_TABS = ['WEAPONS', 'EQUIPMENT/TANKS', 'SYSTEM'];
-function pauseRows(tab = G.pauseTab || 0) {
-    if (tab === 0)
-        return WPN.map((w, i) => hasWeapon(i) ? { weapon: i } : null).filter(Boolean);
-    if (tab === 1)
-        return PAUSE_EQUIPMENT;
-    return [{ cfg: true }, ...(G.progress.intro && G.stageId !== 'intro' ? [{ exit: true }] : [])];
+const PAUSE_TANKS = ['health1', 'health2', 'ammo'];
+const PAUSE_NOVA = { x: 181, y: 94 }; // feet of the 2x Nova portrait
+// Opens the pause menu over a stage ('play') or the Vanguard Base ('hub'); closing it returns to the same screen.
+function openPause(ret) {
+    G.state = 'pause';
+    G.pauseRet = ret;
+    G.pauseT = 0;
+    G.pauseMessage = '';
+    G.pauseMessageT = 0;
+    G.pauseFocus = 'w' + (hasWeapon(G.player.weapon) ? G.player.weapon : 0);
+    SFX('pause');
+}
+function pauseItems() {
+    const items = [];
+    WPN.forEach((_, i) => { if (hasWeapon(i))
+        items.push({ key: 'w' + i, weapon: i, x: 12, y: 25 + items.length * 13, w: 102, h: 13 }); });
+    for (const a of PAUSE_ARMOR)
+        items.push({ key: a.id, id: a.id, label: a.label, x: a.x, y: a.y, w: 30, h: 30 });
+    items.push({ key: 'hearts', hearts: true, x: 122, y: 106, w: 120, h: 18 });
+    PAUSE_TANKS.forEach((tank, i) => items.push({ key: tank, tank, x: 122 + i * 41, y: 130, w: 38, h: 22 }));
+    const sys = [{ key: 'cfg', cfg: true, label: 'CONFIG', x: 0, y: 0, w: 0, h: 0 }];
+    if (G.pauseRet === 'hub')
+        sys.push({ key: 'title', title: true, label: 'RETURN TO TITLE', x: 0, y: 0, w: 0, h: 0 });
+    else if (G.progress.intro)
+        sys.push({ key: 'exit', exit: true, label: 'EXIT STAGE', x: 0, y: 0, w: 0, h: 0 });
+    for (const s of sys) {
+        s.w = textWidth(s.label) + 14;
+        s.h = 14;
+        s.y = 198;
+    }
+    let x = (W - sys.reduce((n, s) => n + s.w + 6, -6)) >> 1;
+    for (const s of sys) {
+        s.x = x;
+        x += s.w + 6;
+        items.push(s);
+    }
+    return items;
+}
+// Nearest item whose centre lies in direction (dx, dy). Off-axis cost is the gap between the two rects' spans on the
+// other axis (zero when they overlap) at twelve times the weight, so columns stay together; items whose gap exceeds
+// half the distance along are out of reach, and centre offset only breaks ties.
+function pauseStep(items, cur, dx, dy) {
+    const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+    let best = cur, score = Infinity;
+    for (const it of items) {
+        const ix = it.x + it.w / 2 - cx, iy = it.y + it.h / 2 - cy, along = ix * dx + iy * dy;
+        if (along <= 2)
+            continue;
+        const gap = dx ? Math.max(0, it.y - (cur.y + cur.h), cur.y - (it.y + it.h)) : Math.max(0, it.x - (cur.x + cur.w), cur.x - (it.x + it.w));
+        if (gap * 2 > along)
+            continue;
+        const s = along + gap * 12 + Math.abs(dx ? iy : ix) * 0.01;
+        if (s < score) {
+            score = s;
+            best = it;
+        }
+    }
+    return best;
 }
 function updatePause() {
-    G.pauseTab = G.pauseTab || 0;
-    G.pauseSelByTab = G.pauseSelByTab || [0, 0, 0];
-    if (!Number.isInteger(G.pauseSel))
-        G.pauseSel = G.pauseSelByTab[G.pauseTab] || 0;
-    let rows = pauseRows();
-    G.pauseSel = clamp(G.pauseSel, 0, Math.max(0, rows.length - 1));
+    G.pauseT = (G.pauseT || 0) + 1;
+    const items = pauseItems();
+    let cur = items.find(it => it.key === G.pauseFocus) || items[0];
     if (G.pauseMessageT > 0 && --G.pauseMessageT === 0)
         G.pauseMessage = '';
-    if (btnp('ui_left') || btnp('ui_right')) {
-        G.pauseSelByTab[G.pauseTab] = G.pauseSel;
-        G.pauseTab = (G.pauseTab + (btnp('ui_right') ? 1 : 2)) % 3;
-        rows = pauseRows();
-        G.pauseSel = Math.min(G.pauseSelByTab[G.pauseTab] || 0, rows.length - 1);
-        SFX('move');
+    const dy = btnp('ui_down') ? 1 : btnp('ui_up') ? -1 : 0, dx = dy ? 0 : btnp('ui_right') ? 1 : btnp('ui_left') ? -1 : 0;
+    if (dx || dy) {
+        const next = pauseStep(items, cur, dx, dy);
+        if (next !== cur) {
+            cur = next;
+            G.pauseMessage = '';
+            G.pauseMessageT = 0;
+            SFX('move');
+        }
     }
-    if (btnp('ui_down')) {
-        G.pauseSel = (G.pauseSel + 1) % rows.length;
-        SFX('move');
-    }
-    if (btnp('ui_up')) {
-        G.pauseSel = (G.pauseSel - 1 + rows.length) % rows.length;
-        SFX('move');
-    }
-    G.pauseSelByTab[G.pauseTab] = G.pauseSel;
+    G.pauseFocus = cur.key;
     if (btnp('ui_back')) {
-        G.state = 'play';
+        G.state = G.pauseRet;
         SFX('pause');
         return;
     }
     if (!(btnp('ui_ok') || btnp('shoot')))
         return;
-    const row = rows[G.pauseSel];
-    if (row.weapon !== undefined) {
-        G.player.setWeapon(row.weapon);
+    if (cur.weapon !== undefined) {
+        if (G.pauseRet === 'hub') {
+            G.pauseMessage = 'NO FIRING IN BASE';
+            G.pauseMessageT = 90;
+            SFX('ting');
+            return;
+        }
+        G.player.setWeapon(cur.weapon);
         G.state = 'play';
         SFX('select');
         return;
     }
-    if (row.cfg) {
+    if (cur.cfg) {
         goConfig('pause');
         return;
     }
-    if (row.exit) {
-        Charge.stop();
-        goSelect();
+    if (cur.title) {
+        goTitle();
         return;
     }
-    if (row.tank) {
-        const result = useTank(row.tank);
+    if (cur.exit) {
+        exitStage();
+        return;
+    }
+    if (cur.tank) {
+        const result = useTank(cur.tank);
         G.pauseMessage = result.message;
         G.pauseMessageT = 90;
         SFX(result.amount ? 'tank' : 'ting');
         return;
     }
-    G.pauseMessage = hasCollectible(row.id) ? row.help : 'NOT FOUND';
-    G.pauseMessageT = 90;
     SFX('ting');
+}
+// Title and detail line shown in the info strip for the focused item.
+function pauseInfo(it) {
+    const P = G.player;
+    if (it.weapon !== undefined)
+        return [WPN[it.weapon].name, it.weapon ? 'ENERGY ' + G.energy[it.weapon] + '/28' : 'UNLIMITED ENERGY'];
+    if (it.id) {
+        const a = PAUSE_ARMOR.find(r => r.id === it.id);
+        return hasCollectible(it.id) ? [a.label + ' ARMOR', a.help] : ['??? ARMOR', 'NOT FOUND YET'];
+    }
+    if (it.hearts)
+        return ['HEART CORES ' + heartCount() + '/8', 'MAX HP ' + P.maxhp + '  (+2 PER CORE)'];
+    if (it.tank) {
+        const ammo = it.tank === 'ammo', name = ammo ? 'AMMO TANK' : 'HEALTH TANK';
+        if (!tankOwned(it.tank))
+            return ['??? TANK', 'NOT FOUND YET'];
+        return [name + ' ' + G.progress.tanks[it.tank] + '/' + (ammo ? 28 : P.maxhp), ammo ? 'CONFIRM: REFILL EQUIPPED SPECIAL' : 'CONFIRM: REFILL HEALTH'];
+    }
+    if (it.cfg)
+        return ['CONFIG', 'CONTROLS AND DISPLAY'];
+    if (it.exit)
+        return ['EXIT STAGE', 'RETURN TO BASE - NOT A CLEAR'];
+    return ['RETURN TO TITLE', 'LEAVE THE VANGUARD BASE'];
+}
+// Four-point star that blinks on for 12 of every 96 ticks, offset by `phase` so owned items twinkle in turn.
+function pauseSparkle(x, y, phase) {
+    const t = (G.t + phase) % 96;
+    if (t >= 12)
+        return;
+    const arm = t < 3 || t >= 9 ? 1 : 2;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x, y, 1, 1);
+    ctx.fillStyle = '#c8f8ff';
+    for (let i = 1; i <= arm; i++) {
+        ctx.fillRect(x - i, y, 1, 1);
+        ctx.fillRect(x + i, y, 1, 1);
+        ctx.fillRect(x, y - i, 1, 1);
+        ctx.fillRect(x, y + i, 1, 1);
+    }
+}
+// Yellow corner brackets just outside a rect; they pulse on the menu blink clock.
+function pauseBrackets(x, y, w, h) {
+    ctx.fillStyle = (G.t >> 3) & 1 ? '#fff8c0' : '#ffd040';
+    const x1 = x + w, y1 = y + h;
+    for (const [cx, cy, sx, sy] of [[x - 2, y - 2, 1, 1], [x1 + 1, y - 2, -1, 1], [x - 2, y1 + 1, 1, -1], [x1 + 1, y1 + 1, -1, -1]]) {
+        ctx.fillRect(Math.min(cx, cx + sx * 3), cy, 4, 1);
+        ctx.fillRect(cx, Math.min(cy, cy + sy * 3), 1, 4);
+    }
+}
+// Crisp pixel disc of radius r centred on (cx, cy).
+function pixelDisc(cx, cy, r, col) {
+    ctx.fillStyle = col;
+    for (let y = -r; y <= r; y++) {
+        const hw = Math.round(Math.sqrt(r * r - y * y));
+        ctx.fillRect(cx - hw, cy + y, hw * 2 + 1, 1);
+    }
 }
 function drawPause() {
     drawWorld();
     drawHUD();
-    panel(12, 12, 232, 200);
-    PAUSE_TABS.forEach((label, i) => text(label, [26, 86, 190][i], 24, i === G.pauseTab ? '#ffe070' : '#8981b0'));
-    const rows = pauseRows();
-    rows.forEach((row, i) => {
-        const y = G.pauseTab === 0 ? 44 + i * 16 : G.pauseTab === 1 ? 48 + i * 18 : 64 + i * 24;
-        const selected = i === G.pauseSel;
-        if (selected && (G.t >> 3) & 1)
-            text('>', 19, y, '#ffffff');
-        if (row.weapon !== undefined) {
-            const w = row.weapon;
-            drawSpr(weaponIcon(w), 31, y + 3);
-            text(WPN[w].name, 42, y, selected ? '#ffffff' : '#9890c0');
-            if (!w)
-                text('FREE', 126, y, '#80f0d0');
-            else
-                for (let k = 0; k < 28; k++) {
-                    ctx.fillStyle = k < G.energy[w] ? HERO_PALS[w][1] : '#2a2a40';
-                    ctx.fillRect(126 + k * 2, y + 8, 1, 4);
-                }
+    ctx.fillStyle = 'rgba(6,4,20,0.6)';
+    ctx.fillRect(0, 0, W, H);
+    const open = Math.min(1, (G.pauseT + 1) / 6), ph = Math.max(4, Math.round(184 * open));
+    panel(8, 8 + ((184 - ph) >> 1), 240, ph);
+    if (open < 1)
+        return;
+    const P = G.player, items = pauseItems(), focus = items.find(it => it.key === G.pauseFocus) || items[0];
+    const head = '#7f78c0', done = '#80f0d0';
+    // dividers
+    ctx.fillStyle = '#0c0820';
+    ctx.fillRect(116, 12, 1, 144);
+    ctx.fillRect(12, 158, 232, 1);
+    ctx.fillStyle = '#3a3078';
+    ctx.fillRect(117, 12, 1, 144);
+    ctx.fillRect(12, 159, 232, 1);
+    // weapons
+    text('WEAPONS', 14, 14, head);
+    for (const it of items) {
+        if (it.weapon === undefined)
+            continue;
+        const w = it.weapon, sel = it === focus, pal = HERO_PALS[WPN[w].palette];
+        if (sel) {
+            ctx.fillStyle = '#2e2668';
+            ctx.fillRect(it.x, it.y, it.w, it.h);
+            ctx.fillStyle = '#ffd040';
+            ctx.fillRect(it.x, it.y, 1, it.h);
         }
-        else if (row.id) {
-            drawSpr(equipmentSprite(UPGRADE_DATA[row.id].kind, hasCollectible(row.id)), 32, y + 10);
-            text(row.label, 42, y, selected ? '#ffffff' : '#9890c0');
-            text(hasCollectible(row.id) ? 'FOUND' : 'NOT FOUND', 112, y, hasCollectible(row.id) ? '#80f0d0' : '#706a90');
+        drawSprCentred(weaponIcon(w), it.x + 8, it.y + 6);
+        text(WPN[w].name, it.x + 17, it.y + 1, sel ? '#ffffff' : w === P.weapon ? pal[1] : '#8981b0');
+        // energy: a recessed track, each unit two lit columns and a seam like the HUD gauges
+        const e = w ? G.energy[w] : 28, bx = it.x + 17, by = it.y + 10;
+        ctx.fillStyle = '#0a0820';
+        ctx.fillRect(bx - 1, by - 1, 85, 4);
+        for (let k = 0; k < e; k++) {
+            ctx.fillStyle = w ? pal[1] : '#3c8a80';
+            ctx.fillRect(bx + k * 3, by, 2, 1);
+            ctx.fillStyle = w ? pal[0] : '#24605a';
+            ctx.fillRect(bx + k * 3, by + 1, 2, 1);
         }
-        else if (row.tank) {
-            text(row.label, 42, y, selected ? '#ffffff' : '#9890c0');
-            const key = row.tank, id = key === 'health1' ? 'tank-health-1' : key === 'health2' ? 'tank-health-2' : 'tank-ammo';
-            const cap = key === 'ammo' ? 28 : G.player.maxhp, amount = G.progress.tanks[key];
-            drawSpr(equipmentSprite(key === 'ammo' ? 'ammoTank' : 'healthTank', hasCollectible(id), amount, cap), 32, y + 12);
-            text(hasCollectible(id) ? amount + '/' + cap : 'NOT FOUND', 112, y, '#b0e8df');
+    }
+    // armor: Nova in her current armor and weapon colours, flanked by the four part sockets
+    const armorOwned = ARMOR_IDS.filter(id => hasCollectible(id)).length;
+    text('ARMOR', 122, 14, head);
+    text(armorOwned + '/4', 242, 14, armorOwned === 4 ? done : head, 'right');
+    pixelDisc(PAUSE_NOVA.x, PAUSE_NOVA.y - 34, 30, '#201a4c');
+    pixelDisc(PAUSE_NOVA.x, PAUSE_NOVA.y - 34, 24, '#262058');
+    pixelDisc(PAUSE_NOVA.x, PAUSE_NOVA.y - 34, 17, '#2c2664');
+    ctx.fillStyle = '#0c0820';
+    ctx.fillRect(PAUSE_NOVA.x - 18, PAUSE_NOVA.y, 37, 2);
+    ctx.fillRect(PAUSE_NOVA.x - 13, PAUSE_NOVA.y + 2, 27, 1);
+    for (const a of PAUSE_ARMOR) { // owned parts get a leader line from the socket toward Nova
+        if (!hasCollectible(a.id))
+            continue;
+        const left = a.x < PAUSE_NOVA.x, x0 = left ? a.x + 30 : PAUSE_NOVA.x + 12, x1 = left ? PAUSE_NOVA.x - 12 : a.x;
+        ctx.fillStyle = '#2f8f8a';
+        ctx.fillRect(x0, a.y + 15, x1 - x0, 1);
+    }
+    drawScaled(heroSprites(WPN[P.weapon].palette)[(G.t % 200) < 8 ? 'blink' : 'idle'], PAUSE_NOVA.x, PAUSE_NOVA.y, 2);
+    PAUSE_ARMOR.forEach((a, i) => {
+        const own = hasCollectible(a.id);
+        ctx.drawImage(hudHousing(30, 30), a.x, a.y);
+        if (own) {
+            ctx.fillStyle = '#123a4c';
+            ctx.fillRect(a.x + 3, a.y + 3, 24, 24);
+            ctx.fillStyle = '#2a7a86';
+            ctx.fillRect(a.x + 3, a.y + 3, 24, 1);
+        }
+        // Parts draw at 2x to match the Nova portrait's pixel scale.
+        drawScaled(equipmentSprite(UPGRADE_DATA[a.id].kind, own), a.x + 15, a.y + 27, 2);
+        if (own)
+            pauseSparkle(a.x + 24, a.y + 6, i * 24);
+    });
+    // heart cores
+    const hearts = heartCount();
+    text('HEARTS', 122, 98, head);
+    text(hearts + '/8', 242, 98, hearts === 8 ? done : head, 'right');
+    ctx.drawImage(hudHousing(120, 18), 122, 106);
+    HEART_IDS.forEach((id, i) => {
+        const frame = pickupFrame(SPR.permanent.heart, G.t + i * 5), x = 133 + i * 14;
+        if (hasCollectible(id))
+            drawSpr(frame, x, 121);
+        else
+            drawSpr(SPR.permanent.heart[0], x, 121, false, '#2e2a5c');
+    });
+    // tanks
+    PAUSE_TANKS.forEach((tank, i) => {
+        const it = items.find(r => r.key === tank), own = tankOwned(tank), ammo = tank === 'ammo';
+        const cap = ammo ? 28 : P.maxhp, amount = G.progress.tanks[tank];
+        ctx.drawImage(hudHousing(16, 22), it.x, it.y);
+        if (own && it === focus && G.pauseMessageT > 78) {
+            ctx.fillStyle = '#e8fff8';
+            ctx.fillRect(it.x + 2, it.y + 2, 12, 18);
+        }
+        drawSprCentred(equipmentSprite(ammo ? 'ammoTank' : 'healthTank', own, amount, cap), it.x + 8, it.y + 11);
+        if (own) {
+            text(String(amount), it.x + 19, it.y + 3, amount ? (ammo ? '#ffe070' : '#6ff0cc') : '#706a90');
+            text('/' + cap, it.x + 19, it.y + 12, '#706a90');
+            if (amount >= cap)
+                pauseSparkle(it.x + 13, it.y + 4, 48 + i * 16);
         }
         else
-            text(row.cfg ? 'CONFIG' : 'EXIT STAGE', 28, y, selected ? '#ffffff' : '#9890c0');
+            text('---', it.x + 19, it.y + 8, '#4a4478');
     });
-    if (G.pauseTab === 1) {
-        text('HEARTS ' + heartCount() + '/8  HP ' + G.player.hp + '/' + G.player.maxhp, 128, 184, '#9890c0', 'center');
-        const row = rows[G.pauseSel] || {}, help = G.pauseMessage || (row.help && hasCollectible(row.id) ? row.help : '');
-        text(help, 128, 200, G.pauseMessage ? '#ffe070' : '#9890c0', 'center');
+    // info strip for the focused item
+    const [title, line] = pauseInfo(focus);
+    text(title, 16, 166, '#ffe070');
+    text('BACK: RESUME', 240, 166, '#6a64a0', 'right');
+    text(G.pauseMessage || line, 16, 178, G.pauseMessage ? '#ffffff' : '#b0a8e0');
+    // system buttons
+    for (const it of items) {
+        if (!it.label || it.id)
+            continue;
+        ctx.drawImage(hudHousing(it.w, it.h), it.x, it.y);
+        text(it.label, it.x + it.w / 2, it.y + 4, it === focus ? '#ffffff' : '#9890c0', 'center', null);
     }
-    else if (G.pauseTab === 0) {
-        const row = rows[G.pauseSel];
-        text(row ? (row.weapon ? 'ENERGY ' + G.energy[row.weapon] : 'NOVA BUSTER FREE') : '', 128, 200, '#9890c0', 'center');
-    }
-    else
-        text(G.pauseMessage || 'BACK: RESUME', 128, 200, G.pauseMessage ? '#ffe070' : '#9890c0', 'center');
+    if (focus.weapon === undefined)
+        pauseBrackets(focus.x, focus.y, focus.w, focus.h);
+    text('SAVE SLOT ' + G.saveSlot, 128, 215, '#b0a8d8', 'center');
 }
 // ---------- TITLE / STORY ----------
 function updateTitle() {
     G.st++;
+    menuWarmStep();
     if (!G.audioReady) {
         if (anyKeyHit && G.st > 10) {
             AudioSys.init();
@@ -679,23 +909,7 @@ function updateTitle() {
             return;
         }
         SFX('select');
-        G.lives = 2;
-        if (o === 'CONTINUE') {
-            if (loadGame()) {
-                if (G.progress.intro)
-                    goSelect();
-                else
-                    goStageIntro('intro');
-            }
-        }
-        else {
-            G.progress = defaultProgress();
-            G.selCur = 0;
-            G.fortressSel = 0;
-            saveGame();
-            G.state = 'story';
-            G.st = 0;
-        }
+        openSaveMenu(o === 'CONTINUE' ? 'continue' : 'new');
     }
 }
 const titleOpts = () => hasSave() ? ['NEW GAME', 'CONTINUE', 'CONFIG'] : ['NEW GAME', 'CONFIG'];
@@ -744,7 +958,6 @@ function drawStory() {
         text('PRESS START', 128, 200, '#8078a8', 'center');
 }
 // ---------- STAGE SELECT ----------
-const SEL_POS = [[44, 24], [128, 24], [212, 24], [44, 80], [128, 80], [212, 80], [44, 136], [128, 136], [212, 136]];
 function selectFeedback(message) { G.selectMessage = message; G.selectMessageT = 60; SFX('ting'); }
 function updateSelect() {
     G.st++;
@@ -754,52 +967,13 @@ function updateSelect() {
         updateFortressSelect();
         return;
     }
-    let row = Math.floor(G.selCur / 3), col = G.selCur % 3;
-    if (btnp('ui_left'))
-        col = (col + 2) % 3;
-    if (btnp('ui_right'))
-        col = (col + 1) % 3;
-    if (btnp('ui_up'))
-        row = (row + 2) % 3;
-    if (btnp('ui_down'))
-        row = (row + 1) % 3;
-    const c = row * 3 + col;
-    if (c !== G.selCur) {
-        G.selCur = c;
-        G.selectMessage = '';
-        G.selectMessageT = 0;
-        SFX('move');
-    }
-    if (!(G.st > 15 && (btnp('ui_ok') || btnp('shoot'))))
-        return;
-    if (STAGES[c].fortress) {
-        if (!fortressCenterUnlocked()) {
-            selectFeedback('CLEAR ALL 8 MASTERS');
-            return;
-        }
-        G.selectMenu = 'fortress';
-        G.fortressSel = clamp(G.fortressSel || 0, 0, 2);
-        G.selectMessage = '';
-        SFX('select');
-        return;
-    }
-    const id = STAGES[c].stage;
-    if (!isStageUnlocked(id)) {
-        selectFeedback('CLEAR INTRO FIRST');
-        return;
-    }
-    if (!canLaunchStage(id)) {
-        selectFeedback('MISSION UNAVAILABLE');
-        return;
-    }
-    goStageIntro(id);
+    updateTeleportMenu();
 }
+// Back from the Trans Server menu returns to the operator's spot in the base.
+function leaveSelect() { startHub('trans', { hp: G.player.hp }); }
 function updateFortressSelect() {
     if (btnp('ui_back')) {
-        G.selectMenu = 'grid';
-        G.selCur = 4;
-        G.selectMessage = '';
-        SFX('move');
+        startHub('gate', { hp: G.player.hp });
         return;
     }
     const old = G.fortressSel;
@@ -825,76 +999,37 @@ function updateFortressSelect() {
     }
     goStageIntro(id);
 }
-function drawFortressEmblem(x, y, unlocked) {
-    ctx.fillStyle = unlocked ? '#8d7ab0' : '#4c4863';
-    ctx.fillRect(x - 18, y + 19, 36, 25);
-    ctx.fillRect(x - 22, y + 7, 12, 37);
-    ctx.fillRect(x + 10, y + 7, 12, 37);
-    ctx.fillRect(x - 5, y + 2, 10, 42);
-    ctx.fillStyle = '#17142a';
-    ctx.fillRect(x - 4, y + 30, 8, 14);
-    for (const X of [-17, 15]) {
-        ctx.fillStyle = '#d4c5e2';
-        ctx.fillRect(x + X, y + 13, 2, 3);
-    }
-    if (!unlocked)
-        text(masterClearFields().filter(f => G.progress[f]).length + '/8', x, y + 25, '#fff0c0', 'center');
-}
-function drawPortrait(i, x, y) {
-    const entry = STAGES[i], selected = G.selCur === i, fx = x - 26, fy = y - 2;
-    // Exactly 52px; bottom row ends at186, leaving footer188 clear.
-    ctx.fillStyle = selected ? '#ffe070' : '#77708f';
-    ctx.fillRect(fx, fy, 52, 52);
-    ctx.fillStyle = '#131426';
-    ctx.fillRect(fx + 1, fy + 1, 50, 50);
-    if (entry.fortress) {
-        drawFortressEmblem(x, y, fortressCenterUnlocked());
-        return;
-    }
-    const display = BOSS_DISPLAY[entry.boss], beaten = !!G.progress[entry.key];
-    ctx.fillStyle = THEMES[display.theme].sky[1];
-    ctx.fillRect(x - 24, y, 48, 48);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x - 24, y, 48, 48);
-    ctx.clip();
-    drawSpr(bossSprite(entry.boss), x, y + display.portraitY, true, beaten ? '#5a5a70' : null);
-    ctx.restore();
-    if (beaten)
-        text('CLEAR', x, y + 20, '#ffe070', 'center');
-}
 function drawFortressSelect() {
-    text('FORTRESS MISSIONS', 128, 22, '#ffe070', 'center');
+    panel(24, 40, 208, 144);
+    text('FORTRESS MISSIONS', 128, 46, '#ffe070', 'center');
     FORTRESS_STAGES.forEach((id, i) => {
         const y = 64 + i * 40, unlocked = isStageUnlocked(id), cleared = id === 'final' && !fortressContentAvailable() ? G.progress.legacyFinal : G.progress[LEVEL_DATA[id].campaign.clearField];
         const name = ['RAMPARTS', 'CORE WORKS', 'ZENITH CITADEL'][i];
         text((G.fortressSel === i ? '> ' : '') + name, 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
         text(cleared ? 'CLEAR' : !unlocked ? 'LOCKED' : canLaunchStage(id) ? 'READY' : 'UNAVAILABLE', 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
     });
-    text(G.selectMessage || 'BACK: STAGE SELECT', 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
+    text(G.selectMessage || 'BACK: BASE', 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
+// The menu and the fortress list draw over the live base; the starfield is only a fallback outside it.
 function drawSelect() {
-    starfield(.25, '#4e4665');
-    if (G.selectMenu === 'fortress') {
+    if (G.level && G.level.id === 'hub')
+        drawWorld();
+    else
+        starfield(.25, '#4e4665');
+    if (G.selectMenu === 'fortress')
         drawFortressSelect();
-        return;
-    }
-    text('STAGE SELECT', 128, 10, '#ffe070', 'center');
-    for (let i = 0; i < 9; i++)
-        drawPortrait(i, ...SEL_POS[i]);
-    const entry = STAGES[G.selCur];
-    const name = entry.fortress ? 'FORTRESS' : BOSS_DISPLAY[entry.boss].name;
-    const status = entry.fortress ? fortressCenterUnlocked() ? 'ENTER FORTRESS' : 'CLEAR ALL 8 MASTERS'
-        : LEVEL_DATA[entry.stage].name + (G.progress[entry.key] ? ' / CLEAR' : '');
-    text(name, 128, 188, '#ffffff', 'center');
-    text(G.selectMessage || status, 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
-    text('LIVES ' + G.lives + '   CLEARS ' + masterClearFields().filter(f => G.progress[f]).length + '/8', 128, 216, '#b1a4cd', 'center');
+    else
+        drawTeleportMenu();
 }
 // ---------- STAGE INTRO (boss reveal) ----------
 function updateStageIntro() {
     G.st++;
-    if (G.st > 190 || (G.st > 30 && btnp('ui_ok')))
-        startStage(G.nextStage);
+    if (G.st > 190 || (G.st > 30 && btnp('ui_ok'))) {
+        if (G.stageRematch)
+            startRematch(G.nextStage);
+        else
+            startStage(G.nextStage);
+    }
 }
 function drawStageIntro() {
     const id = G.nextStage, def = LEVEL_DATA[id];
@@ -944,7 +1079,7 @@ function updateWeaponGet() {
             G.rewardDemo = null;
     }
     if (G.st > 90 && btnp('ui_ok'))
-        goSelect();
+        startHub('trans', { refill: true });
 }
 function updateWeaponDemo(shot) {
     // Local visual simulation only: never calls PShot.update, world interaction or damage.
@@ -991,6 +1126,7 @@ function drawWeaponGet() {
         if ((G.st >> 4) & 1)
             text('PRESS START', 128, 196, '#ffffff', 'center');
     }
+    drawAchievementBanner();
 }
 // ---------- GAME OVER ----------
 function updateGameOver() {
@@ -1007,7 +1143,7 @@ function updateGameOver() {
         if (G.goSel === 0)
             goStageIntro(G.stageId);
         else if (G.progress.intro)
-            goSelect();
+            startHub(FORTRESS_STAGES.includes(G.stageId) ? 'gate' : 'trans', { refill: true });
         else
             goTitle();
     }
@@ -1017,7 +1153,7 @@ function drawGameOver() {
     ctx.fillRect(0, 0, W, H);
     text('GAME OVER', 128, 80, '#ff4060', 'center');
     if (G.st >= 40)
-        ['CONTINUE', G.progress.intro ? 'STAGE SELECT' : 'TITLE'].forEach((o, i) => text((G.goSel === i ? '> ' : '') + o, 128, 120 + i * 14, G.goSel === i ? '#ffffff' : '#8078a8', 'center'));
+        ['CONTINUE', G.progress.intro ? 'RETURN TO BASE' : 'TITLE'].forEach((o, i) => text((G.goSel === i ? '> ' : '') + o, 128, 120 + i * 14, G.goSel === i ? '#ffffff' : '#8078a8', 'center'));
 }
 // ---------- ENDING ----------
 function updateEnding() { G.st++; if (G.st > 300 && btnp('ui_ok'))
@@ -1215,10 +1351,10 @@ function drawConfig() {
 }
 // ---------- main loop ----------
 const STATES = {
-    title: [updateTitle, drawTitle], story: [updateStory, drawStory], select: [updateSelect, drawSelect],
+    title: [updateTitle, drawTitle], saves: [updateSaveMenu, drawSaveMenu], story: [updateStory, drawStory], select: [updateSelect, drawSelect],
     stageintro: [updateStageIntro, drawStageIntro], play: [updatePlay, drawPlay], pause: [updatePause, drawPause],
     weaponget: [updateWeaponGet, drawWeaponGet], gameover: [updateGameOver, drawGameOver], ending: [updateEnding, drawEnding],
-    config: [updateConfig, drawConfig],
+    config: [updateConfig, drawConfig], hub: [updateHub, drawHub],
 };
 function tick() {
     inputUpdate();
@@ -1227,6 +1363,7 @@ function tick() {
     G.t++;
     if (G.saveWarning > 0)
         G.saveWarning--;
+    tickAchievementBanner();
     STATES[G.state][0]();
 }
 let acc = 0, last = performance.now();

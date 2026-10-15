@@ -265,7 +265,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   const reload = createGame({ storage: Object.fromEntries(g.store) });
   assert.equal(reload.run('loadGame()&&G.progress.hornet===true&&hasWeapon(7)'), true, 'reload keeps Hive Needle');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
-  assert.equal(g.run('G.state'), 'select');
+  assert.equal(g.run('G.state'), 'hub');
   console.log(`PASS Bioforge: whole stage with actual enemies, baseline Buster Nova (no dash, no upgrades), door, Verdant Hornet defeated in ${fight.ticks} ticks -> clear flag 'hornet' -> Hive Needle reward -> save -> reload -> select`);
 }
 

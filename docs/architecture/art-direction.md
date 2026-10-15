@@ -61,6 +61,7 @@ A stage's art is accepted when every item holds, judged on full-resolution captu
 
 | Theme | Stage | Status |
 | --- | --- | --- |
+| `base` | Vanguard Base | Hunter Command (A) selected by the owner on 2026-10-14 from the [R4 candidates](../references/base-palette-candidates.png) and integrated: blue interior panels, steel bulkheads, deck caps, framed hangar windows, map wall, spire grips and palette-based live fittings. After owner feedback, the hangar view was refined with maintenance equipment, recessed bays and vertical registration to the windows ([comparison](../references/base-hangar-before-after.png)), then its aircraft were replaced with a [checkerboard-guided native interceptor fleet](../../assets/vanguard-base-hangar-v3/README.md); the interior and frame pixels are unchanged. Final [production captures](../references/base-before-after.png) are awaiting owner review. [Native source and evidence](../../assets/vanguard-base-v1/README.md). |
 | `fire` | Magma Foundry | Approved reference (terrain, back wall, rear machinery, sky/far/mid). The ladle platform deck keeps its warm sprite by choice. |
 | `city` | Highway Ruins | Reworked to the Foundry standard (terrain, interiors, piers/girders/gantry posts, sky/far/mid); awaiting the project owner's review. |
 | `ice` | Glacier Base | Reworked to the Foundry standard (terrain, slippery ice, icicles, cave/plant/lair back walls, sky/far/mid); awaiting the project owner's review. The thin-ice, ice-block and floe skins keep their earlier sprites. |

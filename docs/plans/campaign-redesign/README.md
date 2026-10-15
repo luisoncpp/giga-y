@@ -22,6 +22,7 @@ Read the gameplay contracts before an individual stage. Each stage owns its rout
 | [Obstacles and upgrades rework](gameplay/obstacles-and-upgrades-rework.md) | Removes weapon gates; material-based weapon obstacles; Arms/Body/Helmet review. Overrides the pages above where they conflict |
 | [Upgrade feedback](gameplay/upgrade-feedback.md) | Proposal: acquisition beat, names and how-to banners, HUD growth and tank gauges, per-ability use cues, proving grounds and collection record |
 | [Vanguard Base hub](gameplay/vanguard-base-hub.md) | Proposal (2026-10-10), implementation plan 2026-10-13, not implemented: MMZ2-style walkable hub replacing the menu-only select: Trans Server, trophy gallery, EX boss rematches, Zenith Gate, Highway lift, residents and the Nurse. Supersedes "no master rematch gauntlet" and clear/exit routing to select |
+| [Vanguard Base rework](gameplay/vanguard-base-rework.md) | Proposal (2026-10-14), not implemented: interior `base` theme (three palette candidates for owner choice), two-floor concourse with a climbable central spire, MMX4-style teleport menu, Simulator Bay with the Nurse and eight rematch pads. Supersedes the hub plan's layout, Simulator grid and phase 5 art |
 
 ## Stage specifications
 

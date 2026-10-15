@@ -234,11 +234,12 @@ class Warden extends Boss {
         for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
             ctx.fillRect(Math.round(mx + ox * r - G.camx) - 1, Math.round(my + oy * r - G.camy) - 1, 2, 2);
     }
-    // Crusher tell: a floor shadow with footprint brackets and dust falling down each lane (motion), for the lanes in the warning.
+    // Crusher tell: the ceiling winch with its lamp blinking, a floor shadow with footprint brackets and dust falling down each lane.
     drawDropTell() {
         const R = ROOM(), blink = (G.t >> 2) & 1, fy = Math.round(R.floor - G.camy);
         for (const l of this.lanes) {
             const sx = Math.round(l - G.camx);
+            drawSpr(wardenGrilleWinch(0, blink === 1), sx - 4, Math.round(R.top - G.camy));
             ctx.fillStyle = blink ? WARDEN_SLOT : '#3a2a4a';
             ctx.fillRect(sx, fy - 3, 32, 3);
             ctx.fillStyle = blink ? '#ffffff' : '#f2a92e';
@@ -251,19 +252,30 @@ class Warden extends Boss {
     }
 }
 function drawWardenBolt(s) { drawW(wardenSprites().bolt, cx(s), cy(s)); }
-// Portcullis: a bronze winch housing on the ceiling, violet bars down to the 20 px rail (14 px bar, 6 px spikes below it).
+// Portcullis (art in warden-art.ts): two hoist chains from the ceiling winch to the 32x20 head, which is the hurting rail. The tips
+// are white-hot while it falls, amber on the floor and cool while it lifts; dust kicks out of both sides for the first 8 hold ticks.
+// The winch is drawn last so the head retracts into it.
 function drawWardenGrille(s) {
     const R = ROOM(), x = Math.round(s.x - G.camx), y = Math.round(s.y - G.camy), top = Math.round(R.top - G.camy);
-    ctx.fillStyle = '#6e4a24';
-    ctx.fillRect(x - 1, top - 1, 34, 6);
-    ctx.fillStyle = '#4a2e74';
-    for (let k = 2; k < 32; k += 6)
-        ctx.fillRect(x + k, top + 5, 2, Math.max(0, y - top - 5));
-    ctx.fillStyle = '#6a44a0';
-    ctx.fillRect(x, y, 32, 14);
-    ctx.fillStyle = '#a86e34';
-    ctx.fillRect(x, y, 32, 2);
-    ctx.fillStyle = '#4a2e74';
-    for (let k = 1; k < 32; k += 4)
-        ctx.fillRect(x + k, y + 14, 2, 6);
+    const rest = R.floor - WARDEN_RAIL, onFloor = s.y >= rest, falling = !onFloor && s.t <= WARDEN_DROP.fall;
+    for (const c of WARDEN_GRILLE_CHAINS)
+        drawWorldHoist(WARDEN_CHAIN, x + c, top + 11, y, 0);
+    drawSpr(wardenGrilleHead(falling ? 2 : onFloor ? 1 : 0), x, y);
+    const d = s.t - WARDEN_DROP.fall;
+    if (onFloor && d >= 0 && d < 8)
+        drawWardenDust(x, Math.round(R.floor - G.camy), d);
+    drawSpr(wardenGrilleWinch(Math.floor((s.y - R.top) / 2) % 3, falling || onFloor), x - 4, top);
+}
+// Impact dust: three puffs per side drift out and up from the rail's foot, shrinking as they go.
+function drawWardenDust(x, fy, d) {
+    const size = d < 3 ? 3 : d < 6 ? 2 : 1;
+    for (let k = 0; k < 3; k++) {
+        const dx = 2 + d * (k + 1), dy = 2 + k * 2 + (d >> 1);
+        for (const px of [x - dx - size, x + 32 + dx]) {
+            ctx.fillStyle = '#5a4a5a';
+            ctx.fillRect(px, fy - dy, size, size);
+            ctx.fillStyle = '#d8c4a0';
+            ctx.fillRect(px, fy - dy, Math.max(1, size - 1), Math.max(1, size - 1));
+        }
+    }
 }

@@ -30,7 +30,7 @@ const PRELUDE = `globalThis.T = (() => {
   return { a, stage, make, run, toWarning, toActive, rel };
 })()`;
 
-const game = createGame();
+const game = createGame({ botTuning: true }); // boss values as authored; Nova's damage scale is checked in check-upgrades.cjs
 const inVM = fn => game.run('(' + fn + ')()');
 game.run(PRELUDE);
 
@@ -361,7 +361,7 @@ for (const seed of [1, 2, 2026]) {
   const reload = createGame({ storage: Object.fromEntries(g.store) });
   assert.equal(reload.run("loadGame()&&G.progress.raptor===true&&hasWeapon(4)"), true, 'reload keeps Gale Cutter');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
-  assert.equal(g.run('G.state'), 'select');
+  assert.equal(g.run('G.state'), 'hub');
   console.log(`PASS raptor: Sky Turbine boss room fight (${r.ticks} ticks) -> clear flag 'raptor' -> Gale Cutter reward -> save -> reload -> select`);
 }
 // Nova dying mid-fight: retry clears the Raptor and its shots and returns to the door checkpoint with a fresh 28 HP boss.

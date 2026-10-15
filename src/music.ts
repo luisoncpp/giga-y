@@ -49,6 +49,23 @@ Object.assign(SONGS, {
       'd6:6 c#6 b5 f#5:4 a5|g#5:3 b5:3 d6 e6:6 d6|c#6:6 e6 a6:6 g#6|f#6:4 e6 d6 a5:4 f#5:4|g#5 b5 d6 f6:4 d6 b5 g#5|c#6 f6 g#6:4 f6 c#6 b5 g#5|a6:3 f#6:3 c#6 a6:3 f#6:3 c#6|f6:4 d#6 c#6 b5 g#5 f5 c#5',
     counter: 'r a4 r:4 e5 r c#5:4|r f#4 r:4 c#5 r a4:4|r c#5 r:4 g#5 r e5:4|r f4 r:4 b4 r g#4:4|r a4 r:4 e5 r c#5:4|r f#4 r:4 c#5 r a4:4|r d5 r:4 a4 r f#4:4|r f4 r:4 b4 r c#5:4|' +
       'd5:8 c#5:8|b4:8 d5:8|c#5:8 e5:8|f#5:8 a5:8|f5:8 d5:8|f5:8 g#5:8|a5:4 c#6:4 a5:4 f#5:4|g#5:4 f5:4 c#5:4 g#4:4' },
+  // Vanguard Base: the headquarters theme, a mission-control groove. 125 BPM D minor with a four-on-the-floor kick
+  // (S = kick+snare on the backbeat), a syncopated sub bass and seventh-chord colour from the triangle counter.
+  // Bars 1-8 are a groove vamp carried by the counter riff with no lead; bars 9-16 bring in a mid-register,
+  // off-beat lead over Bb-C-Am-Dm-Gm-C-F-A; bars 17-24 climb Gm-Am-Bb-C to an A7 turnaround back into the vamp.
+  // The menus keep the `select` track.
+  base: { bpm: 125, chords: 'Dm C Dm C Dm C A# C A# C Am Dm Gm C F A Gm Am A# C Gm Am A# A', arp: 1, leadWave: 'p0.5',
+    bass: songBars(['r..r..o.r..r.or.', 8], ['r..r..o.r..rf.o.', 16]),
+    drums: songBars(['k.h.S.h.k.h.S.ho', 7], ['k.h.S.h.k.hhS.ss', 1], ['k.hhS.hhk.hhS.ho', 7], ['k.hhS.hhk.tlS.ss', 1],
+      ['k.hhS.hhk.hhS.ho', 'k.hhS.hok.hhS.hh', 3], ['k.hhS.hhk.hhS.ho', 'k.hhS.hhS.S.SSSS', 1]),
+    arpPat: songBars(['1.2.1.3..2.1.0..', 8], ['0.2.3.2.4.2.3.2.', 16]),
+    lead: 'r:16|r:16|r:16|r:16|r:16|r:16|r:16|r:16|' +
+      'r:2 d5:3 f5:3 a5:4 g5 f5|e5:6 r:2 c5:3 d5:3 e5|c5:3 e5:3 g5:6 e5 c5|d5:10 r:2 a4 c5|r:2 d5:3 f5:3 a#5:4 a5 g5|g5:6 r:2 e5:3 f5:3 g5|a5:3 g5:3 f5 e5:4 c5:4|c#5:8 e5:4 g5:4|' +
+      'a#4:3 d5:3 f5 r:2 g5:6|e5:3 c5:3 a4 r:2 g5:3 a5:3|f5:6 d5 a5:8|g5:3 e5:3 c5 r:2 d5 e5 g5|a#5:6 a5 g5:4 d5:4|c6:6 a5 e5:4 g5:4|f5:3 a5:3 d6 c6:4 a5:4|e5:4 g5:4 c#6:4 e6 r',
+    counter: 'a4:3 c5:3 d5 r:2 c5 a4:4|g4:3 e5:3 d5 r:2 e4 g4:4|a4:3 c5:3 d5 r:2 c5 a4:4|g4:3 e5:3 d5 r:2 e4 g4:4|' +
+      'a4:3 c5:3 d5 r:2 c5 a4:4|g4:3 e5:3 d5 r:2 e4 g4:4|f4:3 a4:3 d5 r:2 c5 a4:4|g4:3 c5:3 e5 r:2 d5 e5:4|' +
+      'd4:8 a4:8|e4:8 g4:8|e4:8 g4:8|f4:8 c5:8|d4:8 f4:8|e4:8 a#4:8|a4:8 e4:8|c#4:8 g4:8|' +
+      'd4:8 f4:8|c4:8 g4:8|d4:8 a4:8|e4:8 g4:8|f4:8 a4:8|e4:8 g4:8|f4:8 a4:8|g4:8 c#5:8' },
   fortress1: { bpm: 150, chords: 'Bm G A F# Bm G Em F#', bass: 'r.ror.f.r.ror.f.', drums: 'k.hks.h.k.hks.hs', arp: 1,
     lead: 'b4:4 f#5 b5 a5:4 f#5 d5|g5:4 d5 g5 b5:4 a5 g5|a5:4 e5 a5 c#6:4 b5 a5|a#5:4 f#5:4 c#5:4 f#5:4|b5 d6 f#6 d6 b5:4 a5:4|g5 b5 d6 b5 g5:4 f#5:4|e5 g5 b5 e6 b5:4 g5:4|a#5:4 c#6:4 f#6:4 f#5:4' },
   fortress2: { bpm: 156, chords: 'Bm Em G F# Bm Em A F#', bass: 'r.rr.f.or.rr.f.o', drums: 'x..hs.hkk.h.s.hh', arp: 0,

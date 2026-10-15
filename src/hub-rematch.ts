@@ -1,0 +1,76 @@
+'use strict';
+// ---------- Simulator EX rematches and the gauntlet run ----------
+// A rematch is an ordinary 'play' session on the master's own map with G.rematch set. The differences sit at existing
+// seams: spawns, checkpoints, permanents and drops are skipped in game.ts and enemies.ts, and damage is scaled here.
+// Nothing about the rematch touches lives, clears, collectibles or tanks. Numbers are the proposed values from the hub plan.
+const EX_BOSS_DURABILITY = 0.75; // the boss takes this share of each hit, rounded up, at least 1
+const EX_NOVA_DAMAGE = 1.5;      // Nova takes this multiple of contact and shot damage, rounded up
+function rematchNovaDamage(d: number): number { return G.rematch ? Math.ceil(d * EX_NOVA_DAMAGE) : d; }
+function exBossDurability(d: number): number { return G.rematch ? Math.max(1, Math.ceil(d * EX_BOSS_DURABILITY)) : d; }
+
+// Launches an EX rematch from the Simulator: the master's arena entered at its shutter, carrying the hub HP and the weapon energy.
+function startRematch(id: string): void {
+  const def = LEVEL_DATA[id], key = def.campaign.clearField as MasterKey;
+  const hp = G.player ? G.player.hp : maxPlayerHp();
+  G.stageId = id; G.level = loadLevel(id); G.upgradeBanner = null; G.hold = null;
+  G.rematch = { stage: id, boss: def.boss, key };
+  const door = G.level.door!;
+  G.checkpoint = { x: door.col * 16 - 40, y: (door.bot + 1) * 16 };
+  G.hub = null;
+  G.state = 'play';
+  spawnPlayer(false);
+  G.player.hp = clamp(hp, 1, G.player.maxhp);
+}
+// EX win: the clear is recorded, the gauntlet advances, and Nova returns to the Simulator door with the HP she left with.
+function finishRematch(): void {
+  const r = G.rematch!, hp = G.player.hp, P = G.progress;
+  G.rematch = null;
+  if (!P.rematches.includes(r.key)) P.rematches = [...P.rematches, r.key].sort();
+  const tiers = recordGauntletWin(r.key);
+  saveGame();
+  startHub('sim', { hp, pad: r.stage });
+  G.hub!.card = { lines: ['EX CLEAR', BOSS_DISPLAY[r.boss].name], t: 150 };
+  if (tiers.length) G.hub!.card = { lines: ['GAUNTLET COMPLETE', ...tiers.map(id => ACHIEVEMENTS.find(a => a.id === id)!.name)], t: 240 };
+}
+// Death in a rematch costs no lives: the run ends and Nova beams back in on the pad she left, with full HP and energy.
+function endRematchDeath(): void {
+  const pad = G.rematch ? G.rematch.stage : undefined;
+  G.rematch = null; G.gauntlet = null;
+  startHub('sim', { refill: true, pad });
+}
+// Pause EXIT from a rematch abandons the fight: the run ends, Nova keeps her HP and returns to the pad she left.
+function exitRematch(): void {
+  const hp = G.player.hp, pad = G.rematch ? G.rematch.stage : undefined;
+  G.rematch = null; G.gauntlet = null;
+  startHub('sim', { hp, pad });
+}
+// Records a master beaten in this run (re-fights add nothing) and returns the medal tiers when all eight are in.
+function recordGauntletWin(key: MasterKey): AchievementId[] {
+  const run = G.gauntlet || (G.gauntlet = { beaten: [], heals: 0 });
+  if (!run.beaten.includes(key)) run.beaten = [...run.beaten, key];
+  if (run.beaten.length < MASTER_KEYS.length) return [];
+  const heals = run.heals;
+  G.gauntlet = null;
+  const tiers: AchievementId[] = heals === 0 ? ['gauntlet', 'gauntlet-heal2', 'gauntlet-heal1', 'gauntlet-heal0']
+    : heals <= 1 ? ['gauntlet', 'gauntlet-heal2', 'gauntlet-heal1'] : heals <= 2 ? ['gauntlet', 'gauntlet-heal2'] : ['gauntlet'];
+  grantAchievements(tiers);
+  return tiers;
+}
+// Using a Simulator pad: an uncleared master or an unavailable mission is refused; a cleared one offers an EX rematch (NO by default).
+function useSimPad(stage: string): void {
+  const HB = G.hub!, def = LEVEL_DATA[stage];
+  if (!G.progress[def.campaign.clearField!]) { openDialog([['SYSTEM', 'NO COMBAT DATA.'], ['SYSTEM', 'CLEAR ' + def.name + ' FIRST.']]); return; }
+  if (!canLaunchStage(stage)) { openDialog([['SYSTEM', 'MISSION UNAVAILABLE.']]); return; }
+  HB.choice = { prompt: 'EX REMATCH: ' + BOSS_DISPLAY[def.boss].name + '?', yes: () => launchRematchBeam(stage), sel: 1 };
+}
+// The beam-out: Nova rises from the pad, then the master's stage intro starts the rematch.
+function launchRematchBeam(stage: string): void {
+  const P = G.player;
+  P.state = 'warpout'; P.stT = 0; P.beamY = P.y + P.h; SFX('warpout');
+  G.hub!.launch = { t: 48, then: () => goStageIntro(stage, true) };
+}
+// The gauntlet monitor's three lines: the current run, or the EX wins when no run is active.
+function gauntletBoardLines(): [string, string, string] {
+  const run = G.gauntlet;
+  return run ? ['GAUNTLET', run.beaten.length + '/8', 'HEALS ' + run.heals] : ['GAUNTLET', '--', 'EX WINS ' + G.progress.rematches.length + '/8'];
+}

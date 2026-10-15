@@ -245,7 +245,7 @@ function crownFunnelRoute() {
     if (launched && d.state().ground) break;
   }
   d.landFeet(80, 'crown room floor');
-  d.go(256, 'left'); d.wait("hasCollectible('armor-helmet')", 'Helmet', 60, ['left']);
+  d.go(256, 'left'); d.wait("hasCollectible('armor-helmet')", 'Helmet', 60, ['up']); // capsule reach: stand, then UP
   return d;
 }
 // Crown loft (Extra Life): walk west onto cap C2; the bounce rams the brittle ceiling with the Helmet, the next one passes through
@@ -355,14 +355,14 @@ const atPhase = ph => `G.level.playAge=${60 + ph};`;
 
 // Cap C0 launch from the atrium floor: a walking jump from `takeoff` (jump held through the contact tick, or released after 14 ticks
 // for a plain bounce), then `steer` ('left', 'right' or null) for `steerT` ticks after the launch. The funnel's phase is set on the world
-// clock. Returns the lowest feet, whether Nova ever stood in the crown room and whether the Helmet was collected.
+// clock. Returns the lowest feet, whether Nova ever stood in the crown room and whether she ever stood in the Helmet's reach (UP equips it).
 function capBounce(takeoff, phase, { steer = 'left', steerT = 200, plain = false } = {}) {
   const s = startFresh('nature', { isolateEnemies: true });
   advance(s, [], 180);
   s.game.run(`G.player.x=${takeoff}-7;G.player.y=272-26;G.player.onGround=true;G.player.vy=0;G.camx=Math.max(0,${takeoff}-128);G.camy=96;`);
   advance(s, [], 1);
   s.game.run(atPhase(phase));
-  let launched = -1, minFeet = 999, inRoom = false;
+  let launched = -1, minFeet = 999, inRoom = false, helmet = false;
   for (let i = 0; i < 260; i++) {
     const b = [];
     if (launched < 0) { b.push('right'); if (!plain || i < 14) b.push('jump'); }
@@ -372,9 +372,10 @@ function capBounce(takeoff, phase, { steer = 'left', steerT = 200, plain = false
     if (launched < 0 && q.vy < -6.5) launched = i + 1;
     minFeet = Math.min(minFeet, q.feet);
     if (q.ground && q.feet === 80) inRoom = true;
+    if (!helmet && s.game.run("(()=>{const a=armorInReach(G.player);return !!a&&a.id==='armor-helmet';})()")) helmet = true;
     if (q.state === 'dead') break;
   }
-  return { minFeet, inRoom, helmet: s.game.run("hasCollectible('armor-helmet')"), launched };
+  return { minFeet, inRoom, helmet, launched };
 }
 
 // ---- Boss door ----

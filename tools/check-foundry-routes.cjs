@@ -27,7 +27,7 @@ advance(s, [], 330);
 assert.equal(s.game.run('G.state'), 'weaponget');
 assert.equal(s.game.run('G.progress.mantis&&hasWeapon(1)'), true);
 advance(s, [], 91); advance(s, ['jump'], 1);
-assert.equal(s.game.run('G.state'), 'select');
+assert.equal(s.game.run('G.state'), 'hub');
 console.log('PASS Foundry: actual door/fill, baseline Buster Mantis victory, saved Blaze reward and selection');
 
 for (const [d, id] of [[heartRoute(), 'heart-fire'], [armsRoute(), 'armor-arms']]) {

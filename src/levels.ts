@@ -2012,7 +2012,7 @@ function loadLevel(id: string): Level {
     let v = cache.get(k);
     if (v === undefined) {
       const shaded = f === 1 ? hex : shade(hex, f);
-      const n = parseInt((id === 'fortress1' && f !== 1 ? rampartsNearestTerrainColor(shaded) : shaded).slice(1), 16);
+      const n = parseInt((id === 'fortress1' && f !== 1 ? rampartsNearestTerrainColor(shaded) : id === 'hub' && def.theme === 'base' && f !== 1 ? baseTerrainColor(shaded) : shaded).slice(1), 16);
       v = (0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0;
       cache.set(k, v);
     }
@@ -2099,6 +2099,7 @@ function loadLevel(id: string): Level {
   if (id === 'final') paintZenithBackWalls(g, L);
   if (id === 'fortress1') paintRampartsBackWalls(g, L);
   if (id === 'fortress2') paintWorksBackWalls(g, L);
+  if (id === 'hub' && def.theme === 'base') paintBaseBackWalls(g, L);
   if (id === 'nature') bioforgeFinishLevel(L);
   if (id === 'gravity') paintJackpotDetails(g, L);
   return L;
@@ -2802,6 +2803,7 @@ function setDoorTiles(v: number) {
 // ---------- Draw ----------
 function drawBackground() {
   const th = G.level.th as BuiltTheme, cx = G.camx;
+  if (G.level.theme === 'base') { drawBaseHangarBackground(th); return; }
   ctx.drawImage(th.skyC, 0, 0);
   const drawLayer = (c: HTMLCanvasElement, f: number) => {
     const o = -Math.floor((cx * f) % 512);

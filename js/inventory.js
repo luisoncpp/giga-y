@@ -28,6 +28,21 @@ for (const [id, item] of Object.entries(UPGRADE_DATA)) {
 }
 const HEART_IDS = COLLECTIBLE_IDS.filter(id => id.startsWith('heart-'));
 const ARMOR_IDS = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];
+// Armor capsules describe themselves in the in-reach panel (name, effect, how to use it); the panel is drawn by drawArmorPrompt().
+const ARMOR_TEXT = {
+    'armor-boots': { name: 'LEAP BOOTS', effect: 'DASH IN MIDAIR, ONCE PER JUMP', how: () => 'JUMP, THEN ' + bindLabel('dash') },
+    'armor-arms': { name: 'BREAKER ARMS', effect: 'THIRD CHARGE: BOUNCING SHOT', how: () => 'HOLD ' + bindLabel('shoot') + ' LONGER' },
+    'armor-body': { name: 'ANCHOR PLATING', effect: 'LESS DAMAGE, NO LIGHT KNOCKBACK', how: () => 'ALWAYS ACTIVE' },
+    'armor-helmet': { name: 'RAM CREST', effect: 'JUMP UP THROUGH BRITTLE BLOCKS', how: () => 'JUMP INTO CRACKED CEILINGS' },
+};
+// Armor is equipped with UP, not by touch: Nova must stand on the capsule's floor, within its reach, in normal control.
+const ARMOR_REACH_X = 20;
+function armorInReach(P) {
+    if (!P || G.phase !== 'play' || P.state !== 'normal' || G.hold)
+        return null;
+    return G.ents.find(e => e.permanent && ARMOR_IDS.includes(e.id) && !e.dead && !hasCollectible(e.id)
+        && Math.abs(cx(P) - e.anchorX) < ARMOR_REACH_X && Math.abs(P.y + P.h - e.anchorY) <= 2) || null;
+}
 const ownsCollectible = (progress, id) => !!progress && Array.isArray(progress.collectibles) && progress.collectibles.includes(id);
 const hasCollectible = (id) => ownsCollectible(G.progress, id);
 const heartCount = (progress) => HEART_IDS.reduce((n, id) => n + Number(ownsCollectible(progress || G.progress, id)), 0);
@@ -109,6 +124,8 @@ function useTank(kind) {
         tanks[kind] -= amount;
         G.player.hp += amount;
         saveGame();
+        if (G.gauntlet)
+            G.gauntlet.heals++; // each health-tank transfer is a heal for the active gauntlet run
         return { amount, message: 'HEAL +' + amount };
     }
     const weapon = G.player.weapon;
@@ -125,6 +142,13 @@ function useTank(kind) {
     saveGame();
     return { amount, message: 'AMMO +' + amount };
 }
+// Subtanks freeze the world for a short acquisition beat (upgrade-feedback §1). Hearts and armor do not hold yet.
+const PERMANENT_HOLD_TICKS = 45;
+const TANK_TEXT = {
+    'tank-health-1': { name: 'HEALTH TANK', effect: 'STORES SPARE HEALTH PICKUPS' },
+    'tank-health-2': { name: 'HEALTH TANK', effect: 'STORES SPARE HEALTH PICKUPS' },
+    'tank-ammo': { name: 'AMMO TANK', effect: 'STORES SPARE WEAPON ENERGY' },
+};
 function collectPermanent(id) {
     const P = G.player;
     if (!P)
@@ -143,9 +167,13 @@ function collectPermanent(id) {
             entity.dead = true;
     if (actor)
         actor.dead = true;
-    G.upgradeBanner = { id, t: 90 };
+    const tank = id.startsWith('tank-');
+    G.upgradeBanner = { id, t: tank ? 150 : 90 };
+    if (tank)
+        G.hold = { t: 0, id };
+    checkCampaignAchievements(); // Heart and armor milestones are earned in the same save as the pickup
     saveGame();
-    SFX(id.startsWith('tank-') ? 'tank' : 'upgrade');
+    SFX(tank ? 'tank' : 'upgrade');
     return true;
 }
 function spawnPermanent(id, col, floorRow, clueRect) {
@@ -200,8 +228,8 @@ class PermanentPickup {
     collect(P) {
         if (G.phase !== 'play' || (P.state !== 'normal' && P.state !== 'hurt'))
             return;
-        if (P === G.player)
-            collectPermanent(this.id);
+        if (P === G.player && !this.id.startsWith('armor-'))
+            collectPermanent(this.id); // armor waits for UP (armorInReach)
     }
     draw() {
         drawW(pickupFrame(SPR.permanent[this.kind], G.t), this.anchorX, this.anchorY);

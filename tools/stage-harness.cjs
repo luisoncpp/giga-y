@@ -1,15 +1,16 @@
 'use strict';
 // Scripted input helpers over the actual classic-script runtime. These do not
 // grant health, invulnerability, weapons, or movement; routes supply actions.
+// Fresh sessions use the pre-retune combat tuning (see createGame's botTuning).
 const { createGame } = require('./game-harness.cjs');
-const ACTION_KEYS = Object.freeze({ left: 'ArrowLeft', right: 'ArrowRight', jump: 'KeyZ', dash: 'KeyC', shoot: 'KeyX', prev: 'KeyQ', next: 'KeyE' });
+const ACTION_KEYS = Object.freeze({ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', jump: 'KeyZ', dash: 'KeyC', shoot: 'KeyX', prev: 'KeyQ', next: 'KeyE' });
 const ENEMY_MARKERS = new Set(['w', 'f', 't', 'h', 'r', 'I', 'g', 'c', 's', 'l', 'b', 'J', 'H']);
 
 function snapshot(game) {
   return game.run(`({state:G.state,phase:G.phase,camera:{x:G.camx,y:G.camy},player:G.player&&{x:G.player.x,y:G.player.y,w:G.player.w,h:G.player.h,feet:G.player.y+G.player.h,onGround:G.player.onGround,hp:G.player.hp,maxhp:G.player.maxhp,state:G.player.state,weapon:G.player.weapon},level:G.level&&{id:G.level.id,width:G.level.w,height:G.level.h},lives:G.lives})`);
 }
 function startFresh(stageId, options = {}) {
-  const game = createGame(options);
+  const game = createGame({ botTuning: true, ...options });
   game.run(`G.progress=defaultProgress();G.lives=3;G.checkpoint=null;Input.keyDown={};Input.keyHit={};inCur={};inPrev={};startStage(${JSON.stringify(stageId)});`);
   if (options.isolateEnemies) game.run(`for(const sp of G.level.spawns)if(${JSON.stringify([...ENEMY_MARKERS])}.includes(sp.k))sp.gone=true;`);
   const player = snapshot(game).player;

@@ -1,15 +1,15 @@
 // Ambient types for game.ts (no import/export: shared global scope).
 
-/** One row of the pause menu; which fields are set depends on the tab (weapons / equipment+tanks / system). */
-interface PauseRow {
-  weapon?: number; id?: CollectibleId; label?: string; help?: string; tank?: TankKind; cfg?: boolean; exit?: boolean;
+/** One focusable pause-screen item with its screen rect: a weapon row, armor socket, heart strip, tank or system button. */
+interface PauseItem {
+  key: string; x: number; y: number; w: number; h: number;
+  weapon?: number; id?: CollectibleId; hearts?: boolean; tank?: TankKind; cfg?: boolean; exit?: boolean; title?: boolean; label?: string;
 }
 
 /** One row of the config screen (tab header, an action binding row, reset, back). */
 interface ConfigRow { tabs?: boolean; a?: ActionDef; reset?: boolean; back?: boolean; }
 
-/** A stage-select portrait slot: a master stage, or the fortress centre. */
-interface StageSlot { stage?: string; key?: ProgressField; boss?: string; fortress?: boolean; }
+/** A stage-select portrait slot: a master stage, or the centre cell that returns to the base. */
 
 /** Parallax star and weather particle. */
 interface StarPoint { x: number; y: number; s: number; }

@@ -1,0 +1,50 @@
+[1014/011457.744:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011457.973:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1014/011458.174:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1014/011502.771:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011512.780:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011532.810:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011634.104:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011634.120:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1014/011634.173:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1014/011848.256:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011848.407:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011853.424:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011903.438:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011912.992:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011913.017:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1014/011914.851:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1014/011914.920:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/011914.921:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/011914.920:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/011914.920:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/011914.920:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/011923.456:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011939.450:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011944.463:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/011954.482:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/012014.503:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/012354.679:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/012355.110:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1014/012356.911:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1014/012356.971:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012356.971:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012356.971:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012356.972:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012356.971:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012418.880:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/012418.898:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1014/012420.647:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1014/012420.704:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012420.704:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012420.704:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012420.705:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012420.704:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012446.861:WARNING:net\dns\dns_config_service_win.cc:609] Failed to read DnsConfig.
+[1014/012446.875:ERROR:ui\gl\angle_platform_impl.cc:47] vulkan_icd.cpp:158 (angle::vk::ScopedVkLoaderEnvironment::ScopedVkLoaderEnvironment): Error setting CWD for Vulkan layers init.
+[1014/012448.598:WARNING:ui\gl\angle_platform_impl.cc:52] vulkan_icd.cpp:388 (angle::vk::ChoosePhysicalDevice): Preferred device ICD not found. Using default physicalDevice instead.
+[1014/012448.653:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012448.653:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012448.653:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012448.653:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.
+[1014/012448.653:ERROR:cc\raster\one_copy_raster_buffer_provider.cc:290] Creation of StagingBuffer's SharedImage failed.

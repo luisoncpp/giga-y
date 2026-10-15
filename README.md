@@ -6,7 +6,7 @@ Open `index.html` in a modern browser, or run `python -m http.server 8765` and v
 
 Default keyboard controls: arrows/WASD to move, Z/J/Space to jump, X/K to shoot (hold for buster charge), C/L/left Shift to dash, Q/E to change weapon, Enter/P to pause, M to mute, F for fullscreen. Keyboard and gamepad bindings can be edited in CONFIG.
 
-Campaign clear flags and input bindings save locally in the browser. Position, lives, health, and weapon energy are session state.
+Three save slots keep independent campaign progress, upgrades, tank contents, EX clears and achievements locally in the browser. NEW GAME and CONTINUE open the slot picker; replacing an occupied slot requires confirmation. Existing saves appear in Slot 1. Input bindings are shared. Position, lives, health, and weapon energy are session state.
 
 See [documentation](docs/README.md), [current functionality](docs/live/features.md), and [contributor instructions](AGENTS.md).
 

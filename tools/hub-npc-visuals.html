@@ -1,0 +1,77 @@
+<!doctype html><meta charset="utf-8"><title>Vanguard Base NPC review</title>
+<style>body{background:#111b2b;color:#e4edf6;font:14px system-ui;margin:20px}canvas,img{image-rendering:pixelated;display:block;margin:16px 0;max-width:100%;height:auto}iframe{display:none}button{padding:8px}pre{white-space:pre-wrap}</style>
+<h1>Vanguard Base — resident pixel art</h1>
+<p>Seven designs, including both soldiers. Native feet stay on the floor. Atlas: neutral, blink, mirror; healer adds a dress-sway walking pose. Scene pairs show previous figures on the left and current figures on the right.</p>
+<button id="save" disabled>Save native PNGs</button><pre id="result">Loading...</pre>
+<canvas id="atlas" width="896" height="480"></canvas><canvas id="scenes" width="1024" height="3584"></canvas><iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result');
+const run=code=>frame.contentWindow.eval(code);
+let report;
+async function build(){try{
+  const old=await(await fetch('../assets/hub-npcs-v1/before-hub-art.ts.txt')).text();
+  // Keep the old figure only in this inspector, rather than duplicating it in production.
+  const draft=old.split('// Screen-space')[0]
+    .replace(/: Record<string, \{ coat: string; trim: string; hair: string \}>/g,'')
+    .replace(/: Record<string, Sprite>/g,'').replace(/: string/g,'').replace(/: number/g,'').replace(/: Sprite/g,'')
+    .replaceAll('HUB_LOOKS','hubBeforeLooks').replaceAll('hubFigureCache','hubBeforeCache').replaceAll('hubFigure','hubBeforeFigure');
+  frame.contentWindow.hubBeforeFigure=run(draft+';hubBeforeFigure');
+  const atlas=document.querySelector('#atlas'),g=atlas.getContext('2d');g.imageSmoothingEnabled=false;
+  for(let y=0;y<atlas.height;y+=16)for(let x=0;x<atlas.width;x+=16){g.fillStyle=(x/16+y/16)%2?'#26374c':'#1a283b';g.fillRect(x,y,16,16);}
+  const keys=['mechanic','soldier','engineer','child','guard','nurse','operator'];
+  const identities=[];
+  keys.forEach((key,i)=>{
+    for(let f=0;f<3;f++){
+      const s=run(`hubFigure('${key}',${f===1?1:0})`),data=s.c.getContext('2d').getImageData(0,0,s.w,s.h).data;
+      const flip=s.f.getContext('2d').getImageData(0,0,s.w,s.h).data;
+      if(data.some((v,j)=>j%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
+      if(!data.some((v,j)=>j%4===3&&v===255))throw Error('empty '+key);
+      for(let y=0;y<s.h;y++)for(let x=0;x<s.w;x++)for(let c=0;c<4;c++)if(data[(y*s.w+x)*4+c]!==flip[(y*s.w+s.w-1-x)*4+c])throw Error('mirror '+key);
+      if(f===0)identities.push(Array.from(data).join(','));
+      const x=i%4*224+f*64,y=Math.floor(i/4)*240;
+      g.drawImage(f===2?s.f:s.c,x,y,s.w*2,s.h*2);
+      if(f===0){g.fillStyle='#e4edf6';g.font='12px monospace';g.fillText(key==='nurse'?'healer':key,x+4,y+100);}
+    }
+  });
+  if(new Set(identities).size!==7)throw Error('repeated identity');
+  // The extra lower-right cell previews the healer's two walk keyframes.
+  for(let f=0;f<2;f++){
+    const s=run(`hubFigure('nurse',${f},true)`);
+    g.drawImage(s.c,672+f*64,240,s.w*2,s.h*2);
+    const pixels=s.c.getContext('2d').getImageData(0,0,s.w,s.h).data;
+    if(pixels.some((v,j)=>j%4===3&&v!==0&&v!==255))throw Error('walk alpha');
+    if(!Array.from(pixels).some((v,j)=>j%4===3&&v===255&&Math.floor(j/4/s.w)===s.ay-1))throw Error('walk feet off baseline');
+  }
+  g.fillStyle='#e4edf6';g.fillText('healer walk',676,340);
+  const a=document.querySelector('#scenes').getContext('2d');a.imageSmoothingEnabled=false;
+  const scenes=[['mechanic',152,400],['soldier',360,400],['soldier',960,400],['engineer',120,176],['child',1200,400],['guard',1176,176],['nurse',1880,400],['operator',1664,400]];
+  const beforeFigure=run('hubFigure');
+  scenes.forEach(([key,x,y],i)=>{
+    run(`startHub('${key==='nurse'?'sim':key==='operator'?'trans':'lift'}');placeNova(${x+(key==='operator'?-36:36)},${y});G.player.face=${key==='operator'?1:-1};G.t=64;G.hub.actors.forEach(a=>a.update());hubCamera(true);G.flash=0;G.fx=[];`);
+    const snap=run('JSON.stringify({t:G.t,hp:G.player.hp,x:G.player.x,y:G.player.y,progress:G.progress,nurse:G.hub.nurse})');
+    frame.contentWindow.hubReviewProduction=beforeFigure;
+    for(let side=0;side<2;side++){
+      run(`hubFigure=${side?'hubReviewProduction':'hubBeforeFigure'};drawHub();`);
+      a.drawImage(run('buf'),side*512,i*448,512,448);
+    }
+    if(snap!==run('JSON.stringify({t:G.t,hp:G.player.hp,x:G.player.x,y:G.player.y,progress:G.progress,nurse:G.hub.nurse})'))throw Error('draw mutated state');
+  });
+  run('hubFigure=hubReviewProduction');
+  const errors=JSON.parse(run('JSON.stringify(validationErrors)'));
+  if(errors.length)throw Error(JSON.stringify(errors));
+  report={pass:true,designs:keys,residentScenes:scenes.length,binaryAlpha:true,exactMirrors:true,distinctIdentities:true,walkFootBaseline:true,readOnlyDraw:true,browserErrors:errors};
+  result.textContent=JSON.stringify(report,null,2);document.querySelector('#save').disabled=false;
+}catch(e){result.textContent='FAIL '+e.stack;}}
+document.querySelector('#save').onclick=async()=>{
+  for(const id of ['atlas','scenes']){
+    const r=await fetch('/__capture?name=hub-npcs-v1-'+id,{method:'POST',body:document.querySelector('#'+id).toDataURL('image/png')});
+    if(!r.ok)throw Error('capture '+r.status);
+  }
+  result.textContent+='\nNative captures saved.';
+};
+(async()=>{
+  const html=await(await fetch('../index.html')).text();
+  const bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const reviewStore=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>reviewStore.get(k)||null,setItem:(k,v)=>reviewStore.set(k,String(v)),removeItem:k=>reviewStore.delete(k)}});<\/script>`;
+  frame.srcdoc=html.replace('<head>','<head>'+bootstrap);frame.onload=build;
+})();
+</script>

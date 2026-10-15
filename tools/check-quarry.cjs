@@ -303,9 +303,9 @@ inVM(() => {
     a(28 - b.hp === 4 && b.stun === 30 && b.inv === 30 && b.ai === 'idle', 'weapon ' + w + ': 4 damage, 30-tick stun and invulnerability, attack cancelled');
   }
   a(dmg(2, 'ice') === 1 && dmg(3, 'spark') === 1 && dmg(5, 'quakePod') === 1, 'non-weak specials deal 1');
-  const b = T.make(28), P = G.player; P.inv = 0; P.hp = P.maxhp; P.damage(b.dmg, cx(b)); a(P.hp === P.maxhp - 4, 'contact deals 4');
-  P.inv = 0; P.hp = P.maxhp; G.progress.collectibles = ['armor-body']; P.damage(4, 0); a(P.hp === P.maxhp - 2, 'Anchor Plating halves contact to 2');
-  P.inv = 0; P.hp = P.maxhp; P.damage(3, 0); a(P.hp === P.maxhp - 2, 'and rocks or waves from 3 to 2'); G.progress.collectibles = [];
+  const b = T.make(28), P = G.player; P.inv = 0; P.hp = P.maxhp; P.damage(b.dmg, cx(b)); a(P.hp === P.maxhp - 8, 'contact 4 is doubled to 8');
+  P.inv = 0; P.hp = P.maxhp; G.progress.collectibles = ['armor-body']; P.damage(4, 0); a(P.hp === P.maxhp - 6, 'Anchor Plating takes contact from 8 to 6');
+  P.inv = 0; P.hp = P.maxhp; P.damage(3, 0); a(P.hp === P.maxhp - 5, 'and rocks or waves from 6 to 5'); G.progress.collectibles = [];
   // death clears the encounter's shots and a weakness hit leaves already released rocks alone
   const c = T.make(28); T.toActive(c, 'rockfall'); T.run(c, 25); const rocks = G.eshots.length; a(rocks >= 2);
   c.inv = 0; c.hurt({ weapon: 6, kind: 'tidal', x: c.x, y: c.y, w: 8, h: 8 }); a(G.eshots.length === rocks, 'released rocks keep their bounded lifetime');
@@ -429,7 +429,7 @@ for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
   const reload = createGame({ storage: Object.fromEntries(g.store) });
   assert.equal(reload.run("loadGame()&&G.progress.rhino===true&&hasWeapon(5)"), true, 'reload keeps Quake Driver');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
-  assert.equal(g.run('G.state'), 'select');
+  assert.equal(g.run('G.state'), 'hub');
   console.log(`PASS Quarry: whole stage with actual enemies, baseline Buster Nova (no dash, no upgrades), door, Seismic Rhino defeated in ${fight.ticks} ticks -> clear flag 'rhino' -> Quake Driver reward -> save -> reload -> select`);
 
   // Optional routes, each in and out.

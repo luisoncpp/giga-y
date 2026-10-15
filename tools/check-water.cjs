@@ -8,7 +8,7 @@ const { createGame } = require('./game-harness.cjs');
 const { advance, startFresh } = require('./stage-harness.cjs');
 const r = require('./water-route.cjs');
 
-const game = createGame();
+const game = createGame({ botTuning: true }); // boss values as authored; Nova's damage scale is checked in check-upgrades.cjs
 const data = game.run(`(() => {const d=LEVEL_DATA.water;const rows=Array.from({length:28},()=> '');
   for(const c of d.chunks){for(let y=0;y<28;y++)rows[y]+=c[y];}
   return {rows,def:d,chunks:d.chunks.length,chunkShape:d.chunks.every(c=>c.length===28&&c.every(x=>x.length===16))}})()`);
@@ -347,7 +347,7 @@ inVM(() => {
   }
   a(dmg(1, 'fireball') === 1 && dmg(3, 'spark') === 1 && dmg(5, 'quakePod') === 1 && dmg(6, 'tidal') === 1, 'non-weak specials deal 1 (Tidal Burst does not hurt its own boss more)');
   const b = T.make(28), P = G.player; P.inv = 0; P.hp = P.maxhp; P.damage(b.dmg, cx(b)); a(P.hp === P.maxhp - 4, 'contact deals 4');
-  P.inv = 0; P.hp = P.maxhp; G.progress.collectibles = ['armor-body']; P.damage(4, 0); a(P.hp === P.maxhp - 2, 'Anchor Plating halves contact to 2');
+  P.inv = 0; P.hp = P.maxhp; G.progress.collectibles = ['armor-body']; P.damage(4, 0); a(P.hp === P.maxhp - 3, 'Anchor Plating takes a quarter off contact 4 (authored scale)');
   P.inv = 0; P.hp = P.maxhp; P.damage(3, 0); a(P.hp === P.maxhp - 2, 'and blades or jets from 3 to 2'); G.progress.collectibles = [];
   // a weakness hit leaves blades already launched; death clears every shot
   const c = T.make(28); T.toActive(c, 'blades'); T.run(c, 3); const n = G.eshots.length; a(n === 3);
@@ -431,7 +431,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [2, 'Cryo Shield']]) {
   const reload = createGame({ storage: Object.fromEntries(g.store) });
   assert.equal(reload.run('loadGame()&&G.progress.manta===true&&hasWeapon(6)'), true, 'reload keeps Tidal Burst');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
-  assert.equal(g.run('G.state'), 'select');
+  assert.equal(g.run('G.state'), 'hub');
   console.log(`PASS Aqueduct: whole stage with actual enemies, baseline Buster Nova (no dash, no upgrades), door, Tidal Manta defeated in ${fight.ticks} ticks -> clear flag 'manta' -> Tidal Burst reward -> save -> reload -> select`);
 
   // Optional routes, each in and out.

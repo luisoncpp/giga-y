@@ -36,6 +36,22 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
 
 {
   const game = createGame();
+  game.run("G.stageId='ice'; startStage('ice'); G.phase='play'; G.player.state='normal'; G.player.x=40; G.player.y=40; G.player.vy=3; G.player.onGround=false");
+  assert.equal(game.run("collectPermanent('tank-health-1')"), true);
+  assert.deepEqual(json(game, '[G.hold.t,G.hold.id,G.upgradeBanner.t]'), [0, 'tank-health-1', 150]);
+  const y = game.run('G.player.y');
+  game.run('for (let i = 0; i < 10; i++) updatePlay()');
+  assert.deepEqual(json(game, '[G.hold.t,G.player.y]'), [10, y]);
+  game.run('for (let i = 0; i < 40; i++) updatePlay()');
+  assert.equal(game.run('G.hold'), null);
+  assert.equal(game.run('G.upgradeBanner.t'), 145); // the banner waits out the hold and then counts down in play
+  game.run('updatePlay()');
+  assert.notEqual(game.run('G.player.y'), y);
+  pass('subtank acquisition holds the world for 45 ticks, then play resumes with the banner');
+}
+
+{
+  const game = createGame();
   game.run("G.stageId='fire'; startStage('fire'); G.phase='play'; G.progress.mantis=true; G.progress.collectibles.push('tank-ammo'); G.progress.tanks.ammo=4; G.player.weapon=0; G.energy=Array(WPN.length).fill(0); G.energy[0]=28; G.energy[1]=26");
   const result = json(game, 'allocateAmmoPickup(3)');
   assert.deepEqual(result, { weapon: 2, ammoTank: 1, discarded: 0 });
@@ -54,7 +70,7 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
 {
   const game = createGame();
   game.run("G.stageId='fire'; startStage('fire'); G.progress.collectibles.push('armor-arms','armor-body'); G.player.state='normal'; G.player.hp=28; G.player.charging=true; G.player.charge=30; G.player.damage(3,200)");
-  assert.deepEqual(json(game, '[G.player.hp,G.player.ch1,G.player.ch2]'), [26, 24, 64]);
+  assert.deepEqual(json(game, '[G.player.hp,G.player.ch1,G.player.ch2]'), [23, 24, 64]);
   game.run('G.player.state="normal"; G.player.weapon=0; G.player.fire(2)');
   assert.deepEqual(json(game, '[G.pshots.at(-1).dmg,G.pshots.at(-1).arms]'), [4, true]);
   game.run("const b=new Boss(120,30,30,'TEST'); b.state='fight'; b.hp=28; b.hurt(G.pshots.at(-1)); G.testBossHp=b.hp");
@@ -73,11 +89,11 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   game.run("G.pshots=[]; G.player.charging=true; G.player.charge=120; inCur={}; inPrev={shoot:true}; G.player.weapons(true)");
   assert.equal(game.run("G.pshots.at(-1).kind==='charge3'"), true);
   game.run("G.player.inv=0; G.player.state='normal'; G.player.hp=28; const results=[]; for(const n of [2,3,4,5,6]){G.player.hp=28;G.player.inv=0;G.player.state='normal';G.player.damage(n,200);results.push(28-G.player.hp)} G.damageResults=results; G.player.hp=28; G.player.inv=0; G.player.state='normal'; G.player.dashT=7; G.player.damage(2,200); G.bodyControl=[G.player.state,G.player.dashT,G.player.inv]");
-  assert.deepEqual(json(game, 'G.damageResults'), [1, 2, 2, 3, 3]);
-  assert.deepEqual(json(game, 'G.bodyControl'), ['normal',7,80]);
+  assert.deepEqual(json(game, 'G.damageResults'), [3, 5, 6, 8, 9]);
+  assert.deepEqual(json(game, 'G.bodyControl'), ['normal',7,60]);
   game.run("G.player.state='normal'; G.player.inv=0; G.player.x=120; G.player.y=80; G.level.t[5*G.level.w+7]=T_LAVA; G.player.update()");
   assert.equal(game.run("G.player.state==='dead'"), true);
-  pass('Arms releases at 24/64/120; Body halves damage, preserves control on one-point hits, and lava remains lethal');
+  pass('Arms releases at 24/64/120; hits land doubled and Body takes a quarter off, preserves control on light hits, and lava remains lethal');
 }
 
 {
@@ -151,6 +167,25 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   game.run("G.player.charge=40; G.player.charging=true; G.state='play'; G.phase='play'; inCur={pause:true}; inPrev={}; updatePlay() ");
   assert.equal(game.run("G.state==='pause' && G.player.charge===0 && !G.player.charging"), true);
   pass('permanent actors reconstruct on retry with saved-ID suppression and pause cancels charge');
+}
+
+{
+  // Armor is equipped with UP inside its reach; touching the capsule only shows nothing and takes nothing.
+  const game = createGame();
+  game.run("G.stageId='fire'; startStage('fire'); G.phase='play'; G.player.state='normal'; G.player.onGround=true; G.progress.collectibles=[]");
+  game.run("const a=G.ents.find(e=>e.permanent&&e.id==='armor-arms'); const P=G.player; P.x=a.anchorX-P.w/2; P.y=a.anchorY-P.h; P.vx=0; P.vy=0; G.camx=0");
+  assert.equal(game.run("armorInReach(G.player) && armorInReach(G.player).id"), 'armor-arms');
+  game.run('inCur={}; inPrev={}; updatePlay()');
+  assert.equal(game.run("G.progress.collectibles.includes('armor-arms')"), false, 'standing in reach without UP must not equip');
+  game.run("G.player.x=G.ents.find(e=>e.permanent&&e.id==='armor-arms').anchorX+40-G.player.w/2");
+  assert.equal(game.run('armorInReach(G.player)'), null, 'outside the reach there is no prompt');
+  game.run("G.player.x=G.ents.find(e=>e.permanent&&e.id==='armor-arms').anchorX-G.player.w/2; inCur={up:true}; inPrev={}; updatePlay()");
+  assert.equal(game.run("G.progress.collectibles.includes('armor-arms')"), true, 'UP in reach equips the part');
+  assert.equal(game.run("G.ents.some(e=>e.permanent&&e.id==='armor-arms')"), false);
+  assert.equal(game.run("G.upgradeBanner && G.upgradeBanner.id"), 'armor-arms');
+  game.run("inCur={}; inPrev={}; drawPlay()");
+  assert.equal(game.run("Object.values(ARMOR_TEXT).every(t=>textWidth(t.effect)+16<=208)"), true, 'armor effect lines fit beside the HUD gauges');
+  pass('armor capsules wait for UP inside their reach, with a prompt and no touch pickup');
 }
 
 console.log('Upgrade checks passed.');

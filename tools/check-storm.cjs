@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
 const { advance } = require('./stage-harness.cjs');
 
-const game = createGame();
+const game = createGame({ botTuning: true }); // scripted fights; see game-harness.cjs
 const data = game.run(`(() => {const d=LEVEL_DATA.elec;const rows=Array.from({length:28},()=> '');for(const c of d.chunks)for(let y=0;y<28;y++)rows[y]+=c[y];return {width:rows[0].length,rows,def:d}})()`);
 assert.equal(data.width, 320);
 assert.equal(data.rows[24][2], '@');

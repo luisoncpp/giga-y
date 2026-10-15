@@ -35,7 +35,7 @@ function setClock(age){run(`G.level.playAge=${age};for(const m of G.level.gimmic
 function fixtureStatus(){result.textContent=run(`JSON.stringify({age:G.level.playAge,state:G.state,gateOpen:G.level.gates[0].open,mechanics:G.level.gimmicks.map(g=>[g.id,g.state]),errors:validationErrors},null,2)`);}
 document.querySelector('#reset').onclick=()=>{resetFixture();fixtureStatus();};
 document.querySelector('#step').onclick=()=>{run('for(let i=0;i<20;i++){tick();}');render();fixtureStatus();};
-document.querySelector('#pause').onclick=()=>{run(`G.state=G.state==='pause'?'play':'pause';G.pauseTab=0;G.pauseSel=0;`);render();fixtureStatus();};
+document.querySelector('#pause').onclick=()=>{run(`if(G.state==='pause')G.state='play';else{openPause('play');G.pauseT=99;}`);render();fixtureStatus();};
 document.querySelector('#clock').onclick=()=>{setClock(Number(document.querySelector('#age').value));fixtureStatus();};
 document.querySelector('#open').onclick=()=>{run(`worldWeaponImpact(G.level,{weapon:0,kind:'pellet'},{x:200,y:150,w:8,h:6},{x:234,y:150,w:8,h:6});`);render();fixtureStatus();};
 document.querySelector('#control').onclick=()=>{run(`worldWeaponImpact(G.level,{weapon:6,kind:'tidal'},{x:100,y:140,w:20,h:12},{x:130,y:140,w:20,h:12});`);render();fixtureStatus();};

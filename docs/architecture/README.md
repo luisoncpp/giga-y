@@ -24,6 +24,8 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `bioforge-art-data.js`, `bioforge-art.js`, `bioforge-rooms.js`, `bioforge-hazards.js` | Overgrown Bioforge v3 palette and native modules, bronze terrain/backdrop, glass/earth/honeycomb interiors with root growth (`bioforgeFinishLevel`, called once per level from `loadLevel()`), and snapper/bramble/spore/fungus skins |
 | `jackpot-art.js`, `jackpot-rooms.js` | Jackpot Orbit ramps, terrain, spikes, sky/far/mid (`gravity` theme), interior back walls and the marquee sign (`paintJackpotDetails`) |
 | `levels.js` | Themes, maps, loading/prerender, collision, doors |
+| `hub-map.js` | Vanguard Base two-floor map (`HUB_RECTS`), rooms, doors, spawns, residents, pads and interaction zones (`LEVEL_DATA.hub`) |
+| `base-art-data.js`, `base-backdrop.js`, `base-art.js`, `base-rooms.js`, `base-props.js` | Vanguard Base's approved Hunter Command ramps, embedded native details, terrain and hangar parallax, interior back walls and live fittings; loads after `hub-map.js`, before any hub entry |
 | `themes.js` | Five lazy expansion themes and fortress ice terrain |
 | `wind-interiors.js` | Sky Turbine rear walls, machinery and concealed Mooring Well clue |
 | `player.js` | Player movement/state/weapons/projectiles |
@@ -39,7 +41,11 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `warden-art-data.js`, `warden-art.js`, `warden.js` | Native Aegis Warden pose/portrait maps, synchronous sprite construction and Citadel Ramparts encounter; art precedes actor and registry |
 | `architect-art-data.js`, `architect-art.js`, `architect.js` | Null Architect recovered native pose/bust maps, cached sprite factories, retained procedural draft, orb and telegraph art, then the class and its boss-owned floor-wipe slabs (after `warden.js`) |
 | `boss-registry.js` | Authoritative constructors, display names, sprites/themes and portrait/reveal offsets |
-| `game.js` | Screen/phase transitions, actor orchestration, UI/HUD, boot/frame loop |
+| `hub-npc-art-data.js`, `hub-art.js`, `hub-achievements.js`, `hub-rematch.js`, `hub.js` | Native resident pixel maps and palette-based live art; achievement registry and trophy list; EX rematch, pad and gauntlet rules; the walkable base state (`startHub`, `updateHub`, `drawHub`) |
+| `teleport-menu.js` | Trans Server teleport menu overlay (`MENU_STAGES`, portraits, input) and the shared `drawBossBust()`; loaded after `hub.js` |
+| `hud.js` | Play HUD: bevelled steel gauges for health, weapon energy, boss health and lives, with icon sockets (`drawHUD`); read-only ([graphics](graphics.md#hud-gauges)) |
+| `save-slots.js` | Three-slot New Game/Continue picker, progress summaries and replacement confirmation; uses storage helpers in `core.js` |
+| `game.js` | Screen/phase transitions, actor orchestration, UI, boot/frame loop |
 
 Sources are TypeScript in [src](../../src/), compiled by `tsc` (`npm run build`) into the committed, generated [js](../../js/) that `index.html` loads; never edit `js/` by hand. Files are non-module scripts: TypeScript checks them as one shared global scope, matching the classic-script runtime, and must never gain `import`/`export`. Shared ambient types live in `src/types/*.d.ts` (`model.d.ts` owns `GameState`, `Level`, `Entity`). Class fields are declared with `declare` so ES2022 emit adds no initializers. `tools/stamp-versions.cjs` refreshes the `?v=` hashes in `index.html` after each build. Art precedes sprite construction, the boss base precedes subclasses, and boot runs last; load order is a runtime contract.
 

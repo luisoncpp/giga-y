@@ -250,7 +250,7 @@ function armorRoute() {
   }
   assert.equal(d.state().wall, -1, 'caught the mountain face');
   faceClimb(d, -1, 144, 'face climb', [138, 144]);
-  d.go(3000, 'left'); d.wait('hasCollectible("armor-body")', 'Anchor Plating', 120, ['left']);
+  d.go(3010, 'left'); d.wait('hasCollectible("armor-body")', 'Anchor Plating', 120, ['up']); // capsule reach: stand, then UP
   d.go(3150, 'right'); d.wait('G.player.onGround&&G.player.y+26===400', 'drop to the Deep Cut floor', 200, ['right']);
   return d;
 }

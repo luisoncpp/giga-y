@@ -1,6 +1,6 @@
 # Upgrade feedback
 
-**Status: proposal (2026-10-06), not implemented.** How to make collecting and using a permanent upgrade (Hearts, Boots/Arms/Body/Helmet, the three tanks) feel significant. It follows the armor designs decided in the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md#armor-decided-2026-10-05) (Ricochet Breaker, Anchor Plating, Ram Crest) and keeps the resource rules in [player upgrades and tanks](player-upgrades-and-tanks.md). Where this page changes the acquisition presentation in those pages (the 90-tick banner, "no mandatory cutscene"), it is a proposal until the [open decisions](#open-decisions) are answered.
+**Status: proposal (2026-10-06). Subtank hold implemented 2026-10-14 (§1 Tank row, the tank banner in §2); everything else is still proposal.** How to make collecting and using a permanent upgrade (Hearts, Boots/Arms/Body/Helmet, the three tanks) feel significant. It follows the armor designs decided in the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md#armor-decided-2026-10-05) (Ricochet Breaker, Anchor Plating, Ram Crest) and keeps the resource rules in [player upgrades and tanks](player-upgrades-and-tanks.md). Where this page changes the acquisition presentation in those pages (the 90-tick banner, "no mandatory cutscene"), it is a proposal until the [open decisions](#open-decisions) are answered. The owner has since decided that tanks (subtanks) take the same hold as Hearts and armor.
 
 The pickup art itself was redrawn on 2026-10-06 (animated capsules, Heart, armor capsules and tanks; see [graphics](../../../architecture/graphics.md) and the [before/after sheet](../../../references/pickups-before-after.png)). This page covers everything after Nova touches one.
 
@@ -16,7 +16,7 @@ Measured against the source on 2026-10-06:
 | Nova | Armor plates appear on the sprite on the next frame (new armor mask); no flash or pose | `heroSprites()` in [sprites.ts](../../../../src/sprites.ts) |
 | HUD | A Heart lengthens the HP bar by two segments without highlighting them; tanks have no HUD presence | `drawHUD()` |
 | Use | Boots air dash reuses the ground `dash` sound and dust, plus a trail sprite. Arms, Body and Helmet have no use-time cue | [player.ts](../../../../src/player.ts) |
-| Later | Pause Equipment tab lists FOUND/NOT FOUND and tank contents | `PAUSE_EQUIPMENT` |
+| Later | Single-screen pause shows armor on a Nova portrait, a heart strip and tank contents | `PAUSE_ARMOR`, `pauseItems()` |
 
 What is missing:
 
@@ -36,12 +36,14 @@ What is missing:
 
 ## 1. Acquisition beat
 
-A short world-freeze ("hold") when a Heart or armor part is collected. Tanks and extra lives stay nonblocking.
+A short world-freeze ("hold") when a Heart, a tank or an armor part is collected. Extra lives and ordinary drops stay nonblocking.
 
 | Tier | Hold | Nova | Effects | Audio |
 | --- | --- | --- | --- | --- |
 | Extra life / ordinary drops | none | none | 4-frame sparkle burst at the pickup (new `fx` kind) | existing `oneup` / `pickup` |
-| Tank | none | none | sparkle burst; the HUD tank icon (§3) appears and pulses | existing `tank` |
+| Tank | 45 ticks (jump/shoot skips after 30) | power-up pose, white silhouette flash on ticks 0–6 | sparkle ring; the HUD tank icon (§3) appears and pulses; the tank's name and fill gauge show in the centred card | existing `tank` |
+
+Implemented for tanks (2026-10-14): the world freeze (`G.hold`, see the contract below), the 45-tick skippable hold, and the centred card with the tank's icon, name, effect and "USE IT IN PAUSE" line. The banner then stays 150 ticks in the bottom panel. Not yet built: the Nova power-up pose and flash, the sparkle ring, and the HUD tank gauges (§3). Hearts and armor still have no hold.
 | Heart | 45 ticks | power-up pose, white silhouette flash on ticks 0–6 | sparkle ring; the new HP segments fill one by one with a tick each (§3) | new `heartGet`: rising fifth plus a low thump |
 | Armor | 75 ticks (jump/shoot skips after 30) | capsule beam: the capsule's light column stays for the hold, Nova flashes white, then the plated sprite fades in by palette steps (old palette → white → plated) | 8-point sparkle ring, 2-tick screen flash, 2 px shake on plate-in | new `armorGet`: 1.2 s fanfare; music ducks for the hold |
 
@@ -105,7 +107,7 @@ Feedback works best when the level asks for the ability straight away. This adds
 
 ## 6. Lasting record
 
-- **Pause Equipment tab:** use the new names and effect lines; show `HEARTS 3/8`, `ARMOR 2/4`, `TANKS 1/3`.
+- **Pause screen:** use the new names and effect lines (it already shows `ARMOR n/4` and `HEARTS n/8`).
 - **Stage select:** under each cleared master's portrait, small pips for the stage's permanents (filled when found), so missing secrets give a reason to replay. The pips need only `UPGRADE_DATA` and saved IDs; no new save fields.
 - **Stage clear:** the mission-complete card adds `SECRETS 1/2` for that stage.
 - **Nova:** armor stays visible on her sprite (already true), the teleport beam bands already encode owned parts, and the stage-select portrait should use the current armor mask.
@@ -126,10 +128,20 @@ Owners follow the [architecture](../../../architecture/README.md); no new script
 
 ## Phases
 
-1. **Words and sound (cheapest, most value).** `UPGRADE_TEXT`, how-to lines, banner queue and placement, `heartGet`/`armorGet`, sparkle burst, pause names and counts.
+1. **Words and sound (cheapest, most value).** `UPGRADE_TEXT`, how-to lines, banner queue and placement, `heartGet`/`armorGet`, sparkle burst, pause names and counts, and the [sound polish](#sound-polish-task) pass.
 2. **The beat.** `G.hold`, power-up pose and plate-in, Heart segment growth, HUD tank gauges and overflow `+n`, animated tank use.
 3. **Ability cues.** Boots cues now; Arms, Body and Helmet cues are delivered with their [rework implementation](obstacles-and-upgrades-rework.md#3-things-to-change-implementation-notes-not-done), since the abilities change.
 4. **Collection record and proving grounds.** Stage-select pips, clear tally, and a proving ground in each stage redesign.
+
+## Sound polish (task)
+
+Many pickups have sounds that are too quiet, too short or too similar to the stage music, so the player misses them. This is most serious for pickups behind fake walls (secret entrances), where the sound is often the only cue that something was found.
+
+- Audit every pickup sound (capsules, Extra life, Heart, armor, tanks, drops) in the stage music mix, including the walls and rooms behind fake walls.
+- Make the sound the first cue: raise its level above the music, lengthen it enough to be heard over the stage's loop, and give it a distinct timbre so it does not read as a hit or menu sound.
+- Keep the sounds consistent across tiers (see the tiers in §1) so the rarer item is heard more clearly.
+- Check the fake-wall rooms specifically: play each with the stage music on and confirm the pickup sound is audible from the wall's far side.
+- Playtest question for the owner: Did you hear the pickup behind each fake wall?
 
 ## Validation
 
@@ -141,7 +153,7 @@ Owners follow the [architecture](../../../architecture/README.md); no new script
 
 ## Open decisions
 
-1. **Hold or no hold.** The upgrades plan currently says no mandatory cutscene and a nonblocking banner. Recommended: a skippable 45–75 tick hold for Hearts and armor only, with tanks and drops kept nonblocking.
+1. **Hold or no hold.** Decided by the owner (2026-10-14): the subtanks (the three tanks found across the game) get a hold too, like Hearts and armor. Hearts, tanks and armor hold; extra lives and ordinary drops stay nonblocking. The [player upgrades spec](player-upgrades-and-tanks.md) still says "no mandatory cutscene" for all permanents and needs updating once this plan is accepted.
 2. **Item names.** The table in §2 uses placeholders (LEAP BOOTS, BREAKER ARMS, ANCHOR PLATING, RAM CREST, HEART CORE).
 3. **HUD tank gauges.** These add permanent HUD elements under the weapon bar. The alternative is showing them only for 90 ticks after a change.
 4. **Stage-select pips.** These reveal how many secrets each stage has, which encourages replay but removes some surprise.

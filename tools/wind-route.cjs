@@ -247,7 +247,8 @@ function wellRoute() {
   d.wait('G.player.onGround&&G.player.y+26===448', 'slide into the tunnel mouth', 400, ['right']);
   d.lullCross({ id: 'ballast-headwind', edge: 3248 + OVERHANG, feet: 448, label: 'first dip' });
   d.lullCross({ id: 'ballast-headwind', edge: 3360 + OVERHANG, feet: 448, label: 'second dip' });
-  d.wait("hasCollectible('armor-boots')", 'Boots capsule', 900, ['right']);
+  d.go(3510, 'right', 900);
+  d.wait("hasCollectible('armor-boots')", 'Boots capsule', 60, ['up']); // capsule reach: stand, then UP
   d.lullCross({ id: 'ballast-headwind', edge: 3408 - OVERHANG, feet: 448, label: 'second dip, west', dir: 'left', calmFrom: 0, calmTo: 180 });
   d.lullCross({ id: 'ballast-headwind', edge: 3296 - OVERHANG, feet: 448, label: 'first dip, west', dir: 'left', calmFrom: 0, calmTo: 180 });
   d.go(3118, 'left', 600);

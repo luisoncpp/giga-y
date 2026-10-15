@@ -34,13 +34,22 @@ const G = {
     level: null, player: null, boss: null,
     ents: [], pshots: [], eshots: [], fx: [],
     lives: 3, shake: 0,
-    progress: null, saveWarning: 0,
+    progress: null, saveWarning: 0, saveSlot: 1,
 };
+// Screen and hub fields start here, typed by GameState rather than by the literal above.
+Object.assign(G, {
+    pauseRet: 'play', pauseFocus: 'w0', pauseT: 99, stageRematch: false,
+    hub: null, rematch: null, gauntlet: null, achQueue: [], achBanner: null, hold: null,
+});
 const SAVE_KEY = 'novavanguard_save';
+const SAVE_SLOTS = [1, 2, 3];
+// Slot 1 keeps the original key: existing saves need no copy or destructive migration.
+function saveSlotKey(slot) { return slot === 1 ? SAVE_KEY : SAVE_KEY + '_' + slot; }
 const PROGRESS_FIELDS = [
     'intro', 'mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle',
     'fortress1', 'fortress2', 'final',
 ];
+const MASTER_KEYS = ['mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle'];
 const COLLECTIBLE_IDS = [
     'heart-fire', 'heart-ice', 'heart-elec', 'heart-wind', 'heart-earth', 'heart-water', 'heart-nature', 'heart-gravity',
     'armor-boots', 'armor-arms', 'armor-body', 'armor-helmet',
@@ -49,12 +58,15 @@ const COLLECTIBLE_IDS = [
 const HEALTH_TANK_IDS = ['tank-health-1', 'tank-health-2'];
 const AMMO_TANK_ID = 'tank-ammo';
 function defaultProgress() {
-    const p = { version: 2 };
+    const p = { version: 3 };
     for (const k of PROGRESS_FIELDS)
         p[k] = false;
     p.legacyFinal = false;
     p.collectibles = [];
     p.tanks = { health1: 0, health2: 0, ammo: 0 };
+    p.gateOnline = false;
+    p.rematches = [];
+    p.achievements = [];
     return p;
 }
 function hasProgressObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
@@ -62,14 +74,14 @@ function normalizeProgress(raw) {
     if (!hasProgressObject(raw))
         return null;
     const version = raw.version;
-    if (version !== undefined && version !== 1 && version !== 2)
+    if (version !== undefined && version !== 1 && version !== 2 && version !== 3)
         return null;
     const p = defaultProgress();
     if (version === undefined || version === 1) {
         for (const k of ['intro', 'mantis', 'tortoise', 'serpent'])
             p[k] = raw[k] === true;
         p.legacyFinal = raw.final === true;
-        return p;
+        return finishProgressV3(p, raw);
     }
     for (const k of PROGRESS_FIELDS)
         p[k] = raw[k] === true;
@@ -92,13 +104,23 @@ function normalizeProgress(raw) {
         health2: normalizeTank('health2', healthCap, HEALTH_TANK_IDS[1]),
         ammo: normalizeTank('ammo', 28, AMMO_TANK_ID),
     };
-    const allMasters = ['mantis', 'tortoise', 'serpent', 'raptor', 'rhino', 'manta', 'hornet', 'beetle'].every(k => p[k]);
+    const allMasters = MASTER_KEYS.every(k => p[k]);
     if (!p.intro || !allMasters)
         p.fortress1 = p.fortress2 = p.final = false;
     if (!p.fortress1)
         p.fortress2 = p.final = false;
     if (!p.fortress2)
         p.final = false;
+    return finishProgressV3(p, raw);
+}
+// Version 3 fields: the Zenith Gate flag, EX clears and achievements. Versions 1 and 2 derive the gate from fortress1 and
+// start with no rematches or achievements; campaign achievements the record already meets are granted silently.
+function finishProgressV3(p, raw) {
+    const allMasters = MASTER_KEYS.every(k => p[k]);
+    p.gateOnline = allMasters && (raw.gateOnline === true || p.fortress1);
+    const rematchRaw = Array.isArray(raw.rematches) ? raw.rematches : [];
+    p.rematches = [...new Set(rematchRaw.filter((k) => MASTER_KEYS.includes(k) && p[k]))].sort();
+    p.achievements = achievementIdsFor(p, Array.isArray(raw.achievements) ? raw.achievements : []);
     return p;
 }
 function saveGame() {
@@ -109,7 +131,7 @@ function saveGame() {
     }
     G.progress = p;
     try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(p));
+        localStorage.setItem(saveSlotKey(G.saveSlot), JSON.stringify(p));
         G.saveWarning = 0;
         return true;
     }
@@ -118,28 +140,36 @@ function saveGame() {
         return false;
     }
 }
-function loadGame() {
+function readSaveSlot(slot) {
+    let stored;
     try {
-        const raw = JSON.parse(localStorage.getItem(SAVE_KEY));
-        const p = normalizeProgress(raw);
-        if (!p)
-            return false;
-        G.progress = p;
-        if (raw.version === undefined || raw.version === 1)
-            saveGame();
-        return true;
-    }
-    catch (e) { }
-    return false;
-}
-function hasSave() {
-    try {
-        return normalizeProgress(JSON.parse(localStorage.getItem(SAVE_KEY))) !== null;
+        stored = localStorage.getItem(saveSlotKey(slot));
     }
     catch (e) {
-        return false;
+        return { status: 'unavailable', progress: null };
     }
+    if (stored === null)
+        return { status: 'empty', progress: null };
+    try {
+        const raw = JSON.parse(stored);
+        const p = normalizeProgress(raw);
+        if (p)
+            return { status: 'ready', progress: p, migrated: raw.version !== 3 };
+    }
+    catch (e) { }
+    return { status: 'invalid', progress: null };
 }
+function loadGame(slot = G.saveSlot) {
+    const record = readSaveSlot(slot);
+    if (record.status !== 'ready')
+        return false;
+    G.saveSlot = slot;
+    G.progress = record.progress;
+    if (record.migrated)
+        saveGame(); // rewrite older records only in the selected slot
+    return true;
+}
+function hasSave() { return SAVE_SLOTS.some(slot => readSaveSlot(slot).status === 'ready'); }
 G.progress = defaultProgress();
 // ---------- Input: rebindable keyboard + gamepad ----------
 // Each action has SLOTS bindings per device. Keyboard bindings are KeyboardEvent.code values;

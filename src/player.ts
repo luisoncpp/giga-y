@@ -2,6 +2,16 @@
 // ---------- Player: Nova (run, dash, dash-jump, wall slide/kick, charge buster, special weapons) ----------
 const WALK = 1.5, DASH = 3.5, JUMPV = -5.2, GRAV = 0.25, MAXFALL = 5.5, WALLSLIDE = 1.1, KICKV = -5.0;
 const CH1 = 32, CH2 = 88, CH3 = 120;
+// Difficulty: every hit on Nova is doubled from the authored values (2 ordinary enemy, 3 boss shot, 4 boss contact), so a
+// baseline 28 HP Nova survives seven enemy hits. Hearts (+16 HP), Body (a quarter off, at least 1) and tanks bring it back down.
+const NOVA_DAMAGE_SCALE = 2;
+const NOVA_HURT_INV = 60; // invulnerability ticks after an accepted hit
+// Scripted route checks restore the pre-retune tuning (scale 1, 80 ticks) because their bots facetank; the game never changes these.
+let novaDamageScale = NOVA_DAMAGE_SCALE, novaHurtInv = NOVA_HURT_INV;
+function novaHitDamage(n: number, body: boolean): number {
+  const d = n * novaDamageScale;
+  return body ? d - Math.max(1, Math.floor(d / 4)) : d;
+}
 const WPN: WeaponDef[] = [
   { index: 0, name: 'NOVA BUSTER', boss: null, cost: 0, cap: 3, fire: 'buster', icon: 0, palette: 0, sound: 'shoot', demo: 'pellet' },
   { index: 1, name: 'BLAZE ARC', boss: 'mantis', cost: 2, cap: 2, fire: 'fireball', icon: 1, palette: 1, sound: 'fire', demo: 'fireball' },
@@ -217,6 +227,7 @@ class Player {
     }
   }
   weapons(ctl: boolean) {
+    if (G.state === 'hub') return; // no firing, charging or weapon switching in the Vanguard Base
     if (ctl && (btnp('prev') || btnp('next'))) {
       const d = btnp('next') ? 1 : -1;
       let w = this.weapon;
@@ -292,12 +303,12 @@ class Player {
   }
   damage(n: number, srcX: number) {
     if (G.phase === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
-    const reduced = hasCollectible('armor-body') ? Math.max(1, Math.ceil(n / 2)) : n;
-    this.hp -= reduced;
+    const body = hasCollectible('armor-body');
+    this.hp -= novaHitDamage(n, body);
     SFX('hurt'); G.shake = 4;
     if (this.hp <= 0) { this.hp = 0; this.die(); return; }
-    if (hasCollectible('armor-body') && reduced === 1) { this.inv = 80; return; }
-    this.state = 'hurt'; this.hurtT = 22; this.inv = 80;
+    if (body && n <= 2) { this.inv = novaHurtInv; return; } // Body: light (ordinary-enemy) hits cause no knockback
+    this.state = 'hurt'; this.hurtT = 22; this.inv = novaHurtInv;
     this.face = srcX > cx(this) ? 1 : -1;
     this.dashT = 0; this.airDashT = 0; this.dashJump = false; this.kick = 0;
     if (this.vy < 0) this.vy = 0;

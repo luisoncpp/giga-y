@@ -49,12 +49,16 @@ function createGame(options = {}) {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const scripts = [...html.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1]);
   for (const script of scripts) vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context, { filename: script, timeout: 30000 });
+  // Scripted route bots facetank fights, so route checks use the pre-retune combat tuning (authored damage, 80-tick
+  // invulnerability) and prove reachability and clears, not difficulty. Rule checks keep the game's tuning (player.ts).
+  if (options.botTuning) run('novaDamageScale=1;novaHurtInv=80');
   return { context, run, store, options, listeners, get writes() { return writes; } };
 }
 module.exports = { createGame };
 if (require.main === module) {
   const game = createGame();
-  for (const id of game.run('Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks))')) {
+  // The Vanguard Base (category hub) has no boss and boots through check-hub.cjs instead of startStage().
+  for (const id of game.run("Object.keys(LEVEL_DATA).filter(id=>Array.isArray(LEVEL_DATA[id].chunks)&&LEVEL_DATA[id].campaign.category!=='hub')")) {
     game.run(`G.lives=2;startStage(${JSON.stringify(id)});for(let i=0;i<180;i++)tick();if(G.player.state!=='normal'||G.player.hp<=0)throw Error('unsafe start');drawPlay();`);
     console.log('PASS playable boot:', id);
   }

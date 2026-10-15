@@ -170,17 +170,18 @@ class Enemy {
         for (let i = 0; i < this.loot; i++) {
             const r = Math.random();
             let k = null;
-            if (r < 0.14)
+            // Health drops are scarce (8% small, 2% large); weapon energy 8%/3%, extra life 1%.
+            if (r < 0.08)
                 k = 'hpS';
-            else if (r < 0.22)
+            else if (r < 0.16)
                 k = 'wpS';
-            else if (r < 0.26)
+            else if (r < 0.18)
                 k = 'hpB';
-            else if (r < 0.29)
+            else if (r < 0.21)
                 k = 'wpB';
-            else if (r < 0.3)
+            else if (r < 0.22)
                 k = 'L';
-            if (k)
+            if (k && !G.rematch)
                 G.ents.push(new Item(k, cx(this) + (i ? (i & 1 ? -1 : 1) * 10 * Math.ceil(i / 2) : 0), this.y + this.h, true));
         }
     }

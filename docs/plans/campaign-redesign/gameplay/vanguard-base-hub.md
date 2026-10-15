@@ -1,6 +1,6 @@
 # Vanguard Base hub
 
-**Status: proposal (2026-10-10), implementation plan completed 2026-10-13, not implemented.** Start with [Before implementation](#before-implementation); the [runtime design](#runtime-design) maps each element onto the current code. A walkable base in the style of the *Mega Man Zero 2* Resistance Base, reached after Highway Ruins. It replaces the menu-only stage select as the place the player returns to between missions. The 3×3 grid and the fortress submenu stay in the code; the hub opens them from in-world machines. This page is a plan. Nothing here describes current behavior; see [campaign architecture](../../../architecture/campaign.md) for that.
+**Status: proposal (2026-10-10), implementation plan completed 2026-10-13, implemented in the working tree 2026-10-14 (uncommitted) for phases 1a–4 with the Hunter Command environment integrated through R4–R5 of the rework.** Built: the hub engine, routing and save v3, rooms, residents, the Nurse, the Simulator with EX rematches and gauntlet medals, achievements and the Trophy Gallery. Open: phase 0 (the owner's checkpoint commit), dedicated base sound effects (phase 5), finished statues and the per-boss EX patterns (phase 6). See [the architecture notes](../../../architecture/campaign.md#vanguard-base) for the code map and [`tools/check-hub.cjs`](../../../../tools/check-hub.cjs) for the checks. **Rework implemented 2026-10-14:** the [Vanguard Base rework](vanguard-base-rework.md) replaces this page's layout, the Simulator console and grid, and phase 5's `base` art. A walkable base in the style of the *Mega Man Zero 2* Resistance Base, reached after Highway Ruins. It replaces the menu-only stage select as the place the player returns to between missions. The 3×3 grid and the fortress submenu stay in the code; the hub opens them from in-world machines. This page is a plan. Nothing here describes current behavior; see [campaign architecture](../../../architecture/campaign.md) for that.
 
 **Supersedes:** the approved decision "No master rematch gauntlet" in the [package index](../README.md#approved-campaign-decisions) (owner request, 2026-10-10), and the campaign-and-saving rule that clears and pause exits return to `select`.
 
@@ -155,10 +155,10 @@ A lift pad at the west end. Using it asks `RETURN TO HIGHWAY RUINS? YES / NO`. Y
 
 A woman stands beside a plain house door immediately east of the Simulator door. She is the one resident who does not say "blah".
 
-1. Near her, the ▲ appears. Talking: `I CAN RESTORE YOUR STRENGTH. COME INSIDE.`
+1. Near her, the ▲ appears. Talking, speaker `LADY`: `PLEASE LET ME HELP YOU. COME INSIDE.` (the Zelda II line; the first wording was replaced)
 2. She turns and walks into the door. Nova follows by pressing `up` at the door (as in Zelda II, the player has to follow her in).
-3. Inside is never shown: the screen holds black for about 2 seconds while a short original healing jingle plays and the HP bar fills.
-4. Nova steps back out with full HP and every weapon energy pool at 28. Tanks are not refilled; they stay a saved, scarce resource.
+3. Inside is never shown: the screen holds black for about 2 seconds while the health-recover sound plays.
+4. Nova steps back out with full HP and every weapon energy pool at 28, and a `HEALTH RESTORED` notice appears as the screen fades back in. Tanks are not refilled; they stay a saved, scarce resource.
 5. If Nova is already full: `YOU LOOK FINE TO ME.` and she stays put.
 
 No sign, no label and no mention in menus; the door looks like every other house door. The joke is for players who recognise it.

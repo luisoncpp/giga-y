@@ -19,11 +19,11 @@ assert.equal(fs.game.run('G.phase'), 'victory');
 assert.ok(fs.game.run('G.lives') >= 3);
 const remainingHP = fs.game.run('G.player.hp');
 advance(fs, [], 330);
-assert.equal(fs.game.run('G.state'), 'select');
+assert.equal(fs.game.run('G.state'), 'hub');
 assert.equal(fs.game.run('G.progress.intro'), true);
 assert.equal(fs.game.run('G.progress.collectibles.length'), 0);
 assert.equal(fs.game.run('WPN.filter(w=>w.boss&&hasWeapon(w.index)).length'), 0);
-assert.equal(fs.game.run('STAGES.filter(s=>s.stage).length'), 8);
+assert.equal(fs.game.run('MENU_STAGES.length'), 8);
 console.log('PASS Highway: seeded2026 full baseline28HP/Buster run with actual enemies and debris, door, Goliath, victory and intro-only reward; remainingHP=' + remainingHP);
 
 // Focused encounter fixtures position actors in the arena explicitly. They test

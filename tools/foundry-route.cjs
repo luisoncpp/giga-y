@@ -253,7 +253,7 @@ function heartRoute() {
 function armsRoute() {
   const d = section(2165, 336);
   d.climbWall('right', 144, 'left', 'service chimney');
-  d.go(2072, 'left'); d.wait('hasCollectible("armor-arms")', 'Arms collection', 60);
+  d.go(2072, 'left'); d.wait('hasCollectible("armor-arms")', 'Arms collection', 60, ['up']); // capsule reach: stand, then UP
   d.go(2160); d.wait('G.player.onGround&&G.player.y+26===336', 'drop back to the refuge', 200, []);
   assert.equal(d.s.game.run('G.player.ch1===24&&G.player.ch2===64'), true);
   return d;

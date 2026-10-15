@@ -12,13 +12,13 @@
 const frame=document.querySelector('#game'),result=document.querySelector('#result'),run=code=>frame.contentWindow.eval(code);
 const render=()=>run('STATES[G.state][1]();present();'),g=document.querySelector('#atlas').getContext('2d'),wave=document.querySelector('#waveforms').getContext('2d');
 function full(){run('G.progress=defaultProgress();G.progress.intro=true;for(const id of masterClearFields())G.progress[id]=true;G.progress.collectibles=COLLECTIBLE_IDS.slice();G.progress.tanks={health1:14,health2:0,ammo:28};G.energy=Array(9).fill(28);');}
-function pause(tab){full();run(`startStage('fire');G.phase='play';G.player.state='normal';G.player.hp=34;G.state='pause';G.pauseTab=${tab};G.pauseSel=0;G.pauseSelByTab=[0,0,0];`);render();}
+function pause(tab){full();run(`startStage('fire');G.phase='play';G.player.state='normal';G.player.hp=34;openPause('play');G.pauseT=99;G.pauseFocus=${JSON.stringify(tab)};`);render();}
 document.querySelector('#grid').onclick=()=>{full();run('goSelect();');render();};
 document.querySelector('#locked').onclick=()=>{run('G.progress=defaultProgress();G.progress.intro=true;goSelect();G.selCur=4;G.st=20;');render();};
 document.querySelector('#fortress').onclick=()=>{full();run("goSelect();G.selectMenu='fortress';G.fortressSel=2;");render();};
-document.querySelector('#weapons').onclick=()=>pause(0);document.querySelector('#equipment').onclick=()=>pause(1);
+document.querySelector('#weapons').onclick=()=>pause('w0');document.querySelector('#equipment').onclick=()=>pause('armor-helmet');
 document.querySelector('#boss').onclick=()=>{full();run("startStage('fire');G.phase='boss';G.player.state='normal';G.boss=new Mantis(180);G.boss.state='fight';G.boss.y=176-G.boss.h;G.boss.hp=32;G.boss.maxhp=32;G.ents=[];");render();};
-document.querySelectorAll('.input').forEach(b=>b.onclick=()=>{run(`inCur={${JSON.stringify(b.dataset.action)}:true};inPrev={};STATES[G.state][0]();inCur={};inPrev={};if(G.state==='config')updateConfig();`);render();result.textContent=run('JSON.stringify({state:G.state,menu:G.selectMenu,cursor:G.selCur,tab:G.pauseTab,message:G.pauseMessage||G.selectMessage,errors:validationErrors},null,2)');});
+document.querySelectorAll('.input').forEach(b=>b.onclick=()=>{run(`inCur={${JSON.stringify(b.dataset.action)}:true};inPrev={};STATES[G.state][0]();inCur={};inPrev={};if(G.state==='config')updateConfig();`);render();result.textContent=run('JSON.stringify({state:G.state,menu:G.selectMenu,cursor:G.selCur,focus:G.pauseFocus,message:G.pauseMessage||G.selectMessage,errors:validationErrors},null,2)');});
 document.querySelector('#themes').onclick=async()=>{g.imageSmoothingEnabled=false;g.font='8px monospace';const themes=['wind','earth','water','nature','gravity','fortress'];for(let i=0;i<themes.length;i++){
   const key=themes[i],th=run(`buildTheme('${key}')`),y=i*112;g.drawImage(th.skyC,0,y,256,112);g.drawImage(th.farC,0,0,256,224,0,y,256,112);g.drawImage(th.midC,0,0,256,224,0,y,256,112);
   g.fillStyle='#111b2b';g.fillRect(256,y,128,112);g.fillStyle='#eee';g.fillText(key,262,y+12);

@@ -111,10 +111,11 @@ const SFX_DEFS = {
     shot1() { tone('sawtooth', 900, 200, 0.18, 0.2); noise(0.12, 0.2, 'bandpass', 2000, 600); },
     shot2() { tone('sawtooth', 1400, 90, 0.35, 0.25); noise(0.3, 0.35, 'lowpass', 4000, 300); tone('p0.5', 300, 60, 0.3, 0.2); },
     breaker() { tone('sawtooth', 1100, 180, 0.5, 0.27); noise(0.34, 0.28, 'bandpass', 3200, 420, 0.02, 2); tone('square', 220, 90, 0.3, 0.18, 0.08); },
-    jump() { tone('p0.5', 260, 520, 0.07, 0.07); },
+    jump() { tone('p0.25', 320, 960, 0.13, 0.17); tone('triangle', 160, 360, 0.09, 0.1); },
     land() { noise(0.05, 0.18, 'lowpass', 1200, 300); },
-    dash() { noise(0.28, 0.25, 'bandpass', 600, 3500, 0, 2); },
-    walljump() { noise(0.08, 0.2, 'bandpass', 1800, 900, 0, 2); tone('p0.25', 400, 700, 0.06, 0.08); },
+    // Dash: a crisp transient, an air rush sweeping down, a pulse body for SNES bite, and a low thrust thump under it.
+    dash() { noise(0.035, 0.16, 'highpass', 6000, 3000); noise(0.24, 0.26, 'bandpass', 3200, 520, 0, 1.6); tone('p0.25', 520, 220, 0.12, 0.09, 0.005); tone('triangle', 200, 70, 0.17, 0.2); },
+    walljump() { noise(0.07, 0.18, 'bandpass', 1800, 900, 0, 2); tone('p0.25', 440, 1200, 0.12, 0.17); },
     hurt() { tone('p0.25', 900, 200, 0.12, 0.2); tone('p0.25', 700, 150, 0.14, 0.18, 0.08); },
     die() {
         for (let i = 0; i < 6; i++)
@@ -123,9 +124,9 @@ const SFX_DEFS = {
     },
     explode() { noise(0.3, 0.35, 'lowpass', 3000, 150); tone('square', 180, 40, 0.25, 0.15); },
     bigexplode() { noise(1.0, 0.45, 'lowpass', 4000, 60); tone('sawtooth', 120, 30, 0.8, 0.2); },
-    pickup() { tone('p0.25', 900, 900, 0.05, 0.15); tone('p0.25', 1350, 1350, 0.08, 0.15, 0.05); },
-    upgrade() { [659, 988, 1319, 1760].forEach((f, i) => tone('p0.25', f, f * 1.04, 0.12, 0.14, i * 0.065)); },
-    tank() { tone('triangle', 784, 784, 0.13, 0.2); tone('p0.25', 1175, 1175, 0.17, 0.13, 0.1); },
+    pickup() { tone('p0.25', 900, 900, 0.05, 0.36); tone('p0.25', 1350, 1350, 0.08, 0.36, 0.05); },
+    upgrade() { [659, 988, 1319, 1760].forEach((f, i) => tone('p0.25', f, f * 1.04, 0.12, 0.34, i * 0.065)); },
+    tank() { tone('triangle', 784, 784, 0.13, 0.4); tone('p0.25', 1175, 1175, 0.17, 0.32, 0.1); },
     gate() { noise(0.11, 0.13, 'bandpass', 1600, 350); tone('triangle', 360, 720, 0.13, 0.14, 0.025); },
     pulse() { tone('p0.25', 520, 1180, 0.09, 0.09); noise(0.07, 0.06, 'highpass', 2600, 5200); },
     pulseoff() { tone('triangle', 1050, 390, 0.08, 0.07); },
@@ -140,9 +141,15 @@ const SFX_DEFS = {
     bramblecut() { noise(0.09, 0.2, 'highpass', 2200, 6000, 0, 2); tone('p0.25', 900, 400, 0.07, 0.1); },
     sporepuff() { noise(0.2, 0.1, 'bandpass', 700, 1800, 0, 1.2); tone('sine', 520, 760, 0.12, 0.05); },
     valve() { tone('p0.25', 620, 310, 0.08, 0.11); tone('triangle', 440, 220, 0.13, 0.12, 0.06); },
-    hp() { tone('p0.25', 1600, 1600, 0.03, 0.1); },
-    oneup() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('p0.25', f, f, 0.09, 0.14, i * 0.07)); },
-    door() { noise(0.6, 0.3, 'lowpass', 500, 120); tone('square', 70, 55, 0.6, 0.12); },
+    hp() { tone('p0.25', 1600, 1600, 0.03, 0.3); },
+    // Health recover: the HP tick repeated every three ticks (50 ms) on a rising line, about two seconds for the Nurse's blackout.
+    heal() { for (let i = 0; i < 36; i++) {
+        const f = 1200 + i * 30;
+        tone('p0.25', f, f, 0.03, 0.3, i * 0.05);
+    } },
+    oneup() { [523, 659, 784, 1047, 1319].forEach((f, i) => tone('p0.25', f, f, 0.09, 0.34, i * 0.07)); },
+    door() { noise(0.6, 0.36, 'lowpass', 1100, 260); tone('square', 140, 100, 0.6, 0.15); tone('triangle', 220, 150, 0.3, 0.1, 0.02); },
+    dooropen() { noise(0.07, 0.24, 'bandpass', 2600, 1000, 0, 2); noise(0.3, 0.28, 'bandpass', 700, 2400, 0.04, 1.4); tone('sawtooth', 180, 420, 0.32, 0.13, 0.03); },
     select() { tone('p0.5', 988, 988, 0.05, 0.14); tone('p0.5', 1319, 1319, 0.09, 0.14, 0.05); },
     move() { tone('p0.5', 700, 700, 0.035, 0.12); },
     pause() { tone('p0.25', 1200, 1200, 0.05, 0.12); tone('p0.25', 800, 800, 0.08, 0.12, 0.06); },
@@ -250,7 +257,7 @@ const Charge = {
 // ---------- Music: compact song notation ----------
 // chords: one per bar (16 steps). lead: bars split by '|', tokens note[:steps] (default 2), 'r' = rest.
 // bass: 16-char rhythm per bar: r=root o=octave f=fifth t=third '-'=hold '.'=rest
-// drums: 16-char per bar: k=kick s=snare h=hat x=kick+hat c=crash o=open hat t=high tom l=low tom
+// drums: 16-char per bar: k=kick s=snare h=hat x=kick+hat S=kick+snare c=crash o=open hat t=high tom l=low tom
 // bass, drums and arpPat may hold several '|'-separated bars that cycle like lead bars.
 // arpPat digits pick chord tones: 0 root 1 third 2 fifth 3 octave 4 octave+third 5 octave+fifth 6 two octaves.
 const NOTE_IDX = { c: 0, 'c#': 1, d: 2, 'd#': 3, e: 4, f: 5, 'f#': 6, g: 7, 'g#': 8, a: 9, 'a#': 10, b: 11 };
@@ -447,11 +454,11 @@ const Music = {
             s.start(t, Math.random() * 0.5);
             s.stop(t + dur + 0.02);
         };
-        if (ch === 'k' || ch === 'x')
+        if (ch === 'k' || ch === 'x' || ch === 'S')
             hit('sine', 160, 40, 0.14, 0.7);
         if (ch === 'h' || ch === 'x')
             nz('highpass', 7000, 0.035, 0.12);
-        if (ch === 's') {
+        if (ch === 's' || ch === 'S') {
             nz('bandpass', 1800, 0.14, 0.35);
             hit('triangle', 220, 120, 0.08, 0.3);
         }

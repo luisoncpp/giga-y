@@ -3,7 +3,7 @@
 // PShot, EShot, Fx, ...) are referenced by name.
 
 type GameStateName =
-  'title' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config';
+  'title' | 'saves' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config' | 'hub';
 type StagePhase = 'ready' | 'play' | 'boss' | 'victory' | 'door' | 'bossintro';
 
 type Rect4 = [number, number, number, number];
@@ -19,8 +19,19 @@ type CollectibleId =
   'tank-health-1' | 'tank-health-2' | 'tank-ammo';
 
 interface ProgressTanks { health1: number; health2: number; ammo: number; }
-/** Save data (localStorage 'novavanguard_save'), version 2. */
-type Progress = { version: 2; legacyFinal: boolean; collectibles: CollectibleId[]; tanks: ProgressTanks } & Record<ProgressField, boolean>;
+/** The eight robot masters, whose Simulator (EX) rematches are tracked in Progress.rematches. */
+type MasterKey = 'mantis' | 'tortoise' | 'serpent' | 'raptor' | 'rhino' | 'manta' | 'hornet' | 'beetle';
+/** Achievement registry IDs (hub-achievements.ts). */
+type AchievementId = 'all-hearts' | 'full-armor' | 'all-masters' | 'gauntlet' | 'gauntlet-heal2' | 'gauntlet-heal1' | 'gauntlet-heal0';
+type SaveSlot = 1 | 2 | 3;
+type SaveSlotRecord = { status: 'empty' | 'invalid' | 'unavailable'; progress: null } |
+  { status: 'ready'; progress: Progress; migrated: boolean };
+interface SaveMenuState { mode: 'new' | 'continue'; slot: SaveSlot; confirm: boolean; replace: boolean; message: string; }
+/** Per-slot save data, version 3: gateOnline, rematches and achievements were added to v2. */
+type Progress = {
+  version: 3; legacyFinal: boolean; collectibles: CollectibleId[]; tanks: ProgressTanks;
+  gateOnline: boolean; rematches: MasterKey[]; achievements: AchievementId[];
+} & Record<ProgressField, boolean>;
 
 interface Box { x: number; y: number; w: number; h: number; }
 
@@ -80,6 +91,8 @@ interface ConfigState {
 
 interface Checkpoint { x: number; y: number; on?: boolean; }
 interface UpgradeBanner { id: CollectibleId; t: number; }
+/** Acquisition beat for a permanent pickup: the world is frozen while `G.hold` is set (see upgrade-feedback §1). */
+interface PermanentHold { t: number; id: CollectibleId; }
 
 // ---- Level / stage data ----
 interface LevelSpawn { k: string; x: number; y: number; ent: Entity | null; seen: boolean; gone: boolean; }
@@ -197,7 +210,7 @@ interface GameState {
   level: Level; player: Player; boss: Boss | null;
   ents: Entity[]; pshots: PShot[]; eshots: EShot[]; fx: (Fx | DeathOrb | AfterImage)[];
   lives: number; shake: number;
-  progress: Progress; saveWarning: number;
+  progress: Progress; saveWarning: number; saveSlot: SaveSlot; saves: SaveMenuState;
 
   st: number;                       // frames in current state
   phase: StagePhase; pt: number; vt: number; doorStage: number;
@@ -205,11 +218,21 @@ interface GameState {
   bossDefeated: boolean; healQueue: number; flash: number;
   energy: number[];                 // per-weapon ammo, indexed like WPN
   upgradeBanner: UpgradeBanner | null;
-  wg: number;                       // weapon shown on the weapon-get screen
+  hold: PermanentHold | null;       // acquisition beat for a subtank; the world is frozen while set
+  wg: number;                      // weapon shown on the weapon-get screen
   rewardDemo: PShot | null;
   audioReady: boolean;
   titleSel: number; goSel: number;
   selCur: number; selectMenu: 'grid' | 'fortress'; fortressSel: number; selectMessage: string; selectMessageT: number;
-  pauseTab: number; pauseSel: number; pauseSelByTab: number[]; pauseMessage: string; pauseMessageT: number;
+  stageRematch: boolean;            // the pending stage intro launches an EX rematch, not a normal stage
+  /** Key of the focused pause item (see pauseItems) and ticks since the pause screen opened. */
+  pauseFocus: string; pauseT: number; pauseMessage: string; pauseMessageT: number;
+  /** Screen that resumes when pause closes: a stage ('play') or the Vanguard Base ('hub'). */
+  pauseRet: 'play' | 'hub';
   cfg: ConfigState;
+  hub: HubState | null;             // Vanguard Base screen state; null outside the hub
+  rematch: RematchState | null;     // an EX rematch in progress; null for normal stages
+  gauntlet: GauntletRun | null;     // session-only run of EX wins on one life
+  achQueue: string[];               // achievement names waiting for the banner
+  achBanner: { name: string; t: number } | null;
 }

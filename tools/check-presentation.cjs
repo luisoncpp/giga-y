@@ -1,33 +1,62 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
+// Trans Server teleport menu (R3): eight slots in two rows, wrapping inputs, a confirm gate, and the fortress submenu.
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},press=key=>{inCur={[key]:true};inPrev={};updateSelect();inCur={};};
   // Compatibility finale fixture: both preceding fortress maps must be unavailable.
   const fortressChunks=LEVEL_DATA.fortress1.chunks,coreChunks=LEVEL_DATA.fortress2.chunks;
   delete LEVEL_DATA.fortress1.chunks;delete LEVEL_DATA.fortress2.chunks;
   try{
-  G.progress.intro=true;goSelect();G.st=20;press('ui_left');a(G.selCur===2,'grid horizontal wrap');press('ui_up');a(G.selCur===8,'grid vertical wrap');
-  G.selCur=4;press('ui_ok');a(G.selectMenu==='grid'&&G.selectMessage==='CLEAR ALL 8 MASTERS'&&G.selectMessageT===60,'locked center');
-  for(const id of availableMasterStages())G.progress[LEVEL_DATA[id].campaign.clearField]=true;
-  press('ui_ok');a(G.selectMenu==='fortress','compat fortress access');G.fortressSel=0;press('ui_up');a(G.fortressSel===2,'fortress wraps');press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='final','compat finale remains playable');
-  goSelect();G.selectMenu='fortress';press('ui_back');a(G.selCur===4&&G.selectMenu==='grid','submenu back');
+  startHub('trans',{refill:true});G.progress.intro=true;goSelect();G.st=20;
+  G.selCur=0;press('ui_left');a(G.selCur===3,'row wraps left');press('ui_right');a(G.selCur===0,'row wraps right');
+  press('ui_down');a(G.selCur===4,'down moves to the bottom row');press('ui_up');a(G.selCur===0,'up moves to the top row');
+  press('ui_left');a(G.selCur===3,'left from slot 0 wraps to slot 3');G.selCur=4;press('ui_left');a(G.selCur===7,'left from slot 4 wraps to slot 7');
+  goSelect();G.st=20;G.selCur=4;press('ui_back');a(G.state==='hub'&&G.stageId==='hub','ui_back on the menu returns to the base');
+  startHub('trans',{refill:true});goSelect();G.st=20;G.selCur=0;press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='fire'&&!G.stageRematch,'confirm on slot 0 launches Foundry');
+  startHub('trans',{refill:true});G.progress.intro=false;goSelect();G.st=20;G.selCur=0;press('ui_ok');a(G.selectMessage==='CLEAR INTRO FIRST'&&G.state==='select','locked missions say so');G.progress.intro=true;
+  G.progress.intro=true;for(const id of availableMasterStages())G.progress[LEVEL_DATA[id].campaign.clearField]=true;
+  G.progress.gateOnline=true;openFortressMenu();G.st=20;G.fortressSel=0;press('ui_up');a(G.fortressSel===2,'fortress wraps');press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='final','compat finale remains playable');
+  openFortressMenu();press('ui_back');a(G.state==='hub'&&G.stageId==='hub','submenu back returns to the Zenith Gate in the base');
   }finally{if(fortressChunks)LEVEL_DATA.fortress1.chunks=fortressChunks;if(coreChunks)LEVEL_DATA.fortress2.chunks=coreChunks;}
 })()`);
+// The menu and the fortress list draw over the live base for every slot and save (R3 checks 4 and 5).
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
+  startHub('trans',{refill:true});goSelect();
+  let worldDraws=0;const real=drawWorld;drawWorld=()=>{worldDraws++;real();};
+  try{
+    for(let i=0;i<8;i++){G.selCur=i;drawSelect();}
+    G.selectMenu='fortress';drawSelect();G.selectMenu='grid';
+    a(worldDraws===9,'the hub world is drawn behind every select screen');
+    const fresh=defaultProgress(), partial=defaultProgress(), complete=defaultProgress();
+    partial.intro=true;partial.mantis=true;partial.rematches=['mantis'];
+    for(const k of [...MASTER_KEYS,'intro','fortress1','fortress2','final'])complete[k]=true;
+    for(const p of [fresh,partial,complete]){G.progress=p;for(let i=0;i<8;i++){G.selCur=i;drawSelect();}}
+  }finally{drawWorld=real;}
+})()`);
+// Theme builds: a cold menu builds at most one theme a tick, and all of its themes after eight ticks.
+createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
+  startHub('trans',{refill:true});goSelect();G.st=0;
+  const themes=[...new Set(MENU_STAGES.map(menuThemeOf))], built=()=>themes.filter(t=>THEMES[t].built).length;
+  let prev=built();
+  for(let i=0;i<8;i++){updateSelect();const now=built();a(now-prev<=1,'no tick builds more than one theme');prev=now;}
+  a(built()===themes.length,'all menu themes are built after eight ticks');
+})()`);
+console.log('PASS presentation: teleport menu wrapping, confirm gate, fortress submenu, compatibility finale, hub-backed drawing, one theme build a tick');
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},windChunks=LEVEL_DATA.wind.chunks,fortressChunks=LEVEL_DATA.fortress1.chunks,raptor=BOSS_TYPES.raptor;
   delete LEVEL_DATA.wind.chunks;
   try{
   a(!canLaunchStage('wind'),'unavailable content guard');registerBoss('raptor',{ctor:Goliath});a(BOSS_TYPES.raptor===Goliath&&!canLaunchStage('wind'),'constructor alone cannot launch');
   LEVEL_DATA.wind.chunks=LEVEL_DATA.intro.chunks;a(canLaunchStage('wind'),'registered mapped boss launch');delete LEVEL_DATA.wind.chunks;
   for(const field of masterClearFields())G.progress[field]=false;G.progress.fortress2=false;
-  LEVEL_DATA.fortress1.chunks=LEVEL_DATA.intro.chunks;a(!fortressCenterUnlocked(),'full fortress requires all8');delete LEVEL_DATA.fortress1.chunks;
+  LEVEL_DATA.fortress1.chunks=LEVEL_DATA.intro.chunks;a(!isStageUnlocked('fortress1'),'full fortress requires all8');delete LEVEL_DATA.fortress1.chunks;
   }finally{if(windChunks)LEVEL_DATA.wind.chunks=windChunks;if(fortressChunks)LEVEL_DATA.fortress1.chunks=fortressChunks;if(raptor)BOSS_TYPES.raptor=raptor;else delete BOSS_TYPES.raptor;}
 })()`);
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
   startStage('fire');G.player.state='normal';G.phase='play';G.progress.collectibles=COLLECTIBLE_IDS.slice();G.player.maxhp=getMaxHP();G.player.hp=30;
-  for(const w of WPN)if(w.boss)G.progress[w.boss]=true;G.state='pause';G.pauseTab=0;G.pauseSel=8;a(pauseRows().length===9,'nine weapons');
+  for(const w of WPN)if(w.boss)G.progress[w.boss]=true;openPause('play');a(pauseItems().filter(r=>r.weapon!==undefined).length===9,'nine weapons');
   G.healQueue=3;const age=G.level.playAge;for(let i=0;i<5;i++)tick();a(G.level.playAge===age&&G.healQueue===3,'pause freezes world/heal');
-  G.pauseTab=1;a(pauseRows().length===7&&G.player.maxhp===44,'equipment and maxHP');G.pauseTab=2;G.pauseSel=0;inCur={ui_ok:true};inPrev={};updatePause();a(G.state==='config','pause config entry');
-  inCur={};inPrev={};updateConfig();inCur={ui_back:true};updateConfig();a(G.state==='pause'&&G.pauseTab===2&&G.level.playAge===age,'config return freezes');
+  a(pauseItems().filter(r=>r.id||r.tank||r.hearts).length===8&&G.player.maxhp===44,'equipment and maxHP');const nav=d=>{inCur={[d]:true};inPrev={};updatePause();inCur={};return G.pauseFocus;};G.pauseFocus='w8';a(nav('ui_down')==='cfg','weapon column reaches system row');G.pauseFocus='armor-helmet';a(nav('ui_right')==='armor-body'&&nav('ui_down')==='armor-boots'&&nav('ui_down')==='hearts'&&nav('ui_down')==='health2','armor, hearts and tanks navigate spatially');G.pauseFocus='cfg';inCur={ui_ok:true};inPrev={};updatePause();a(G.state==='config','pause config entry');
+  inCur={};inPrev={};updateConfig();inCur={ui_back:true};updateConfig();a(G.state==='pause'&&G.pauseFocus==='cfg'&&G.level.playAge===age,'config return freezes');
 })()`);
 console.log('PASS presentation: wrapped menus, locks, compatibility finale, registry/launch guards, nine weapons, equipment, pause/config freeze');
 const game=createGame();
