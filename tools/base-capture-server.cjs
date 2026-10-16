@@ -21,4 +21,4 @@ http.createServer((req,res) => {
     if(error){res.writeHead(404).end();return;}
     res.setHeader('Content-Type',mime[path.extname(file)]||'text/plain');res.end(data);
   });
-}).listen(8766,'127.0.0.1',()=>console.log('Art review: http://localhost:8766/'));
+}).listen(Number(process.argv[2]) || 8766,'127.0.0.1',()=>console.log('Art review: http://127.0.0.1:'+(Number(process.argv[2]) || 8766)+'/'));

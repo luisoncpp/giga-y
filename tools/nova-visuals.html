@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><title>Nova sprite rework</title>
+<style>body{background:#111a2a;color:#e6f0ed;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:15px 0;max-width:100%}iframe{display:none}button,select{padding:7px;margin:3px}pre{white-space:pre-wrap}</style>
+<h1>Nova • sprite review</h1>
+<p>Checkerboard-guided Nova: 32-pixel standing figure, padded 64×44 cells, foot anchor (32,43), collision 14×26. Ten run frames with alternating legs and shared head/cannon bounce. All views use actual runtime sprites.</p>
+<label>Armor <select id="mask"></select></label><label>Weapon <select id="palette"></select></label><label>Pose <select id="pose"></select></label>
+<button id="check" disabled>Check all sprites</button><button id="save" disabled>Save review and sheets</button>
+<pre id="result">Loading…</pre>
+<p>Live run cycle at the game's three-tick frame cadence: native size, 3× base, 3× full armor, and mirrored firing.</p>
+<canvas id="motion" width="768" height="150"></canvas>
+<p>Previous → rework; base, complete armor and mirrored firing. All enlarged 4× with nearest-neighbor.</p>
+<canvas id="compare" width="960" height="224"></canvas>
+<p>All poses on a checkerboard, selected equipment and palette, at 3×.</p>
+<canvas id="atlas" width="1536" height="660"></canvas>
+<p>Highway, base and pause • actual game rendering at 2×.</p>
+<canvas id="scenes" width="1536" height="448"></canvas>
+<iframe id="game" title="Isolated Nova test"></iframe>
+<script>
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),run=code=>frame.contentWindow.eval(code);
+const selected=id=>Number(document.querySelector('#'+id).value),ink='#18253a';
+const errorList=[];let previousHero,keys=[],checking=false;
+function animate(now){if(!checking){const g=document.querySelector('#motion').getContext('2d');g.imageSmoothingEnabled=false;checker(g,768,150);const phase=Math.floor(now/50)%10;for(let i=0;i<4;i++){const mask=i===2?15:0,scale=i===0?1:3,pose='run'+phase+(i===3?'S':'');stamp(g,run(`heroSprites(0,${mask})[${JSON.stringify(pose)}]`),80+i*192,135,scale,i===3);}}requestAnimationFrame(animate);}
+for(let n=0;n<16;n++)document.querySelector('#mask').add(new Option(['BASE','BOOTS','ARMS','BODY','HELMET'][[0,1,2,4,8].indexOf(n)]||'MASK '+n,n));
+for(let n=0;n<9;n++)document.querySelector('#palette').add(new Option('PALETTE '+n,n));
+function checker(g,w,h,cell=12){for(let y=0;y<h;y+=cell)for(let x=0;x<w;x+=cell){g.fillStyle=((x/cell+y/cell)&1)?'#26354a':'#1a273b';g.fillRect(x,y,cell,cell);}}
+function stamp(g,s,x,y,scale=1,flip=false){g.drawImage(flip?s.f:s.c,x-(flip?s.w-s.ax:s.ax)*scale,y-s.ay*scale,s.w*scale,s.h*scale);}
+function draw(){
+ const mask=selected('mask'),palette=selected('palette'),pose=document.querySelector('#pose').value||'idle';
+ const g=document.querySelector('#compare').getContext('2d');g.imageSmoothingEnabled=false;checker(g,960,224,16);g.font='12px monospace';
+ const samples=[previousHero(palette,0),run(`heroSprites(${palette},0)`),previousHero(palette,15),run(`heroSprites(${palette},15)`),run(`heroSprites(${palette},${mask})`)];
+ samples.forEach((s,i)=>{stamp(g,s[i===4?pose+'S':'idle']||s[pose]||s.idle,96+i*192,185,4,i===4);g.fillStyle='#e6f0ed';g.fillText(['OLD BASE','NEW BASE','OLD FULL','NEW FULL','SELECTED / MIRROR'][i],i*192+7,211);});
+ const a=document.querySelector('#atlas').getContext('2d');a.imageSmoothingEnabled=false;checker(a,1536,660);a.font='12px monospace';
+ keys.forEach((key,i)=>{const s=run(`heroSprites(${palette},${mask})[${JSON.stringify(key)}]`);stamp(a,s,96+i%8*192,123+Math.floor(i/8)*132,3);a.fillStyle='#eee';a.fillText(key,8+i%8*192,131+Math.floor(i/8)*132);});
+ drawScenes(mask,palette);
+}
+function drawScenes(mask,palette){
+ const g=document.querySelector('#scenes').getContext('2d');g.imageSmoothingEnabled=false;
+ const owned=run('ARMOR_IDS').filter((_,bit)=>mask&(1<<bit));
+ run(`G.progress.collectibles=${JSON.stringify(owned)};`);
+ for(let i=0;i<3;i++){
+  run(`(()=>{${i===0?"startStage('intro');G.camx=0;G.camy=224;":"startHub('trans');G.camx=512;G.camy=224;"}G.phase='play';G.t=100;G.shake=0;G.flash=0;const p=G.player;p.state='normal';p.onGround=true;p.face=1;p.weapon=${palette};p.pal=${palette};p.inv=0;p.x=G.camx+110;p.y=${i===0?432:400}-p.h;p.runA=0;p.shootT=0;p.dashT=0;p.landT=0;G.fx=[];${i===2?"G.pauseFocus='armor-helmet';drawPause();":i===1?'drawHub();':'drawPlay();'}})()`);
+  g.drawImage(run('buf'),i*512,0,512,448);
+ }
+}
+async function check(){
+ if(checking)return;checking=true;document.querySelector('#check').disabled=true;
+ try{
+  let count=0;
+  for(let palette=0;palette<9;palette++)for(let mask=0;mask<16;mask++){
+   count+=run(`(()=>{const set=heroSprites(${palette},${mask});if(set!==heroSprites(${palette},${mask}))throw Error('cache identity');let n=0;
+    for(const [key,s] of Object.entries(set)){if(key==='beam')continue;if(s.w!==64||s.h!==44||s.ax!==32||s.ay!==43)throw Error('anchor '+key);
+     const a=s.c.getContext('2d').getImageData(0,0,64,44).data,b=s.f.getContext('2d').getImageData(0,0,64,44).data;
+     if(!a.some((v,i)=>i%4===3&&v))throw Error('empty '+key);
+     for(let y=0;y<44;y++)for(let x=0;x<64;x++){const i=(y*64+x)*4,j=(y*64+63-x)*4;if(a[i+3]!==0&&a[i+3]!==255)throw Error('soft alpha '+key);for(let c=0;c<4;c++)if(a[i+c]!==b[j+c])throw Error('mirror '+key);}
+     ctx.clearRect(0,0,W,H);drawSpr(s,24,43,false,'#fff');drawSpr(s,100,43,true,'#fff');if(Object.keys(s.sil).length!==2)throw Error('flash '+key);n++;
+    }return n;})()`);
+   result.textContent='Checking '+count+' sprite canvases…';await new Promise(r=>setTimeout(r,8));
+  }
+  const facts=run(`(()=>{const base=heroSprites(0,0),unique=new Set();for(let i=0;i<HERO_RUN.frames;i++)unique.add(base['run'+i].c.toDataURL());if(unique.size!==HERO_RUN.frames)throw Error('run duplicates');
+   for(const [name,rows] of Object.entries(HERO_ART)){if(rows.some(r=>r.length!==rows[0].length))throw Error('ragged map '+name);}
+   for(const pose in HERO_LAYOUT)for(const mask of [1,2,4,8])if(heroSprites(0,mask)[pose].c.toDataURL()===base[pose].c.toDataURL())throw Error('invisible armor '+mask+' '+pose);
+   const upper=new Set(),ys=new Set();for(let i=0;i<HERO_RUN.frames;i++){const pose='run'+i;upper.add(HERO_NATIVE[pose+'S'].slice(0,32).join(''));ys.add(HERO_MARKS[pose+'S'].face[1]);if(HERO_NATIVE[pose].slice(32).join('')!==HERO_NATIVE[pose+'S'].slice(32).join(''))throw Error('shooting changes legs '+pose);}if(upper.size<3||ys.size<3)throw Error('frozen shooting torso');
+   for(const pose of ['idle',...Array.from({length:HERO_RUN.frames},(_,i)=>'run'+i),'jump','fall','dash','airDash','wall','land']){
+    for(const facing of [-1,1]){const p=new Player(100,100);p.state='normal';p.onGround=!['jump','fall','airDash','wall'].includes(pose);p.sliding=pose==='wall';p.wallDir=-facing;p.face=facing;p.vy=pose==='jump'?-1:1;p.dashT=pose==='dash'?1:0;p.airDashT=pose==='airDash'?1:0;p.landT=pose==='land'?1:0;p.runA=pose.startsWith('run')?Number(pose.slice(3))*HERO_RUN.ticks+.1:0;p.shootT=1;
+    const gun=p.gunPos(),m=HERO_MARKS[pose+'S'].muzzle;if(p.bodyPose()!==pose||gun.x!==cx(p)+facing*(m[0]-HERO_FRAME.ax)||gun.y!==p.y+p.h+m[1]-HERO_FRAME.ay)throw Error('muzzle '+pose);}
+   }
+   const p=G.player,before=JSON.stringify(p);let sounds=0,old=SFX;SFX=()=>sounds++;try{for(let i=0;i<8;i++)p.draw();}finally{SFX=old;}if(before!==JSON.stringify(p)||sounds)throw Error('drawing side effect');return {distinctRunFrames:unique.size,collision:[p.w,p.h]};})()`);
+  const errors=JSON.parse(run('JSON.stringify(novaErrors)'));if(errors.length)throw Error(errors.join('\n'));
+  result.textContent='PASS '+count+' sprite canvases: 9 palettes × 16 masks; binary alpha, exact mirrors, stable anchors, isolated caches, both flash facings. Ten distinct run frames, shared legs, three shooting bob heights, exact muzzle registration in both facings, four visible armor upgrades, read-only draw. Browser errors: 0. Collision: '+facts.collision.join('×')+'.';
+ }catch(e){result.textContent='FAIL '+e.stack;}finally{checking=false;document.querySelector('#check').disabled=false;}
+}
+async function save(){try{
+ const post=async(name,c)=>{const r=await fetch('/__capture?name='+name,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);};
+ for(const mask of [0,15]){
+  const c=document.createElement('canvas');c.width=512;c.height=220;const g=c.getContext('2d');g.imageSmoothingEnabled=false;
+  keys.forEach((key,i)=>g.drawImage(run(`heroSprites(0,${mask})[${JSON.stringify(key)}].c`),i%8*64,Math.floor(i/8)*44));
+  await post('nova-sheet-'+mask,c);
+ }
+ for(const id of ['compare','atlas','scenes'])await post('nova-'+id,document.querySelector('#'+id));
+ const c=document.createElement('canvas');c.width=10*64;c.height=88;const g=c.getContext('2d');for(let i=0;i<10;i++){g.drawImage(run(`heroSprites(0,0).run${i}.c`),i*64,0);g.drawImage(run(`heroSprites(0,0).run${i}S.c`),i*64,44);}await post('nova-run',c);
+ result.textContent+='\nSaved comparison, atlas, scenes, two transparent runtime sheets and run strip to .captures/.';
+ }catch(e){result.textContent+='\nSAVE FAILED '+e.message;}}
+document.querySelector('#check').onclick=check;document.querySelector('#save').onclick=save;
+for(const id of ['mask','palette','pose'])document.querySelector('#'+id).onchange=draw;
+(async()=>{try{
+ const html=await(await fetch('../index.html')).text();
+ const bootstrap=`<base href="../"><script>window.novaErrors=[];addEventListener('error',e=>novaErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+ frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}nova=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
+ frame.onload=async()=>{try{previousHero=run(await(await fetch('../assets/nova-rework-v2/previous-runtime.js')).text());keys=run('Object.keys(heroSprites(0,0)).filter(k=>!["beam","tp0","tp1"].includes(k))');for(const key of run('Object.keys(HERO_LAYOUT)'))document.querySelector('#pose').add(new Option(key,key));draw();requestAnimationFrame(animate);document.querySelectorAll('button').forEach(b=>b.disabled=false);result.textContent='Ready for pixel checks.';}catch(e){result.textContent='FAIL '+e.stack;}};
+ }catch(e){result.textContent='FAIL '+e.stack;}})();
+</script>

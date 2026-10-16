@@ -2,14 +2,18 @@
 // ===== AEGIS WARDEN : citadel ramparts boss (docs/plans/campaign-redesign/stages/10-citadel-ramparts-redesign.md, "Aegis Warden") =====
 // 28x40 bulwark knight: 32 HP, contact 4, shots and grilles 3, no elemental weakness. Buster damage follows the shared rule and every
 // special weapon deals 2 (dmgMod, as Zenith). A shuffled three-attack bag (shield rush, battery fan, portcullis drop) with no repeat
-// across bag boundaries. Warnings are harmless and never shortened. Recovery is 36 ticks (42 after the drop) and 8 shorter below
-// 16 HP. Attack timers count active ticks: the active clock restarts at zero when each warning ends. Every position comes from ROOM().
-// Art is in warden-art.ts.
+// across bag boundaries. Warnings are harmless and never shortened. Recovery is 26 ticks (32 after the drop) and 8 shorter below
+// 16 HP. Below 16 HP (the pinch) the rush rebounds off the wall once after a short shield-up brace and the fan adds a fourth
+// volley. Attack timers count active ticks: the active clock restarts at zero when each warning ends. Every position comes from
+// ROOM(). Art is in warden-art.ts.
 const WARDEN_OPENING = 50;                                          // rest before the first attack (the masters' opening; not in the spec)
 const WARDEN_WARN: Record<string, number> = { rush: 30, fan: 24, plant: 45 };
-const WARDEN_RECOVER: Record<string, number> = { rush: 36, fan: 36, plant: 42 };
-const WARDEN_RUSH_SPEED = 3.2, WARDEN_RUSH_MAX = 70;
-const WARDEN_FAN_VOLLEYS = [24, 48], WARDEN_FAN_END = 138;
+const WARDEN_RECOVER: Record<string, number> = { rush: 26, fan: 26, plant: 32 };
+const WARDEN_RUSH_SPEED = 3.8, WARDEN_RUSH_MAX = 70;
+const WARDEN_BRACE = 16;                                            // pinch only: shield-up pause at the wall before the rebound rush
+const WARDEN_FAN_VOLLEYS = [24, 48, 72], WARDEN_FAN_PINCH = 96, WARDEN_FAN_END = 162; // the pinch adds the fourth volley
+const WARDEN_PINCH = 16;                                            // HP below which recovery shortens and the pinch moves start
+const WARDEN_RECOIL = 18;                                           // ticks the hurt pose holds after an accepted hit
 const WARDEN_DROP = { fall: 8, hold: 20, lift: 8 };                 // active ticks; 36 in all
 const WARDEN_RAIL = 20;                                             // the grille's rail, the only part that hurts
 // Registered native fire pose: muzzle at frame (59,21), foot anchor (32,54), drawn at feet+1.
@@ -17,15 +21,23 @@ const WARDEN_MUZZLE = { x: 27, y: 8 };
 
 class Warden extends Boss {
   declare S: WardenSprites; declare attack: string; declare dir: number; declare lanes: number[];
-  declare shots: EShot[]; declare grilles: EShot[]; declare restLen: number;
+  declare shots: EShot[]; declare grilles: EShot[]; declare restLen: number; declare rebound: boolean; declare hitAt: number;
   constructor(x: number) {
     super(x, 28, 40, 'AEGIS WARDEN'); setBossWeaknesses(this, 'warden'); this.S = wardenSprites();
     this.maxhp = 32; // the spec's 32 HP; the base class defaults to 28
     this.dmg = 4; this.attack = ''; this.dir = -1; this.lanes = []; this.shots = []; this.grilles = []; this.restLen = 0;
+    this.rebound = false; this.hitAt = -999;
   }
   override dmgMod(s: PShot, d: number) { return s.weapon > 0 ? 2 : d; }
-  // The shield turns Buster and special shots away only while it is raised for the rush: the warning and the charge itself.
-  override guard() { return this.ai === 'rush' || (this.ai === 'warning' && this.attack === 'rush'); }
+  // The shield turns Buster and special shots away only while it is raised for the rush: the warning, the charge and the brace.
+  override guard() { return this.ai === 'rush' || this.ai === 'brace' || (this.ai === 'warning' && this.attack === 'rush'); }
+  // An accepted hit starts the recoil pose (base Boss.hurt keeps the 12-tick hit cooldown).
+  override hurt(s: PShot): boolean | 'deflect' {
+    const r = super.hurt(s);
+    if (r === true) this.hitAt = this.t;
+    return r;
+  }
+  pinch() { return this.hp < WARDEN_PINCH; }
   override onDie() { this.clearOwned(); this.vx = 0; this.attack = ''; }
   // Movement stays inside the arena bounds (never across the shutter); every call resolves against terrain first.
   override physics() { super.physics(); const R = ROOM(); this.x = clamp(this.x, R.l, R.r - this.w); }
@@ -34,7 +46,7 @@ class Warden extends Boss {
 
   chooseAttack() {
     this.attack = nextBossAttack(this, ['rush', 'fan', 'plant']);
-    this.facePlayer(); this.dir = this.face;
+    this.facePlayer(); this.dir = this.face; this.rebound = false;
     if (this.attack === 'plant') this.lanes = this.dropLanes();
     this.setAI('warning');
     SFX(this.attack === 'rush' ? 'gustwarn' : this.attack === 'fan' ? 'arcwarn' : 'chain');
@@ -45,7 +57,7 @@ class Warden extends Boss {
     return [c, m].map(v => clamp(v - 16, R.l + 24, R.r - 24 - 32));
   }
   // Recovery is the only part that shortens below 16 HP; the next attack is drawn as soon as it ends.
-  recover() { this.vx = 0; this.restLen = WARDEN_RECOVER[this.attack] - (this.hp < 16 ? 8 : 0); this.setAI('recover'); }
+  recover() { this.vx = 0; this.restLen = WARDEN_RECOVER[this.attack] - (this.pinch() ? 8 : 0); this.setAI('recover'); }
 
   fight() {
     switch (this.ai) {
@@ -59,6 +71,10 @@ class Warden extends Boss {
         if (++this.aiT >= WARDEN_WARN[this.attack]) this.setAI(this.attack);
         return;
       case 'rush': this.fightRush(); return;
+      case 'brace':
+        this.vx = 0; this.physics();
+        if (++this.aiT >= WARDEN_BRACE) { this.rebound = true; this.setAI('rush'); }
+        return;
       case 'fan': this.fightFan(); return;
       case 'plant': this.fightPlant(); return;
       case 'recover':
@@ -67,17 +83,23 @@ class Warden extends Boss {
         return;
     }
   }
-  // Rush at 3.2 px/tick until a room wall or 70 active ticks; zero velocity on stop, then recovery with the shield down.
+  // Rush at 3.8 px/tick until a room wall or 70 active ticks; zero velocity on stop, then recovery with the shield down. In the
+  // pinch a rush that reaches a wall braces there (shield still up) and rushes back once.
   fightRush() {
     if (this.aiT === 0) SFX('dash');
     this.face = this.dir; this.vx = this.dir * WARDEN_RUSH_SPEED; this.physics();
-    if (this.hitWall || this.atWall() || ++this.aiT >= WARDEN_RUSH_MAX) this.recover();
+    const wall = this.hitWall || this.atWall();
+    if (!wall && ++this.aiT < WARDEN_RUSH_MAX) return;
+    // The brace turns to face the room at once, so its gust tell already points along the rebound.
+    if (wall && this.pinch() && !this.rebound) { this.vx = 0; this.dir = -this.dir; this.face = this.dir; this.setAI('brace'); SFX('gustwarn'); return; }
+    this.recover();
   }
-  // Stationary and vulnerable. Volleys at active 24 and 48; surviving bolts are cleaned at 138 before recovery.
+  // Stationary and vulnerable. Volleys at active 24, 48 and 72 (and 96 in the pinch); surviving bolts are cleaned at 162 before
+  // recovery. Each volley re-aims at Nova.
   fightFan() {
     if (this.aiT === WARDEN_FAN_END) { this.clearOwned(); this.recover(); return; }
     this.vx = 0; this.physics();
-    if (WARDEN_FAN_VOLLEYS.includes(this.aiT)) this.volley();
+    if (this.fanVolleys().includes(this.aiT)) this.volley();
     ++this.aiT;
   }
   // Stationary and vulnerable while the grilles fall. The grilles are big: they neither stop nor get intercepted by Cryo.
@@ -87,6 +109,7 @@ class Warden extends Boss {
     this.placeGrilles();
     if (++this.aiT >= WARDEN_DROP.fall + WARDEN_DROP.hold + WARDEN_DROP.lift) { this.clearOwned(); this.recover(); }
   }
+  fanVolleys(): number[] { return this.pinch() ? [...WARDEN_FAN_VOLLEYS, WARDEN_FAN_PINCH] : WARDEN_FAN_VOLLEYS; }
   // Three aimed bolts per volley: aim and the aim +-0.28 rad, from the cannon, at the speed and life of the spec.
   volley() {
     const P = G.player, mx = cx(this) + this.face * WARDEN_MUZZLE.x, my = this.y + WARDEN_MUZZLE.y;
@@ -140,9 +163,11 @@ class Warden extends Boss {
     const S = this.S;
     if (this.state === 'dying') return S.hurt;
     if (this.state !== 'fight') return S.idle;
-    if (this.inv > 8) return S.hurt; // a short recoil on each accepted hit
+    // Telegraph poses (warnings, the brace) win over the recoil so a hit never hides the next attack's tell.
+    if (this.ai === 'warning') return this.attack === 'rush' ? S.raise : this.attack === 'fan' ? S.fire : S.plant;
+    if (this.ai === 'brace') return S.raise;
+    if (this.t - this.hitAt < WARDEN_RECOIL) return S.hurt; // the recoil pose holds for 18 ticks after an accepted hit
     switch (this.ai) {
-      case 'warning': return this.attack === 'rush' ? S.raise : this.attack === 'fan' ? S.fire : S.plant;
       case 'rush': return S.rush;
       case 'fan': return S.fire;
       case 'plant': return S.plant;
@@ -153,11 +178,11 @@ class Warden extends Boss {
   draw() {
     const warn = this.state === 'fight' && this.ai === 'warning';
     const mx = cx(this) + this.face * WARDEN_MUZZLE.x, my = this.y + WARDEN_MUZZLE.y;
-    if (warn && this.attack === 'rush') this.drawGust();
+    if ((warn && this.attack === 'rush') || (this.state === 'fight' && this.ai === 'brace')) this.drawGust();
     if (warn && this.attack === 'fan') this.drawCharge(mx, my);
     if (warn && this.attack === 'plant') this.drawDropTell();
     drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
-    if (this.state === 'fight' && this.ai === 'fan' && WARDEN_FAN_VOLLEYS.some(v => this.aiT >= v && this.aiT < v + 4)) {
+    if (this.state === 'fight' && this.ai === 'fan' && this.fanVolleys().some(v => this.aiT >= v && this.aiT < v + 4)) {
       ctx.fillStyle = '#fff4c0'; ctx.fillRect(Math.round(mx - 3 - G.camx), Math.round(my - 3 - G.camy), 6, 6);
     }
   }

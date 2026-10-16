@@ -191,8 +191,8 @@ function routeFrom(s, d, mark, T) {
 
 // ===== Aegis Warden (fortress1 boss): door fixture and a real-input Buster bot =====
 // The bot reads the live boss, bolt and Nova state each tick and presses only the real keys (left, right, jump, shoot).
-// Dodge timing comes from runtime geometry: Nova's hit box (x+2..x+12, y+3..feet), the rush at 3.2 px per tick along the
-// Warden's own dir, bolts at their fired velocity, and the jump curve (JUMPV -5.2, GRAV 0.25, MAXFALL 5.5). Each tick the
+// Dodge timing comes from runtime geometry: Nova's hit box (x+2..x+12, y+3..feet), the rush (speed, cap and pinch brace read
+// from the runtime constants) along the Warden's own dir, bolts at their fired velocity, and the jump curve (JUMPV -5.2, GRAV 0.25, MAXFALL 5.5). Each tick the
 // planner asks whether standing still is hit within 40 ticks, and if so presses jump on the earliest tick whose simulated
 // jump misses every threat within 60 ticks.
 const WARDEN_JUMP = { v: -5.2, grav: 0.25, maxFall: 5.5 };
@@ -222,6 +222,7 @@ function wardenSnapshot(g) {
     px:P.x,py:P.y,pw:P.w,ph:P.h,pg:P.onGround,pvy:P.vy,pst:P.state,php:P.hp,face:P.face,
     charging:P.charging,charge:P.charge,ch2:P.ch2,weapon:P.weapon,
     bx:B.x,by:B.y,bw:B.w,bh:B.h,bai:B.ai,batt:B.attack,baiT:B.aiT,bst:B.state,bdir:B.dir,binv:B.inv,bhp:B.hp,
+    pinch:B.pinch(),rebound:B.rebound,rushV:WARDEN_RUSH_SPEED,rushMax:WARDEN_RUSH_MAX,brace:WARDEN_BRACE,
     guard:!!B.guard(),lanes:(B.lanes||[]).slice(),rl:R.l,rr:R.r,floor:R.floor,
     bolts:G.eshots.filter(s=>!s.dead&&s.kind==='bolt').map(s=>[s.x,s.y,s.vx,s.vy,s.w,s.h]),
     phase:G.phase};})()`);
@@ -229,9 +230,24 @@ function wardenSnapshot(g) {
 
 // Earliest tick k (1..H) at which Nova's hit box touches a threat, when she stands still (d = Infinity) or presses jump
 // after d standing ticks (grounded only). Threats: fired bolts on their straight paths, and the Warden's body, which moves
-// along its dir while rushing (3.2 px per tick, 70 ticks at most, clamped to the arena walls).
+// along its dir while rushing (clamped to the arena walls) and, in the pinch, braces at the wall and rushes back once.
+function wardenBodyPath(v, H) {
+  const xs = [v.bx], lo = v.rl, hi = v.rr - v.bw;
+  let x = v.bx, dir = v.bdir, ai = v.bai, t = v.baiT, rebound = v.rebound;
+  for (let k = 1; k <= H; k++) {
+    if (ai === 'brace' && ++t >= v.brace) { ai = 'rush'; t = 0; rebound = true; }
+    else if (ai === 'rush') {
+      x = wClamp(x + dir * v.rushV, lo, hi);
+      const wall = x <= lo + 1 || x >= hi - 1;
+      if (wall && v.pinch && !rebound) { ai = 'brace'; t = 0; dir = -dir; }
+      else if (wall || ++t >= v.rushMax) ai = 'done';
+    }
+    xs.push(x);
+  }
+  return xs;
+}
 function wardenFirstHit(v, d, H) {
-  const ground = v.floor - v.ph, ys = [v.py];
+  const ground = v.floor - v.ph, ys = [v.py], bxs = wardenBodyPath(v, H);
   let y = v.py, vy = v.pvy, onG = v.pg, jumped = false;
   for (let t = 1; t <= H; t++) {
     if (onG && !jumped && t === d + 1) { vy = WARDEN_JUMP.v; jumped = true; onG = false; }
@@ -241,9 +257,7 @@ function wardenFirstHit(v, d, H) {
   for (let k = 1; k <= H; k++) {
     const hb = { x: v.px + 2, y: ys[k] + 3, w: v.pw - 4, h: v.ph - 3 };
     for (const [x, y0, vx, vy0, w, h] of v.bolts) if (wOverlap(hb, { x: x + vx * k, y: y0 + vy0 * k, w, h })) return k;
-    const travel = v.bai === 'rush' ? Math.min(k, 70) : 0;
-    const wx = wClamp(v.bx + v.bdir * 3.2 * travel, v.rl, v.rr - v.bw);
-    if (wOverlap(hb, { x: wx, y: v.by, w: v.bw, h: v.bh })) return k;
+    if (wOverlap(hb, { x: bxs[k], y: v.by, w: v.bw, h: v.bh })) return k;
   }
   return Infinity;
 }
@@ -282,7 +296,7 @@ function wardenDecide(v, st) {
   if (!freeze) {
     if (v.batt === 'plant' && (v.bai === 'warning' || v.bai === 'plant') && v.lanes.length) move = wardenLaneMove(v, bc, pc);
     else if (v.bai === 'warning' && v.batt === 'rush') move = gap > 45 ? toward : 0; // counter the gust push
-    else if (v.bai === 'rush') move = 0;
+    else if (v.bai === 'rush' || v.bai === 'brace') move = 0;
     else {
       const side = wSign(mid - bc) || 1, tc = wClamp(bc + side * WARDEN_HOME, v.rl + 9, v.rr - 9);
       if (Math.abs(pc - tc) > 2) move = wSign(tc - pc);
