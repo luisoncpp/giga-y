@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nova Vanguard — backdrop inspection</title>
+<title>Giga Y — backdrop inspection</title>
 <style>
   body{background:#151421;color:#eee;font:14px system-ui;margin:12px}
   h1{font-size:20px;margin:6px 0}p{margin:6px 0;max-width:900px}
@@ -255,7 +255,7 @@ async function renderBaseReview(save=false) {
   if(palette!=='original'&&w.eval('JSON.stringify(Array.from(G.level.t))')!==JSON.stringify(baseline.tiles)) throw Error('Base collision changed');
   if(save&&palette!=='original') {
     for(const layer of ['sky','far','mid']) await fetch('/__capture?name=hub-'+tag+'-'+layer,{method:'POST',body:w.eval('G.level.th.'+layer+'C').toDataURL('image/png')});
-    for(const [name,factory] of [['shuttle','baseHangarShuttle'],['carrier','baseHangarCarrier'],['crane','baseHangarCrane']])
+    for(const [name,factory] of [['shuttle','baseHangarShuttle'],['carrier','baseHangarCarrier'],['hoist','baseHangarHoist'],['power','baseHangarPowerCart'],['rack','baseHangarRack'],['flood','baseHangarFlood']])
       await fetch('/__capture?name=hub-'+tag+'-'+name,{method:'POST',body:w.eval(factory+'()').toDataURL('image/png')});
     await fetch('/__capture?name=hub-'+tag+'-swatch',{method:'POST',body:w.baseReviewSwatch().toDataURL('image/png')});
     await fetch('/__capture?name=hub-'+tag+'-level',{method:'POST',body:w.eval('G.level.canvas').toDataURL('image/png')});
@@ -263,17 +263,17 @@ async function renderBaseReview(save=false) {
       w.eval(`startHub('trans');G.player.state='normal';G.state='select';G.selectMenu='grid';G.selCur=${i%8};G.st=${i===8?4:24};for(const stage of MENU_STAGES)buildTheme(menuThemeOf(stage));drawSelect();`);
       await fetch('/__capture?name=hub-'+tag+'-menu-'+i,{method:'POST',body:w.eval('buf').toDataURL('image/png')});
     }
-    w.eval("G.state='hub';placeNova(264,400);useHubDoor('c-trans');");
+    w.eval("G.state='hub';placeGiga(264,400);useHubDoor('c-trans');");
     for(const t of [0,8,15]) {
       w.eval(`G.hub.fade.t=${t};drawWorld();drawHUD();`);
       await fetch('/__capture?name=hub-'+tag+'-door-'+t,{method:'POST',body:w.eval('buf').toDataURL('image/png')});
     }
     w.eval('G.hub.fade=null;G.hub.doorX=null;');
   }
-  status.textContent=(save?'Saved':'Rendered')+' 13 base views ('+palette+'). Collision identical; real Nova/residents; mixed pad states. Browser errors: '+w.eval('JSON.stringify(validationErrors)');
+  status.textContent=(save?'Saved':'Rendered')+' 13 base views ('+palette+'). Collision identical; real Giga/residents; mixed pad states. Browser errors: '+w.eval('JSON.stringify(validationErrors)');
 }
 // ---- Seismic Quarry mechanic scenes: real stage loading with tremor, rubble, ledge and ram states posed for review ----
-// Each scene restarts the stage, applies its state through the same fields the runtime uses, places Nova for scale and
+// Each scene restarts the stage, applies its state through the same fields the runtime uses, places Giga for scale and
 // draws the full world. Saved as .captures/earthm-<tag>-NN.png (python tools/contact-sheet.py earthm-<tag> 2 3).
 const QUARRY_SCENES = [
   ['Rim tremor tell', 300, 0, [338, 176], "tremor('quarry-rim-tremor','tell',12)"],

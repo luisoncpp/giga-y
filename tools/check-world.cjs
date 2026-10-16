@@ -192,7 +192,7 @@ assert.equal(f.run('JSON.stringify([G.player.hp,G.player.y+G.player.h<330,G.play
 f = foundry(`age('${vent}',60); place(1040,400,940); ticks(1);`);
 assert.equal(f.run('G.player.hp'), 24, 'standing on an active nozzle scalds 2 (lands as 4)');
 f.run('ticks(12)');
-assert.equal(f.run('G.player.x+G.player.w<=1026||G.player.x>=1054'), true, 'scald pushes Nova off the nozzle');
+assert.equal(f.run('G.player.x+G.player.w<=1026||G.player.x>=1054'), true, 'scald pushes Giga off the nozzle');
 f = foundry(`age('${vent}',125); place(1040,400,940); ticks(30);`);
 assert.equal(f.run('G.player.hp'), 28, 'a resting vent is safe to stand on');
 pass('steam updraft lift, scalding nozzle push-out and safe rest');
@@ -253,14 +253,14 @@ const GROUND_PIT = '######......####'; // pit under cols 6-11 (x 96..192)
   assert.equal(phaseOf(g, 'a'), 'intact', 'airborne over a slab does not trigger it');
   console.log('PASS world: collapse trigger, 24-tick shake, fall, independent records, 180-tick reform');
 }
-// Respawn rules: no reform on top of Nova, offscreen reset, respawn:false, freeze, retry.
+// Respawn rules: no reform on top of Giga, offscreen reset, respawn:false, freeze, retry.
 {
   const { game: g } = roadFixture(mapRows(GROUND_PIT), [slab('a', 96), slab('hole', 160, { respawn: false })]);
   g.run('standOn(100, 176); clock(25);'); assert.equal(phaseOf(g, 'a'), 'fallen');
   g.run('standOn(100, 190); G.player.onGround = false; clock(300);'); // hovering inside the rect, never grounded
-  assert.equal(phaseOf(g, 'a'), 'fallen', 'does not reform while Nova overlaps the rect');
+  assert.equal(phaseOf(g, 'a'), 'fallen', 'does not reform while Giga overlaps the rect');
   assert.equal(slabCells(g, 'a'), '0,0');
-  g.run('standOn(30, 176); clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'reforms once Nova clears the rect');
+  g.run('standOn(30, 176); clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'reforms once Giga clears the rect');
   g.run('standOn(100, 176); clock(5);'); assert.equal(phaseOf(g, 'a'), 'shake');
   g.run('standOn(30, 176); G.camx = 3000; clock(1);'); assert.equal(phaseOf(g, 'a'), 'intact', 'offscreen shaking slab resets');
   assert.equal(slabCells(g, 'a'), '9,9');
@@ -280,7 +280,7 @@ const GROUND_PIT = '######......####'; // pit under cols 6-11 (x 96..192)
   g.run('standOn(100, 176); drawWorldMechanics(); G.level.gimmicks[0].phase = "shake"; G.level.gimmicks[0].phaseT = 5; drawWorldMechanics(); G.level.gimmicks[0].phase = "fallen"; G.level.debris.push({x:100,y:176,vx:0,vy:0,t:12,life:20,size:6,kind:"road",v:1}); drawWorldMechanics(); stepWorldDebris(G.level);');
   console.log('PASS world: collapse respawn guard, offscreen reset, respawn:false, freeze, retry and fresh reset, draw smoke');
 }
-// Real input: a continuous walk crosses three adjacent records over a pit; stopping drops Nova.
+// Real input: a continuous walk crosses three adjacent records over a pit; stopping drops Giga.
 {
   const gimmicks = [slab('s0', 96), slab('s1', 128), slab('s2', 160)];
   const session = roadFixture(mapRows(GROUND_PIT), gimmicks);
@@ -300,8 +300,8 @@ const GROUND_PIT = '######......####'; // pit under cols 6-11 (x 96..192)
   advance(stop, [], 20, { assertAlive: false });
   assert.equal(stop.game.run('G.player.y + G.player.h'), 176, 'still standing during the shake');
   advance(stop, [], 30, { assertAlive: false });
-  assert.ok(stop.game.run('G.player.y + G.player.h') > 176, 'stopping on a slab drops Nova when it falls');
-  console.log('PASS world: real-input walk across three 32px records and a stop that drops Nova');
+  assert.ok(stop.game.run('G.player.y + G.player.h') > 176, 'stopping on a slab drops Giga when it falls');
+  console.log('PASS world: real-input walk across three 32px records and a stop that drops Giga');
 }
 // Ride lift: boarding tell, travel, dwell while ridden, return after 45 empty ticks, retry, shuttle unchanged.
 {
@@ -346,7 +346,7 @@ const GROUND_PIT = '######......####'; // pit under cols 6-11 (x 96..192)
   advance(session, [], 40); assert.ok(st().step > 30 && st().step < 50, 'real rider departs after the tell, step ' + st().step);
   const mid = st(); assert.equal(mid.feet, mid.py, 'the rider is carried by the vertical delta');
   advance(session, [], 35); assert.equal(st().step, 75); assert.equal(st().feet, 96, 'rider arrives flush with the ledge');
-  advance(session, ['right'], 50); assert.ok(st().x > 168 && st().feet === 96, 'Nova walks off onto the ledge ' + JSON.stringify(st()));
+  advance(session, ['right'], 50); assert.ok(st().x > 168 && st().feet === 96, 'Giga walks off onto the ledge ' + JSON.stringify(st()));
   advance(session, [], 47); assert.equal(session.game.run('G.level.gimmicks[0].rideDir'), -1, 'lift returns after the empty dwell');
   // Shuttle platforms keep their exact timings.
   const sh = { id: 'sh', kind: 'platform', centerX0: 80, topY0: 100, centerX1: 155, topY1: 25, width: 32, height: 8 };
@@ -595,7 +595,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   const ledgeRows = tall('..@...####......'); // same pad with a flush ledge at cols 6-7
   const vent = (extra = {}) => ({ id: 'vent', kind: 'bounce', skin: 'vent', rect: PAD, ...extra });
   const KEY_JUMP = 'KeyZ';
-  // Drop Nova from 12 px above the pad top onto it, jump held or not; returns the launch speed and the measured rise.
+  // Drop Giga from 12 px above the pad top onto it, jump held or not; returns the launch speed and the measured rise.
   const drop = (g, { held, release = false, x = 136 }) => g.run(`(() => {
     standOn(${x}, 384 - 12); const P = G.player; P.onGround = false; P.vy = 0; Input.keyDown = {}; ${held ? `Input.keyDown.${KEY_JUMP} = true;` : ''}
     let launched = null, minFeet = P.y + P.h, flagAtLaunch = false, flagAtApex = null;
@@ -637,7 +637,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     g.run('standOn(40, 400); Input.keyDown = {}; for (let i = 0; i < 20; i++) tick();');
     assert.equal(g.run('G.player.y + G.player.h'), 400, 'standing on the floor beside the pad does not launch');
     assert.equal(g.run('ventCompress(G.level.gimmicks[0])'), -1, 'a pad nobody launched from is at rest');
-    g.run('standOn(136, 384); G.player.state = "frozen"; launchPlayerFromVent(G.player);'); assert.ok(g.run('G.player.vy') >= 0, 'a frozen Nova is not launched');
+    g.run('standOn(136, 384); G.player.state = "frozen"; launchPlayerFromVent(G.player);'); assert.ok(g.run('G.player.vy') >= 0, 'a frozen Giga is not launched');
     g.run('standOn(136, 384); G.player.state = "normal"; tick();');
     assert.equal(g.run('G.player.vy'), -7.5, 'standing on the pad launches on the first normal tick');
     assert.equal(g.run('[0, 1, 2, 3].map(n => { G.t = G.level.gimmicks[0].launchAt + n; return ventCompress(G.level.gimmicks[0]); }).join()'), '0,1,2,3', 'four compress frames follow a launch');
@@ -672,16 +672,16 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     const { game: g } = roadFixture(fanRows, [fanZone('fanU', [96, 96, 32, 80], [0, -1]), fanZone('fanH', [160, 128, 48, 48], [1, 0]), lift],
       [coil('cU', 6, 'fanU'), coil('cH', 7, 'fanH'), coil('cL', 8, 'lift')]);
     g.run(sfxSpy);
-    // Nova stays far from the Hopper (it only hops when she is within 150 px); the item sits in the updraft.
+    // Giga stays far from the Hopper (it only hops when she is within 150 px); the item sits in the updraft.
     g.run(`window.hop = new Hopper(184, 176); window.item = new Item('hpS', 122, 176, false); G.ents.push(hop, item); standOn(20, 176); window.itemY = item.y; window.hopX = hop.x;`);
     g.run('for (let i = 0; i < 40; i++) tick();');
     assert.equal(g.run('G.level.gimmicks.filter(m => m.kind === "force").map(m => m.state).join()'), 'unpowered,unpowered', 'unpowered zones never reach active');
     assert.equal(g.run('item.y === itemY'), true, 'an unpowered updraft does not lift an item');
     assert.equal(g.run('hop.x === hopX'), true, 'an unpowered zone does not push an enemy');
     g.run('hop.dead = true; G.ents = G.ents.filter(e => e !== hop); standOn(104, 176); for (let i = 0; i < 40; i++) tick();');
-    assert.equal(g.run('G.player.y + G.player.h + "," + G.player.vy'), '176,0', 'an unpowered updraft does not lift Nova');
+    assert.equal(g.run('G.player.y + G.player.h + "," + G.player.vy'), '176,0', 'an unpowered updraft does not lift Giga');
     g.run('standOn(170, 176); window.px = G.player.x; for (let i = 0; i < 10; i++) tick();');
-    assert.equal(g.run('G.player.x === px'), true, 'an unpowered zone does not push Nova on the ground');
+    assert.equal(g.run('G.player.x === px'), true, 'an unpowered zone does not push Giga on the ground');
     assert.equal(g.run('G.level.gimmicks.find(m => m.id === "lift").unpowered'), true);
     g.run('sfx.length = 0;');
     // Spark through the coil powers exactly its named target.
@@ -690,7 +690,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
       'fanU:false:true:active,fanH:true:undefined:unpowered', 'only the named zone is powered, becomes always, and is active at once');
     assert.equal(g.run('sfx.join()'), 'fanstart', 'powering a fan plays the spin-up, not the generic upgrade sound');
     g.run('standOn(98, 176); window.itemY = item.y; for (let i = 0; i < 12; i++) tick();');
-    assert.equal(g.run('G.player.y + G.player.h < 176 && G.player.vy < 0'), true, 'a powered updraft lifts Nova');
+    assert.equal(g.run('G.player.y + G.player.h < 176 && G.player.vy < 0'), true, 'a powered updraft lifts Giga');
     assert.equal(g.run('item.y < itemY'), true, 'and an item');
     // Retry keeps the power; the clock reset must not restore the unpowered state.
     g.run('resetWorldClock(); window.afterReset = G.level.gimmicks.find(m => m.id === "fanU");');
@@ -706,7 +706,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(g.run('G.level.gimmicks.find(m => m.id === "lift").unpowered + ":" + sfx.join()'), 'false:upgrade', 'a coil powers the lift it names and keeps the upgrade sound');
     assert.equal(g.run(spark(7)), 'stop');
     assert.equal(g.run('G.level.gimmicks.find(m => m.id === "fanH").unpowered'), false, 'the second coil powers the second zone');
-    // Powered horizontal zone pushes Nova at the existing ground rate, and enemies.
+    // Powered horizontal zone pushes Giga at the existing ground rate, and enemies.
     g.run('standOn(170, 176); window.px2 = G.player.x; for (let i = 0; i < 10; i++) tick();');
     assert.ok(g.run('G.player.x - px2') >= 9.5, 'once powered the zone pushes at the existing ground rate (' + g.run('G.player.x - px2') + ')');
     g.run('standOn(20, 176); window.hop2 = new Hopper(184, 176); G.ents.push(hop2); window.h0 = hop2.x; for (let i = 0; i < 10; i++) tick();');
@@ -817,33 +817,33 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   const earthSkin = roadFixture(mapRows(GROUND_PIT), [{ id: 't', kind: 'tremor', rect: [96, 96, 64, 80], drops: tremor().drops }, { id: 'c', kind: 'collapse', rect: [96, 176, 32, 16] }, { id: 'r', kind: 'crusher', rect: [0, 32, 32, 144] }], [], { theme: 'earth' }).game;
   assert.equal(earthSkin.run('G.level.gimmicks.map(g => g.skin).join()'), 'rockfall,ledge,ram', 'the earth theme resolves tremor, collapse and crusher skins');
 
-  // Trigger rules: only Nova, only in traversal, only inside the zone; enemies never trigger it.
+  // Trigger rules: only Giga, only in traversal, only inside the zone; enemies never trigger it.
   {
     const g = fixture([tremor()]);
     g.run('standOn(20, 176); sim(200);'); assert.equal(g.run('tr().phase'), 'armed', 'outside the zone it stays armed');
     g.run('G.ents.push(new Walker(120, 176)); sim(200);'); assert.equal(g.run('tr().phase'), 'armed', 'an enemy in the zone never triggers it');
     g.run('G.ents = []; standOn(120, 176); G.phase = "ready"; sim(5);'); assert.equal(g.run('tr().phase'), 'armed', 'not before traversal starts');
-    g.run('G.phase = "play"; G.player.state = "dead"; sim(5);'); assert.equal(g.run('tr().phase'), 'armed', 'a dead Nova never triggers it');
-    g.run('standOn(120, 176); G.player.x = 90; sim(1);'); assert.equal(g.run('tr().phase'), 'tell', 'Nova touching the zone edge starts the tell');
+    g.run('G.phase = "play"; G.player.state = "dead"; sim(5);'); assert.equal(g.run('tr().phase'), 'armed', 'a dead Giga never triggers it');
+    g.run('standOn(120, 176); G.player.x = 90; sim(1);'); assert.equal(g.run('tr().phase'), 'tell', 'Giga touching the zone edge starts the tell');
     assert.equal(g.run('G.shake >= 2'), true, 'the tell shakes the screen');
     g.run('sim(22);'); assert.equal(g.run('tr().t + ":" + stones().length'), '22:0', 'no stone before the tell ends');
     g.run('sim(1);'); assert.equal(g.run('tr().t + ":" + stones().length'), '23:0');
     g.run('sim(1);'); assert.equal(g.run('tr().t + ":" + stones().length + ":" + tr().phase'), '24:1:spent', 'the drop releases tell + at ticks after the trigger');
     assert.equal(g.run('tr().released.join()'), 'true');
-    console.log('PASS world: tremor validation, only Nova in traversal triggers it, 24-tick tell, release at tell + at');
+    console.log('PASS world: tremor validation, only Giga in traversal triggers it, 24-tick tell, release at tell + at');
   }
-  // A rock: falls like the Icicle, 3 damage to Nova, gone on landing; any shot breaks it; the record regrows and re-arms.
+  // A rock: falls like the Icicle, 3 damage to Giga, gone on landing; any shot breaks it; the record regrows and re-arms.
   {
     const g = fixture([tremor()]);
     g.run('standOn(120, 176); G.player.hp = G.player.maxhp; sim(25);');
     const y0 = g.run('stones()[0].y');
     g.run('sim(1);'); assert.ok(Math.abs(g.run('stones()[0].y') - y0 - 0.6) < 1e-9, 'falls 0.3 px/tick squared');
-    g.run('sim(25);'); // it reaches Nova's head and shatters on her
+    g.run('sim(25);'); // it reaches Giga's head and shatters on her
     assert.equal(g.run('G.player.hp'), 22, 'a rock deals 3 (lands as 6)'); assert.equal(g.run('stones().length'), 0, 'and is destroyed');
     assert.equal(g.run('G.level.debris.length > 0'), true, 'it leaves chips');
     const f2 = fixture([tremor()]);
-    f2.run('standOn(90, 176); sim(24 + 40);'); assert.equal(f2.run('stones().length + ":" + G.level.rubble.length + ":" + G.player.hp'), '0:0:28', 'a rock lands on the floor beside Nova and leaves nothing');
-    f2.run('standOn(20, 176); sim(1);'); assert.equal(f2.run('tr().phase'), 'regrow', 'once everything has landed and Nova is outside, the stones regrow');
+    f2.run('standOn(90, 176); sim(24 + 40);'); assert.equal(f2.run('stones().length + ":" + G.level.rubble.length + ":" + G.player.hp'), '0:0:28', 'a rock lands on the floor beside Giga and leaves nothing');
+    f2.run('standOn(20, 176); sim(1);'); assert.equal(f2.run('tr().phase'), 'regrow', 'once everything has landed and Giga is outside, the stones regrow');
     f2.run('sim(89);'); assert.equal(f2.run('tr().phase + ":" + tr().regrowT'), 'regrow:89');
     f2.run('sim(1);'); assert.equal(f2.run('tr().phase + ":" + tr().released.join()'), 'armed:false', 'armed again after 90 ticks');
     f2.run('standOn(120, 176); sim(1);'); assert.equal(f2.run('tr().phase'), 'tell', 'and it fires again');
@@ -857,7 +857,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     // the Helmet shatters it on contact
     const f5 = fixture([tremor()]);
     f5.run('G.progress.collectibles = ["armor-helmet"]; standOn(120, 176); G.player.hp = G.player.maxhp; sim(24 + 24);');
-    assert.equal(f5.run('G.player.hp + ":" + stones().length'), '28:0', 'Ram Crest shatters a rock before it lands on Nova');
+    assert.equal(f5.run('G.player.hp + ":" + stones().length'), '28:0', 'Ram Crest shatters a rock before it lands on Giga');
     console.log('PASS world: rock fall, 3 damage, shot and Helmet breaks, regrow over 90 ticks and re-arm');
   }
   // A boulder: pellets deflect, a charged Buster blast or Quake Driver shatters it; on landing it settles into rubble.
@@ -878,7 +878,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(s.run('rubble()'), '7,10:' + s.run('G.level.rubble[0].age'), 'a boulder settles into the empty cell it rests in');
     assert.equal(s.run('G.level.t[10 * G.level.w + 7]'), 12); assert.equal(s.run('T_RUBBLE'), 12);
     assert.equal(s.run('isSolidT(T_RUBBLE) && stones().length === 0'), true);
-    // it is solid: Nova walks into it and stands on it
+    // it is solid: Giga walks into it and stands on it
     s.run('standOn(95, 176);');
     assert.equal(s.run('(() => { const P = G.player; for (let i = 0; i < 40; i++) moveX(P, 1.5); return P.x + P.w; })()'), 112, 'rubble blocks a walker');
     s.run('standOn(120, 140); G.player.onGround = false; for (let i = 0; i < 20; i++) G.player.update();');
@@ -904,16 +904,16 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     g.run('standOn(90, 176);');
     assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), true, 'an empty cell with nobody in it accepts rubble');
     g.run('G.level.t[10 * G.level.w + 7] = 0; G.level.rubble = [];');
-    g.run('standOn(120, 176);'); assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), false, 'never over Nova');
+    g.run('standOn(120, 176);'); assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), false, 'never over Giga');
     g.run('standOn(90, 176); G.ents.push(new Walker(120, 176));'); assert.equal(g.run('settleBoulder(G.level, 7, 10, "t")'), false, 'never over an enemy');
     assert.equal(g.run('G.level.rubble.length + ":" + G.level.t[10 * G.level.w + 7]'), '0:0');
     const f = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
     f.run('standOn(120, 176); G.player.hp = G.player.maxhp; sim(24 + 40);');
-    assert.equal(f.run('G.player.hp + ":" + G.level.rubble.length + ":" + stones().length'), '22:0:0', 'a boulder landing on Nova hurts for 3 (lands as 6) and shatters');
+    assert.equal(f.run('G.player.hp + ":" + G.level.rubble.length + ":" + stones().length'), '22:0:0', 'a boulder landing on Giga hurts for 3 (lands as 6) and shatters');
     const e = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
     e.run('standOn(90, 176); const w = new Walker(120, 176); w.think = function () { this.physics(); }; G.ents.push(w); sim(24 + 40);');
     assert.equal(e.run('G.level.rubble.length + ":" + G.ents.filter(x => x.enemy && !x.faller && !x.dead).length'), '0:0', 'a boulder landing on a Walker (3 HP) kills it and leaves no rubble');
-    console.log('PASS world: rubble never forms on Nova or an enemy; a boulder landing on one shatters and hurts for 3');
+    console.log('PASS world: rubble never forms on Giga or an enemy; a boulder landing on one shatters and hurts for 3');
   }
   // Stacking, the offscreen/retry/crumble resets and re-arm.
   {
@@ -927,7 +927,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     g.run('standOn(90, 176); sim(24 + 10);'); assert.equal(g.run('stones().length'), 1);
     g.run('G.player.x = 2000; G.camx = 2000 - 120; sim(1);');
     assert.equal(g.run('tr().phase + ":" + G.ents.filter(e => e.faller && !e.dead).length + ":" + G.level.rubble.length'), 'armed:0:0', 'the zone leaving the screen resets the record');
-    // crumble then re-arm: after the rubble is gone and Nova is outside, the stones regrow and the record re-arms
+    // crumble then re-arm: after the rubble is gone and Giga is outside, the stones regrow and the record re-arms
     const h = fixture([tremor({ drops: [{ kind: 'boulder', col: 7, row: 5, at: 0 }] })]);
     h.run('standOn(90, 176); sim(24 + 40);'); assert.equal(h.run('G.level.rubble.length'), 1);
     h.run('standOn(20, 176); sim(100);'); assert.equal(h.run('tr().phase + ":" + G.level.rubble.length'), 'spent:1', 'rubble keeps the record spent while it stands');
@@ -982,7 +982,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(g.run('worldPlatformSkin(G.level.gimmicks[4])'), 'raft');
   }
 
-  // Which positions are in the water: Nova's centre point (x + 7, y + 13), half-open rect.
+  // Which positions are in the water: Giga's centre point (x + 7, y + 13), half-open rect.
   {
     const g = wet();
     const at = (x, y) => g.run(`worldWater({ x: ${x}, y: ${y}, w: 14, h: 26 })`);
@@ -997,11 +997,11 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   // Movement numbers through the real player: scaled gravity 0.15, fall cap 2.5, walk 1.125, dash 2.625; unchanged outside.
   {
     const g = wet(), dryGame = wet([]);
-    for (const game of [g, dryGame]) game.run('window.setNova = (x, top) => { standOn(x, top + 26); const P = G.player; P.onGround = false; P.vy = 0; P.wet = undefined; }; window.fall = (top, n) => { setNova(100, top); let m = 0; for (let i = 0; i < n; i++) { G.player.update(); m = Math.max(m, G.player.vy); } return m; };');
-    g.run('setNova(100, 70); G.player.update();');
+    for (const game of [g, dryGame]) game.run('window.setGiga = (x, top) => { standOn(x, top + 26); const P = G.player; P.onGround = false; P.vy = 0; P.wet = undefined; }; window.fall = (top, n) => { setGiga(100, top); let m = 0; for (let i = 0; i < n; i++) { G.player.update(); m = Math.max(m, G.player.vy); } return m; };');
+    g.run('setGiga(100, 70); G.player.update();');
     assert.equal(g.run('G.player.vy'), 0.15, 'gravity scale 0.6 inside water (0.25 -> 0.15)');
     assert.equal(g.run('fall(70, 60)'), 2.5, 'the fall is capped at 2.5 px/tick');
-    dryGame.run('setNova(100, 70); G.player.update();');
+    dryGame.run('setGiga(100, 70); G.player.update();');
     assert.equal(dryGame.run('G.player.vy'), 0.25, 'normal gravity without water');
     assert.equal(dryGame.run('fall(0, 60)'), 5.5, 'the dry fall cap stays 5.5');
     // a splash fixture is covered below; walking speed now
@@ -1075,7 +1075,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
   }
 
   // The water jet: validation, nonsolid while it runs, Cryo Shield freezes the whole column, 240 ticks of ice with a 60-tick flash,
-  // never over Nova, thaws on retry, pauses with the clock.
+  // never over Giga, thaws on retry, pauses with the clock.
   {
     const jet = (extra = {}) => ({ id: 'j', kind: 'jet', rect: [8, 4, 1, 7], ...extra });
     const rows = mapRows('#'.repeat(16));
@@ -1092,13 +1092,13 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     for (const kind of ['pellet', 'charge1', 'charge2', 'charge3', 'fireball', 'spark', 'gale', 'quakePod', 'tidal', 'hive']) {
       assert.equal(orb(130, 100, kind), 'none', kind + ' flies through a running jet'); assert.equal(frozen(), false, kind + ' does not freeze it');
     }
-    // Nova inside the column: the orb fizzles; beside it: the whole column freezes at once.
+    // Giga inside the column: the orb fizzles; beside it: the whole column freezes at once.
     g.run('standOn(136, 176);');
-    assert.equal(orb(133), 'none'); assert.equal(frozen(), false, 'no freeze while Nova overlaps the column'); assert.equal(g.run('G.level.debris.some(d => d.kind === "ice")'), true, 'the orb only fizzles with frost chips');
+    assert.equal(orb(133), 'none'); assert.equal(frozen(), false, 'no freeze while Giga overlaps the column'); assert.equal(g.run('G.level.debris.some(d => d.kind === "ice")'), true, 'the orb only fizzles with frost chips');
     g.run('standOn(100, 176); G.level.debris = []; ' + sfxSpy);
     assert.equal(orb(133), 'none'); assert.equal(frozen(), true, 'a Cryo orb touching the column freezes it'); assert.equal(tile(), '13,13,13', 'every cell turns solid ice'); assert.ok(g.run('sfx.join()').includes('jetfreeze'));
     assert.equal(g.run('[4, 5, 6, 7, 8, 9, 10].every(r => isSolidT(tileAt2(G.level, 8, r)))'), true);
-    assert.equal(g.run('solidAt(8 * 16 + 4, 5 * 16 + 4)'), true, 'solid for wall probes: Nova can kick off it');
+    assert.equal(g.run('solidAt(8 * 16 + 4, 5 * 16 + 4)'), true, 'solid for wall probes: Giga can kick off it');
     assert.equal(orb(133, 100, 'pellet'), 'deflect', 'other shots chip on the ice'); assert.equal(orb(133), 'none', 'orbs pass through it');
     // 240 ticks of ice, flash for the last 60, then it melts back into a jet
     const at = n => { g.run(`G.level.playAge = G.level.materials[0].frozenAt + ${n}; stepJets(G.level);`); return [frozen(), g.run('jetIceAge(G.level, G.level.materials[0])')]; };
@@ -1118,12 +1118,12 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     g.run('advanceWorldClock(G.player);'); assert.equal(frozen(), false, 'the ice ages only with living traversal');
     g.run('G.level.materials[0].frozenAt = 5; setTileRect(G.level, G.level.materials[0].rect, T_FROZEN); startStage("intro");');
     assert.equal(g.run('G.level.materials[0].frozenAt'), undefined, 'a fresh load starts liquid');
-    pass('jet validation, liquid pass-through, Cryo freeze, no freeze over Nova or an enemy, 240 ticks with a 60-tick flash, retry thaw, pause');
+    pass('jet validation, liquid pass-through, Cryo freeze, no freeze over Giga or an enemy, 240 ticks with a 60-tick flash, retry thaw, pause');
   }
 }
 
 // ---- Jackpot Orbit mechanics: the gravity well (physics skin wheel), the low-gravity bay (physics skin lowgrav) and the card, bulb and
-// bumper skins (fixtures on the 14-row intro map: the floor is row 11, y176, and Nova's centre stands 13 px above it) ----
+// bumper skins (fixtures on the 14-row intro map: the floor is row 11, y176, and Giga's centre stands 13 px above it) ----
 // A floor wheel's hub sits on the floor line; its circle of pull reaches into the air above it. The numbers are checked as behaviour: the
 // pull toward the hub, the lift and fall caps, the force-zone clock, retry, and what a low-gravity bay does to jump and fall.
 {
@@ -1263,7 +1263,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     pass('real-player wheel lift and hold, rise cap, jump-release cut');
   }
 
-  // Real input over a pocket (3 wide, 16 px of air over spikes; hub on the spike line): standing near the lip while it pulls drags Nova in,
+  // Real input over a pocket (3 wide, 16 px of air over spikes; hub on the spike line): standing near the lip while it pulls drags Giga in,
   // walking away escapes.
   {
     const rows = mapRows('#'.repeat(16), POCKET);
@@ -1274,7 +1274,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(s.game.run('G.player.state + ":" + (Math.hypot(120 - (G.player.x + 7), 192 - (G.player.y + 13)) > 56)'), 'normal:true', 'walking away from the lip escapes the pull');
     const off = roadFixture(rows, []); advance(off, [], 180); off.game.run('standOn(72, 176);'); advance(off, [], 120);
     assert.equal(off.game.run('G.player.state'), 'normal', 'control: without the wheel she stands there');
-    pass('wheel drags Nova into a spike pocket and lets her walk away');
+    pass('wheel drags Giga into a spike pocket and lets her walk away');
   }
 
   // Low-gravity bay: gravity x0.5 (0.125), fall cap 3, no drag; jump speed unchanged so a full jump rises 105.6 px (51.5 in air);
@@ -1291,8 +1291,8 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(phys(world([lowgrav({ gravity: 0.25, maxFall: 2, drag: 0.5 })]), 100, 100), '{"gravity":0.25,"maxFall":2,"drag":0.5,"water":false}');
     assert.equal(phys(world([lowgrav({ gravity: undefined, maxFall: undefined })]), 100, 100), '{"gravity":0.5,"maxFall":3,"drag":1,"water":false}', 'lowgrav defaults when a record omits them');
     assert.equal(low.run('worldWater({ x: 100, y: 100, w: 14, h: 26 })'), false, 'low gravity is not water');
-    for (const game of [low, dry, wet]) game.run('window.setNova = (x, top) => { standOn(x, top + 26); const P = G.player; P.onGround = false; P.vy = 0; P.wet = undefined; }; window.fall = (top, n) => { setNova(100, top); let m = 0; for (let i = 0; i < n; i++) { G.player.update(); m = Math.max(m, G.player.vy); } return m; };');
-    low.run('setNova(100, 70); G.player.update();');
+    for (const game of [low, dry, wet]) game.run('window.setGiga = (x, top) => { standOn(x, top + 26); const P = G.player; P.onGround = false; P.vy = 0; P.wet = undefined; }; window.fall = (top, n) => { setGiga(100, top); let m = 0; for (let i = 0; i < n; i++) { G.player.update(); m = Math.max(m, G.player.vy); } return m; };');
+    low.run('setGiga(100, 70); G.player.update();');
     assert.equal(low.run('G.player.vy'), 0.125, 'gravity 0.25 x 0.5');
     assert.equal(low.run('fall(70, 60)'), 3, 'the fall is capped at 3 px/tick');
     assert.equal(dry.run('fall(0, 60)'), 5.5, 'the dry fall cap is 5.5'); assert.equal(wet.run('fall(70, 60)'), 2.5, 'the water fall cap is 2.5');
@@ -1383,17 +1383,17 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     assert.equal(Math.max(...trace.map(t => t[1])), 204, 'the head slams 28 px down into the slot (screen y grows downward)');
     assert.equal(trace[trace.length - 1][1], 176, 'and is flush with the floor again at rest');
   }
-  // A column whose bottom is 32 px above the floor never pins a standing Nova (her top is 6 px under the slammed head); the same column on the floor does.
+  // A column whose bottom is 32 px above the floor never pins a standing Giga (her top is 6 px under the slammed head); the same column on the floor does.
   {
     const g = fixture(yard(false), [{ id: 'gate', kind: 'crusher', skin: 'portcullis', rect: [96, 48, 32, 96], delay: 0 }]);
     g.run('place(100, 176); setAge(60); window.span = { dead: false, minY: 1e9, maxY: -1e9, bottom: 0 }; while (G.level.playAge < 260) { tick(); const h = winchHead(); span.dead = span.dead || G.player.state === "dead"; span.minY = Math.min(span.minY, G.player.y); span.maxY = Math.max(span.maxY, G.player.y); span.bottom = Math.max(span.bottom, h.y + h.h); }');
-    assert.equal(g.run('span.dead'), false, 'a column that stops 32 px above the floor never kills a standing Nova');
+    assert.equal(g.run('span.dead'), false, 'a column that stops 32 px above the floor never kills a standing Giga');
     assert.equal(g.run('[span.minY, span.maxY, span.bottom].join()'), '150,150,144', 'she is never moved, and the head does slam to 144');
     const pin = fixture(yard(false), [{ id: 'press', kind: 'crusher', skin: 'portcullis', rect: [96, 80, 32, 96], delay: 0 }]);
     pin.run('place(100, 176); setAge(60); while (G.level.playAge < 260 && G.player.state !== "dead") tick();');
     assert.equal(pin.run('G.player.state'), 'dead', 'the same column resting on the floor pins her at the slam');
   }
-  // A diagonal gust lifts and pushes on the same tick; an airborne Nova with jump held walks at 1.5 plus the 1.4 push and floats at the zone top.
+  // A diagonal gust lifts and pushes on the same tick; an airborne Giga with jump held walks at 1.5 plus the 1.4 push and floats at the zone top.
   {
     const gust = { id: 'gust', kind: 'force', skin: 'blower', dir: [1, -1], always: true, rect: [32, 80, 208, 96], delay: 0 };
     const g = fixture(yard(false), [gust]);
@@ -1402,7 +1402,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     const air = fixture(yard(false), [gust]);
     air.run('place(40, 176); G.player.onGround = false; G.player.y = 120; setAge(100); Input.keyDown.ArrowRight = true; Input.keyDown.KeyZ = true; window.tops = []; window.dx = []; for (let i = 0; i < 60; i++) { const x0 = G.player.x; tick(); dx.push(G.player.x - x0); tops.push(G.player.y + G.player.h); }');
     const dx = JSON.parse(air.run('JSON.stringify(dx)')), tops = JSON.parse(air.run('JSON.stringify(tops)'));
-    assert.ok(Math.abs(dx[0] - 2.9) < 1e-9, 'an airborne Nova walks 1.5 and is pushed 1.4 in the first tick');
+    assert.ok(Math.abs(dx[0] - 2.9) < 1e-9, 'an airborne Giga walks 1.5 and is pushed 1.4 in the first tick');
     assert.ok(tops[0] < 146, 'and is lifted in that same tick');
     assert.ok(Math.min(...tops) > 40 && Math.max(...tops.slice(40)) < 110, 'a held jump keeps her floating near the zone top, neither lost above it nor dropped out of it');
     assert.ok(dx.every(d => d > 1.4), 'and she keeps moving across the zone');
@@ -1429,7 +1429,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
 }
 
 // ---- Core Works mechanics: the flux well (the wheel's twin), a float well, the hard-light panel and the frost slab (fortress theme) ----
-// Nova moves through real input and the real tick; the pulse and collapse steps are checked on the world clock they run on.
+// Giga moves through real input and the real tick; the pulse and collapse steps are checked on the world clock they run on.
 {
   const well = (skin, extra = {}) => ({ id: 'well', kind: 'physics', skin, hub: [128, 176], r: 56, pull: 1, grav: 0.2, always: true, ...extra });
   const rejects = (label, gimmicks, re, theme = 'fortress') => {
@@ -1472,7 +1472,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     const pull = skin => trace(well(skin), 'standOn(80, 176)', () => [], 60);
     const lift = skin => trace(well(skin, { hub: [128, 60], r: 112, grav: 0.6 }), 'standOn(121, 176)', i => (i < 70 ? ['jump'] : []), 80);
     const timed = skin => trace(well(skin, { always: false, delay: 20 }), 'standOn(80, 176)', () => [], 260);
-    assert.deepEqual(pull('flux'), pull('wheel'), 'a flux well pulls a standing Nova exactly like a wheel');
+    assert.deepEqual(pull('flux'), pull('wheel'), 'a flux well pulls a standing Giga exactly like a wheel');
     assert.deepEqual(lift('flux'), lift('wheel'), 'a flux lift carries a held jump exactly like a wheel');
     assert.deepEqual(timed('flux'), timed('wheel'), 'a timed flux well runs the wheel clock, pull and state on every tick');
     assert.ok(Number(pull('flux')[59].split(',')[0]) > 80.5, 'the pull really moved her toward the hub');
@@ -1481,7 +1481,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     pass('flux pulls, lifts and cycles exactly like wheel; draws run in every state');
   }
 
-  // A float well: a ceiling well (grav 0.2) under a standing Nova is never lifted; a held jump rises far past the control jump,
+  // A float well: a ceiling well (grav 0.2) under a standing Giga is never lifted; a held jump rises far past the control jump,
   // and a released jump rises under 20 px. Real input and the real tick.
   {
     const float = [well('flux', { hub: [100, 26], r: 150, grav: 0.2 })];
@@ -1489,7 +1489,7 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     s.game.run('standOn(93, 176);');
     const feet = [];
     for (let i = 0; i < 120; i++) { advance(s, [], 1); feet.push(s.game.run('G.player.y + G.player.h + ":" + G.player.onGround')); }
-    assert.ok(feet.every(f => f === '176:true'), 'a standing Nova under a float well is never lifted: ' + [...new Set(feet)].join(' '));
+    assert.ok(feet.every(f => f === '176:true'), 'a standing Giga under a float well is never lifted: ' + [...new Set(feet)].join(' '));
     const rise = (gimmicks, jumpTicks, after) => {
       const r = roadFixture(mapRows('#'.repeat(16)), gimmicks, [], { theme: 'fortress' });
       r.game.run('standOn(93, 176);');
@@ -1500,10 +1500,10 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
     const control = rise([], 90, 0), held = rise(float, 90, 0), released = rise(float, 1, 60);
     assert.ok(held > 2 * control, 'a held jump under the float well rises well past the control jump (' + held + ' vs ' + control + ')');
     assert.ok(released > 5 && released < 20, 'a released jump under the float well rises under 20 px (' + released + ')');
-    pass('float well never lifts a standing Nova, stretches a held jump and keeps a released one under 20 px');
+    pass('float well never lifts a standing Giga, stretches a held jump and keeps a released one under 20 px');
   }
 
-  // Hard-light cells lighting under Nova (the world clock lights the cell at tick 60): feet within 8 px of its top lift her onto it,
+  // Hard-light cells lighting under Giga (the world clock lights the cell at tick 60): feet within 8 px of its top lift her onto it,
   // deeper she is pushed out sideways. A cell in the floor row she stands on stays under her feet.
   {
     const hardlight = (rows, row) => roadFixture(rows, [{ id: 'pl', kind: 'pulse', skin: 'hardlight', period: 120, cells: [{ rect: [8, row, 1, 1], windows: [[0, 80]] }] }], [], { theme: 'fortress' });
@@ -1514,13 +1514,13 @@ const sfxSpy = 'window.sfx = []; SFX = n => { sfx.push(n); };';
       return before + ' > ' + s.game.run('G.player.x + "," + G.player.y + "," + G.player.onGround + "," + G.level.gimmicks[0].cells[0].active');
     };
     const hole = mapRows('#'.repeat(16), { 11: '#'.repeat(8) + '.' + '#'.repeat(7) }), air = mapRows('#'.repeat(16));
-    assert.equal(lightAt(hardlight(hole, 11), 121, 176), '121,150,true > 121,150,true,true', 'a cell lit in the floor row under a standing Nova leaves her on it');
+    assert.equal(lightAt(hardlight(hole, 11), 121, 176), '121,150,true > 121,150,true,true', 'a cell lit in the floor row under a standing Giga leaves her on it');
     assert.equal(lightAt(hardlight(air, 10), 121, 168), '121,142,true > 121,134,true,true', 'feet 8 px below the cell top: lifted onto it');
     assert.equal(lightAt(hardlight(air, 10), 121, 169), '121,143,true > 114,143,true,true', 'feet 9 px below the cell top: pushed out sideways, not lifted');
     pass('hard-light cell: 8 px lift onto the cell, deeper pushed out sideways, flush stays on top');
   }
 
-  // A 64 px frost slab with shake 30: a walking Nova starts it and falls 30 ticks later; a dasher clears it first and holds.
+  // A 64 px frost slab with shake 30: a walking Giga starts it and falls 30 ticks later; a dasher clears it first and holds.
   // The slab cells and the pit are the fall's; the fall is ice (the frost skin uses the thin ice's debris and sound).
   {
     const pit = mapRows('#'.repeat(16), { 11: '#'.repeat(6) + '....' + '#'.repeat(6), 12: '#'.repeat(6) + '....' + '#'.repeat(6) });

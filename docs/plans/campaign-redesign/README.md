@@ -1,4 +1,4 @@
-# Nova Vanguard campaign redesign
+# Giga Y campaign redesign
 
 **Status: implementation in progress.** This package specifies the twelve-stage campaign. [The implementation ledger](IMPLEMENTATION.md) records delivered plans, commits, checks and remaining work. Current behavior is documented in [architecture](../../architecture/README.md) and [flows](../../flows/README.md); specifications alone do not establish that a feature is playable.
 

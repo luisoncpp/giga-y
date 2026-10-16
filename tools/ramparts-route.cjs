@@ -67,7 +67,7 @@ function routeFrom(s, d, mark, T) {
   d.go(832);
   mark('counterscarp');
 
-  // Moat: G2 is a timed bridge; the take-off is in the warning (cycle 25 to 40), and the gust turns on under the rising Nova.
+  // Moat: G2 is a timed bridge; the take-off is in the warning (cycle 25 to 40), and the gust turns on under the rising Giga.
   d.cycle('ramparts-gust-moat', 25, 40, 'G2 take-off');
   d.airCross('right', 40, p => p.ground && p.x >= 1072, 'G2 bridge');
   d.go(1094);
@@ -75,9 +75,9 @@ function routeFrom(s, d, mark, T) {
   assert.equal(s.game.run(cpActive(67)), true, 'CP1 active');
 
   // Gate tower, Room A: the Lancer and the slamming head are avoided by crossing before the slam; the lift is boarded during its
-  // hold (cycle 53 to 83) from the left of the column, and the head carries Nova up through the hall's floor slot.
+  // hold (cycle 53 to 83) from the left of the column, and the head carries Giga up through the hall's floor slot.
   d.fight(1380, 1520, 'gate lancer', { approach: 1376, max: 1412 });
-  if (d.state().x > 1376) d.go(1376, 'left'); else d.go(1376); // the fight may leave Nova either side of the lift
+  if (d.state().x > 1376) d.go(1376, 'left'); else d.go(1376); // the fight may leave Giga either side of the lift
   d.cycle('ramparts-lift-tower', 54, 66, 'L1 hold');
   for (let i = 0; i < 6; i++) d.step(['jump']);
   d.airCross('right', 40, p => p.ground && p.feet <= 320 && p.x >= 1400, 'L1 board');
@@ -85,7 +85,7 @@ function routeFrom(s, d, mark, T) {
   d.go(1440); // then step off east onto the hall floor (4 px lower)
   mark('hall');
 
-  // Winch hall: the updraft U1 is entered at its active edge and lifts Nova through the wall walk's two-tile slot.
+  // Winch hall: the updraft U1 is entered at its active edge and lifts Giga through the wall walk's two-tile slot.
   d.go(1500);
   d.cycle('ramparts-updraft-tower', 46, 60, 'U1 active');
   d.go(1516);
@@ -137,7 +137,7 @@ function routeFrom(s, d, mark, T) {
   // (the east gate is raised from cycle 83 to 165, so it is passed by about cycle 120).
   d.cycle('ramparts-gate-t2w', 58, 62, 'T2 refuge', 300, ['right']);
   mark('refuge');
-  // Past the east gate before the Shellguard's spread (a knockback of about 40 px) can carry Nova back under the gate.
+  // Past the east gate before the Shellguard's spread (a knockback of about 40 px) can carry Giga back under the gate.
   d.go(3480);
   d.fight(3540, 3580, 'shaft shellguard', { approach: 3500, min: 3455, max: 3520 });
   d.go(3516);
@@ -172,11 +172,11 @@ function routeFrom(s, d, mark, T) {
   d.go(5040);
   mark('roof');
 
-  // Inner moat: G3a carries Nova from the roof over span A onto the pillar; G3b, after a pillar wait, carries her onto the keep terrace.
+  // Inner moat: G3a carries Giga from the roof over span A onto the pillar; G3b, after a pillar wait, carries her onto the keep terrace.
   d.cycle('ramparts-gust-keep-a', 25, 40, 'G3a take-off');
   const landed = d.airCross('right', 40, p => p.ground && p.x >= 5216, 'span A');
   if (landed.x < 5264) {
-    // Nova lands on the pillar with G3b off: a timed take-off over span B.
+    // Giga lands on the pillar with G3b off: a timed take-off over span B.
     d.go(5244);
     d.cycle('ramparts-gust-keep-b', 10, 40, 'G3b take-off');
     d.airCross('right', 40, p => p.ground && p.x >= 5430, 'span B onto the terrace');
@@ -190,19 +190,19 @@ function routeFrom(s, d, mark, T) {
 }
 
 // ===== Aegis Warden (fortress1 boss): door fixture and a real-input Buster bot =====
-// The bot reads the live boss, bolt and Nova state each tick and presses only the real keys (left, right, jump, shoot).
-// Dodge timing comes from runtime geometry: Nova's hit box (x+2..x+12, y+3..feet), the rush (speed, cap and pinch brace read
+// The bot reads the live boss, bolt and Giga state each tick and presses only the real keys (left, right, jump, shoot).
+// Dodge timing comes from runtime geometry: Giga's hit box (x+2..x+12, y+3..feet), the rush (speed, cap and pinch brace read
 // from the runtime constants) along the Warden's own dir, bolts at their fired velocity, and the jump curve (JUMPV -5.2, GRAV 0.25, MAXFALL 5.5). Each tick the
 // planner asks whether standing still is hit within 40 ticks, and if so presses jump on the earliest tick whose simulated
 // jump misses every threat within 60 ticks.
 const WARDEN_JUMP = { v: -5.2, grav: 0.25, maxFall: 5.5 };
 const WARDEN_HOLD = 24;   // ticks a jump key is held, so the rise is never cut before the apex (about 54 px)
-const WARDEN_HOME = 85;   // Nova stands this far (centre to centre) from the Warden, on the room-centre side
+const WARDEN_HOME = 85;   // Giga stands this far (centre to centre) from the Warden, on the room-centre side
 const wSign = v => (v > 0) - (v < 0);
 const wClamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const wOverlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-// Door fixture: Nova stands 30 px before the shutter in the boss-room camera, ordinary enemies isolated, Math.random seeded.
+// Door fixture: Giga stands 30 px before the shutter in the boss-room camera, ordinary enemies isolated, Math.random seeded.
 function wardenDoorFixture(seed, { ownSpecials = false, weapon = 0, arms = false } = {}) {
   const s = startFresh('fortress1', { isolateEnemies: true }), g = s.game;
   advance(s, [], 180);
@@ -228,7 +228,7 @@ function wardenSnapshot(g) {
     phase:G.phase};})()`);
 }
 
-// Earliest tick k (1..H) at which Nova's hit box touches a threat, when she stands still (d = Infinity) or presses jump
+// Earliest tick k (1..H) at which Giga's hit box touches a threat, when she stands still (d = Infinity) or presses jump
 // after d standing ticks (grounded only). Threats: fired bolts on their straight paths, and the Warden's body, which moves
 // along its dir while rushing (clamped to the arena walls) and, in the pinch, braces at the wall and rushes back once.
 function wardenBodyPath(v, H) {
@@ -309,8 +309,8 @@ function wardenDecide(v, st) {
   return keys;
 }
 
-// Runs the fight from the fixture with real input until the Warden is defeated (or Nova dies), then through the victory
-// sequence to the progress flag. Returns counts, Nova HP, Warden HP, the attack order and the damage taken per hit.
+// Runs the fight from the fixture with real input until the Warden is defeated (or Giga dies), then through the victory
+// sequence to the progress flag. Returns counts, Giga HP, Warden HP, the attack order and the damage taken per hit.
 function fightWarden(s, { weapon = 0, limit = 12000 } = {}) {
   if (weapon !== 0) throw Error('fightWarden drives the Buster (weapon 0) only');
   const g = s.game, t0 = Date.now();
@@ -339,7 +339,7 @@ function fightWarden(s, { weapon = 0, limit = 12000 } = {}) {
 }
 // ---- Secrets: each in and out with real input from a positioned fixture (or from the route's own approach) ----
 const worldState = id => `worldGimmickState(${RECORD(id)},G.level.playAge)`;
-// A started stage with the record `clockOf` at `cycle` (or the world clock untouched), Nova placed at (x, feet) on the floor.
+// A started stage with the record `clockOf` at `cycle` (or the world clock untouched), Giga placed at (x, feet) on the floor.
 function fixture(x, feet, { clockOf = null, cycle = 0, setup = '', combat = false } = {}) {
   const s = startFresh('fortress1', { isolateEnemies: !combat }); advance(s, [], 180);
   if (clockOf) s.game.run(`(()=>{const r=${RECORD(clockOf)};let a=worldGraceAge(r)+${cycle};while(a<G.level.playAge)a+=180;G.level.playAge=a;for(const q of G.level.gimmicks)q.state=worldGimmickState(q,G.level.playAge);})()`);
@@ -382,8 +382,8 @@ function cellarRoute() {
   const d = rampartsDriver(fixture(1584, 336, { clockOf: 'ramparts-trapdoor', cycle: 10 }), false);
   const L = () => d.s.game.run(gone('L', 94, 26)), P = () => d.s.game.run(gone('P', 96, 26));
   d.cycle('ramparts-trapdoor', 40, 46, 'grille warning');
-  d.wait(`${worldState('ramparts-trapdoor')}==='hold'`, 'grille down with Nova on it', 200);
-  assert.equal(d.state().ride, 'ramparts-trapdoor', 'Nova rides the grille down');
+  d.wait(`${worldState('ramparts-trapdoor')}==='hold'`, 'grille down with Giga on it', 200);
+  assert.equal(d.state().ride, 'ramparts-trapdoor', 'Giga rides the grille down');
   d.go(1560, 'left'); d.go(1512, 'left'); assert.equal(L(), true, 'Extra Life');
   d.go(1544, 'right'); assert.equal(P(), true, 'large energy');
   d.go(1556, 'right'); d.wait(`${worldState('ramparts-trapdoor')}==='warning'`, 'next warning', 300);
@@ -408,7 +408,7 @@ function posternRoute() {
   d.wait('G.player.onGround&&G.player.y+26===304', 'bailey floor', 200, ['right']);
   return d;
 }
-// Barbican roof: G0 lifts Nova onto the siege platform; a dash jump from its east end lands on the roof; the Extra Life sits
+// Barbican roof: G0 lifts Giga onto the siege platform; a dash jump from its east end lands on the roof; the Extra Life sits
 // on the roof east of the gate slot; she walks off the east end (a 128 px fall to the field).
 function roofRoute() {
   const s = startFresh('fortress1', { isolateEnemies: true }); advance(s, [], 180);
@@ -451,10 +451,10 @@ function negativeChecks() {
   for (const c of [40, 60, 80]) claim(`B3 walking jump at cycle ${c} dies`, attempt(fixture(2135, 144, { clockOf: 'ramparts-wind-b34', cycle: c }), [[['right', 'jump'], 40], [['right'], 80]]).dead);
   // T2 refuge: standing still is lethal at the later phases (pinned by the west gate); the walk in the refuge is not a skip.
   claim('T2 refuge: standing still dies at cycle 110', attempt(fixture(3296, 144, { clockOf: 'ramparts-gate-t2w', cycle: 110 }), [[[], 120]]).dead);
-  // Gate columns crush a standing Nova at the slam.
-  claim('L1 column pins a standing Nova', attempt(fixture(1408, 336, { clockOf: 'ramparts-lift-tower', cycle: 40 }), [[[], 120]]).dead);
-  // Sally cellar: standing under the column in the cellar at the slam dies; while the grille is up the cellar holds Nova below Room A.
-  claim('cellar column pins a standing Nova', attempt(fixture(1584, 432, { clockOf: 'ramparts-trapdoor', cycle: 40 }), [[[], 120]]).dead);
+  // Gate columns crush a standing Giga at the slam.
+  claim('L1 column pins a standing Giga', attempt(fixture(1408, 336, { clockOf: 'ramparts-lift-tower', cycle: 40 }), [[[], 120]]).dead);
+  // Sally cellar: standing under the column in the cellar at the slam dies; while the grille is up the cellar holds Giga below Room A.
+  claim('cellar column pins a standing Giga', attempt(fixture(1584, 432, { clockOf: 'ramparts-trapdoor', cycle: 40 }), [[[], 120]]).dead);
   { // with the grille at rest the slot is shut: kicks and jumps never leave the cellar
     const a = attempt(fixture(1530, 432, { clockOf: 'ramparts-trapdoor', cycle: 150 }), [[kickPolicy(1), 300], [kickPolicy(-1), 300], [['jump'], 100]]);
     claim('cellar has no other exit (grille at rest)', !a.dead && a.minFeet > 336 && a.minX >= 1470 && a.maxX <= 1650); }
@@ -465,7 +465,7 @@ function negativeChecks() {
   return results;
 }
 // Recovery: a ditch fall lands on dry floor and the steps lead back to the field; a breach-1 fall lands in the hall and U1 returns
-// Nova; breach 3's caltrops kill; a retry restores the gates and gusts to their grace state at the checkpoint.
+// Giga; breach 3's caltrops kill; a retry restores the gates and gusts to their grace state at the checkpoint.
 function recoveryChecks() {
   const out = [];
   { const a = attempt(fixture(690, 336, { setup: disableRecord('ramparts-gust-ditch') }), [[[], 60], [kickPolicy(-1), 500]]);
@@ -474,7 +474,7 @@ function recoveryChecks() {
     out.push({ label: 'breach 1 fall lands in the winch hall', ok: !a.dead && a.landings.some(l => l.feet === 240) });
     const d = rampartsDriver(s, false); d.go(1516, 'left'); d.cycle('ramparts-updraft-tower', 46, 60, 'U1 active');
     d.go(1516); for (let i = 0; i < 200 && !(d.state().feet <= 144 && d.state().x >= 1516); i++) d.step(['jump']);
-    d.airCross('right', 0, p => p.ground && p.x >= 1580, 'U1 lands on the walk'); out.push({ label: 'U1 returns Nova to the wall walk', ok: Math.abs(d.state().feet - 144) < 2 }); }
+    d.airCross('right', 0, p => p.ground && p.x >= 1580, 'U1 lands on the walk'); out.push({ label: 'U1 returns Giga to the wall walk', ok: Math.abs(d.state().feet - 144) < 2 }); }
   out.push({ label: 'breach 3 caltrops kill', ok: attempt(fixture(2100, 144, {}), [[['right'], 120]]).dead });
   { const s = fixture(900, 336, { setup: 'const cp=G.level.checkpoints.find(c=>Math.round((c.x-8)/16)===67);cp.on=true;G.checkpoint=cp;', clockOf: 'ramparts-gust-moat', cycle: 150 });
     const g = s.game; attempt(s, [[[], 5]]);
@@ -486,7 +486,7 @@ function recoveryChecks() {
   return out;
 }
 
-// Siege platform (optional lesson, small energy): G0 lifts Nova from its active edge and, steered east, lands her on the platform;
+// Siege platform (optional lesson, small energy): G0 lifts Giga from its active edge and, steered east, lands her on the platform;
 // she takes the energy and walks off the east lip onto the field.
 function siegePlatformRoute() {
   const s = startFresh('fortress1', { isolateEnemies: true }); advance(s, [], 180);

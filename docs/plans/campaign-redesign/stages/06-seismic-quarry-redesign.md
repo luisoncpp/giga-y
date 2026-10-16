@@ -20,7 +20,7 @@ Status: **implemented and verified by scripted checks (2026-10-07); awaiting use
 
 ## Design rules for this stage
 
-- Main route: run, jump and the Nova Buster only. No dash, wall kick, special weapon or armor is ever required. The physics search below confirms that the door can be reached with only walking, plain jumps and ram rides.
+- Main route: run, jump and the Giga Buster only. No dash, wall kick, special weapon or armor is ever required. The physics search below confirms that the door can be reached with only walking, plain jumps and ram rides.
 - No weapon-keyed doors or controls. The only material is the cracked sandstone seal of the ore bin. It guards a supply, and the base-kit charged shot opens it.
 - The stage's verb is **reading the ground**. Tremors shake the screen before rocks fall, boulder rams cast a shadow before they slam, and crumbling ledges crack before they drop. "Stop when the ground shakes, move when it settles" is the lesson. Crumbling ledges and rockfall both reward "keep moving once you commit", so they combine on the lethal crossings.
 - **Shape: a valley.** The run starts on the quarry rim. It steps down six times, 32 to 64 px each, through three benches and a gully into the open pit. It then enters the mine at the bottom, crosses it, and climbs out of the Deep Cut on two ram lifts to the far rim, where the arena waits at the top of the map. The other stages are shaped differently:
@@ -29,8 +29,8 @@ Status: **implemented and verified by scripted checks (2026-10-07); awaiting use
   - Highway is deck → street → deck, Glacier descends to a bottom arena, Storm Reactor is low → high → low, and Sky Turbine is designed as an ascent.
   - The arena is the standard top band (`bossRoomY` 0), unlike Glacier's and Storm Reactor's bottom arenas.
 - Lethal falls only into visible hazards. These are the spikes one row under the rim craters and the winze shaft, which is open to the map bottom where the camera clamps. Every other drop lands on dry floor that leads back: the benches, the pit drop, the gully, the Fault crack and the Deep Cut.
-- Turrets stand on a one-tile perch above the floor Nova fights from (bench 3, far rim).
-- **Engine note that shaped every ledge.** `Player.update` detects a wall with two probes, at `y+6` and `y+h−6`. So *any* face, even a one-row lip, can be kicked while Nova's feet are in [top+6, bottom+20). A 1-row lip or shelf is therefore reachable with a jump and a kick unless its top is at least 90 px above every floor beside it. The Storm Reactor page assumes 1-tile cells present no kickable face, which the code does not support. Every lip that must need a ram ride or rubble here sits 96 px above its floor.
+- Turrets stand on a one-tile perch above the floor Giga fights from (bench 3, far rim).
+- **Engine note that shaped every ledge.** `Player.update` detects a wall with two probes, at `y+6` and `y+h−6`. So *any* face, even a one-row lip, can be kicked while Giga's feet are in [top+6, bottom+20). A 1-row lip or shelf is therefore reachable with a jump and a kick unless its top is at least 90 px above every floor beside it. The Storm Reactor page assumes 1-tile cells present no kickable face, which the code does not support. Every lip that must need a ram ride or rubble here sits 96 px above its floor.
 - Signature teach order (rockfall):
   1. Rim, harmless: the rocks fall ahead of a walker.
   2. Rim, boulder-step lesson: two boulders stack into a step toward a supply shelf.
@@ -40,7 +40,7 @@ Status: **implemented and verified by scripted checks (2026-10-07); awaiting use
   6. Hidden, as a route: three boulders build the heart pillar.
 - Ledge teach order:
   1. Rim dip, harmless: a 64 px ledge always drops a walker 32 px into a dry dip that holds a small health.
-  2. Gully bridge: a fall costs progress, because Nova walks back to a two-step stair.
+  2. Gully bridge: a fall costs progress, because Giga walks back to a two-step stair.
   3. Winze: lethal.
   4. Craters A and B: lethal.
 - Ram teach order:
@@ -53,20 +53,20 @@ Status: **implemented and verified by scripted checks (2026-10-07); awaiting use
 
 ### Tremor rockfall (`kind: 'tremor'`, skin `rockfall`): **not implemented**
 
-This is the hazards rework's "falling object, tremor-triggered" mechanic. No runtime support exists. Today's `Icicle` (`I` marker) only falls when Nova is below it. Proposed contract:
+This is the hazards rework's "falling object, tremor-triggered" mechanic. No runtime support exists. Today's `Icicle` (`I` marker) only falls when Giga is below it. Proposed contract:
 
 - A record owns a trigger `zone` (world px), a `tell` and a list of `drops` `{ col, row, kind: 'rock' | 'boulder', at }`. A drop hangs in tile (`col`, `row`). Its hanging stone is drawn wedged under the ceiling or in a crack. **Hanging stones are harmless decor**, with no contact damage, unlike today's Icicle.
-- **Trigger.** The record starts when Nova's box overlaps the zone while the record is armed, she is alive and the phase is `play`. Enemies never trigger it.
-- **Tell.** For 24 ticks the screen shakes (`G.shake` 2), a low rumble plays, the hanging stones wobble, and dust streams down every drop lane to the floor, so the full affected area shows before anything falls. 24 ticks is the rework's triggered-hazard tell (15–24), because Nova causes it.
+- **Trigger.** The record starts when Giga's box overlaps the zone while the record is armed, she is alive and the phase is `play`. Enemies never trigger it.
+- **Tell.** For 24 ticks the screen shakes (`G.shake` 2), a low rumble plays, the hanging stones wobble, and dust streams down every drop lane to the floor, so the full affected area shows before anything falls. 24 ticks is the rework's triggered-hazard tell (15–24), because Giga causes it.
 - **Release.** Each drop releases at `tell + at` ticks after the trigger. It falls like today's Icicle: +0.3 px/tick², capped at 6 px/tick.
-- **Rock.** 12×12, centered in its tile. It deals 3 to Nova and to enemies it touches and is destroyed on landing. Any Buster shot breaks it in flight, and Helmet (Ram Crest) shatters it on contact.
-- **Boulder.** 16×16, 3 damage. Pellets deflect; a charged Buster (level 2) or Quake Driver shot shatters it in flight. On landing it **settles** into the empty cell it rests in, which becomes a solid rubble tile (`T_RUBBLE`, new). That only happens if the cell does not overlap Nova or an enemy; otherwise the boulder shatters (3 damage to whoever it landed on). A later boulder in the same column settles on top of earlier rubble, so drops stack.
+- **Rock.** 12×12, centered in its tile. It deals 3 to Giga and to enemies it touches and is destroyed on landing. Any Buster shot breaks it in flight, and Helmet (Ram Crest) shatters it on contact.
+- **Boulder.** 16×16, 3 damage. Pellets deflect; a charged Buster (level 2) or Quake Driver shot shatters it in flight. On landing it **settles** into the empty cell it rests in, which becomes a solid rubble tile (`T_RUBBLE`, new). That only happens if the cell does not overlap Giga or an enemy; otherwise the boulder shatters (3 damage to whoever it landed on). A later boulder in the same column settles on top of earlier rubble, so drops stack.
 - **Rubble.** Solid like terrain. It lasts 360 ticks: the last 60 ticks it shakes and cracks, then it crumbles to dust and the cell empties. A charged Buster or Quake Driver shot shatters it early, like a cracked block. Rubble never forms over an actor. It disappears on its own, so it can never close a passage permanently.
-- **Re-arm.** When Nova is outside the zone and every rubble cell of the record has crumbled, the hanging stones regrow over 90 ticks and the record re-arms. Retry, checkpoint respawn and the zone leaving the screen reset the record: rubble is cleared, the stones are restored and the record is armed.
+- **Re-arm.** When Giga is outside the zone and every rubble cell of the record has crumbled, the hanging stones regrow over 90 ticks and the record re-arms. Retry, checkpoint respawn and the zone leaving the screen reset the record: rubble is cleared, the stones are restored and the record is armed.
 
 ### Crumbling ledge (`kind: 'collapse'`, skin `ledge`): mechanic implemented, skin not
 
-The existing collapse mechanic in `src/world.ts`: shake, fall, reform after 180 ticks, never reform over Nova. Every record here sets `shake: 30`. `WORLD_SKINS.collapse` needs `earth: 'ledge'`, with sandstone slab art, rock debris instead of `road`, and a crumble sound. Records are 32 px wide, except the 64 px dip ledge, so a walking Nova is handed to the next record before one falls. Both foot probes leave a 32 px record about 20 ticks after it starts shaking, which is under 30.
+The existing collapse mechanic in `src/world.ts`: shake, fall, reform after 180 ticks, never reform over Giga. Every record here sets `shake: 30`. `WORLD_SKINS.collapse` needs `earth: 'ledge'`, with sandstone slab art, rock debris instead of `road`, and a crumble sound. Records are 32 px wide, except the 64 px dip ledge, so a walking Giga is handed to the next record before one falls. Both foot probes leave a 32 px record about 20 ticks after it starts shaking, which is under 30.
 
 ### Boulder ram (`kind: 'crusher'`, skin `ram`): mechanic implemented, skin not
 
@@ -74,7 +74,7 @@ The existing crusher. Cycle 180: warning 0–44 (shadow and dust), slam 45–52,
 
 - The head is 20 px tall and 28 px of headroom stays above it, so a rider fits under the rect top.
 - The head top is a platform; riders are carried up during the slow rise and ride down during the slam.
-- Pinning Nova against terrain kills her; edge contact during the slam deals 3 and pushes her out sideways.
+- Pinning Giga against terrain kills her; edge contact during the slam deals 3 and pushes her out sideways.
 - `WORLD_SKINS.crusher` needs `earth: 'ram'`: an iron-banded boulder on a timber guide frame. The tell stays the shared shadow and dust.
 - The rect top is a frame beam drawn as art, not solid terrain.
 
@@ -91,11 +91,11 @@ None. The ram heads are this stage's lifts, and their timing is in the ram recor
 | Section | Columns | Floor | Content |
 | --- | --- | --- | --- |
 | 1 Quarry Rim | 0–41 | 11 | Outdoor start on the rim, the open pit ahead. **Ledge lesson 1:** a 64 px ledge (cols 9–12) over a dry dip with a small health visible under it. Walker. **Rockfall lesson:** a rock crag hangs from the top of the screen over the road (cols 20–31, underside y80). Entering it starts a tremor: two rocks fall ahead of a walker, then two boulders stack into a 32 px rubble pillar at col 28. From the pillar a hop reaches the crag shelf (cols 30–31, top y112) with a small energy. The pillar is a 32 px step on the road until it crumbles. Hopper. The rim ends at **the Fault**, a 2-tile crack (cols 42–43) the route jumps (secret clue). |
-| 2 Benches | 42–103 | 14 → 17 → 20 → 19 | Three 48 px drops. Bench 1: Walker. Bench 2: Drone, Hopper. Bench 3: Turret on a perch (col 79). **Ledge lesson 2 (costs progress):** a 32 px gap (cols 84–85), then five crumbling ledges (cols 86–95) over a dry gully 80 px deep. A 16 px step up then leads onto the east lip (row 19). A fall lands in the gully; Nova walks back west and climbs two steps (32 + 16, then 32) to retry. The lip overhangs a 6-tile recess (small health inside), so the gully's east wall cannot be kicked to skip the bridge. |
+| 2 Benches | 42–103 | 14 → 17 → 20 → 19 | Three 48 px drops. Bench 1: Walker. Bench 2: Drone, Hopper. Bench 3: Turret on a perch (col 79). **Ledge lesson 2 (costs progress):** a 32 px gap (cols 84–85), then five crumbling ledges (cols 86–95) over a dry gully 80 px deep. A 16 px step up then leads onto the east lip (row 19). A fall lands in the gully; Giga walks back west and climbs two steps (32 + 16, then 32) to retry. The lip overhangs a 6-tile recess (small health inside), so the gully's east wall cannot be kicked to skip the bridge. |
 | 3 Pit Floor | 104–127 | 23 | Blind 64 px drop onto dry floor. CP 1 (col 106). **Ram lesson:** ram A (cols 113–114) over plain floor. Walk under it on the rise; optionally ride its head up 76 px to the supply lip (cols 115–117, top y272, small energy). Drone. The mine adit opens in the mountain face at col 128 (32 px step down). |
 | 4 Mine | 128–177 | 25 | Interior. **Tremor drift** (cols 130–145, ceiling y336): forced, safe falling wave; stop at the shake. Cache gallery (ceiling y304): Walker, ore crate step, **ore bin** (cols 151–154, top y352) with a cracked sandstone seal on its west face and a large energy inside, small health on the roof, Hopper. **The winze** (cols 164–177): a 14-tile shaft open to the map bottom, crossed by seven crumbling ledges at floor level, with four tremor rocks that land just behind a steady walker. |
 | 5 Ram Gallery | 178–195 | 25 | CP 2 (col 180), small health. **Ram pair** B (cols 184–185, delay 0) and C (cols 190–191, delay 90) with a 4-tile refuge between them. The gallery opens into the Deep Cut. A mine cable and lamp hang down the mountain face above the portal (secret clue). |
-| 6 Deep Cut climb | 196–232 | 25 → 19 → 13 | Outdoor, the far quarry wall. **Lift ram 1** (cols 204–205) lifts Nova 76 px from the slammed head to lip 1 (row 19), which overhangs a recess (small health). Tier 1: Hopper, Drone. **Lift ram 2** (cols 220–221) to lip 2 (row 13), also over a recess (small energy). Tier 2, then a 32 px step onto the far rim. Missing a lift drops Nova onto the dry floor below. |
+| 6 Deep Cut climb | 196–232 | 25 → 19 → 13 | Outdoor, the far quarry wall. **Lift ram 1** (cols 204–205) lifts Giga 76 px from the slammed head to lip 1 (row 19), which overhangs a recess (small health). Tier 1: Hopper, Drone. **Lift ram 2** (cols 220–221) to lip 2 (row 13), also over a recess (small energy). Tier 2, then a 32 px step onto the far rim. Missing a lift drops Giga onto the dry floor below. |
 | 7 Far Rim | 233–291 | 11 | Outdoor. CP 3 (col 236), Walker, Turret on a perch (col 243). **Crater A** under a crag (cols 248–261): seven crumbling ledges over spikes, with four tremor rocks that land just behind a steady walker. Rest (cols 262–265). **Gantry ram row:** three rams (cols 266–267, 270–271, 274–275) with delays 0/60/120 and 2-tile refuges. An Extra Life sits on a ledge high above, teased from the rest floor. **Crater B** (cols 278–291): seven ledges over spikes, with a Drone. |
 | 8 Approach | 292–303 | 11 | Enemy-free. Large health, large energy, then the shared `BOSS_ROOM` shutter at col 304, rows 8–10. |
 | Arena | 304–319 | 11 | `BOSS_ROOM` at rows 0–13 (rows 14–27 stay solid); `bossRoomY` 0. Boss marker col 315, row 10. |
@@ -461,14 +461,14 @@ Rect `[x, y, w, h]` px. Travel = h − 48. "Raised / slammed" give the head top 
 
 Timing, using the cycle above (all ticks are cycle ticks after grace plus delay):
 - **Passing under.** A ram is safe to walk under from the point in its rise where 26 px of clearance returns until the next slam at 45. That is 103→225 (122 ticks) for travel 76, 115→225 for travel 48, and 98→225 for the tall gantry ram. Crossing a 32 px head takes about 31 ticks at walking speed.
-- **Riding a lift.** Board the head during the hold (53–82) or early in the rise. The slammed head top is 20 px above the floor, an easy hop. The rise carries Nova to the lip height at 142. The head then waits until the next slam at tick 45, so there are 82 ticks to step onto the lip. Staying on rides the head back down safely.
+- **Riding a lift.** Board the head during the hold (53–82) or early in the rise. The slammed head top is 20 px above the floor, an easy hop. The rise carries Giga to the lip height at 142. The head then waits until the next slam at tick 45, so there are 82 ticks to step onto the lip. Staying on rides the head back down safely.
 - **Lift ram 2** is delayed 90. A rider who steps off lift ram 1 and walks straight over arrives during ram 2's warning, waits about 30 ticks beside it, and hops on after the slam. Waiting on tier 1 is always safe.
 - **Ram pair B/C** slam half a cycle apart, 90 ticks. The refuge (cols 186–189) is under neither head.
 - **Gantry row** delays 0/60/120 make a slam wave run east every 60 ticks; the refuges (cols 268–269, 272–273) are under no head.
 
 ### Tremors (`tremor`, skin `rockfall`, tell 24)
 
-Zone `[x, y, w, h]` px. Each drop is `kind (col, row) @at`, where `at` counts ticks after the 24-tick tell. "Walker" means Nova walking east at 1.5 px/tick from the zone's west edge with no stop. For the chimney she enters from the east.
+Zone `[x, y, w, h]` px. Each drop is `kind (col, row) @at`, where `at` counts ticks after the 24-tick tell. "Walker" means Giga walking east at 1.5 px/tick from the zone's west edge with no stop. For the chimney she enters from the east.
 
 | ID | Zone | Tell | Drops |
 | --- | --- | --- | --- |
@@ -518,7 +518,7 @@ Do not describe these placements to the user in chat.
 - **Clue.** The Fault is a 2-tile crack at the end of the rim (cols 42–43), and the main route jumps it. Painted maintenance rungs run down its west face, an amber lamp hangs at row 13 (inside the view from the rim), and dust drifts up out of it. No spikes show, unlike the stage's lethal places. The crack's bottom (row 25) is far below the rim's view (rows 0–13) and bench 1's view (rows 3–16).
 - **Way in.** Drop in and slide down either wall onto the dry crack floor (row 25). A 2-row drift (cols 38–41) leads west into the boulder chamber (cols 24–37, rows 19–24, ceiling y304). Three boulders sit wedged in a crack in the chamber ceiling (the chimney, cols 30–31). Its top opens out of view into the painted-over gallery.
 - **Earning it (rockfall as route).** The rim taught that boulders settle into steps.
-  - Entering the chamber starts `quarry-chimney-tremor`. Nova has to stop and stand clear of col 30 while three boulders stack into a 48 px pillar (col 30, rows 22–24).
+  - Entering the chamber starts `quarry-chimney-tremor`. Giga has to stop and stand clear of col 30 while three boulders stack into a 48 px pillar (col 30, rows 22–24).
   - From the pillar top (feet y352) a jump reaches feet y298, inside the chimney. Wall kicks between the chimney walls (48 px) climb into the gallery (floor row 16).
   - She walks 17 tiles west to the heart.
   - The pillar lasts 360 ticks. If it crumbles or the stack failed, leave the zone and come back to re-arm the tremor.
@@ -527,8 +527,8 @@ Do not describe these placements to the user in chat.
   - Two rubble cells (y314) are enough with kicks, and three (y298) are comfortable.
   - The chamber's end faces (col 23, and col 38 above the drift) are 96 px from the chimney. A kick off them reaches the ceiling far from the chimney and falls back.
   - The physics search confirms this. The heart is unreachable with no rubble or one cell, and reachable with two or three.
-- **Exit.** Drop back down the chimney onto the pillar or the floor, walk east, and kick up the Fault (2 tiles wide, both walls continuous) to the rim or bench 1. The physics search confirms escapes from the gallery, the chamber (with and without the pillar) and the crack floor. Nothing can trap Nova: rubble crumbles, and the boulders regrow only after it has gone.
-- **Camera.** The heart (col 13) is more than 128 px west of every chamber floor position (x384 and east) and of the pillar. The gallery is painted as ground. The heart appears only after Nova enters the gallery and walks west.
+- **Exit.** Drop back down the chimney onto the pillar or the floor, walk east, and kick up the Fault (2 tiles wide, both walls continuous) to the rim or bench 1. The physics search confirms escapes from the gallery, the chamber (with and without the pillar) and the crack floor. Nothing can trap Giga: rubble crumbles, and the boulders regrow only after it has gone.
+- **Camera.** The heart (col 13) is more than 128 px west of every chamber floor position (x384 and east) and of the pillar. The gallery is painted as ground. The heart appears only after Giga enters the gallery and walks west.
 - Needs a positioned stage-check fixture (hazard-route rule):
   - tremor, stack, climb, collect, exit;
   - negatives: walking straight in breaks the stack, and the heart cannot be reached with a single rubble cell.
@@ -541,7 +541,7 @@ Do not describe these placements to the user in chat.
   - Catch the mountain face, which ends at y304, so a kick needs feet above y324; a plain jump from the Deep Cut floor peaks at y346.
   - Kick-climb about 160 px up the face into the cave.
   - The capsule is at the back of the cave (col 188). The physics search finds the cave only with a dash and kicks, never from the Deep Cut floor or with plain jumps.
-- **Camera.** From tier 1 the face is outside the horizontal view (the view's left edge is at x3162 or more, the face at x3136). From the raised lift head only the mouth's edge can show. From the floor the cave is above the view. The capsule (x3006–3026) shows only once Nova is on the face.
+- **Camera.** From tier 1 the face is outside the horizontal view (the view's left edge is at x3162 or more, the face at x3136). From the raised lift head only the mouth's edge can show. From the floor the cave is above the view. The capsule (x3006–3026) shows only once Giga is on the face.
 - **Exit.** Drop out of the mouth down the face onto the dry Deep Cut floor (row 25).
 - **Variant.** A player who comes back from the far rim can drop to tier 1 and do the same dash from lip 1 without riding the ram. The skill requirement is unchanged.
 - Needs a stage-check fixture: dash jump, climb, collect, drop out; a negative showing a walking jump from the head falls short of the face.
@@ -554,7 +554,7 @@ Do not describe these placements to the user in chat.
 
 ### Ore bin: large energy (cracked sandstone, base kit)
 
-The ore bin's west face shows a split sandstone seal (col 151, rows 23–24). Nova steps up the crate, drops into the slot (col 150) and fires a full charge. A small health on the bin roof rewards the 48 px climb or a kick off the bin face.
+The ore bin's west face shows a split sandstone seal (col 151, rows 23–24). Giga steps up the crate, drops into the slot (col 150) and fires a full charge. A small health on the bin roof rewards the 48 px climb or a kick off the bin face.
 
 ### Lesson rewards
 
@@ -569,7 +569,7 @@ Measurements, simulated with the player constants:
 - Full jump: 54 px.
 - Walking jump: 62 px.
 - Dash jump: about 145 px of travel, plus up to 13 px of box overhang.
-- A face (any height, including a 1-row lip) is kickable while Nova's feet are in [top+6, bottom+20).
+- A face (any height, including a 1-row lip) is kickable while Giga's feet are in [top+6, bottom+20).
 - One kick adds about 50 px.
 
 | Place | Reachable how | Result |
@@ -599,7 +599,7 @@ Measurements, simulated with the player constants:
 | Far rim face (col 233, rows 11–12) | 32 px step from tier 2 | Route |
 | Finale turret perch (1 tile) | Jump | Turret; nothing else |
 | Finale crag faces (cols 246, 263; underside y80) | Kick contact needs feet above y100; the rim peak is y122 | Unreachable |
-| Crater A, crater B (224 px each) | Over the dash limit; a kick off the far face would have Nova in the spikes (search: unreachable without ledges) | Requires the ledges |
+| Crater A, crater B (224 px each) | Over the dash limit; a kick off the far face would have Giga in the spikes (search: unreachable without ledges) | Requires the ledges |
 | Gantry rams' raised tops | Ride | Only the tall one (or a kick off the ledge's end face from a short one) reaches the ledge |
 | Gantry ledge (y32) | Tall ram ride | Extra Life |
 | Arena west wall (col 304, rows 0–7) | Kicks from the approach | Map top; nothing |
@@ -612,7 +612,7 @@ No reachable place is empty. The only unreachable interiors are the arena (until
 | --- | --- | --- | --- |
 | Gully bridge | Dash jump from col 83 to the east lip | 192 px span against about 158 + 15 px of dash-jump-plus-kick reach. A 10-tile first draft failed here and was widened. | Dash jump from the bench 3 edge falls into the gully |
 | Gully bridge | Drop in, kick the far side | East lip is 96 px above the gully floor; the recess back wall bonks the lip | Kick climb from the gully floor never reaches row 19 |
-| Winze | Dash jump; or fall in near the east wall and kick out | 224 px span; the shaft's east wall is too far for any dash arc before Nova falls below the map | Dash jump from col 163 dies |
+| Winze | Dash jump; or fall in near the east wall and kick out | 224 px span; the shaft's east wall is too far for any dash arc before Giga falls below the map | Dash jump from col 163 dies |
 | Lift ram 1 / 2 | Jump and kick off the lip end | Lips sit 96 px above their floors (contact needs feet above y340 / y244 against peaks of y346 / y250) | Without rams, tier 1 and tier 2 cannot be reached |
 | Lift rams | Kick up the recess back walls | 6-tile lips | Kick climb in each recess stops under the lip |
 | Craters A / B | Dash jump | 224 px span; the far face is 1 row tall over spikes | Dash jump from the crater edge dies |
@@ -623,13 +623,13 @@ No reachable place is empty. The only unreachable interiors are the arena (until
 
 **Boots (Sky Turbine).** An air dash adds about 56 px, so a dash jump plus an air dash covers about 200 px. That clears the 192 px gully bridge. It makes the 224 px winze and craters marginal: with box overhang and a kick off the far face, it may reach. It adds no height, so the ram lifts, the chimney and the cave are unaffected. This is accepted as a movement-armor perk, as on Storm Reactor. If the user wants the lethal crossings unskippable even with Boots, widen the winze and both craters to 16 tiles (eight ledges each).
 
-**Helmet (Ram Crest).** It shatters falling rocks and boulders on contact. Under the chimney this breaks the stack if Nova stands in the lane, so the requirement still holds. There are no brittle ceilings in this stage.
+**Helmet (Ram Crest).** It shatters falling rocks and boulders on contact. Under the chimney this breaks the stack if Giga stands in the lane, so the requirement still holds. There are no brittle ceilings in this stage.
 
 **Body (Anchor Plating, this stage's own armor).** Rocks and edge slams drop from 3 to 2 damage. Walker and Turret shots of 2 become 1 with no knockback, which makes the crater crossings safer on a revisit. Lethal pins, spikes and the winze stay lethal.
 
 ## Camera audit plan (capture before handover)
 
-| Nova stands at | Must see | Must not see |
+| Giga stands at | Must see | Must not see |
 | --- | --- | --- |
 | Rim east end (col 40, feet y176) | The Fault opening, rungs and amber lamp (row 13) | The crack bottom, the drift, the chamber, the gallery |
 | Bench 1 (col 45, feet y224) | The Fault down to row 16 | The crack bottom; the gallery (lateral) |
@@ -743,10 +743,10 @@ Authored from the rectangle, marker and record tables above; the grid on this pa
 | The CP 2 supply `e` is at (183,24), not (182,24). | The page requires three clear columns at every checkpoint and `check-stages.cjs` enforces it; (182,24) was the third column. |
 | A tremor's trigger zone is the record's `rect` (world px); drops may hang outside it (the chimney stones are above the zone). | Reuses the gimmick rectangle validation; the page called the field `zone`. |
 | `Icicle` is not generalized. Falling rocks and boulders are a separate `TremorStone` actor; the shared piece is the `faller` entity flag and the Icicle's fall constants. | Folding the Icicle in would risk Glacier and Highway for no gameplay gain; the hazards rework's `faller` can absorb it later. |
-| The heart gallery is in the hidden-cell list, so the automatic fake-wall cover also hides Nova and the Heart while she is inside it. | `quarryHiddenCells` follows the Highway and Storm convention exactly. The page's camera note ("the heart appears after Nova enters the gallery") is not true while the cover is drawn; whether to exempt this room is an art and design decision for review. |
+| The heart gallery is in the hidden-cell list, so the automatic fake-wall cover also hides Giga and the Heart while she is inside it. | `quarryHiddenCells` follows the Highway and Storm convention exactly. The page's camera note ("the heart appears after Giga enters the gallery") is not true while the cover is drawn; whether to exempt this room is an art and design decision for review. |
 
 ### Verified by real input
-- Whole route, enemy-isolated and with all 14 actual enemies defeated, seeds 2026, 1 and 7, no damage on the baseline Buster Nova; then the door, Rhino and reward.
+- Whole route, enemy-isolated and with all 14 actual enemies defeated, seeds 2026, 1 and 7, no damage on the baseline Buster Giga; then the door, Rhino and reward.
 - Main-route contracts: the rim dip drops a walker 32 px and a hop leaves it; the pillar is a 32 px step; the Fault is a hop; the gully is a 32 px hop onto five ledges walked without stopping; the drift tremor is waited out at its shake; the crate then the bin roof (a 48 px rise from the floor is also possible); the winze and both craters are crossed by a steady walk under their rocks; ram pairs and the ram row are passed at rest from a refuge; both lifts are ridden and stepped off at the top.
 - Secrets: crag shelf and Heart via the rubble pillar, dip supply, bin seal by a full charge, ram A lip, Extra Life by the tall gantry ram, body armor by a dash jump from the raised head and a kick climb, each with its way out; Heart and armor persist across save and reload.
 - Negatives that must fail do: dash jumps over the winze and both craters die; the gully cannot be crossed or climbed by dash jumps, kick policies or shaft climbs; neither lift tier is reachable without its ram; the chimney cannot be climbed from 0 or 1 rubble cells; the face cannot be reached from the Deep Cut floor or by a walking jump from the head; nothing from the rim reaches the Extra Life ledge without rams.

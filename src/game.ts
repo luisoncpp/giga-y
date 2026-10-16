@@ -28,7 +28,7 @@ const STORY = [
   'BLAH BLAH BLAH.', '', 'DEFEAT THE BAD GUY.',
 ];
 const ENDING = [
-  'BLAH BLAH BLAH BLAH.', '', 'TLDR; YOU DEFEATED THE BAD GUY,', 'EVERYONE IS HAPPY.', '', '', '', 'NOVA VANGUARD', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
+  'BLAH BLAH BLAH BLAH.', '', 'TLDR; YOU DEFEATED THE BAD GUY,', 'EVERYONE IS HAPPY.', '', '', '', 'GIGA Y', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
 ];
 // ---------- helpers ----------
 function textTo(g: CanvasRenderingContext2D, str: string, x: number, y: number, col: string) {
@@ -69,10 +69,14 @@ function starfield(speed = 1, col = '#8078c0') {
 function weaponIcon(i: number) { return SPR.wicon[i] || SPR.wicon[0]; }
 
 // ---------- title logo ----------
-let LOGO1: HTMLCanvasElement, LOGO2: HTMLCanvasElement;
+let LOGO1: HTMLCanvasElement;
 function buildLogo() {
-  LOGO1 = bigText('NOVA', 5, ['#ffffff', '#c8fff0', '#70f0d0', '#30c8a8', '#18a088', '#0c7060', '#084840']);
-  LOGO2 = bigText('VANGUARD', 2, ['#fff8c0', '#ffd060', '#ff9030', '#e05818']);
+  // GIGA keeps the teal chrome; the Y takes the gold, joined on one canvas at the space's advance.
+  const giga = bigText('GIGA ', 5, ['#ffffff', '#c8fff0', '#70f0d0', '#30c8a8', '#18a088', '#0c7060', '#084840']);
+  const y = bigText('Y', 5, ['#fff8c0', '#ffd060', '#ff9030', '#e05818']);
+  LOGO1 = makeCanvas(giga.width - 4 + y.width, giga.height);
+  const lg = LOGO1.getContext('2d')!;
+  lg.drawImage(giga, 0, 0); lg.drawImage(y, giga.width - 4, 0);
 }
 
 // ---------- flow ----------
@@ -95,7 +99,7 @@ function startStage(id: string) {
   G.state = 'play';
   spawnPlayer(true);
 }
-// Leaves a stage for the base: a full refill, except a rematch exit, which keeps the HP Nova has.
+// Leaves a stage for the base: a full refill, except a rematch exit, which keeps the HP Giga has.
 function exitStage() {
   Charge.stop();
   if (G.rematch) { exitRematch(); return; }
@@ -181,7 +185,7 @@ function drawWeather() {
 }
 
 // ---------- PLAY ----------
-// Subtank acquisition beat: the world, enemies, shots and Nova's timers stay frozen; only effects run. The jump or
+// Subtank acquisition beat: the world, enemies, shots and Giga's timers stay frozen; only effects run. The jump or
 // shoot button ends the hold after a minimum time. Pause still opens above this, and resuming continues the hold.
 function updateHold() {
   const hold = G.hold!;
@@ -224,11 +228,11 @@ function updatePlay() {
       if (e.dead) continue;
       if (e.permanent && (P.state !== 'normal' && P.state !== 'hurt')) continue;
       if (e.item && overlap(P, e)) { e.collect!(P); if (G.hold) break; continue; } // a subtank starts its hold here: nothing else hits this frame
-      if (e.enemy && !e.faller && !(e.boss && e.state !== 'fight') && overlap(hb, e)) P.damage(rematchNovaDamage(e.dmg!), cx(e)); // falling stones hurt through TremorStone.update
+      if (e.enemy && !e.faller && !(e.boss && e.state !== 'fight') && overlap(hb, e)) P.damage(rematchGigaDamage(e.dmg!), cx(e)); // falling stones hurt through TremorStone.update
     }
-    if (!G.hold) for (const s of G.eshots) if (!s.dead && overlap(hb, s)) { P.damage(rematchNovaDamage(s.dmg), cx(s)); if (!s.big && !s.pierce) s.dead = true; }
+    if (!G.hold) for (const s of G.eshots) if (!s.dead && overlap(hb, s)) { P.damage(rematchGigaDamage(s.dmg), cx(s)); if (!s.big && !s.pierce) s.dead = true; }
   }
-  const armor = btnp('up') ? armorInReach(P) : null; // UP equips the armor capsule Nova is standing in
+  const armor = btnp('up') ? armorInReach(P) : null; // UP equips the armor capsule Giga is standing in
   if (armor) collectPermanent(armor.id);
   G.ents = G.ents.filter(e => !e.dead);
   G.eshots = G.eshots.filter(s => !s.dead);
@@ -336,15 +340,19 @@ function drawHoldCard(id: CollectibleId) {
   text(tank.effect, 128, 102, '#ffffff', 'center');
   text('USE IT IN PAUSE (' + bindLabel('start') + ')', 128, 112, '#c8c0e8', 'center');
 }
-// Armor in reach: a ▲ over Nova and a small panel at the top of the screen. It waits for UP and never stops the world.
+// Armor in reach: a ▲ over Giga, Dr. Simi's hologram message at the top of the screen and the part's panel below it.
+// It waits for UP and never stops the world.
 function drawArmorPrompt(id: CollectibleId) {
   const info = ARMOR_TEXT[id]!;
-  const w = Math.max(176, textWidth(info.effect) + 16);
-  panel((W - w) >> 1, 22, w, 46);
-  text(info.name, W / 2, 28, '#ffe070', 'center');
-  text(info.effect, W / 2, 38, '#ffffff', 'center');
-  text(info.how(), W / 2, 48, '#c8c0e8', 'center');
-  text('PRESS ' + bindLabel('up') + ' TO EQUIP', W / 2, 58, '#ffe070', 'center');
+  const w = Math.max(204, textWidth(info.effect) + 16), x = (W - w) >> 1;
+  panel(x, 4, w, 40);
+  drawSimiHologram(x + 4, 8);
+  ARMOR_CAPSULE_QUOTE.forEach((line, i) => text(line, x + 42, 11 + i * 10, '#d4ecff'));
+  panel(x, 50, w, 46);
+  text(info.name, W / 2, 56, '#ffe070', 'center');
+  text(info.effect, W / 2, 66, '#ffffff', 'center');
+  text(info.how(), W / 2, 76, '#c8c0e8', 'center');
+  text('PRESS ' + bindLabel('up') + ' TO EQUIP', W / 2, 86, '#ffe070', 'center');
   drawInteractMarker();
 }
 function drawPlay() {
@@ -369,7 +377,7 @@ function drawPlay() {
 }
 
 // ---------- PAUSE ----------
-// One screen: weapons on the left; Nova wearing her armor, heart cores and tanks on the right; system buttons below.
+// One screen: weapons on the left; Giga wearing her armor, heart cores and tanks on the right; system buttons below.
 // Every focusable item carries its screen rect, and the D-pad moves focus to the nearest item in that direction.
 const PAUSE_ARMOR: { id: CollectibleId; label: string; help: string; x: number; y: number }[] = [
   { id: 'armor-helmet', label: 'HELMET', help: 'RAM BRITTLE CEILINGS', x: 122, y: 26 },
@@ -378,7 +386,7 @@ const PAUSE_ARMOR: { id: CollectibleId; label: string; help: string; x: number; 
   { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH', x: 212, y: 60 },
 ];
 const PAUSE_TANKS: TankKind[] = ['health1', 'health2', 'ammo'];
-const PAUSE_NOVA = { x: 181, y: 94 }; // feet of the 2x Nova portrait
+const PAUSE_GIGA = { x: 181, y: 94 }; // feet of the 2x Giga portrait
 // Opens the pause menu over a stage ('play') or the Vanguard Base ('hub'); closing it returns to the same screen.
 function openPause(ret: 'play' | 'hub') {
   G.state = 'pause'; G.pauseRet = ret; G.pauseT = 0; G.pauseMessage = ''; G.pauseMessageT = 0;
@@ -510,23 +518,23 @@ function drawPause() {
     }
   }
 
-  // armor: Nova in her current armor and weapon colours, flanked by the four part sockets
+  // armor: Giga in her current armor and weapon colours, flanked by the four part sockets
   const armorOwned = ARMOR_IDS.filter(id => hasCollectible(id)).length;
   text('ARMOR', 122, 14, head); text(armorOwned + '/4', 242, 14, armorOwned === 4 ? done : head, 'right');
-  pixelDisc(PAUSE_NOVA.x, PAUSE_NOVA.y - 34, 30, '#201a4c'); pixelDisc(PAUSE_NOVA.x, PAUSE_NOVA.y - 34, 24, '#262058');
-  pixelDisc(PAUSE_NOVA.x, PAUSE_NOVA.y - 34, 17, '#2c2664');
-  ctx.fillStyle = '#0c0820'; ctx.fillRect(PAUSE_NOVA.x - 18, PAUSE_NOVA.y, 37, 2); ctx.fillRect(PAUSE_NOVA.x - 13, PAUSE_NOVA.y + 2, 27, 1);
-  for (const a of PAUSE_ARMOR) { // owned parts get a leader line from the socket toward Nova
+  pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 30, '#201a4c'); pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 24, '#262058');
+  pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 17, '#2c2664');
+  ctx.fillStyle = '#0c0820'; ctx.fillRect(PAUSE_GIGA.x - 18, PAUSE_GIGA.y, 37, 2); ctx.fillRect(PAUSE_GIGA.x - 13, PAUSE_GIGA.y + 2, 27, 1);
+  for (const a of PAUSE_ARMOR) { // owned parts get a leader line from the socket toward Giga
     if (!hasCollectible(a.id)) continue;
-    const left = a.x < PAUSE_NOVA.x, x0 = left ? a.x + 30 : PAUSE_NOVA.x + 12, x1 = left ? PAUSE_NOVA.x - 12 : a.x;
+    const left = a.x < PAUSE_GIGA.x, x0 = left ? a.x + 30 : PAUSE_GIGA.x + 12, x1 = left ? PAUSE_GIGA.x - 12 : a.x;
     ctx.fillStyle = '#2f8f8a'; ctx.fillRect(x0, a.y + 15, x1 - x0, 1);
   }
-  drawScaled(heroSprites(WPN[P.weapon].palette)[(G.t % 200) < 8 ? 'blink' : 'idle'], PAUSE_NOVA.x, PAUSE_NOVA.y, 2);
+  drawScaled(heroSprites(WPN[P.weapon].palette)[(G.t % 200) < 8 ? 'blink' : 'idle'], PAUSE_GIGA.x, PAUSE_GIGA.y, 2);
   PAUSE_ARMOR.forEach((a, i) => {
     const own = hasCollectible(a.id);
     ctx.drawImage(hudHousing(30, 30), a.x, a.y);
     if (own) { ctx.fillStyle = '#123a4c'; ctx.fillRect(a.x + 3, a.y + 3, 24, 24); ctx.fillStyle = '#2a7a86'; ctx.fillRect(a.x + 3, a.y + 3, 24, 1); }
-    // Parts draw at 2x to match the Nova portrait's pixel scale.
+    // Parts draw at 2x to match the Giga portrait's pixel scale.
     drawScaled(equipmentSprite(UPGRADE_DATA[a.id].kind, own), a.x + 15, a.y + 27, 2);
     if (own) pauseSparkle(a.x + 24, a.y + 6, i * 24);
   });
@@ -603,7 +611,6 @@ function drawTitle() {
   ctx.fillStyle = '#0c0818'; ctx.fillRect(0, 196, W, 28);
   const bob = Math.round(Math.sin(G.t * 0.05) * 2);
   ctx.drawImage(LOGO1, 128 - (LOGO1.width >> 1), 26 + bob);
-  ctx.drawImage(LOGO2, 128 - (LOGO2.width >> 1), 70 + bob);
   drawScaled(SPR.hero[0][(G.t % 200) < 8 ? 'blink' : 'idle'], 128, 167, 2);
   if (!G.audioReady) { if ((G.st >> 4) & 1) text('PRESS ANY KEY', 128, 180, '#ffffff', 'center'); }
   else {
@@ -682,7 +689,7 @@ function drawStageIntro() {
   const display = BOSS_DISPLAY[def.boss], bk = display.reveal ? def.boss : null;
   if (bk && display.introSprite) {
     const tx = 80, x = G.st < 40 ? lerp(W + 40, tx, G.st / 40) : tx;
-    drawScaled(display.introSprite(), x, bandY + 80, 1, true);
+    drawScaled(display.introSprite(), x, bandY + (display.introOffsetY ?? 80), 1, true);
     const nm = display.name;
     const shown = nm.slice(0, Math.max(0, Math.floor((G.st - 45) / 3)));
     const parts = shown.split(' ');
@@ -771,7 +778,7 @@ function drawEnding() {
   const y0 = 100 - G.st * 0.25;
   ENDING.forEach((l, i) => {
     const y = y0 + i * 12 + 40;
-    if (y > -8 && y < 100) text(l, 128, y, l === 'THE END' || l === 'NOVA VANGUARD' ? '#ffe070' : '#e0d8ff', 'center');
+    if (y > -8 && y < 100) text(l, 128, y, l === 'THE END' || l === 'GIGA Y' ? '#ffe070' : '#e0d8ff', 'center');
   });
   if (y0 + ENDING.length * 12 + 40 < 50) text('THE END', 128, 44, '#ffe070', 'center');
 }

@@ -67,10 +67,10 @@ function mainRoute(options = {}) {
   advance(s, [], 180);
   const d = quarryDriver(s, !options.isolateEnemies);
 
-  // Quarry Rim: the dip ledge drops Nova 32 px; the tremor lesson leaves a rubble pillar on the road; the Fault is a hop.
+  // Quarry Rim: the dip ledge drops Giga 32 px; the tremor lesson leaves a rubble pillar on the road; the Fault is a hop.
   d.clear(150, 330, 'rim walker');
   d.go(130);
-  d.wait('G.player.onGround&&G.player.y+26===208', 'ledge drops Nova into the dip', 90, ['right']);
+  d.wait('G.player.onGround&&G.player.y+26===208', 'ledge drops Giga into the dip', 90, ['right']);
   d.hop('right', 176, 'out of the dip');
   d.go(430); d.hop('right', 176, 'over the rubble pillar');
   d.clear(540, 690, 'rim hopper');
@@ -112,7 +112,7 @@ function mainRoute(options = {}) {
   d.passRam('quarry-ram-c', 3090);
   d.go(3150);
 
-  // Deep Cut: two lift rams carry Nova to the far rim
+  // Deep Cut: two lift rams carry Giga to the far rim
   d.rideRam('quarry-lift-ram-1', 3236, 3330, 304);
   d.go(3380); d.clear(3400, 3500, 'tier 1 hopper'); d.clearAir(3380, 3560, 'tier 1 drone');
   d.rideRam('quarry-lift-ram-2', 3490, 3570, 208);
@@ -139,7 +139,7 @@ function mainRoute(options = {}) {
   return d;
 }
 
-// Positioned fixture: Nova stands at (x, feet) with the camera where the route would have it. Enemies are isolated unless `combat`.
+// Positioned fixture: Giga stands at (x, feet) with the camera where the route would have it. Enemies are isolated unless `combat`.
 function section(x, feet, options = {}) {
   const s = startFresh('earth', { isolateEnemies: !options.combat });
   advance(s, [], 180);
@@ -150,7 +150,7 @@ function section(x, feet, options = {}) {
   return quarryDriver(s, !!options.combat);
 }
 // Climb a shaft between two walls: a held jump toward a wall, a kick at every contact (jump released for one tick first), then
-// steering toward the opposite wall. Stops once Nova stands at `topFeet` or higher.
+// steering toward the opposite wall. Stops once Giga stands at `topFeet` or higher.
 function shaftClimb(d, topFeet, label, first = 'left', limit = 700) {
   let wasJump = false, toward = first;
   d.step();
@@ -193,7 +193,7 @@ function cragRoute() {
   d.go(520); d.wait('G.player.onGround&&G.player.y+26===176', 'drop back to the road', 120, ['right']);
   return d;
 }
-// Rim dip: the 64 px ledge drops Nova into the dip; the supply under it, then a hop out.
+// Rim dip: the 64 px ledge drops Giga into the dip; the supply under it, then a hop out.
 function dipRoute() {
   const d = section(120, 176);
   d.go(150); d.wait('G.player.onGround&&G.player.y+26===208', 'dip', 90, ['right']);
@@ -290,7 +290,7 @@ function ramLipRoute() {
   d.go(1900); d.wait('G.player.onGround&&G.player.y+26===368', 'drop to the pit floor', 200, ['right']);
   return d;
 }
-// Gully walk-back: standing on the first ledge drops Nova; she walks back west and climbs the two steps to bench 3.
+// Gully walk-back: standing on the first ledge drops Giga; she walks back west and climbs the two steps to bench 3.
 function gullyRecovery() {
   const d = section(1392, 320);
   d.wait('G.player.y+26>=400', 'ledge falls', 120);
@@ -302,7 +302,7 @@ function gullyRecovery() {
 }
 
 // ---- Negative checks: raw input for attempts that must fail ----
-// Raw input stepper: Nova may die. Script items are [buttons, ticks] or [policy(state, tick) => buttons, ticks]. Returns the lowest
+// Raw input stepper: Giga may die. Script items are [buttons, ticks] or [policy(state, tick) => buttons, ticks]. Returns the lowest
 // feet, every landing and the outcome.
 function attempt(x, feet, setup, script) {
   const s = startFresh('earth', { isolateEnemies: true });

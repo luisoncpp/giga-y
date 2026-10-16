@@ -47,7 +47,7 @@ async function build(){try{
   const scenes=[['mechanic',152,400],['soldier',360,400],['soldier',960,400],['engineer',120,176],['child',1200,400],['guard',1176,176],['nurse',1880,400],['operator',1664,400]];
   const beforeFigure=run('hubFigure');
   scenes.forEach(([key,x,y],i)=>{
-    run(`startHub('${key==='nurse'?'sim':key==='operator'?'trans':'lift'}');placeNova(${x+(key==='operator'?-36:36)},${y});G.player.face=${key==='operator'?1:-1};G.t=64;G.hub.actors.forEach(a=>a.update());hubCamera(true);G.flash=0;G.fx=[];`);
+    run(`startHub('${key==='nurse'?'sim':key==='operator'?'trans':'lift'}');placeGiga(${x+(key==='operator'?-36:36)},${y});G.player.face=${key==='operator'?1:-1};G.t=64;G.hub.actors.forEach(a=>a.update());hubCamera(true);G.flash=0;G.fx=[];`);
     const snap=run('JSON.stringify({t:G.t,hp:G.player.hp,x:G.player.x,y:G.player.y,progress:G.progress,nurse:G.hub.nurse})');
     frame.contentWindow.hubReviewProduction=beforeFigure;
     for(let side=0;side<2;side++){

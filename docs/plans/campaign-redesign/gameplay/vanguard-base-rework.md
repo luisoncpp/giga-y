@@ -17,7 +17,7 @@ Implementation notes for R1–R3, measured on the runtime: the spire's take-offs
 | # | Owner request (2026-10-14) | This plan |
 | --- | --- | --- |
 | 1 | The base reuses the previous stage's theme and does not feel like a headquarters. Its doors lead to rooms or buildings you cannot see. | A new interior `base` theme, with three candidate palettes for the owner to [choose from](#r4-base-tileset-candidates-owner-choice). Every air cell gets a back wall, and doors are bulkheads set into that wall. |
-| 2 | Replace the teleport menu with an MMX4 / MMZ2-style screen: portraits along the top and the bottom, drawn over the stage like a HUD as in *Mega Man Zero*, with no holo map or enlarged Nova in the centre | [Teleport menu](#r3-teleport-menu-mmz-style-overlay): four portraits at the top and four at the bottom framing the live Trans Server room, with a small name plate |
+| 2 | Replace the teleport menu with an MMX4 / MMZ2-style screen: portraits along the top and the bottom, drawn over the stage like a HUD as in *Mega Man Zero*, with no holo map or enlarged Giga in the centre | [Teleport menu](#r3-teleport-menu-mmz-style-overlay): four portraits at the top and four at the bottom framing the live Trans Server room, with a small name plate |
 | 3 | Pick rematches in a room with the Nurse's door and eight teleporters, not in a menu | [Simulator Bay](#r2-simulator-bay): a walkable room with the Nurse's door and eight pads, one per master |
 | 4 | The hub is too plain. Use two floors with a climbable wall in the centre | [Two-floor concourse](#r1-two-floor-layout-and-camera) around a two-storey atrium with a central climbable spire |
 
@@ -34,7 +34,7 @@ Observed in the working tree, 2026-10-14:
 - `LEVEL_DATA.hub` uses `theme: 'fortress'`, which brings the Zenith orbital sky, city skyline and bastions. The concourse reads as a rooftop outside the enemy citadel.
 - The level canvas paints only solid tiles. Every air cell shows the outdoor parallax, so the 20×52 door rectangles stand alone in front of a skyline, with no building around them.
 - The whole base is one flat floor (row 11) with no vertical play.
-- **Bug:** trophy pedestals 6–14 sit inside the raised gallery block. `hubPedestalX(i)` puts the floor pedestals at `1728 + i*44`, but the solid tier starts at x1984, so their floor (y176) is inside the block and Nova cannot reach them. `check-hub.cjs` only walks to pedestal 0. The new gallery geometry below fixes this.
+- **Bug:** trophy pedestals 6–14 sit inside the raised gallery block. `hubPedestalX(i)` puts the floor pedestals at `1728 + i*44`, but the solid tier starts at x1984, so their floor (y176) is inside the block and Giga cannot reach them. `check-hub.cjs` only walks to pedestal 0. The new gallery geometry below fixes this.
 
 ## Delivery order
 
@@ -119,7 +119,7 @@ For the concourse, `floorY` is not used: points, doors and residents carry their
 | Door `s-out` → `c-sim` | frame 1744 | 1736–1768 | 400 | front 1784; spawn `sim` x1784 |
 | Nurse's door, pads, board | see [R2](#r2-simulator-bay) | | 400 | |
 
-A door's `front` is where Nova appears when she comes through its *pair*. For example, using `t-out` places her at `c-trans.front` (x296) on floor 400. `placeNova(x, floorY)` sets `P.y = floorY - P.h`.
+A door's `front` is where Giga appears when she comes through its *pair*. For example, using `t-out` places her at `c-trans.front` (x296) on floor 400. `placeGiga(x, floorY)` sets `P.y = floorY - P.h`.
 
 **Trophy pedestals** (fixes the bug above). Floor tier: `x = 1520 + i*24` for i = 0–14, floorY 176. Raised tier: `x = 1928 + (i-15)*24` for i = 15–28, floorY 144. Zones stay ±10 px. The tier's west face is at x1888, and the last floor pedestal (x1856) clears it. Keep `HUB_PEDESTAL_COUNT = 29`.
 
@@ -130,12 +130,12 @@ A door's `front` is where Nova appears when she comes through its *pair*. For ex
 - `src/hub.ts`:
   - `hubRoomAt(x, feet)` returns the room with `x0 ≤ x < x1` and `y0 < feet ≤ y1`, falling back to `HUB_ROOMS[0]`.
   - `hubActor(x, floorY, look)` stands its figure on `floorY`. `drawW(..., cx(a), floorY, ...)` uses the actor's own floor.
-  - `startHub()` builds Nova with `new Player(spawn.x, spawn.floorY)`. The constructor takes her centre x and feet y. Then it calls `hubCamera(true)` before setting `P.beamY = G.camy - 40`.
-  - `placeNova(x, floorY)` and `useHubDoor()` pass the paired door's floor.
+  - `startHub()` builds Giga with `new Player(spawn.x, spawn.floorY)`. The constructor takes her centre x and feet y. Then it calls `hubCamera(true)` before setting `P.beamY = G.camy - 40`.
+  - `placeGiga(x, floorY)` and `useHubDoor()` pass the paired door's floor.
 - **Camera** in `src/hub.ts`, replacing `hubCamera()`:
 
 ```ts
-// Rooms clamp the camera horizontally; the concourse also follows Nova vertically inside the atrium.
+// Rooms clamp the camera horizontally; the concourse also follows Giga vertically inside the atrium.
 function hubCamera(snap = false): void {
   const P = G.player, feet = P.y + P.h, room = hubRoomAt(cx(P), feet);
   G.camx = Math.round(clamp(cx(P) - W / 2, room.x0, room.x1 - W));
@@ -145,7 +145,7 @@ function hubCamera(snap = false): void {
 }
 ```
 
-  The wings keep a fixed view per floor. In the atrium the camera follows Nova's feet and is clamped to both floor views, so walking from the atrium into a wing never jumps, and the 4 px/tick approach hides the switch when Nova lands. Use `snap` on entry, after fades and in `placeNova()`.
+  The wings keep a fixed view per floor. In the atrium the camera follows Giga's feet and is clamped to both floor views, so walking from the atrium into a wing never jumps, and the 4 px/tick approach hides the switch when Giga lands. Use `snap` on entry, after fades and in `placeGiga()`.
 - `src/hub-art.ts` (graybox until R5): `drawHubDoor(x, floorY, label)` draws relative to `floorY` (frame top `floorY - 52`). Move the Lift, crates, terminal, Trans monitors (y `floorY - 92`), pad, console and Zenith Gate to the new x values in the table. The Simulator console art goes away in R2. Add a graybox `COMMAND DECK ▲` label at (704, 300), on the back wall above the arch, so new players know the upper floor exists.
 - `tools/check-hub.cjs`:
   - `walkTo` is unchanged.
@@ -158,7 +158,7 @@ function hubCamera(snap = false): void {
   3. Walking off a deck into a gap lands on feet 400 with HP unchanged.
   4. **Negative:** from every lower-floor x in 16–1392 (step 16, except 640–768), a held jump and a dash jump held left, right or neutral, plus kicks at any face touched, never brings feet above y300. Only the spire climb reaches the upper floor.
   5. Camera: in a wing, `G.camy` is 0 on the upper floor and 224 on the lower. Crossing from the atrium into a wing never changes `G.camy` by more than 4 in one tick.
-  6. Every door pair round-trips: use the door, then use its pair, and Nova is back on the original floor at the original `front`.
+  6. Every door pair round-trips: use the door, then use its pair, and Giga is back on the original floor at the original `front`.
   7. Every pedestal zone is reachable: walk to each pedestal's x on its floor, press `up` and get a `GALLERY` dialog.
   8. Every resident talks.
 
@@ -208,8 +208,8 @@ Using it (kind `board`) opens dialog `SYSTEM`: `DEFEAT ALL 8 EX MASTERS ON ONE L
 ### Spawns and rematch exits
 
 - `HubSpawn` becomes `'trans' | 'sim' | 'lift' | 'gate'`, with `sim` at x1784 / 400 (inside the bay entrance). Rename every `'sim-door'` in `src/`, `tools/check-hub.cjs` and the docs.
-- `HubEntry` gains `pad?: string` (a stage id). With `pad`, Nova is placed on that pad's x and beams in (`state = 'warp'`). The rule becomes `P.state = entry.pad || (spawn === 'trans' && entry.refill) ? 'warp' : 'normal'`.
-- In `src/hub-rematch.ts`, all three exits return to the pad Nova left from:
+- `HubEntry` gains `pad?: string` (a stage id). With `pad`, Giga is placed on that pad's x and beams in (`state = 'warp'`). The rule becomes `P.state = entry.pad || (spawn === 'trans' && entry.refill) ? 'warp' : 'normal'`.
+- In `src/hub-rematch.ts`, all three exits return to the pad Giga left from:
   - `finishRematch()` → `startHub('sim', { hp, pad: r.stage })`
   - `endRematchDeath()` → `startHub('sim', { refill: true, pad: stage })`
   - `exitRematch()` → `startHub('sim', { hp, pad: stage })`
@@ -226,9 +226,9 @@ Using it (kind `board`) opens dialog `SYSTEM`: `DEFEAT ALL 8 EX MASTERS ON ONE L
 ### R2 checks (`tools/check-hub.cjs`)
 
 1. Enter the bay through `c-sim` with real input. The Nurse sequence (talk, she walks in, follow, heal) still restores HP and energy, leaves tanks unchanged and counts one gauntlet heal. The full-health branch says `YOU LOOK FINE TO ME.`
-2. Fresh save with only `mantis` cleared: pad `fire` offers the choice and pad `ice` says `NO COMBAT DATA.` NO and `ui_back` close the choice with Nova still in the bay.
+2. Fresh save with only `mantis` cleared: pad `fire` offers the choice and pad `ice` says `NO COMBAT DATA.` NO and `ui_back` close the choice with Giga still in the bay.
 3. YES on `fire` plays the beam-out, then reaches `stageintro` with `G.stageRematch === true`, then a `play` session with `G.rematch.stage === 'fire'` and HP carried in.
-4. `finishRematch()`, a rematch death and a pause exit each return to `G.state === 'hub'` with Nova's centre at the fire pad's x after the beam-in, plus the HP rule each exit already has.
+4. `finishRematch()`, a rematch death and a pause exit each return to `G.state === 'hub'` with Giga's centre at the fire pad's x after the beam-in, plus the HP rule each exit already has.
 5. The board's lines follow `G.gauntlet` (no run, then 3/8 with 1 heal).
 6. Keep the existing EX lever, gauntlet tier and clear-isolation checks, rewritten for `startHub('sim', ...)`.
 
@@ -236,7 +236,7 @@ Using it (kind `board`) opens dialog `SYSTEM`: `DEFEAT ALL 8 EX MASTERS ON ONE L
 
 ## R3. Teleport menu (MMZ-style overlay)
 
-The Trans Server operator still opens `G.state = 'select'` with `G.selectMenu = 'grid'`, but the grid is no longer a separate screen. It is drawn **as a HUD over the live base**, as in *Mega Man Zero*: the Trans Server room stays visible in the middle of the screen, with Nova standing at the console, and the eight portraits frame it, four along the top and four along the bottom. There is no holo map, no enlarged Nova and no stage preview window (owner, 2026-10-14). See the [wireframe](../../../references/base-rework-teleport-menu.png).
+The Trans Server operator still opens `G.state = 'select'` with `G.selectMenu = 'grid'`, but the grid is no longer a separate screen. It is drawn **as a HUD over the live base**, as in *Mega Man Zero*: the Trans Server room stays visible in the middle of the screen, with Giga standing at the console, and the eight portraits frame it, four along the top and four along the bottom. There is no holo map, no enlarged Giga and no stage preview window (owner, 2026-10-14). See the [wireframe](../../../references/base-rework-teleport-menu.png).
 
 Put the drawing in a new **`src/teleport-menu.ts`**, loaded after `hub.js` and before `game.js` (`<script src="js/teleport-menu.js?v=0">`). `src/game.ts` keeps `updateSelect()` and calls `drawTeleportMenu()` from `drawSelect()`.
 
@@ -266,7 +266,7 @@ const MENU_SHORT: Record<string, string> = { fire: 'FOUNDRY', ice: 'GLACIER', el
 
 ### Screen layout (256×224)
 
-In the Trans Server the camera is at (1440, 224). The floor tread is at screen y176, and Nova at the console stands at screen x≈224, y150–176. The rows are placed so that the floor line and every actor stay visible between them.
+In the Trans Server the camera is at (1440, 224). The floor tread is at screen y176, and Giga at the console stands at screen x≈224, y150–176. The rows are placed so that the floor line and every actor stay visible between them.
 
 | Region | Rect (x, y, w, h) | Content |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ In the Trans Server the camera is at (1440, 224). The floor tread is at screen y
 | World | y 48–178 | the hub scene, untouched |
 | Info plate | `panel(64, 52, 128, 24)` | line 1 at y56: boss name, white, centred on x128; line 2 at y66: `MENU_SHORT[stage]` + ` / CLEAR` when cleared, or the yellow `G.selectMessage` |
 
-The plate sits on the back wall just above the room's row of stage monitors (screen y84–96), not over any actor. In the captures, check that it never covers Nova, the operator or the pad. If R1's graybox positions change, keep the plate between y48 and y100. With `panel()` the plate is opaque, as the dialog box is; no alpha.
+The plate sits on the back wall just above the room's row of stage monitors (screen y84–96), not over any actor. In the captures, check that it never covers Giga, the operator or the pad. If R1's graybox positions change, keep the plate between y48 and y100. With `panel()` the plate is opaque, as the dialog box is; no alpha.
 
 **Slide-in.** On entry (`G.st` 0–10), the top row is drawn `(10 - G.st) * 5` px higher and the bottom row as many px lower, so the rows slide in from the screen edges. The plate appears at `G.st >= 10`. Confirm is already gated at `G.st > 15`.
 
@@ -300,12 +300,12 @@ R3 defines the placeholder `menuRamp` in `teleport-menu.ts`, in the same `{k, d,
 ### R3 checks (`tools/check-presentation.cjs`, replacing lines 9–11)
 
 1. `goSelect()` with `selCur = 0`: `ui_left` → 3, `ui_right` → 0, `ui_down` → 4, `ui_up` → 0, and `ui_left` from 4 → 7.
-2. Opening the menu from the operator with real input leaves `G.level.id === 'hub'`, `G.camx`/`G.camy` and Nova's position unchanged. `ui_back` returns to `G.state === 'hub'` with Nova on the Trans pad.
+2. Opening the menu from the operator with real input leaves `G.level.id === 'hub'`, `G.camx`/`G.camy` and Giga's position unchanged. `ui_back` returns to `G.state === 'hub'` with Giga on the Trans pad.
 3. Confirming slot 0 with `progress.intro` set reaches `stageintro` for `fire`. With `progress.intro` false, the message is `CLEAR INTRO FIRST`.
 4. `drawSelect()` runs for every `selCur` 0–7, for the fortress submenu, and for a fresh, partial and complete save without throwing (the harness draws to its canvas stub), and it calls `drawWorld()` while the hub is loaded (spy on it in an isolated context).
 5. After 8 `updateSelect()` ticks, all eight themes are built, and no tick built more than one.
 
-Browser: capture the open menu at 1× for each selected slot and during the slide-in (add a menu entry to `tools/presentation-visuals.html`, or capture it from the game page), and review it at 3×. Busts must face the centre, no portrait crop may be empty sky, and Nova, the operator and the floor line must stay visible between the rows.
+Browser: capture the open menu at 1× for each selected slot and during the slide-in (add a menu entry to `tools/presentation-visuals.html`, or capture it from the game page), and review it at 3×. Busts must face the centre, no portrait crop may be empty sky, and Giga, the operator and the floor line must stay visible between the rows.
 
 ---
 
@@ -335,7 +335,7 @@ The `▲` prompt, hazard-stripe and danger meanings stay reserved, so no candida
 
 #### Candidate A: Hunter Command (recommended)
 
-Royal-blue enamel walls, white-edged steel bulkheads and slate deck plates, with cyan monitors and a red Vanguard insignia. It is a clean military headquarters in the MMX4 base mood. It differs from Core Works (dark, desaturated navy steel with teal screens) in value and saturation, so the friendly base cannot be mistaken for the enemy factory. Nova's teal armour reads clearly on the blue.
+Royal-blue enamel walls, white-edged steel bulkheads and slate deck plates, with cyan monitors and a red Vanguard insignia. It is a clean military headquarters in the MMX4 base mood. It differs from Core Works (dark, desaturated navy steel with teal screens) in value and saturation, so the friendly base cannot be mistaken for the enemy factory. Giga's teal armour reads clearly on the blue.
 
 ```ts
 wall:   { k: '#0a1024', d: '#121c3c', b: '#1a2a56', m: '#22386c', l: '#2e4a86', h: '#3e5e9e', s: '#5a7cbc' },
@@ -349,7 +349,7 @@ cargo:  { k: '#141410', d: '#2e3026', m: '#4a4e3a', l: '#6e7456', h: '#a0a680' }
 
 #### Candidate B: Resistance Bunker
 
-Warm grey concrete walls, olive-drab bulkheads, exposed copper pipe runs (as `accent`) and green-teal monitors. It is a scrappier underground hideout in the MMZ2 mood. Risk: Nova's green-teal is closer to the olive trim, so check her readability against door frames.
+Warm grey concrete walls, olive-drab bulkheads, exposed copper pipe runs (as `accent`) and green-teal monitors. It is a scrappier underground hideout in the MMZ2 mood. Risk: Giga's green-teal is closer to the olive trim, so check her readability against door frames.
 
 ```ts
 wall:   { k: '#100e10', d: '#1c1a1a', b: '#282624', m: '#34322e', l: '#44403a', h: '#56524a', s: '#6e685c' },
@@ -462,7 +462,7 @@ The **leaves** are two 16×48 `trim.m` panels with a centre seam. They are drawn
 
 ### Spire grips
 
-On both spire faces, over the terrain: a 3 px rail column in `trim.h`/`trim.d`, with a `screen.l` grip lamp every 16 px. The spire then reads as the wall you climb, without a ladder Nova cannot use.
+On both spire faces, over the terrain: a 3 px rail column in `trim.h`/`trim.d`, with a `screen.l` grip lamp every 16 px. The spire then reads as the wall you climb, without a ladder Giga cannot use.
 
 ### Inspector and captures
 
@@ -529,4 +529,4 @@ On both spire faces, over the terrain: a 3 px rail column in `trim.h`/`trim.d`, 
 ## Open questions for the owner
 
 1. **Palette resolved:** A — Hunter Command, owner-approved on 2026-10-14 from the R4 comparison sheet.
-2. **Climb only:** the upper floor (Trophy Gallery, Zenith Gate) is reachable only by wall-kicking up the spire. Nova has wall kicks from the start, so this plan adds no lift. If an accessible alternative is wanted, a ride lift could go in the west gap, but it would make the climb optional.
+2. **Climb only:** the upper floor (Trophy Gallery, Zenith Gate) is reachable only by wall-kicking up the spire. Giga has wall kicks from the start, so this plan adds no lift. If an accessible alternative is wanted, a ride lift could go in the west gap, but it would make the climb optional.

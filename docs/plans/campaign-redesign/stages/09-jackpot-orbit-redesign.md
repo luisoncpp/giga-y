@@ -2,7 +2,7 @@
 
 Status: **implemented in the working tree (2026-10-09).** The map, records, wheel, low-gravity and bumper runtime, skins, the Beetle and the checks listed under [verification](#verification-of-this-design) exist; the checks drive real input and pass. Where a runtime threshold differs from the estimates below, the table or paragraph says so. Hands-on review of the layout is still open. This page replaces the twenty-screen 14-row manifest of the [previous Jackpot Orbit page](09-orbital-array.md) (file name kept for links) with a 320×28 layout. It keeps that page's identity (stage ID `gravity`, display name JACKPOT ORBIT, the Graviton Beetle, the Gravity Anchor reward, the `gravity` theme and music key), its [casino theme](09-orbital-array.md#casino-theme-2026-10-07) and its Beetle encounter contract, with the changes listed under [Graviton Beetle](#graviton-beetle). Its polarity platforms, conveyors, gated chambers and weapon gates are superseded. Several mechanics used here do not exist yet; they are marked **new** and listed under [engine work required](#engine-work-required). Return to the [campaign plan](../README.md).
 
-The layout was authored as rectangles and markers in a scratch Python script, and the grid below was generated from it. The script checked row widths, marker support, checkpoint sanctuaries (three clear columns on floor, no hazard in the two rows above) and that every pulse cell is air in the authored map and every bumper stands on solid cells. It simulated the key moves with the player constants from `src/player.ts` (`JUMPV −5.2`, `GRAV 0.25`, `MAXFALL 5.5`, `WALK 1.5`, `DASH 3.5`, `KICKV −5.0`, `WALLSLIDE 1.1`, the jump-release cut at −1.2, the 7-tick kick lock), the bounce speeds and rise cap from `src/world.ts` (`VENT_PLAIN −7.5`, `VENT_HELD −9.0`, `FORCE_RISE_CAP −2.8`), the pulse-cell rules of `stepPulseCells` (a cell turning on under Nova lifts her on top or pushes her out sideways) and the proposed wheel and low-gravity numbers below. The wall probe matches the code: `solidAt` at y+6 and y+h−6, so **any solid cell, even a one-tile lip, is kickable** while Nova's feet are within about [top+6, bottom+20) of it. A randomized input search (thousands of jump, dash, direction and kick sequences per target) was run against every main-route challenge and every sealed or optional area with that probe, and a scripted bot walked the whole main route with plain jumps only. **These are static simulations, not route checks with real input.** Enemies, knockback, the Boots air dash and the Helmet ram are not modelled.
+The layout was authored as rectangles and markers in a scratch Python script, and the grid below was generated from it. The script checked row widths, marker support, checkpoint sanctuaries (three clear columns on floor, no hazard in the two rows above) and that every pulse cell is air in the authored map and every bumper stands on solid cells. It simulated the key moves with the player constants from `src/player.ts` (`JUMPV −5.2`, `GRAV 0.25`, `MAXFALL 5.5`, `WALK 1.5`, `DASH 3.5`, `KICKV −5.0`, `WALLSLIDE 1.1`, the jump-release cut at −1.2, the 7-tick kick lock), the bounce speeds and rise cap from `src/world.ts` (`VENT_PLAIN −7.5`, `VENT_HELD −9.0`, `FORCE_RISE_CAP −2.8`), the pulse-cell rules of `stepPulseCells` (a cell turning on under Giga lifts her on top or pushes her out sideways) and the proposed wheel and low-gravity numbers below. The wall probe matches the code: `solidAt` at y+6 and y+h−6, so **any solid cell, even a one-tile lip, is kickable** while Giga's feet are within about [top+6, bottom+20) of it. A randomized input search (thousands of jump, dash, direction and kick sequences per target) was run against every main-route challenge and every sealed or optional area with that probe, and a scripted bot walked the whole main route with plain jumps only. **These are static simulations, not route checks with real input.** Enemies, knockback, the Boots air dash and the Helmet ram are not modelled.
 
 ## Identity
 
@@ -14,7 +14,7 @@ The layout was authored as rectangles and markers in a scratch Python script, an
 | Size | 320×28 tiles, carved from a solid mass by `jackpotRects` / `jackpotMarkers` (proposed names); `BOSS_ROOM` copied at rows 14–27, so `bossRoomY` is 224 |
 | Floors | Arrival Dock and Casino Floor: row 7 (y112). Zero-G Lounge: row 17 (y272). Counting Room, Exterior Marquee hull and High-roller Vault: row 25 (y400). Cashier gallery and marquee walkway: row 19 (y304). Arena: row 25 |
 | Shape | **Switchback descent (a pachinko ball's path).** The run crosses the top deck eastward, drops down a pachinko shaft and runs back **west** through the Zero-G Lounge, drops again and runs **east** along the bottom through the Counting Room, the open hull and the vault to an arena at the bottom of the map |
-| Signature hazard | Physics zone: **gravity well**, `wheel` skin (**new**): a roulette wheel that pulls Nova toward its hub. Floor wheels drag her into pockets; ceiling wheels lift her. The same physics zone's **low-gravity bay** (`lowgrav` skin, **new**) is the Zero-G Lounge |
+| Signature hazard | Physics zone: **gravity well**, `wheel` skin (**new**): a roulette wheel that pulls Giga toward its hub. Floor wheels drag her into pockets; ceiling wheels lift her. The same physics zone's **low-gravity bay** (`lowgrav` skin, **new**) is the Zero-G Lounge |
 | Also featured | Hologram cards and marquee bulbs (pulse blocks, `card` and `bulb` skins, **new** skins); pinball bumpers (bounce pad, `bumper` skin, **new** skin). Spike beds are the only lethal surface |
 | Materials | None. A Gravity Anchor coin-cart revisit is left as an [open question](#open-questions) |
 | Permanents | `heart-gravity` (col 45, floor row 19) and `tank-ammo` (col 281, floor row 19). Both coordinates replace the registry values (136/8 and 248/9) |
@@ -22,9 +22,9 @@ The layout was authored as rectangles and markers in a scratch Python script, an
 
 ## Design rules for this stage
 
-- Main route: run, jump and the Nova Buster only. No dash, wall kick, special weapon or armor is ever required. A scripted bot crossed the whole map with plain jumps, the cage lift, the low gravity and the bumpers (see [verification](#verification-of-this-design)).
+- Main route: run, jump and the Giga Buster only. No dash, wall kick, special weapon or armor is ever required. A scripted bot crossed the whole map with plain jumps, the cage lift, the low gravity and the bumpers (see [verification](#verification-of-this-design)).
 - No weapon-keyed doors or controls, and no materials. All three secrets are reached with the base kit: a pit wall, a hidden ceiling wheel and a bumper chain.
-- The stage's verb is **reading the pull**. A wheel rattles its ball for 45 ticks, pulls for 75 and rests for 60. Nova waits outside its circle, walks to the lip during the rest and jumps. Standing at a pocket's lip while the wheel pulls drags her in; walking away escapes. Ceiling wheels turn the same pull into a lift.
+- The stage's verb is **reading the pull**. A wheel rattles its ball for 45 ticks, pulls for 75 and rests for 60. Giga waits outside its circle, walks to the lip during the rest and jumps. Standing at a pocket's lip while the wheel pulls drags her in; walking away escapes. Ceiling wheels turn the same pull into a lift.
 - **Shape: switchback descent.** Top deck east (row 7) → Zero-G Lounge west (row 17) → Counting Room, hull and vault east (row 25), arena at the bottom. The other stages:
   - Highway is deck → street → deck and the Foundry high → low → high; Glacier descends to a bottom arena, always heading east.
   - Storm Reactor is low → high → low; Sky Turbine ascends from the map bottom to its crown.
@@ -32,7 +32,7 @@ The layout was authored as rectangles and markers in a scratch Python script, an
   - Every earlier stage's main route always heads east. Jackpot Orbit is the first whose route reverses: the lounge leg runs 67 columns west, under the deck the player just crossed.
 - Lethal falls only into visible spike beds (pockets, trench T, the chip pit) and the open void on the hull, whose bulbs and missing floor show from the lip. Every blind drop lands on safe floor: pachinko shaft A onto the lounge floor (CP 2), shaft B onto the Counting Room floor (CP 3), the coin chute onto its dry floor, and a failed cage lift back onto the Counting Room floor.
 - Turrets stand on a one-tile perch.
-- Wheel teach order: harmless (arrival dish, 16 px deep; Nova hops out against the pull) → forced, a mistake costs time (ball trough: a wheel that catches Nova inside holds her until it stops, at most 124 ticks) → lethal (top-deck pockets P1–P3 over spikes) → combined with low gravity (lounge trough) → as a lift (the cage, forced) → combined with cards (Q2) → full strength, always on (vault pockets V1–V3) → hidden lift (the high-roller suite).
+- Wheel teach order: harmless (arrival dish, 16 px deep; Giga hops out against the pull) → forced, a mistake costs time (ball trough: a wheel that catches Giga inside holds her until it stops, at most 124 ticks) → lethal (top-deck pockets P1–P3 over spikes) → combined with low gravity (lounge trough) → as a lift (the cage, forced) → combined with cards (Q2) → full strength, always on (vault pockets V1–V3) → hidden lift (the high-roller suite).
 - Card and bulb teach order: harmless (lesson card under the card shelf) → forced but safe (chip trench: a fall costs a 32 px climb out) → lethal (Counting Room trench T over spikes, 160 px) → combined with a wheel (Q2) → a three-step chase over the open void (marquee bulbs).
 - Low-gravity teach order: harmless (lounge shelf L1, an optional floaty jump) → forced (the 64 px bar counter) → lethal (the 80 px chip pit, which only a floaty jump clears) → combined with a wheel (lounge trough).
 - Bumper teach order: harmless (arrival plinth B0; a plain bounce steered east reaches the gantry's small energy) → forced lift (hull bumper B1 onto the marquee walkway) → hidden route (a held bounce on walkway bumper B2 into the marquee crown).
@@ -43,15 +43,15 @@ The layout was authored as rectangles and markers in a scratch Python script, an
 
 Record: `{ id, kind: 'physics', skin: 'wheel', hub: [x, y], r, pull?: 1.0, grav?: 0.2, always?: true, delay? }` in world px. Without `always` it runs the shared timed cycle of force zones (180 ticks after the 60-tick grace and `delay`: warning 0–45, active 45–120, off 120–180).
 
-- While active and Nova's centre point (x+7, y+13) is within `r` of `hub`: after her own horizontal move she is moved `pull · dx/d` px toward the hub through ordinary collision (like a force zone's push), and `grav · dy/d` is added to her vertical speed (toward the hub; upward additions stop at the rise cap −2.8, downward ones at `MAXFALL`). Air dash ignores it, as it ignores force zones. Proposal: no effect on enemies, items or shots, like water.
-- `grav` 0.2 (floor wheels) never outweighs gravity (0.25), so a floor wheel drags and holds but cannot lift. Ceiling wheels use `grav` 0.6, which lifts Nova at up to 0.35 px/tick² when she is straight under the hub. With jump released she rises at about 1.55 px/tick (the release cut applies first, as in geysers).
+- While active and Giga's centre point (x+7, y+13) is within `r` of `hub`: after her own horizontal move she is moved `pull · dx/d` px toward the hub through ordinary collision (like a force zone's push), and `grav · dy/d` is added to her vertical speed (toward the hub; upward additions stop at the rise cap −2.8, downward ones at `MAXFALL`). Air dash ignores it, as it ignores force zones. Proposal: no effect on enemies, items or shots, like water.
+- `grav` 0.2 (floor wheels) never outweighs gravity (0.25), so a floor wheel drags and holds but cannot lift. Ceiling wheels use `grav` 0.6, which lifts Giga at up to 0.35 px/tick² when she is straight under the hub. With jump released she rises at about 1.55 px/tick (the release cut applies first, as in geysers).
 - Tell: the ball rattles round the rim for the 45-tick warning (a rising rattle cue), the wheel spins and chips stream toward the hub while active, and it slows to a stop when off. The circle of pull is drawn as a faint ring of rim lights while warning and active, so the whole affected area shows before it acts.
 
 Simulated (floor wheels, `pull` 1.0, `grav` 0.2):
 
 | Situation | Result |
 | --- | --- |
-| Arrival dish (16 px deep, r56) | Nova hops out against the pull in every phase (10 start delays) |
+| Arrival dish (16 px deep, r56) | Giga hops out against the pull in every phase (10 start delays) |
 | Ball trough (48 px wide, 32 px deep, r64) caught inside when it turns active | Held; she escapes at the latest 124 ticks later, when it stops |
 | Standing still 1–2 tiles from a 2–3 wide pocket's lip while active (r48–80) | Dragged in and killed by the spikes |
 | Walking away from the lip while active | Always escapes |
@@ -63,7 +63,7 @@ Simulated (ceiling wheels, `pull` 1.0, `grav` 0.6, r112, hub 64 px above the cei
 
 ### Low-gravity bay (physics zone, `lowgrav` skin; new)
 
-Record: `{ id, kind: 'physics', skin: 'lowgrav', rect: [x, y, w, h], gravity: 0.5, maxFall: 3.0 }`. While Nova's centre point is inside `rect` her gravity is ×0.5 and her fall is capped at 3.0 px/tick. Jump, kick, slide and walk speeds are unchanged (unlike water there is no drag). This generalises the existing water zone (`WATER_GRAV`, `WATER_MAXFALL`, `WATER_DRAG` become per-record values with water's numbers as the `water` skin's defaults).
+Record: `{ id, kind: 'physics', skin: 'lowgrav', rect: [x, y, w, h], gravity: 0.5, maxFall: 3.0 }`. While Giga's centre point is inside `rect` her gravity is ×0.5 and her fall is capped at 3.0 px/tick. Jump, kick, slide and walk speeds are unchanged (unlike water there is no drag). This generalises the existing water zone (`WATER_GRAV`, `WATER_MAXFALL`, `WATER_DRAG` become per-record values with water's numbers as the `water` skin's defaults).
 
 | Move | Normal | Low gravity, open space | Low gravity under the lounge's 112 px headroom |
 | --- | --- | --- | --- |
@@ -72,15 +72,15 @@ Record: `{ id, kind: 'physics', skin: 'lowgrav', rect: [x, y, w, h], gravity: 0.
 | Tap jump (released at once) | 7 px | 10 px | 10 px |
 | Bumper launch, plain / held | 108.75 / 157.5 px | 221 / 319.5 px | — |
 
-Tell: chips and cards drift slowly upward in the bay, and Nova's landing dust floats.
+Tell: chips and cards drift slowly upward in the bay, and Giga's landing dust floats.
 
 ### Hologram cards and marquee bulbs (pulse blocks, `card` and `bulb` skins; skins new, mechanic exists)
 
-Existing `pulse` behavior: one-tile solid cells with on/off windows in the shared clock (period and windows per record, after the 60-tick grace). A cell turning on under Nova lifts her onto it or pushes her out sideways. Card tell: a card turning face up for the fade-in; bulb tell: the bulb filament glowing. The crossings listed below were simulated by the route bot from twelve clock phases each.
+Existing `pulse` behavior: one-tile solid cells with on/off windows in the shared clock (period and windows per record, after the 60-tick grace). A cell turning on under Giga lifts her onto it or pushes her out sideways. Card tell: a card turning face up for the fade-in; bulb tell: the bulb filament glowing. The crossings listed below were simulated by the route bot from twelve clock phases each.
 
 ### Pinball bumpers (bounce pad, `bumper` skin; skin new, mechanic exists)
 
-Existing `bounce` behavior: the pad is ordinary solid map cells; Nova resting on its top is launched at −7.5, or −9.0 with jump held on the contact tick; the release cut is suppressed while she rises. Plain rise 108.75 px (apex after 29 ticks), held 157.5 px (35 ticks). Tell: the bumper's ring lights and dings, the existing 4-tick compress and `bounce` cue.
+Existing `bounce` behavior: the pad is ordinary solid map cells; Giga resting on its top is launched at −7.5, or −9.0 with jump held on the contact tick; the release cut is suppressed while she rises. Plain rise 108.75 px (apex after 29 ticks), held 157.5 px (35 ticks). Tell: the bumper's ring lights and dings, the existing 4-tick compress and `bounce` cue.
 
 ## Route
 
@@ -89,7 +89,7 @@ Existing `bounce` behavior: the pad is ordinary solid map cells; Nova resting on
 | 1 Arrival Dock | 0–28 | 7 | Shuttle dock open to space. **Bumper lesson (harmless):** plinth B0 on the path; a plain bounce steered east near the top lands on the gantry (small energy). Walker. **Wheel lesson (harmless):** dish W0, 16 px deep. Casino doorway at col 28. |
 | 2 Casino Floor | 29–123 | 7 | Slot hall (ceiling y16). Turret on its perch. **Card lesson (harmless):** a card blinks under the card shelf (small health). **Ball trough W1 (forced, costs time).** The coin chute (heart, secret), a 2-wide hole that the route hops. **Chip trench (forced, safe):** cards A and B over a 32 px trench. CP 1. **Pockets P1–P3 (lethal):** three wheels over spike pockets, a Drone over the first two. Turret on its perch, Lancer. Pachinko shaft A: a 160 px drop. |
 | 3 Zero-G Lounge | 123 → 56 (west) | 17 | CP 2 at the shaft foot. Low gravity (cols 56–113, 112 px headroom). **Low-g lesson (harmless):** shelf L1 (small energy). Walker. **Bar counter (forced):** 64 px up, only a floaty jump makes it. **Lounge trough W4:** a wheel in low gravity. Drone. **Chip pit (lethal):** 80 px over spikes, only the low-gravity jump clears it. Pachinko shaft B: a 128 px drop. |
-| 4 Counting Room | 56–175 | 25 | CP 3. **Pocket Q1 (lethal wheel).** Roller. **Trench T (lethal cards):** 160 px over spikes, 80 px headroom. Turret on its perch, Lancer. **The cage (forced lift):** a ceiling wheel over a hatch lifts Nova into the cashier gallery (row 19) over the cage wall. Hopper. Drop. **Q2 (lethal combo):** a card bridge over a wheel pocket. Large health. |
+| 4 Counting Room | 56–175 | 25 | CP 3. **Pocket Q1 (lethal wheel).** Roller. **Trench T (lethal cards):** 160 px over spikes, 80 px headroom. Turret on its perch, Lancer. **The cage (forced lift):** a ceiling wheel over a hatch lifts Giga into the cashier gallery (row 19) over the cage wall. Hopper. Drop. **Q2 (lethal combo):** a card bridge over a wheel pocket. Large health. |
 | 5 Exterior Marquee | 176–239 | 25 / 19 | CP 4 on the hull, open to space under the marquee sign. **Bumper B1 (forced lift)** onto the walkway; walkway bumper B2 on a chip stack; drop back to the hull. Walker. **Marquee bulbs (lethal chase):** three bulb pairs across a 14-tile void. **Pocket X1 (lethal wheel).** |
 | 6 High-roller Vault | 240–303 | 25 | **Vault pockets V1–V3:** always-on wheels at full strength. A gold-lit notch in the ceiling (tank, secret). Rest: large health and large energy, then the `BOSS_ROOM` shutter at 304 (rows 22–24). |
 | Arena | 304–319 | 25 | `BOSS_ROOM` copied at rows 14–27; `bossRoomY` 224. Boss marker col 315, row 24. |
@@ -362,7 +362,7 @@ Global tile rectangles `[col, row, w, h, char]`, applied in order over a solid 3
 | 58 | [276,19,2,1,'.'] | Vault hatch (cols 276–277), a gold-lit notch in the vault ceiling |
 | 59 | [270,15,14,4,'.'] | High-roller suite (cols 270–283, rows 15–18; floor row 19, y304); hidden |
 
-Interior back walls (painted like `paintFoundryBackWall`): every carved space except the two outdoor ones. The Arrival Dock and the Exterior Marquee are open to space and show the parallax (stars, Earth, strip towers). Casino Floor: slot-machine rows, drapes and chandeliers. Pachinko shafts A and B: pin boards and ball chutes. Zero-G Lounge: a cocktail bar under portholes with Earth below. Counting Room and gallery: counting machines, cashier windows, the cage bars. Coin chute and alcove: a coin shaft with a lamp. Vault: gold vault doors. Hidden cells (`jackpotHiddenCells`, painted as ground like `highwayHiddenCells`, with fake walls over the actors): `[177,6,6,3]` (crown room) and `[270,15,14,4]` (suite). The crown mouth (cols 183–185) and the vault hatch (cols 276–277) stay visible as air. The chute and its alcove are not hidden cells: the alcove's opening must show while Nova slides down the wall, and the camera audit below keeps the heart out of every main-route view.
+Interior back walls (painted like `paintFoundryBackWall`): every carved space except the two outdoor ones. The Arrival Dock and the Exterior Marquee are open to space and show the parallax (stars, Earth, strip towers). Casino Floor: slot-machine rows, drapes and chandeliers. Pachinko shafts A and B: pin boards and ball chutes. Zero-G Lounge: a cocktail bar under portholes with Earth below. Counting Room and gallery: counting machines, cashier windows, the cage bars. Coin chute and alcove: a coin shaft with a lamp. Vault: gold vault doors. Hidden cells (`jackpotHiddenCells`, painted as ground like `highwayHiddenCells`, with fake walls over the actors): `[177,6,6,3]` (crown room) and `[270,15,14,4]` (suite). The crown mouth (cols 183–185) and the vault hatch (cols 276–277) stay visible as air. The chute and its alcove are not hidden cells: the alcove's opening must show while Giga slides down the wall, and the camera audit below keeps the heart out of every main-route view.
 
 ## Hazard and platform records
 
@@ -375,7 +375,7 @@ Timed wheels run warning 0–45, active 45–120, off 120–180. All use `pull` 
 | ID | Hub | r | `grav` | Timing | Where | Role |
 | --- | --- | --- | --- | --- | --- | --- |
 | `jackpot-wheel-dish` | [368,128] | 56 | 0.2 | timed, delay 0 | Dish, cols 22–23 | Harmless lesson |
-| `jackpot-wheel-trough` | [760,144] | 64 | 0.2 | timed, 0 | Ball trough, cols 46–48 | Forced; holds Nova until it stops |
+| `jackpot-wheel-trough` | [760,144] | 64 | 0.2 | timed, 0 | Ball trough, cols 46–48 | Forced; holds Giga until it stops |
 | `jackpot-wheel-p1` | [1240,128] | 56 | 0.2 | timed, 0 | Pocket P1 | Lethal |
 | `jackpot-wheel-p2` | [1400,128] | 56 | 0.2 | timed, 0 | Pocket P2 | Lethal |
 | `jackpot-wheel-p3` | [1560,128] | 56 | 0.2 | timed, 90 | Pocket P3 | Lethal, off-beat |
@@ -395,7 +395,7 @@ Timed wheels run warning 0–45, active 45–120, off 120–180. All use `pull` 
 | --- | --- | --- | --- |
 | `jackpot-lounge` | [896,160,928,112] | cols 56–113, rows 10–16 | `gravity` 0.5, `maxFall` 3.0 |
 
-The bay stops at col 113, so CP 2 and the shaft A landing (cols 114–123) are at normal gravity, and so is shaft B: Nova drops into the Counting Room at full speed.
+The bay stops at col 113, so CP 2 and the shaft A landing (cols 114–123) are at normal gravity, and so is shaft B: Giga drops into the Counting Room at full speed.
 
 ### Hologram cards and marquee bulbs (`pulse`, skins `card` and `bulb`)
 
@@ -411,13 +411,13 @@ The bay stops at col 113, so CP 2 and the shaft A landing (cols 114–123) are a
 | `jackpot-bulbs-b` (skin `bulb`) | (216,25), (217,25) | 180 | [40,140) | Second pair |
 | `jackpot-bulbs-c` (skin `bulb`) | (220,25), (221,25) | 180 | [80,180) | Third pair |
 
-Crossings (simulated): chip trench and trench T: hop onto pair A at phase 0–20, onto pair B once it is on (phase 52 or later), then to the far floor before B goes off at 150. Q2: wait outside the wheel's circle until it is off, walk to the lip, hop onto the cards when they appear (phase 0, when the wheel's warning also starts) and off the far end. Take-offs at phase 0–36 succeed; from phase 42 the wheel, active from 45, drags Nova into the spikes. Bulbs: hop onto A at phase 0–4, B from 42, C from 82, then to the far hull.
+Crossings (simulated): chip trench and trench T: hop onto pair A at phase 0–20, onto pair B once it is on (phase 52 or later), then to the far floor before B goes off at 150. Q2: wait outside the wheel's circle until it is off, walk to the lip, hop onto the cards when they appear (phase 0, when the wheel's warning also starts) and off the far end. Take-offs at phase 0–36 succeed; from phase 42 the wheel, active from 45, drags Giga into the spikes. Bulbs: hop onto A at phase 0–4, B from 42, C from 82, then to the far hull.
 
 ### Pinball bumpers (`bounce`, skin `bumper`)
 
 | ID | Rect | Cells | Role |
 | --- | --- | --- | --- |
-| `jackpot-bumper-dock` | [128,96,32,16] | plinth (8,6), (9,6) | B0: harmless; a plain bounce steered east once Nova nears the map top lands on the gantry |
+| `jackpot-bumper-dock` | [128,96,32,16] | plinth (8,6), (9,6) | B0: harmless; a plain bounce steered east once Giga nears the map top lands on the gantry |
 | `jackpot-bumper-hull` | [2928,400,32,16] | hull (183,25), (184,25) | B1: forced lift onto the walkway (plain apex feet y291, walkway top y304) |
 | `jackpot-bumper-walkway` | [2992,288,32,16] | chip stack (187,18), (188,18) | B2: on the walkway; a held bounce reaches the crown mouth (Extra Life) |
 
@@ -470,7 +470,7 @@ Twelve enemies: three Walkers, two Drones, three Turrets (all on perches), two L
 | --- | --- |
 | Start | col 2, row 6 (x40, y112) |
 | CP 1 | col 70, row 6: casino floor after the chip trench, before the pockets |
-| CP 2 | col 120, row 16: lounge floor at the foot of shaft A (Nova lands at x 1920 or more, so it activates on landing) |
+| CP 2 | col 120, row 16: lounge floor at the foot of shaft A (Giga lands at x 1920 or more, so it activates on landing) |
 | CP 3 | col 58, row 24: Counting Room floor at the foot of shaft B (she lands just west of it; it activates on her first steps east) |
 | CP 4 | col 178, row 24: hull, at the exterior doorstep |
 | Door | col 304, rows 22–24; pre-door retry point x`304*16-40` (4824), y400 |
@@ -484,8 +484,8 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ### Coin chute: `heart-gravity` (pit wall)
 
-- **Clue.** A 2-wide hole in the casino floor (cols 52–53) between the ball trough and the chip trench. Unlike the pockets it has no spikes and no wheel: coins glint down its walls and a coin clinks when Nova stands at the lip. The camera (top of the map, so it shows 112 px below the casino floor) shows the shaft running down out of view. From the lounge's west end and from CP 3 the chute's lower part, its small energy and the alcove's mouth show through the walls as a lit coin shaft, with no visible way in from there.
-- **Way in.** Drop in (the floor is dry, 288 px down). Holding toward the west wall while sliding, Nova passes the alcove's 48 px opening (rows 16–18, 208 px below the casino floor) and steps into it; a straight fall lands on the chute floor (small health), from which the opening is a 96 px kick climb. The heart lies at col 45, 7 tiles west of the opening.
+- **Clue.** A 2-wide hole in the casino floor (cols 52–53) between the ball trough and the chip trench. Unlike the pockets it has no spikes and no wheel: coins glint down its walls and a coin clinks when Giga stands at the lip. The camera (top of the map, so it shows 112 px below the casino floor) shows the shaft running down out of view. From the lounge's west end and from CP 3 the chute's lower part, its small energy and the alcove's mouth show through the walls as a lit coin shaft, with no visible way in from there.
+- **Way in.** Drop in (the floor is dry, 288 px down). Holding toward the west wall while sliding, Giga passes the alcove's 48 px opening (rows 16–18, 208 px below the casino floor) and steps into it; a straight fall lands on the chute floor (small health), from which the opening is a 96 px kick climb. The heart lies at col 45, 7 tiles west of the opening.
 - **Simulated.** Walking off the chute's west lip and holding left (sliding the west wall) enters the alcove; walking in without steering lands on the chute floor. Random input from the chute's lip reached the alcove floor in 49 of 2,000 sequences.
 - **Exit.** Kick-climb the 2-wide chute (32 px between its walls). Random input within 360 ticks reached the casino floor in 475 of 1,500 sequences from the alcove and 865 of 1,500 from the chute floor. Nothing can trap her; there is no hazard in the chute.
 - **Why it is sealed.** The alcove is enclosed by mass except for its opening; cols 54–55 separate the chute from the lounge and the Counting Room, and its floor (y400) is west of CP 3, so it cannot activate that checkpoint.
@@ -493,7 +493,7 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ### High-roller suite: `tank-ammo` (signature hazard as a hidden lift)
 
-- **Taught first.** The cage (main route) shows that a ceiling wheel over a hatch lifts Nova when she jumps into it while it spins, and that a late jump drops her back safely.
+- **Taught first.** The cage (main route) shows that a ceiling wheel over a hatch lifts Giga when she jumps into it while it spins, and that a late jump drops her back safely.
 - **Clue.** A gold-lit 2-wide notch in the vault ceiling (cols 276–277), past the three always-on pockets. The suite above is hidden cells, so the notch reads as a 16 px recess. Its wheel is hidden too, but while it warns and spins its rattle plays and chips drift down through the notch.
 - **Way in.** Stand under the notch and make a held jump while the wheel is spinning. The wheel (hub 64 px above the ceiling's underside, r112, `grav` 0.6) catches her and lifts her through; she holds toward the suite floor and lands on it. The tank is at col 281, 4 tiles east of the notch, behind the fake wall.
 - **Simulated.** Take-offs at wheel phase 15–80 (the end of the warning and the first 35 active ticks; she is still rising when it turns on) reach the suite; other phases fall back to the vault floor. With the wheel removed, random input from eleven vault positions never entered the suite (0 of 6,000): the hatch's faces need her head already inside it, and a floor jump stops 2.5 px under the ceiling.
@@ -510,7 +510,7 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ### Lesson rewards
 
-- **Gantry (small energy).** A plain B0 bounce steered east once Nova nears the map top (from 22 ticks after the launch) lands on the gantry. Without B0, kicks still reach it (random search with the bumper removed: 15–41 of 1,500 from three dock positions); accepted (optional, one-tile kicks allowed).
+- **Gantry (small energy).** A plain B0 bounce steered east once Giga nears the map top (from 22 ticks after the launch) lands on the gantry. Without B0, kicks still reach it (random search with the bumper removed: 15–41 of 1,500 from three dock positions); accepted (optional, one-tile kicks allowed).
 - **Card shelf (small health).** Lesson card, then the shelf (20–69 of 1,500 random sequences from four floor positions, kicks allowed); accepted.
 - **Lounge shelf L1 (small energy).** A low-gravity jump from the floor; 252–386 of 1,500 random sequences from four positions.
 - **Walkway end (small energy)** and the **chute floor (small health)** pay off the walkway's dead end and the chute.
@@ -549,7 +549,7 @@ Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. 
 | Vault ceiling and hatch | Hidden wheel only (*search*: 0 of 6,000 without it) | `tank-ammo` |
 | Vault pockets V1–V3 | Jump from the lip | Main route |
 
-**Boots.** An air dash adds about 56 px of horizontal travel and no height, and wheels ignore Nova during it. It could shorten waits at timed pockets (a dash from the lip during the warning) but not cross the void (224 px), trench T (160 px) or the Q2 bed under its hood without the bulbs or cards; this was not simulated and is a [risk](#open-questions).
+**Boots.** An air dash adds about 56 px of horizontal travel and no height, and wheels ignore Giga during it. It could shorten waits at timed pockets (a dash from the lip during the warning) but not cross the void (224 px), trench T (160 px) or the Q2 bed under its hood without the bulbs or cards; this was not simulated and is a [risk](#open-questions).
 
 **Helmet.** No brittle ceilings and no falling objects on this stage.
 
@@ -560,24 +560,24 @@ Every main-route challenge was rechecked for kicks off one-tile faces (pocket li
 | Challenge | Possible skip | Why it fails | Negative check |
 | --- | --- | --- | --- |
 | Trench T (cards over spikes, 160 px) | Dash jump; kicks off the lips | 160 px exceeds a dash jump; searched without cards: 0 of 12,000 | With the cards off, every approach dies or turns back |
-| Cage | Kick climb into the hatch; jumps | The nearest wall is 10 tiles away; a floor jump stops 2.5 px short. First draft: the previous agent's ceiling wheel with `grav` 0.2 never lifted Nova (135 hub, radius and hold combinations); the cage wall stood 2 tiles from the hatch. Now `grav` 0.6 and the wall at col 140. Searched without the wheel: 0 of 6,000 | Without the wheel, no lift; a tap jump under the hatch does nothing |
+| Cage | Kick climb into the hatch; jumps | The nearest wall is 10 tiles away; a floor jump stops 2.5 px short. First draft: the previous agent's ceiling wheel with `grav` 0.2 never lifted Giga (135 hub, radius and hold combinations); the cage wall stood 2 tiles from the hatch. Now `grav` 0.6 and the wall at col 140. Searched without the wheel: 0 of 6,000 | Without the wheel, no lift; a tap jump under the hatch does nothing |
 | Q2 (card bridge, wheel) | Dash jump over; dash plus a kick off the pocket's lip | First draft (4-wide pocket with a 16 px air row over spikes, 80 px headroom): 266 of 3,000 crossed without the card, every one with a dash jump. With a 48 px hood: about 100 of 3,000. 5 wide: 25–28 of 3,000, by a dash off the lip, a fall into the pocket and a dash kick off its one-tile lip. Now a flush spike bed (no lip face), 5 wide, under the hood: 0 of 9,000 with the normal cycle and 0 of 9,000 with the wheel always on | Without the cards every crossing dies |
 | Marquee bulbs over the void | Dash jump; kick climb up the far wall below the hull | First draft (12-wide void): 2 of 20,000 crossed by a dash jump into the void, a slide down the far wall (rows 25–27) and a kick climb. Widened to 14: 0 of 16,000 from the hull and 0 of 4,000 from the walkway (including dash bounces off B1 and B2) | With the bulbs off, every approach dies |
 | B1 to the walkway | Kicks off the post or the walkway's end | The walkway end needs feet above y340; the post's kicks bonk under the walkway. Searched without B1: 0 of 4,000 | Without B1 the walkway is unreachable |
-| Pockets P1–P3, Q1, X1 (timed) | Cross while active | Not a skip (they are jumps), but a walking jump over a 3-wide pocket died from every take-off while active, and so did a dash jump | Standing at the lip while active drags Nova in |
+| Pockets P1–P3, Q1, X1 (timed) | Cross while active | Not a skip (they are jumps), but a walking jump over a 3-wide pocket died from every take-off while active, and so did a dash jump | Standing at the lip while active drags Giga in |
 | Vault pockets V1–V3 (always on) | — | Must be jumped from within 32 px of the lip | A jump from 36 px or more is dragged into the spikes |
 | Chip pit (low gravity) | — | A normal-gravity walking jump (61.5 px) cannot clear 80 px; the floaty jump clears it by 20 px. Widened draft (96 px) left a 4 px margin and was narrowed | — |
 | Lounge counter | Kicks off its 64 px face | Same destination as the floaty jump; accepted (a step, not a hazard) | — |
 
 ## Camera audit plan (capture before handover)
 
-The camera keeps Nova's feet at screen y176 and her centre at x128, clamped to the map (0–224 vertically, 0–4624 horizontally before the door). On the top deck the clamp shows 112 px below her feet. The bot's whole main route was replayed through these rules, tick by tick:
+The camera keeps Giga's feet at screen y176 and her centre at x128, clamped to the map (0–224 vertically, 0–4624 horizontally before the door). On the top deck the clamp shows 112 px below her feet. The bot's whole main route was replayed through these rules, tick by tick:
 
 - `heart-gravity` was never in view (closest: 57 px outside the view's left edge, from the lounge's west end).
 - The suite and `tank-ammo` are in view from the vault floor near cols 273–289 (the suite is only 96 px above it), and the crown room and Extra Life during the B1 and B2 bounces. Both rooms are hidden cells with fake walls drawn over the actors, so the camera shows painted ground there; captures must confirm that the fake walls cover the tank and the Extra Life.
 - The alcove's east part (cols 49–51) is in view from the lounge's west end and from CP 3, as a lit room behind the chute; that is part of the heart's clue.
 
-| Nova stands at | Must see | Must not see |
+| Giga stands at | Must see | Must not see |
 | --- | --- | --- |
 | Casino floor at the chute lip (col 51, feet y112) | The chute running down out of view, coin glints | The alcove's opening (y256–304) and the heart |
 | Sliding down the chute's west wall (feet about y240) | The alcove's opening appearing below her | — |
@@ -589,7 +589,7 @@ The camera keeps Nova's feet at screen y176 and her centre at x128, clamped to t
 | Void lip (col 209, feet y400) | All three bulb pairs, the open void, the far hull | — |
 | Vault floor under the notch (col 276, feet y400) | The gold notch, drifting chips while the wheel spins | The tank (fake wall) |
 
-Also check that every carved interior has a back wall, that the pockets and the Q2 bed read as lethal from every take-off, that the chute's mouth shows no spikes, and that the hidden cells show as solid ceiling until Nova enters.
+Also check that every carved interior has a back wall, that the pockets and the Q2 bed read as lethal from every take-off, that the chute's mouth shows no spikes, and that the hidden cells show as solid ceiling until Giga enters.
 
 ## Graviton Beetle
 
@@ -616,10 +616,10 @@ Unchanged from the [previous page's encounter](09-orbital-array.md#graviton-beet
 
 The items below are implemented in the working tree (see [verification](#verification-of-this-design)); this list records what the layout depends on. Following the stored user preference, the hazard runtime changes (items 1–3) should go to a Sonnet agent, while the layout stays with the stage designer.
 
-1. **Gravity well** (`kind: 'physics'`, `skin: 'wheel'`): validation of `hub`, `r`, `pull`, `grav`, `always`, `delay`; the timed state (warning 45, active 75, off 60 after the grace and delay) or always active; while active and Nova's centre is within `r`, a collision-resolved horizontal move of `pull · dx/d` after her own move and `grav · dy/d` added to her vertical speed (rise cap −2.8, fall cap `MAXFALL`); air dash ignores it; reset with the world clock on retry; types in `src/types/model.d.ts`; art (rim-light ring, wheel, ball, chips) and the rattle/spin cues. Proposal: no effect on enemies, items or shots.
+1. **Gravity well** (`kind: 'physics'`, `skin: 'wheel'`): validation of `hub`, `r`, `pull`, `grav`, `always`, `delay`; the timed state (warning 45, active 75, off 60 after the grace and delay) or always active; while active and Giga's centre is within `r`, a collision-resolved horizontal move of `pull · dx/d` after her own move and `grav · dy/d` added to her vertical speed (rise cap −2.8, fall cap `MAXFALL`); air dash ignores it; reset with the world clock on retry; types in `src/types/model.d.ts`; art (rim-light ring, wheel, ball, chips) and the rattle/spin cues. Proposal: no effect on enemies, items or shots.
 2. **Low-gravity zone** (`kind: 'physics'`, `skin: 'lowgrav'`): turn `WATER_GRAV`, `WATER_MAXFALL` and `WATER_DRAG` into per-record values (`gravity`, `maxFall`, `drag`) with water's numbers as the `water` skin's defaults; `lowgrav` uses 0.5, 3.0 and no drag, and no splash; drifting-chip particles.
 3. **Skins:** `WORLD_SKINS.physics` gains `wheel` and `lowgrav` (both named by the record, since a theme default cannot pick between them); a skin table for `pulse` with `card` (the `gravity` default) and `bulb`; `WORLD_SKINS.bounce.gravity = 'bumper'`; art in `src/world-art.ts`, sounds in `src/audio.ts`.
-4. **Hidden-room reveal** (proposal, shared with the Overgrown Bioforge page's item 4): `jackpotHiddenCells` in the loader's hidden-cell switch with fake walls over the actors works today; a reveal while Nova is inside would show her and the reward. Without it Nova is concealed inside the crown room and the suite, as in the Aqueduct's Heart tunnel.
+4. **Hidden-room reveal** (proposal, shared with the Overgrown Bioforge page's item 4): `jackpotHiddenCells` in the loader's hidden-cell switch with fake walls over the actors works today; a reveal while Giga is inside would show her and the reward. Without it Giga is concealed inside the crown room and the suite, as in the Aqueduct's Heart tunnel.
 5. **`gravity` theme art** (terrain, spike pockets, sky/far/mid, `paintJackpotBackWall()`) and the `gravity` enemy palette.
 6. **Stage content:** `jackpotRects`, `jackpotMarkers`, `jackpotChunks()` copying `BOSS_ROOM` at rows 14–27 (door rows 22–24, `bossRoomY` 224), `LEVEL_DATA.gravity` gimmicks and permanents.
 7. **Registry:** `UPGRADE_DATA` coordinates and clue rects for `heart-gravity` (45/19, clue [52,7,2,1]) and `tank-ammo` (281/19, clue [276,19,2,1]), both added to `UNGATED_IDS`; the placement registry in the [campaign plan](../README.md) updated.
@@ -630,7 +630,7 @@ The existing pulse-block, bounce-pad, spike, hidden-cell and fake-wall behavior 
 
 ## Verification of this design
 
-Runtime checks now exist: `node tools/check-jackpot.cjs` (add `--structure` for the map and record checks only) runs the whole route, secrets, negatives, recovery and checkpoint retries with real input through `tools/jackpot-route.cjs`, and passes. `node tools/check-world.cjs` and `node tools/check-stages.cjs` pass with the `gravity` entries. The checks found three places where the runtime differs from the estimates below, and the checks assert the runtime values: the crown steer window is 28–36 ticks (not 32–60); the vault cut is between 32 and 36 px (not 30); and a walking jump from the P1 lip itself (x 1212+) crosses while the pull is active, so only jumps from 1–2 tiles back (x 1196–1208) die. Standing at the lip still drags Nova in.
+Runtime checks now exist: `node tools/check-jackpot.cjs` (add `--structure` for the map and record checks only) runs the whole route, secrets, negatives, recovery and checkpoint retries with real input through `tools/jackpot-route.cjs`, and passes. `node tools/check-world.cjs` and `node tools/check-stages.cjs` pass with the `gravity` entries. The checks found three places where the runtime differs from the estimates below, and the checks assert the runtime values: the crown steer window is 28–36 ticks (not 32–60); the vault cut is between 32 and 36 px (not 30); and a walking jump from the P1 lip itself (x 1212+) crosses while the pull is active, so only jumps from 1–2 tiles back (x 1196–1208) die. Standing at the lip still drags Giga in.
 
 The design-time evidence below was scratch-script only, not runtime checks. Scratch Python scripts authored the map from the tables above and:
 
@@ -646,6 +646,6 @@ The searches under-approximate an expert: their input family is finite, and they
 
 - **Gravity Anchor revisit.** The rework suggests a material that the stage's own reward affects on a revisit (a magnetic coin cart). This layout has none, to avoid a new material family; a cart cache could be added later without changing the route.
 - **Wheels and enemies.** The proposal leaves enemies unaffected. Letting wheels drag enemies (Rollers into pockets) would fit "hazards are also tools" but would move encounters; decide before implementation.
-- **Boots at timed pockets.** An air dash (wheels ignore Nova during it) may let an expert cross a timed pocket while it pulls; not simulated. Acceptable for an armor part, but the stage check should measure it.
-- **Hidden-room reveal** (engine item 4) is a proposal; the Aqueduct precedent (Nova concealed inside) is the fallback.
+- **Boots at timed pockets.** An air dash (wheels ignore Giga during it) may let an expert cross a timed pocket while it pulls; not simulated. Acceptable for an armor part, but the stage check should measure it.
+- **Hidden-room reveal** (engine item 4) is a proposal; the Aqueduct precedent (Giga concealed inside) is the fallback.
 - **Wheel numbers** (`pull` 1.0, `grav` 0.2 and 0.6, radii 48–112, the 45/75/60 cycle) are design values; route checks with real input should confirm the pull reads and feels fair before tuning placements.

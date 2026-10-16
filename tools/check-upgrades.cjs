@@ -185,6 +185,7 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.equal(game.run("G.upgradeBanner && G.upgradeBanner.id"), 'armor-arms');
   game.run("inCur={}; inPrev={}; drawPlay()");
   assert.equal(game.run("Object.values(ARMOR_TEXT).every(t=>textWidth(t.effect)+16<=208)"), true, 'armor effect lines fit beside the HUD gauges');
+  assert.equal(game.run("ARMOR_CAPSULE_QUOTE.every(l=>42+textWidth(l)+4<=204)"), true, 'Dr. Simi quote lines fit beside the hologram');
   pass('armor capsules wait for UP inside their reach, with a prompt and no touch pickup');
 }
 

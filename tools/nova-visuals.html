@@ -1,7 +1,7 @@
-<!doctype html><meta charset="utf-8"><title>Nova sprite rework</title>
+<!doctype html><meta charset="utf-8"><title>Giga sprite rework</title>
 <style>body{background:#111a2a;color:#e6f0ed;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:15px 0;max-width:100%}iframe{display:none}button,select{padding:7px;margin:3px}pre{white-space:pre-wrap}</style>
-<h1>Nova • sprite review</h1>
-<p>Checkerboard-guided Nova: 32-pixel standing figure, padded 64×44 cells, foot anchor (32,43), collision 14×26. Ten run frames with alternating legs and shared head/cannon bounce. All views use actual runtime sprites.</p>
+<h1>Giga • sprite review</h1>
+<p>Checkerboard-guided Giga: 32-pixel standing figure, padded 64×44 cells, foot anchor (32,43), collision 14×26. Ten run frames with alternating legs and shared head/cannon bounce. All views use actual runtime sprites.</p>
 <label>Armor <select id="mask"></select></label><label>Weapon <select id="palette"></select></label><label>Pose <select id="pose"></select></label>
 <button id="check" disabled>Check all sprites</button><button id="save" disabled>Save review and sheets</button>
 <pre id="result">Loading…</pre>
@@ -13,7 +13,7 @@
 <canvas id="atlas" width="1536" height="660"></canvas>
 <p>Highway, base and pause • actual game rendering at 2×.</p>
 <canvas id="scenes" width="1536" height="448"></canvas>
-<iframe id="game" title="Isolated Nova test"></iframe>
+<iframe id="game" title="Isolated Giga test"></iframe>
 <script>
 const frame=document.querySelector('#game'),result=document.querySelector('#result'),run=code=>frame.contentWindow.eval(code);
 const selected=id=>Number(document.querySelector('#'+id).value),ink='#18253a';
@@ -64,7 +64,7 @@ async function check(){
     const gun=p.gunPos(),m=HERO_MARKS[pose+'S'].muzzle;if(p.bodyPose()!==pose||gun.x!==cx(p)+facing*(m[0]-HERO_FRAME.ax)||gun.y!==p.y+p.h+m[1]-HERO_FRAME.ay)throw Error('muzzle '+pose);}
    }
    const p=G.player,before=JSON.stringify(p);let sounds=0,old=SFX;SFX=()=>sounds++;try{for(let i=0;i<8;i++)p.draw();}finally{SFX=old;}if(before!==JSON.stringify(p)||sounds)throw Error('drawing side effect');return {distinctRunFrames:unique.size,collision:[p.w,p.h]};})()`);
-  const errors=JSON.parse(run('JSON.stringify(novaErrors)'));if(errors.length)throw Error(errors.join('\n'));
+  const errors=JSON.parse(run('JSON.stringify(gigaErrors)'));if(errors.length)throw Error(errors.join('\n'));
   result.textContent='PASS '+count+' sprite canvases: 9 palettes × 16 masks; binary alpha, exact mirrors, stable anchors, isolated caches, both flash facings. Ten distinct run frames, shared legs, three shooting bob heights, exact muzzle registration in both facings, four visible armor upgrades, read-only draw. Browser errors: 0. Collision: '+facts.collision.join('×')+'.';
  }catch(e){result.textContent='FAIL '+e.stack;}finally{checking=false;document.querySelector('#check').disabled=false;}
 }
@@ -83,7 +83,7 @@ document.querySelector('#check').onclick=check;document.querySelector('#save').o
 for(const id of ['mask','palette','pose'])document.querySelector('#'+id).onchange=draw;
 (async()=>{try{
  const html=await(await fetch('../index.html')).text();
- const bootstrap=`<base href="../"><script>window.novaErrors=[];addEventListener('error',e=>novaErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+ const bootstrap=`<base href="../"><script>window.gigaErrors=[];addEventListener('error',e=>gigaErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
  frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}nova=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
  frame.onload=async()=>{try{previousHero=run(await(await fetch('../assets/nova-rework-v2/previous-runtime.js')).text());keys=run('Object.keys(heroSprites(0,0)).filter(k=>!["beam","tp0","tp1"].includes(k))');for(const key of run('Object.keys(HERO_LAYOUT)'))document.querySelector('#pose').add(new Option(key,key));draw();requestAnimationFrame(animate);document.querySelectorAll('button').forEach(b=>b.disabled=false);result.textContent='Ready for pixel checks.';}catch(e){result.textContent='FAIL '+e.stack;}};
  }catch(e){result.textContent='FAIL '+e.stack;}})();

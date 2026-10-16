@@ -449,7 +449,7 @@ function glacierChunks() {
             grid[y][304 + x] = BOSS_ROOM[y - 14][x];
     return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
 }
-// Thin ice shakes for 40 ticks: a walking Nova crosses 32px records safely, while a 64px pond
+// Thin ice shakes for 40 ticks: a walking Giga crosses 32px records safely, while a 64px pond
 // sheet always drops her. Floes chain like the Foundry carriers; waiting is always on solid ice.
 const thinIce = (id, col, row, cols = 2) => ({ id, kind: 'collapse', rect: [col * 16, row * 16, cols * 16, 16], shake: 40 });
 const glacierGimmicks = [
@@ -626,7 +626,7 @@ function quarryChunks() {
             grid[y][304 + x] = BOSS_ROOM[y][x];
     return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
 }
-// Crumbling ledges shake for 30 ticks: records are 32 px wide (a walking Nova is handed on before one falls), except the
+// Crumbling ledges shake for 30 ticks: records are 32 px wide (a walking Giga is handed on before one falls), except the
 // 64 px rim dip ledge, which always drops a walker 32 px into a dry dip.
 const quarryLedge = (id, col, row, cols = 2) => ({ id, kind: 'collapse', rect: [col * 16, row * 16, cols * 16, 16], shake: 30 });
 const quarryLedges = (name, col, row, n) => Array.from({ length: n }, (_, i) => quarryLedge(`quarry-${name}-ledge-${i + 1}`, col + 2 * i, row));
@@ -835,11 +835,11 @@ function natureChunks() {
     return Array.from({ length: 20 }, (_, i) => Array.from({ length: 28 }, (_, y) => grid[y].slice(i * 16, i * 16 + 16).join('')));
 }
 // Thorn snapper (strike, trigger mode; skin snapper): the trigger zone starts an 18-tick tell, the 10-tick bite covers the whole
-// rect and the rest is 72 ticks. pushDir -1 pushes Nova back toward the trigger; omitted pushes away from the rect's centre.
+// rect and the rest is 72 ticks. pushDir -1 pushes Giga back toward the trigger; omitted pushes away from the rect's centre.
 const bioSnapper = (id, rect, trigger, pushDir) => ({ id: `bioforge-snap-${id}`, kind: 'strike', mode: 'trigger', skin: 'snapper', rect, trigger, tell: 18, active: 10, rest: 72, ...(pushDir ? { pushDir } : {}) });
 // Spore updraft (force, skin spore, rising): timed zones use the usual 60-tick grace and delay; always-on lifts the scaffold rider.
 const bioUpdraft = (id, rect, extra) => ({ id: `bioforge-spore-${id}`, kind: 'force', skin: 'spore', dir: [0, -1], rect, ...extra });
-// Fungus cap (bounce, skin fungus): a 32 x 16 pad of solid cells; its top launches Nova.
+// Fungus cap (bounce, skin fungus): a 32 x 16 pad of solid cells; its top launches Giga.
 const bioCap = (id, rect) => ({ id: `bioforge-cap-${id}`, kind: 'bounce', skin: 'fungus', rect });
 const bioforgeGimmicks = [
     bioSnapper('a', [160, 224, 32, 48], [112, 224, 48, 48]),
@@ -952,7 +952,7 @@ function jackpotChunks() {
 const jackpotWheel = (id, hub, r, grav, extra = {}) => ({ id: `jackpot-wheel-${id}`, kind: 'physics', skin: 'wheel', hub, r, pull: 1, grav, ...extra });
 // Hologram cards and marquee bulbs (kind pulse): one-tile cells with windows in the shared world clock. Cards use skin card, bulbs bulb.
 const jackpotPulse = (id, skin, period, cells, windows) => ({ id: `jackpot-${id}`, kind: 'pulse', skin, period, cells: cells.map(([col, row]) => ({ rect: [col, row, 1, 1], windows })) });
-// Pinball bumper (kind bounce, skin bumper): a 32 x 16 pad of solid map cells; its top launches Nova.
+// Pinball bumper (kind bounce, skin bumper): a 32 x 16 pad of solid map cells; its top launches Giga.
 const jackpotBumper = (id, rect) => ({ id: `jackpot-bumper-${id}`, kind: 'bounce', skin: 'bumper', rect });
 const jackpotGimmicks = [
     jackpotBumper('dock', [128, 96, 32, 16]), jackpotBumper('hull', [2928, 400, 32, 16]), jackpotBumper('walkway', [2992, 288, 32, 16]),
@@ -2616,7 +2616,7 @@ function paintStormDetails(g, L) {
                 paintStormTerminal(g, x, w, y + h);
         }
 }
-// The heart gallery is air painted as ground until Nova walks into it, like the Highway service room.
+// The heart gallery is air painted as ground until Giga walks into it, like the Highway service room.
 const quarryHiddenCells = [[12, 14, 18, 2, '.']];
 // Carved interiors and their back walls: `rock` pockets (the Fault below the rim's view, the drift, boulder chamber and
 // chimney up to the painted-over gallery, the lip recesses and the lamp cave) are natural rock; `mine` rooms (the mine drift, cache headroom, winze, ram

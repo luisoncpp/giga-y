@@ -2,7 +2,7 @@
 
 **Status: proposal (2026-10-06). Subtank hold implemented 2026-10-14 (§1 Tank row, the tank banner in §2); everything else is still proposal.** How to make collecting and using a permanent upgrade (Hearts, Boots/Arms/Body/Helmet, the three tanks) feel significant. It follows the armor designs decided in the [obstacles and upgrades rework](obstacles-and-upgrades-rework.md#armor-decided-2026-10-05) (Ricochet Breaker, Anchor Plating, Ram Crest) and keeps the resource rules in [player upgrades and tanks](player-upgrades-and-tanks.md). Where this page changes the acquisition presentation in those pages (the 90-tick banner, "no mandatory cutscene"), it is a proposal until the [open decisions](#open-decisions) are answered. The owner has since decided that tanks (subtanks) take the same hold as Hearts and armor.
 
-The pickup art itself was redrawn on 2026-10-06 (animated capsules, Heart, armor capsules and tanks; see [graphics](../../../architecture/graphics.md) and the [before/after sheet](../../../references/pickups-before-after.png)). This page covers everything after Nova touches one.
+The pickup art itself was redrawn on 2026-10-06 (animated capsules, Heart, armor capsules and tanks; see [graphics](../../../architecture/graphics.md) and the [before/after sheet](../../../references/pickups-before-after.png)). This page covers everything after Giga touches one.
 
 ## Current behavior
 
@@ -13,10 +13,10 @@ Measured against the source on 2026-10-06:
 | Touch | `collectPermanent()` marks the ID owned, applies the effect, removes the actor, saves | [inventory.ts](../../../../src/inventory.ts) |
 | Sound | One `upgrade` arpeggio (four notes, ~0.3 s), or `tank` for tanks | [audio.ts](../../../../src/audio.ts) |
 | Text | A 90-tick panel at the bottom: the raw ID (`ARMOR BOOTS`, `HEART FIRE`, `TANK HEALTH 1`) over a short label (`AIR DASH`, `MAX HP +2`) | `drawPlay()` in [game.ts](../../../../src/game.ts) |
-| Nova | Armor plates appear on the sprite on the next frame (new armor mask); no flash or pose | `heroSprites()` in [sprites.ts](../../../../src/sprites.ts) |
+| Giga | Armor plates appear on the sprite on the next frame (new armor mask); no flash or pose | `heroSprites()` in [sprites.ts](../../../../src/sprites.ts) |
 | HUD | A Heart lengthens the HP bar by two segments without highlighting them; tanks have no HUD presence | `drawHUD()` |
 | Use | Boots air dash reuses the ground `dash` sound and dust, plus a trail sprite. Arms, Body and Helmet have no use-time cue | [player.ts](../../../../src/player.ts) |
-| Later | Single-screen pause shows armor on a Nova portrait, a heart strip and tank contents | `PAUSE_ARMOR`, `pauseItems()` |
+| Later | Single-screen pause shows armor on a Giga portrait, a heart strip and tank contents | `PAUSE_ARMOR`, `pauseItems()` |
 
 What is missing:
 
@@ -30,7 +30,7 @@ What is missing:
 1. **Moment, teach, prove, remember.** Every permanent gets all four: an acquisition beat, an instruction, a visible first use, and a lasting record.
 2. **Scale with value.** Tier the response: drops < extra life < tank < Heart < armor < weapon. The weapon reward screen already exists and stays the top tier.
 3. **Short and skippable.** No acquisition beat is longer than about 1.5 s, and the jump or shoot button ends the hold early after a minimum time.
-4. **The world stops; nothing is lost.** During a hold, enemies, shots, hazards, platforms and the world clock are frozen; Nova cannot be hurt, and nothing advances while hidden.
+4. **The world stops; nothing is lost.** During a hold, enemies, shots, hazards, platforms and the world clock are frozen; Giga cannot be hurt, and nothing advances while hidden.
 5. **Use cues come from the ability, not the HUD.** A passive is felt through sound, pose and effects at the moment it works, like the charge glow already does.
 6. **Pixel-clean.** Effects follow the [art direction](../../../architecture/art-direction.md): palette flashes, sprite frames and hard-edged sparkles, no alpha glows in world art. Full-screen flashes keep using the existing `G.flash` overlay.
 
@@ -38,21 +38,21 @@ What is missing:
 
 A short world-freeze ("hold") when a Heart, a tank or an armor part is collected. Extra lives and ordinary drops stay nonblocking.
 
-| Tier | Hold | Nova | Effects | Audio |
+| Tier | Hold | Giga | Effects | Audio |
 | --- | --- | --- | --- | --- |
 | Extra life / ordinary drops | none | none | 4-frame sparkle burst at the pickup (new `fx` kind) | existing `oneup` / `pickup` |
 | Tank | 45 ticks (jump/shoot skips after 30) | power-up pose, white silhouette flash on ticks 0–6 | sparkle ring; the HUD tank icon (§3) appears and pulses; the tank's name and fill gauge show in the centred card | existing `tank` |
 
-Implemented for tanks (2026-10-14): the world freeze (`G.hold`, see the contract below), the 45-tick skippable hold, and the centred card with the tank's icon, name, effect and "USE IT IN PAUSE" line. The banner then stays 150 ticks in the bottom panel. Not yet built: the Nova power-up pose and flash, the sparkle ring, and the HUD tank gauges (§3). Hearts and armor still have no hold.
+Implemented for tanks (2026-10-14): the world freeze (`G.hold`, see the contract below), the 45-tick skippable hold, and the centred card with the tank's icon, name, effect and "USE IT IN PAUSE" line. The banner then stays 150 ticks in the bottom panel. Not yet built: the Giga power-up pose and flash, the sparkle ring, and the HUD tank gauges (§3). Hearts and armor still have no hold.
 | Heart | 45 ticks | power-up pose, white silhouette flash on ticks 0–6 | sparkle ring; the new HP segments fill one by one with a tick each (§3) | new `heartGet`: rising fifth plus a low thump |
-| Armor | 75 ticks (jump/shoot skips after 30) | capsule beam: the capsule's light column stays for the hold, Nova flashes white, then the plated sprite fades in by palette steps (old palette → white → plated) | 8-point sparkle ring, 2-tick screen flash, 2 px shake on plate-in | new `armorGet`: 1.2 s fanfare; music ducks for the hold |
+| Armor | 75 ticks (jump/shoot skips after 30) | capsule beam: the capsule's light column stays for the hold, Giga flashes white, then the plated sprite fades in by palette steps (old palette → white → plated) | 8-point sparkle ring, 2-tick screen flash, 2 px shake on plate-in | new `armorGet`: 1.2 s fanfare; music ducks for the hold |
 
 **Contract for the hold** (proposed state `G.hold = { t, kind, id }` read at the top of `updatePlay()`):
 
 - While `G.hold.t > 0`: only `G.fx`, the hold animation and the banner update; spawns, entities, world actors, hazards, shots, `advanceWorldClock()` and player physics do not run. Pause still opens, and resuming continues the hold.
 - Collection stays atomic and saves **before** the hold, exactly as now; the hold is presentation only, so a closed tab never loses an item.
-- Nova keeps her velocity and state and resumes from them. If she was hurt, her invulnerability timer does not tick during the hold.
-- A hold never starts outside `G.phase === 'play'` or while Nova is dead; collecting there falls back to the nonblocking banner.
+- Giga keeps her velocity and state and resumes from them. If she was hurt, her invulnerability timer does not tick during the hold.
+- A hold never starts outside `G.phase === 'play'` or while Giga is dead; collecting there falls back to the nonblocking banner.
 - Boss rooms contain no permanents, so holds and boss timing never interact.
 
 ## 2. Banner: name, effect, how to use it
@@ -74,7 +74,7 @@ Names here are placeholders for the owner to approve. Layout, still inside the l
 - Armor and Heart: a centered card during the hold (equipment icon from `equipmentSprite()` at 2×, name, effect line), then it shrinks to the existing bottom panel for 120 more ticks with the how-to line, so the instruction stays visible while the player first tries it.
 - Tanks: bottom panel only, 150 ticks.
 - Two quick pickups queue their banners instead of overwriting.
-- The banner keeps the current rule that it must not cover the secret's exit; move it to the top panel when Nova is in the lower third of the screen.
+- The banner keeps the current rule that it must not cover the secret's exit; move it to the top panel when Giga is in the lower third of the screen.
 
 ## 3. HUD that shows the change
 
@@ -88,10 +88,10 @@ Each passive gets a cue at the moment it does something, so the player connects 
 
 | Ability | Cue when it works | Sound | Teaching aid |
 | --- | --- | --- | --- |
-| Boots air dash | Boot-jet frames on the existing `airDash` pose; jet sparks instead of ground dust; the boot plates' highlight goes dim when the dash is spent and lights up on landing | new `airDash`: higher, breathier than ground `dash` | First airborne dash press after collection shows a 1-second `AIR DASH!` tag over Nova |
-| Arms, third charge | A third charge colour (a white/magenta flicker on Nova's buster ramp) and charge sound tier at 120 ticks; the breaker shot leaves a short trail; the wall bounce makes a spark and `clang`; a reinforced block breaks with debris, a 3-tick hitstop and 2 px shake | `charge3`, `clang`, `crack` | Place a reinforced block in sight of the capsule (§5) |
-| Body, Anchor Plating | When a hit is reduced to 1 and knockback is skipped: an 8-frame hex-plate flash on Nova's torso and a metallic `clank` instead of the hurt sound; Nova blinks but keeps her pose. Larger hits show the plate flash before the normal hurt | `clank` | The first absorbed hit after collection shows `PLATED` over Nova |
-| Helmet, Ram Crest | Each brittle block broken from below: crest spark at Nova's head, block debris, 2-tick hitstop, 1 px shake, `crunch`; a shattered icicle makes a white sparkle and a high `ting` instead of damage | `crunch`, `ting` | A brittle ceiling directly above the capsule |
+| Boots air dash | Boot-jet frames on the existing `airDash` pose; jet sparks instead of ground dust; the boot plates' highlight goes dim when the dash is spent and lights up on landing | new `airDash`: higher, breathier than ground `dash` | First airborne dash press after collection shows a 1-second `AIR DASH!` tag over Giga |
+| Arms, third charge | A third charge colour (a white/magenta flicker on Giga's buster ramp) and charge sound tier at 120 ticks; the breaker shot leaves a short trail; the wall bounce makes a spark and `clang`; a reinforced block breaks with debris, a 3-tick hitstop and 2 px shake | `charge3`, `clang`, `crack` | Place a reinforced block in sight of the capsule (§5) |
+| Body, Anchor Plating | When a hit is reduced to 1 and knockback is skipped: an 8-frame hex-plate flash on Giga's torso and a metallic `clank` instead of the hurt sound; Giga blinks but keeps her pose. Larger hits show the plate flash before the normal hurt | `clank` | The first absorbed hit after collection shows `PLATED` over Giga |
+| Helmet, Ram Crest | Each brittle block broken from below: crest spark at Giga's head, block debris, 2-tick hitstop, 1 px shake, `crunch`; a shattered icicle makes a white sparkle and a high `ting` instead of damage | `crunch`, `ting` | A brittle ceiling directly above the capsule |
 | Heart | A brief highlight of the new segments when HP drops into them for the first time in a stage | — | — |
 | Tanks | §3 HUD gauges | `pour` | — |
 
@@ -110,7 +110,7 @@ Feedback works best when the level asks for the ability straight away. This adds
 - **Pause screen:** use the new names and effect lines (it already shows `ARMOR n/4` and `HEARTS n/8`).
 - **Stage select:** under each cleared master's portrait, small pips for the stage's permanents (filled when found), so missing secrets give a reason to replay. The pips need only `UPGRADE_DATA` and saved IDs; no new save fields.
 - **Stage clear:** the mission-complete card adds `SECRETS 1/2` for that stage.
-- **Nova:** armor stays visible on her sprite (already true), the teleport beam bands already encode owned parts, and the stage-select portrait should use the current armor mask.
+- **Giga:** armor stays visible on her sprite (already true), the teleport beam bands already encode owned parts, and the stage-select portrait should use the current armor mask.
 
 ## Implementation outline
 
@@ -145,7 +145,7 @@ Many pickups have sounds that are too quiet, too short or too similar to the sta
 
 ## Validation
 
-- `tools/check-upgrades.cjs`: every collectible ID has `UPGRADE_TEXT`; collection still saves before any hold; during a hold, `L.playAge`, enemy positions, shots and invulnerability timers do not change and Nova takes no damage; skip input respects the minimum time; pause during a hold resumes it; two pickups queue two banners; a hold never starts outside `play`.
+- `tools/check-upgrades.cjs`: every collectible ID has `UPGRADE_TEXT`; collection still saves before any hold; during a hold, `L.playAge`, enemy positions, shots and invulnerability timers do not change and Giga takes no damage; skip input respects the minimum time; pause during a hold resumes it; two pickups queue two banners; a hold never starts outside `play`.
 - `tools/check-presentation.cjs`: banner text fits 256 px for the longest name and bindings; HUD tank gauges with 0–3 owned tanks; stage-select pips for found/not-found.
 - Art: capture the hold frames and HUD states with the capture server, as in [pickup-visuals](../../../../tools/pickup-visuals.html); review at 1×.
 - Audio: listen to each new effect against stage music and with music ducked.

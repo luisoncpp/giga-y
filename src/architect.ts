@@ -87,7 +87,7 @@ class Architect extends Boss {
     this.setAI('recover');
   }
 
-  // Ordinary float: the body eases to the side away from Nova and bobs inside the band (centre floor - 96 .. floor - 64).
+  // Ordinary float: the body eases to the side away from Giga and bobs inside the band (centre floor - 96 .. floor - 64).
   float() { this.ease(this.farSide(), ROOM().floor - 80 + Math.sin(this.t * 0.03) * 10); }
   // Moves at most 1.2 px/tick toward a centre point; the move resolves through physics() (room bounds only).
   ease(tx: number, ty: number) {
@@ -95,7 +95,7 @@ class Architect extends Boss {
     this.vy = clamp((ty - cy(this)) * 0.1, -1.2, 1.2);
     this.physics();
   }
-  // The centre x on the side of the room away from Nova.
+  // The centre x on the side of the room away from Giga.
   farSide(): number { const R = ROOM(); return cx(G.player) < R.mid ? R.r - 40 : R.l + 40; }
   warn() {
     if (this.attack === 'scan') this.ease(this.farSide(), ROOM().floor - 80);
@@ -105,10 +105,10 @@ class Architect extends Boss {
   // Hovers at the room's centre height on the far side (the wipe's vulnerable pose).
   hoverMid() { this.ease(this.farSide(), (ROOM().top + ROOM().floor) / 2); }
 
-  // Scan beam: the first active tick fires one stationary beam across the room; it pushes Nova out of its band while it lives.
+  // Scan beam: the first active tick fires one stationary beam across the room; it pushes Giga out of its band while it lives.
   fightScan() {
     if (this.aiT === 0) this.fireBeam();
-    this.pushOutNova();
+    this.pushOutGiga();
     this.ease(this.farSide(), ROOM().floor - 80);
     if (++this.aiT >= ARCH_SCAN.active) { this.clearOwned(); this.recover(); }
   }
@@ -118,8 +118,8 @@ class Architect extends Boss {
     this.hazard = this.own(new EShot('beam', R.l + 1 + w / 2, band, 0, 0, { w, h: ARCH_SCAN.h, dmg: 4, life: ARCH_SCAN.active, big: true, pierce: true, drw: drawArchBeam }));
     SFX('laser');
   }
-  // Strike-zone push: while the beam is live, Nova overlapping its band is shoved 4 px/tick toward the side she is nearer to.
-  pushOutNova() {
+  // Strike-zone push: while the beam is live, Giga overlapping its band is shoved 4 px/tick toward the side she is nearer to.
+  pushOutGiga() {
     const P = G.player, b = this.hazard;
     if (!b || b.dead || (P.state !== 'normal' && P.state !== 'hurt')) return;
     const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
@@ -127,7 +127,7 @@ class Architect extends Boss {
   }
 
   // Blink volley: the outline shows at the far-side destination during the warning; the teleport starts 18 intangible ticks
-  // (no hit, no contact), then three aimed orbs release at 18/30/42, and the flux field pulls Nova until the end at 132.
+  // (no hit, no contact), then three aimed orbs release at 18/30/42, and the flux field pulls Giga until the end at 132.
   fightBlink() {
     if (this.aiT === 0) this.teleport();
     this.vx = 0; this.vy = 0; this.physics();
@@ -135,11 +135,11 @@ class Architect extends Boss {
     this.state = phased ? 'phased' : 'fight';   // any state other than 'fight' is not hittable and deals no contact damage
     this.intangible = phased;
     if (ARCH_BLINK.orbs.includes(this.aiT)) this.fireOrb();
-    if (this.aiT < ARCH_BLINK.end) this.pullNova();
+    if (this.aiT < ARCH_BLINK.end) this.pullGiga();
     if (++this.aiT >= ARCH_BLINK.end) { this.clearOwned(); this.recover(); }
   }
   teleport() { this.x = this.dest - this.w / 2; this.field = true; SFX('warpin'); }
-  // The far side of the room from Nova's snapshot, at least 64 px from it; the centre bounds keep the body inside the walls.
+  // The far side of the room from Giga's snapshot, at least 64 px from it; the centre bounds keep the body inside the walls.
   blinkDest(): number {
     const R = ROOM(), c = cx(G.player), m = R.l + R.r - c, lo = R.l + 12, hi = R.r - 12;
     if (Math.abs(m - c) >= 64) return clamp(m, lo, hi);
@@ -150,14 +150,14 @@ class Architect extends Boss {
     this.own(new EShot('orb', mx, my, Math.cos(a) * 2.8, Math.sin(a) * 2.8, { w: 8, h: 8, dmg: 3, life: 90, solid: true, drw: drawArchOrb }));
     SFX('eshot');
   }
-  // Flux field: while Nova is in normal state she is pulled toward the Architect's x through collision. An air dash ignores it.
-  pullNova() {
+  // Flux field: while Giga is in normal state she is pulled toward the Architect's x through collision. An air dash ignores it.
+  pullGiga() {
     const P = G.player;
     if (P.state !== 'normal' || P.airDashT > 0) return;
     moveWorldForce(P, clamp(cx(this) - cx(P), -ARCH_PULL, ARCH_PULL));
   }
 
-  // Floor wipe: a 45-tick warning (the slabs fade in), then the strip burns for 48 ticks while the slabs carry Nova, then the slabs blink
+  // Floor wipe: a 45-tick warning (the slabs fade in), then the strip burns for 48 ticks while the slabs carry Giga, then the slabs blink
   // for 12 ticks and vanish. The Architect hovers vulnerable at the room's centre height.
   fightWipe() {
     if (this.aiT === 0) { this.dropStrip(); for (const s of this.slabs) { s.platform = true; s.mode = 'live'; } }
@@ -165,7 +165,7 @@ class Architect extends Boss {
     this.hoverMid();
     if (++this.aiT >= ARCH_WIPE.strip + ARCH_WIPE.blink) { this.clearOwned(); this.recover(); }
   }
-  // Slab left edges: one under Nova's x and its mirror, at least 64 px apart; both centres keep the slab 24 px inside the room.
+  // Slab left edges: one under Giga's x and its mirror, at least 64 px apart; both centres keep the slab 24 px inside the room.
   slabXs(): number[] {
     const R = ROOM(), c = cx(G.player), lo = R.l + 40, hi = R.r - 40;
     const near = clamp(c, lo, hi);

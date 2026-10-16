@@ -112,7 +112,7 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
 
 // ---- Triggered snapper: clock, bite, push-out and what it chews, through real ticks ----
 {
-  // Clock: tell 18, active 10, rest 72, one armed tick, then it re-triggers for as long as Nova stays inside the trigger zone.
+  // Clock: tell 18, active 10, rest 72, one armed tick, then it re-triggers for as long as Giga stays inside the trigger zone.
   const s = startFresh('nature', { isolateEnemies: true }), g = s.game;
   advance(s, [], 180);
   g.run('G.player.x=150-7;G.player.y=272-26;G.player.onGround=true;G.player.vy=0;G.camx=22;G.camy=96;');
@@ -121,7 +121,7 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
   const rle = []; for (const name of seq) { if (rle.length && rle[rle.length - 1][0] === name) rle[rle.length - 1][1]++; else rle.push([name, 1]); }
   assert.equal(JSON.stringify(rle.slice(0, 7)), JSON.stringify([['tell', 18], ['active', 10], ['rest', 72], ['armed', 1], ['tell', 18], ['active', 10], ['rest', 72]]), 'snapper clock: ' + JSON.stringify(rle));
 
-  // Leaving the trigger zone: the snap in progress still happens, then it stays armed and harmless until Nova enters again.
+  // Leaving the trigger zone: the snap in progress still happens, then it stays armed and harmless until Giga enters again.
   const t = startFresh('nature', { isolateEnemies: true }), h = t.game;
   advance(t, [], 180);
   h.run('G.player.x=150-7;G.player.y=272-26;G.player.onGround=true;G.player.vy=0;G.camx=22;G.camy=96;');
@@ -129,14 +129,14 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
   assert.equal(h.run(snapExpr('a')).split(':')[0], 'tell', 'tell has begun');
   h.run('G.player.x=60-7;G.player.vx=0;');
   const after = []; for (let i = 0; i < 200; i++) { advance(t, [], 1); after.push(h.run(snapExpr('a')).split(':')[0]); }
-  assert.equal(JSON.stringify(after.slice(0, 7)), JSON.stringify(['tell', 'tell', 'tell', 'tell', 'tell', 'tell', 'active']), 'the tell runs its last 6 ticks after Nova left, then bites');
+  assert.equal(JSON.stringify(after.slice(0, 7)), JSON.stringify(['tell', 'tell', 'tell', 'tell', 'tell', 'tell', 'active']), 'the tell runs its last 6 ticks after Giga left, then bites');
   assert.equal(after.filter(n => n === 'active').length, 10, 'one bite of 10 ticks');
   assert.equal(after.filter(n => n === 'rest').length, 72, 'one rest of 72 ticks');
-  assert.equal(after.slice(-60).every(n => n === 'armed'), true, 'then armed and idle while Nova stays out');
+  assert.equal(after.slice(-60).every(n => n === 'armed'), true, 'then armed and idle while Giga stays out');
   h.run('G.player.x=150-7;G.player.vx=0;'); advance(t, [], 1);
   assert.equal(h.run(snapExpr('a')).split(':')[0], 'tell', 'entering the zone again starts a new tell');
 
-  // Bite: 3 damage to Nova once, a push of 4 px per tick on every overlapping tick (also while invulnerable), the hedge chewed on the
+  // Bite: 3 damage to Giga once, a push of 4 px per tick on every overlapping tick (also while invulnerable), the hedge chewed on the
   // first active tick and not before.
   const u = startFresh('nature', { isolateEnemies: true }), k = u.game;
   advance(u, [], 180);
@@ -148,7 +148,7 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
   }
   assert.equal(k.run(snapExpr('b')), 'active:0', 'bite begins');
   assert.equal(k.run('tileAt2(G.level,40,15)===T_EMPTY&&tileAt2(G.level,40,14)===T_EMPTY&&tileAt2(G.level,40,16)===T_EMPTY'), true, 'the first active tick chews every hedge cell');
-  assert.equal(k.run('G.player.hp'), 28, 'Nova stood outside the bite');
+  assert.equal(k.run('G.player.hp'), 28, 'Giga stood outside the bite');
   k.run('G.player.x=630-7;G.player.vx=0;');
   const rows = [];
   for (let i = 0; i < 6; i++) {
@@ -156,10 +156,10 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
     rows.push({ dx: a.x - b.x, dhp: a.hp - b.hp, inv: a.inv, overlapped: b.x + 14 > 624 });
   }
   assert.equal(rows[0].dhp, -3, 'the bite deals 3');
-  assert.equal(rows[0].inv, 80, 'Nova is then invulnerable');
+  assert.equal(rows[0].inv, 80, 'Giga is then invulnerable');
   assert.equal(rows.slice(1).every(row => row.dhp === 0), true, 'one bite hurts once');
   const pushed = rows.filter(row => row.overlapped);
-  assert.ok(pushed.length >= 3 && pushed.every(row => row.dx <= -4 + 1e-9), 'every overlapping tick pushes Nova out at 4 px or more, invulnerable or not: ' + JSON.stringify(rows));
+  assert.ok(pushed.length >= 3 && pushed.every(row => row.dx <= -4 + 1e-9), 'every overlapping tick pushes Giga out at 4 px or more, invulnerable or not: ' + JSON.stringify(rows));
   assert.equal(rows.filter(row => !row.overlapped).every(row => Math.abs(row.dx) < 1), true, 'the push stops once she is clear');
 
   // Ordinary enemies in the bite take 3 once: a Walker (3 HP) dies, a Turret (4 HP) is left with 1 and is not bitten again.
@@ -170,7 +170,7 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
   assert.equal(m.run('T1.hp===4&&W1.hp===3&&!W1.dead'), true, 'nothing is hurt during the tell');
   for (let i = 0; i < 10; i++) advance(v, [], 1);
   assert.equal(m.run('T1.hp===1&&!T1.dead&&W1.dead'), true, 'the bite kills a Walker and leaves a Turret at 1 HP, once');
-  console.log('PASS snapper: tell 18 / bite 10 / rest 72 clock, runs on after Nova leaves and stays armed until she returns, 3 damage once, 4 px push on every overlapping tick (also invulnerable), the hedge chewed on the first active tick, ordinary enemies bitten for 3 once');
+  console.log('PASS snapper: tell 18 / bite 10 / rest 72 clock, runs on after Giga leaves and stays armed until she returns, 3 damage once, 4 px push on every overlapping tick (also invulnerable), the hedge chewed on the first active tick, ordinary enemies bitten for 3 once');
 }
 
 // ---- Bramble: Blaze burns and spreads, Gale cuts one cell per leg, every other shot deflects, the bite chews ----
@@ -216,24 +216,24 @@ const hedgeGone = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedg
 }
 
 // ---- Verdant Hornet: real-input fights in the middle-band arena ----
-const survives = (res, label) => { assert.equal(res.dead, false, 'Nova survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
+const survives = (res, label) => { assert.equal(res.dead, false, 'Giga survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
 for (const seed of [1, 2, 2026]) {
   const res = survives(r.fightHornet(r.doorFixture(seed)), 'Buster-only seed ' + seed);
   assert.equal(res.g.run('G.lives'), 3);
-  console.log(`PASS hornet: real-input Buster-only fight in the middle-band arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Nova HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
+  console.log(`PASS hornet: real-input Buster-only fight in the middle-band arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Giga HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
 }
 for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   const res = survives(r.fightHornet(r.doorFixture(2026, { ownSpecials: true, weapon }), { weapon }), label);
   assert.equal(res.maxStun, 30);
-  console.log(`PASS hornet: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Nova HP ${res.hp}`);
+  console.log(`PASS hornet: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Giga HP ${res.hp}`);
 }
-// Nova dying mid-fight: retry clears the Hornet, its pods and shots, returns to the door checkpoint with a fresh 28 HP boss.
+// Giga dying mid-fight: retry clears the Hornet, its pods and shots, returns to the door checkpoint with a fresh 28 HP boss.
 {
   const s = r.doorFixture(5), g = s.game;
   for (let i = 0; i < 600 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });
   assert.equal(g.run('G.phase'), 'boss');
   for (let i = 0; i < 4000 && g.run("G.player.state!=='dead'"); i++) advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run('G.player.state'), 'dead', 'a passive Nova is killed');
+  assert.equal(g.run('G.player.state'), 'dead', 'a passive Giga is killed');
   advance(s, [], 175, { assertAlive: false });
   assert.equal(g.run('G.boss===null&&G.eshots.length===0&&!G.ents.some(e=>e.boss||e instanceof HornetPod)&&G.player.hp===G.player.maxhp&&G.player.state!=="dead"'), true, 'retry clears the encounter');
   assert.equal(g.run('Math.abs(G.checkpoint.y-(G.level.door.bot+1)*16)<1&&G.checkpoint.x<G.level.door.col*16&&G.camy===96'), true, 'returns to the door checkpoint in the middle band');
@@ -266,12 +266,12 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   assert.equal(reload.run('loadGame()&&G.progress.hornet===true&&hasWeapon(7)'), true, 'reload keeps Hive Needle');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
   assert.equal(g.run('G.state'), 'hub');
-  console.log(`PASS Bioforge: whole stage with actual enemies, baseline Buster Nova (no dash, no upgrades), door, Verdant Hornet defeated in ${fight.ticks} ticks -> clear flag 'hornet' -> Hive Needle reward -> save -> reload -> select`);
+  console.log(`PASS Bioforge: whole stage with actual enemies, baseline Buster Giga (no dash, no upgrades), door, Verdant Hornet defeated in ${fight.ticks} ticks -> clear flag 'hornet' -> Hive Needle reward -> save -> reload -> select`);
 }
 
 // ---- Secrets, each in and out with real input from a positioned fixture ----
 {
-  // Crown funnel: a held bounce off the stump cap, steered west when the funnel's puffballs swell, carries Nova up the funnel to the crown room.
+  // Crown funnel: a held bounce off the stump cap, steered west when the funnel's puffballs swell, carries Giga up the funnel to the crown room.
   const d = r.crownFunnelRoute(), g = d.s.game;
   assert.equal(g.run("hasCollectible('armor-helmet')"), true, 'Helmet collected');
   assert.equal(g.run('G.player.hp'), 28, 'the way in costs nothing');
@@ -283,7 +283,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   r.crownLoftRoute(d);
   assert.equal(g.run('G.lives'), 4, 'Extra Life');
   assert.equal(JSON.stringify(g.run(r.brittleGone)), JSON.stringify([false, true]), 'a bounce under one cell breaks that cell only');
-  console.log('PASS Bioforge: crown loft - cap C2 bounces Nova into the brittle ceiling, the Helmet ram breaks a cell, the next bounce passes through, steer east onto the loft, Extra Life');
+  console.log('PASS Bioforge: crown loft - cap C2 bounces Giga into the brittle ceiling, the Helmet ram breaks a cell, the next bounce passes through, steer east onto the loft, Extra Life');
   r.crownExitRoute(d);
   assert.equal(g.run('G.player.hp'), 28); assert.equal(g.run('G.lives'), 4);
   console.log('PASS Bioforge: crown exit - drop back through the hole, steer east beside the pad, walk into the funnel and fall to the atrium floor');
@@ -292,10 +292,10 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   for (let i = 0; i < 240; i++) e.step(['left']);
   assert.equal(JSON.stringify(h.run(r.brittleGone)), JSON.stringify([false, false]), 'no Helmet, no ram');
   assert.equal(h.run('G.lives'), 3);
-  console.log('PASS Bioforge: without the Helmet cap C2 bounces Nova into the brittle ceiling and nothing breaks');
+  console.log('PASS Bioforge: without the Helmet cap C2 bounces Giga into the brittle ceiling and nothing breaks');
 }
 {
-  // Root Well: the bite chews the plug; Nova jumps on the rattle; bait snapper T from both sides; the Heart; back out by wall kicks.
+  // Root Well: the bite chews the plug; Giga jumps on the rattle; bait snapper T from both sides; the Heart; back out by wall kicks.
   const d = r.wellRoute(), g = d.s.game;
   assert.equal(g.run("hasCollectible('heart-nature')&&G.player.maxhp===30"), true, 'Heart collected');
   assert.equal(g.run('G.player.hp'), 30, 'no damage on the way in or out');
@@ -361,7 +361,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
     for (let i = 0; i < 60; i++) d.step(['right']);
     assert.equal(g.run("G.level.materials.find(m=>m.id==='bioforge-well-plug').gone"), undefined, 'pellets and a charge chip nothing off the plug');
     assert.equal(g.run('tileAt2(G.level,162,17)===T_CRACK&&tileAt2(G.level,162,18)===T_CRACK'), true, 'the plug is still solid');
-    assert.ok(d.state().x < 2592, 'and Nova cannot walk through it: ' + d.state().x);
+    assert.ok(d.state().x < 2592, 'and Giga cannot walk through it: ' + d.state().x);
     console.log('PASS Bioforge: Root Well - pellets and a charged Buster shot do nothing to the plug, which stays solid');
   }
   // Root Well, optional shortcut: Blaze Arc fired from a wall slide on the opposite wall burns the plug (the fire spreads to the second cell).
@@ -374,7 +374,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
     console.log('PASS Bioforge: Root Well - the optional Blaze Arc shortcut, fired while sliding down the west wall, burns the plug open');
   }
 
-  // Engine island: without the cap nothing reaches the catwalk; a jump straight to it, a dash jump or kicks fail; short steering drops Nova
+  // Engine island: without the cap nothing reaches the catwalk; a jump straight to it, a dash jump or kicks fail; short steering drops Giga
   // into the thorn pit; a jump taken too early or a walk off the edge is lethal.
   for (const x of [3700, 3780, 3860, 3890, 3915]) for (const [label, script] of [['a walking jump', [[['right', 'jump'], 90]]], ['a dash jump', dashJump('right')], ['kicks', [[kickPolicy(1), 300]]]]) {
     assert.equal(reached(attempt(x, 304, noCap('engine'), script), 208), false, `without cap C3 ${label} from ${x} never reaches the catwalk`);
@@ -401,7 +401,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
 
 // ---- Recovery ----
 {
-  // A rushed G2 jump is bitten over the landing and drops Nova into the grow chamber; she walks back west to U1, rides the lift to L1,
+  // A rushed G2 jump is bitten over the landing and drops Giga into the grow chamber; she walks back west to U1, rides the lift to L1,
   // bounces off C1 onto the canopy again.
   const d = r.section(1100, 112), g = d.s.game;
   d.step(); d.step();
@@ -415,9 +415,9 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   d.landFeet(208, 'ledge L1');
   d.wait('G.player.onGround&&G.player.y+26<=112.5', 'C1 launch onto the canopy', 160, ['right']);
   d.landFeet(112, 'canopy again');
-  console.log('PASS Bioforge: a rushed snapper C jump drops Nova into the grow chamber (3 HP); she walks back west to U1, the lift, L1 and cap C1 back onto the canopy');
+  console.log('PASS Bioforge: a rushed snapper C jump drops Giga into the grow chamber (3 HP); she walks back west to U1, the lift, L1 and cap C1 back onto the canopy');
 
-  // A missed U2 window: Nova stands in the column when the updraft is nearly over, rises a little and sinks back, then waits for the next window.
+  // A missed U2 window: Giga stands in the column when the updraft is nearly over, rises a little and sinks back, then waits for the next window.
   const e = r.section(3664, 400, { setup: r.atPhase(110) }), h = e.s.game;
   let minFeet = 400;
   for (let i = 0; i < 60; i++) { e.step(); minFeet = Math.min(minFeet, e.state().feet); }
@@ -426,9 +426,9 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   e.wait('G.player.y+26<=285', 'U2 lifts', 180);
   e.wait('G.player.onGround', 'engine floor W', 90, ['right']);
   e.landFeet(304, 'engine floor W');
-  console.log('PASS Bioforge: a missed U2 window sinks Nova back to the hall floor unharmed; the next window carries her onto the engine floor');
+  console.log('PASS Bioforge: a missed U2 window sinks Giga back to the hall floor unharmed; the next window carries her onto the engine floor');
 
-  // A missed island: a short steer drops Nova into the thorn pit; she wakes at checkpoint 4 and the next attempt lands on the catwalk (see retries).
+  // A missed island: a short steer drops Giga into the thorn pit; she wakes at checkpoint 4 and the next attempt lands on the catwalk (see retries).
 }
 
 // ---- Every checkpoint retry, plus what a retry keeps and resets ----
@@ -436,9 +436,9 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   const hedgeOpen = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-hedge');return m.shattered&&tileAt2(G.level,40,14)===T_EMPTY&&tileAt2(G.level,40,15)===T_EMPTY&&tileAt2(G.level,40,16)===T_EMPTY})()";
   const plugOpen = "(()=>{const m=G.level.materials.find(m=>m.id==='bioforge-well-plug');return m.shattered&&tileAt2(G.level,162,17)===T_EMPTY&&tileAt2(G.level,162,18)===T_EMPTY})()";
   const setCp = col => `for(const c of G.level.checkpoints)if(Math.round((c.x-8)/16)<=${col})c.on=true;G.checkpoint=G.level.checkpoints.find(c=>Math.round((c.x-8)/16)===${col})||null;`;
-  // `air` places Nova mid-air (not grounded), so she cannot touch a checkpoint on the way: a checkpoint wakes whenever she stands within 16 px of its height past its column.
+  // `air` places Giga mid-air (not grounded), so she cannot touch a checkpoint on the way: a checkpoint wakes whenever she stands within 16 px of its height past its column.
   const place = (x, feet, air = false) => `G.player.x=${x}-7;G.player.y=${feet}-26;G.player.onGround=${!air};G.player.vy=0;G.player.vx=0;G.camx=Math.max(0,${x}-128);G.camy=${Math.max(0, Math.min(224, feet - 176))};`;
-  const die = (s, buttons, limit) => { for (let i = 0; i < limit && s.game.run("G.player.state!=='dead'"); i++) advance(s, typeof buttons === 'function' ? buttons(i) : buttons, 1, { assertAlive: false }); assert.equal(s.game.run('G.player.state'), 'dead', 'Nova dies'); };
+  const die = (s, buttons, limit) => { for (let i = 0; i < limit && s.game.run("G.player.state!=='dead'"); i++) advance(s, typeof buttons === 'function' ? buttons(i) : buttons, 1, { assertAlive: false }); assert.equal(s.game.run('G.player.state'), 'dead', 'Giga dies'); };
   // The retry itself: one life spent, back at the checkpoint, the world clock reset (every snapper armed, every updraft in its grace), play resumes at full health.
   const afterDeath = (s, label, expectCp, camy) => {
     const g = s.game;
@@ -453,7 +453,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   };
   const mid = { right: ['right'] };
 
-  // CP1: the hedge is chewed with real input (bait snapper B), Nova touches checkpoint 1 and drops into the first thorn gap without touching checkpoint 2.
+  // CP1: the hedge is chewed with real input (bait snapper B), Giga touches checkpoint 1 and drops into the first thorn gap without touching checkpoint 2.
   {
     const d = r.section(560, 272), s = d.s, g = s.game;
     d.bait('b', 600, 'hedge chewed'); d.go(700);
@@ -476,7 +476,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
     afterDeath(s, 'rushed jump over TG2', 104);
     assert.equal(g.run(hedgeOpen), true, 'retry at checkpoint 2 keeps the chewed hedge open');
   }
-  // CP3: the plug is chewed with real input at the Root Well; Nova then dies in the engine's thorn pit with checkpoint 3 active.
+  // CP3: the plug is chewed with real input at the Root Well; Giga then dies in the engine's thorn pit with checkpoint 3 active.
   {
     const d = r.section(2540, 112), s = d.s, g = s.game;
     r.wellDrop(d);
@@ -488,7 +488,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
     assert.equal(g.run(plugOpen), true, 'retry keeps the chewed plug open');
     assert.equal(g.run("G.level.materials.find(m=>m.id==='bioforge-hedge').shattered"), false, 'and the hedge it never touched solid');
   }
-  // CP4: a missed island: a short steer drops Nova into the thorn pit; she wakes at checkpoint 4 and the next attempt lands on the catwalk.
+  // CP4: a missed island: a short steer drops Giga into the thorn pit; she wakes at checkpoint 4 and the next attempt lands on the catwalk.
   {
     const s = startFresh('nature', { isolateEnemies: true }), g = s.game;
     advance(s, [], 180);
@@ -503,7 +503,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
     for (let i = 0; i < 160; i++) { d.step(['right', ...(i < 30 ? ['jump'] : [])]); if (i > 5 && d.state().ground) break; }
     d.landFeet(208, 'overhang catwalk E after the retry');
   }
-  // The door: the Hornet kills a passive Nova; retry returns to the door point and keeps both brambles open.
+  // The door: the Hornet kills a passive Giga; retry returns to the door point and keeps both brambles open.
   {
     const s = r.doorFixture(5, { setup: "removeBrambleInRect(G.level,[624,224,32,48]);removeBrambleInRect(G.level,[2560,272,48,32]);" }), g = s.game;
     for (let i = 0; i < 600 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });

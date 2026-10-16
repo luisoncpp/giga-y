@@ -1,15 +1,15 @@
 // Ambient types for the Vanguard Base hub (hub-map.ts, hub.ts, hub-rematch.ts, hub-achievements.ts). No import/export.
 
-/** Where the hub places Nova on entry: the Trans Server pad, the Simulator Bay entrance, the Surface Lift or the Zenith Gate. */
+/** Where the hub places Giga on entry: the Trans Server pad, the Simulator Bay entrance, the Surface Lift or the Zenith Gate. */
 type HubSpawn = 'trans' | 'sim' | 'lift' | 'gate';
 
 /** A room spans x0 <= x < x1 and feet in (y0, y1]. `floorY` is its floor when it has one (the concourse has two). */
 interface HubRoom { id: string; x0: number; x1: number; y0: number; y1: number; floorY?: number; }
 
-/** A framed door: Nova presses up inside [x0, x1) on `floorY` and arrives at the `to` door's `front` point, on that door's floor. */
+/** A framed door: Giga presses up inside [x0, x1) on `floorY` and arrives at the `to` door's `front` point, on that door's floor. */
 interface HubDoor { id: string; room: string; x0: number; x1: number; floorY: number; to: string; front: number; }
 
-/** Interaction zones: a point is used when Nova stands on its floor (`floorY`) with her centre in [x0, x1). `pad` is a Simulator pad (ref: its stage id); `board` the gauntlet monitor. */
+/** Interaction zones: a point is used when Giga stands on its floor (`floorY`) with her centre in [x0, x1). `pad` is a Simulator pad (ref: its stage id); `board` the gauntlet monitor. */
 type HubPointKind = 'door' | 'lift' | 'npc' | 'operator' | 'gate' | 'nurse' | 'nurse-door' | 'pedestal' | 'pad' | 'board';
 interface HubPoint { id: string; room: string; kind: HubPointKind; x0: number; x1: number; floorY: number; ref?: string; }
 
@@ -25,7 +25,7 @@ interface HubDialog { lines: [string, string][]; i: number; then: (() => void) |
 /** A screen fade: out to black, optional hold (where `then` runs), then back in. `reveal` runs as the fade back in starts. */
 interface HubFade { phase: 'out' | 'hold' | 'in'; t: number; hold: number; then: () => void; reveal?: () => void; }
 
-/** A base person (resident, operator or Nurse) on its floor: faces Nova when she is near; the Nurse walks to her door. */
+/** A base person (resident, operator or Nurse) on its floor: faces Giga when she is near; the Nurse walks to her door. */
 interface HubActor extends Entity { face: number; look: string; homeX: number; update(): void; draw(): void; }
 
 /** Vanguard Base screen state, rebuilt on each entry. Nothing here is saved. */

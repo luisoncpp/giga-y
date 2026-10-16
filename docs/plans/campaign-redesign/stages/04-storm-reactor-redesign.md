@@ -29,12 +29,12 @@ Pulse cells keep the authored 32 px blocks as pairs of 1×1 runtime cells with s
 
 ## Design rules for this stage
 
-- Main route: run, jump and the Nova Buster. No dash, wall kick, special weapon or armor is ever required.
+- Main route: run, jump and the Giga Buster. No dash, wall kick, special weapon or armor is ever required.
 - No weapon-keyed doors or controls. The only weapon interaction is the Spark coil, and it opens optional content on a revisit.
 - The stage's verb is **reading the beat**. Pulse blocks and arc beams all run on the shared world clock, so the stage plays as a rhythm: watch the pattern, then commit. Both hazards teach the same response ("read the tell, move on the beat"), so they may combine.
 - Shape: low → high → low. The run starts in a ground-level substation yard, climbs through the reactor onto its storm-swept roof, then descends by elevator into the generator core where Volt Serpent waits. This differs from Foundry (high → low → high) and Highway (deck → street → deck).
 - Lethal falls only into visible spikes (the elec spike tiles read as a charged grid). Every drop whose bottom is off screen lands on dry floor that leads back.
-- Turrets stand on a one-tile perch above the surface Nova fights from.
+- Turrets stand on a one-tile perch above the surface Giga fights from.
 - Signature teach order: harmless optional supply (yard) → forced but safe climb (hall) → lethal hop chain (gallery) → lethal "walk with the wave" bridge (roof) → expert optional chain (vault) → combined with arc beams (core).
 - Arc teach order: one beam alone on dry floor → alternating pair with a pocket → pair after a turret → lightning rods on the roof → striking pulse cells in the finale.
 
@@ -47,7 +47,7 @@ These are the runtime contracts and stage parameters. Some original proposal det
 - A record owns one or more cells (tile-aligned rectangles, one tile tall) and a `period`. Each cell has one or more solid windows `[on, off)` in world-clock ticks modulo the period, counted after the 60-tick retry grace and any `delay`.
 - Tell: 30-tick fade-in before `on` (a ghost outline that fills in) and a 20-tick blink before `off`.
 - Solid while on: top, sides and underside collide like terrain. No damage.
-- If a cell turns solid while overlapping Nova, she is lifted onto it when her feet are within 8 px of its top; otherwise she is pushed out horizontally on the side of her center. It never damages or pins.
+- If a cell turns solid while overlapping Giga, she is lifted onto it when her feet are within 8 px of its top; otherwise she is pushed out horizontally on the side of her center. It never damages or pins.
 - Every cell is one tile tall, and no cell stacks vertically on another cell or on terrain, so no cell presents a kickable 32 px face.
 - Enemies and items resting on a cell fall when it vanishes.
 
@@ -55,7 +55,7 @@ These are the runtime contracts and stage parameters. Some original proposal det
 
 - A vertical beam between an emitter node above and a terminal below. Hitbox 8 px wide, centered on its column (the two core beams sit on a tile boundary).
 - Cycle: warning 45 (nodes crackle, a dotted line joins them), active 30, then off for the rest of the cycle. The tell is longer than the active window, as planned.
-- Active contact deals 3 damage and pushes Nova out at 4 px/tick, perpendicular to the beam (horizontally), on every overlapping tick, including while invulnerable, so a beam cannot be tanked. The push is away from the beam's center, except the two core beams, which push east (forward) only so a hit never shoves Nova back into the pit.
+- Active contact deals 3 damage and pushes Giga out at 4 px/tick, perpendicular to the beam (horizontally), on every overlapping tick, including while invulnerable, so a beam cannot be tanked. The push is away from the beam's center, except the two core beams, which push east (forward) only so a hit never shoves Giga back into the pit.
 - Beams hit enemies too (3 damage), so a patient player can use them against Drones.
 
 ### Platforms
@@ -81,7 +81,7 @@ No reinforced blocks, brittle ceilings, ice or other materials appear in this st
 
 | Section | Columns | Floor | Content |
 | --- | --- | --- | --- |
-| 1 Substation Yard | 0–46 | 25 | Outdoor start under the storm sky. Walker, crate hop, transformer step. **Pulse lesson 1 (harmless):** one pulse cell (`yard-1`) bridges the transformer to a supply shelf with small health; missing it drops Nova 64 px onto the yard. Roller on the long yard floor. A doorway in the reactor facade (cols 47–48, rows 21–24). |
+| 1 Substation Yard | 0–46 | 25 | Outdoor start under the storm sky. Walker, crate hop, transformer step. **Pulse lesson 1 (harmless):** one pulse cell (`yard-1`) bridges the transformer to a supply shelf with small health; missing it drops Giga 64 px onto the yard. Roller on the long yard floor. A doorway in the reactor facade (cols 47–48, rows 21–24). |
 | 2 Switch Corridor | 49–79 | 25 | Low interior corridor (ceiling y288). **Arc lesson:** one beam alone on dry floor (col 54); the dead battery lift and its coil (calm); then two alternating beams (cols 67, 72) with a four-tile pocket. Drone at the far end. |
 | 3 Pulse Hall | 80–111 | 25 → 15 | CP 80. Tall hall. **Pulse lesson 2 (forced, safe):** crate step, then four cells rising 32 px each in a rolling chain (`hall-1..4`) to the exit ledge (row 15). Missing a cell lands on the dry hall floor. The ledge is a 2-row lip over a 12-tile recess, so the east wall cannot be wall-kicked to skip the climb. Small health on the ledge. |
 | 4 Relay Gallery | 112–155 | 15 | Low interior gallery (ceiling y144). Walker. **First lethal pulse use:** a 12-tile spike trench crossed by three hop cells (`gal-1..3`). Relay cabinet with a cracked seal (large energy inside, small health on top). Drone, Turret on a perch, then an alternating arc pair (cols 148, 152). Two 16 px stairs up toward the roof. |
@@ -409,7 +409,7 @@ Rect `[x, y, w, h]` in world px; active window in cycle ticks (the warning is th
 | `core-arc-1` | [4188,288,8,112] | 200 | [85,115) | east only | Over `core-2`, late in its window |
 | `core-arc-2` | [4316,288,8,112] | 200 | [165,195) | east only | Over `core-4`, late in its window |
 
-The core beams' warnings start as Nova lands on their cells, which reads as "move on now"; she is hit only if she lingers.
+The core beams' warnings start as Giga lands on their cells, which reads as "move on now"; she is hit only if she lingers.
 
 ## Checkpoints, door and arena
 
@@ -430,12 +430,12 @@ Do not describe these placements to the user in chat.
 
 ### Capacitor Vault: `heart-elec` (pit-wall entrance, hazard-route reward)
 
-- **Clue.** The Cooling Well is a 2-tile opening in the roof that the main route hops over (a walking jump clears 32 px easily). Painted maintenance rungs run down its east wall, an amber service lamp sits at row 13 (inside the 48 px the camera shows below Nova's feet), and a cold blue glow rises from below. No spikes are visible, unlike every lethal trench on the roof.
-- **Way in.** Drop in and hold right: Nova slides down the east wall (col 201 face, continuous from y176 to y400) onto the dry pad (cols 197–200, floor 25). From the roof the vault is out of view (the camera shows rows 0–13). A player who misjumps the well also lands safely on the pad; the reward stays hidden and must still be earned.
+- **Clue.** The Cooling Well is a 2-tile opening in the roof that the main route hops over (a walking jump clears 32 px easily). Painted maintenance rungs run down its east wall, an amber service lamp sits at row 13 (inside the 48 px the camera shows below Giga's feet), and a cold blue glow rises from below. No spikes are visible, unlike every lethal trench on the roof.
+- **Way in.** Drop in and hold right: Giga slides down the east wall (col 201 face, continuous from y176 to y400) onto the dry pad (cols 197–200, floor 25). From the roof the vault is out of view (the camera shows rows 0–13). A player who misjumps the well also lands safely on the pad; the reward stays hidden and must still be earned.
 - **What she sees at the pad.** A spike floor to the west and pulse cells blinking in a wave that runs west into the dark. The heart is 20 tiles west (col 178), well beyond the 128 px the camera shows to the side.
-- **Earning it (pulse wave as route).** The main route taught pulse chains in the hall and gallery. Here the wave carries Nova west over spikes (`vault-1..4`, 16 px rises, 1–2 tile gaps) to the heart island, then **comes back**: after `vault-4` the same cells relight east to west, so waiting on the island and riding the return wave is the way out. Noticing that the wave returns is the twist.
-- **Exit.** From the pad, wall-kick up the east wall (no overhangs; the shaft's west wall helps in the top 96 px) back to the roof. Nothing can trap Nova: the island and pad are permanent terrain.
-- **Risk.** A missed hop is a spike death and returns Nova to CP 2, 38 columns back. That matches the Foundry Heart's lava jump.
+- **Earning it (pulse wave as route).** The main route taught pulse chains in the hall and gallery. Here the wave carries Giga west over spikes (`vault-1..4`, 16 px rises, 1–2 tile gaps) to the heart island, then **comes back**: after `vault-4` the same cells relight east to west, so waiting on the island and riding the return wave is the way out. Noticing that the wave returns is the twist.
+- **Exit.** From the pad, wall-kick up the east wall (no overhangs; the shaft's west wall helps in the top 96 px) back to the roof. Nothing can trap Giga: the island and pad are permanent terrain.
+- **Risk.** A missed hop is a spike death and returns Giga to CP 2, 38 columns back. That matches the Foundry Heart's lava jump.
 - **Bypass check.** The pit is 16 tiles between pad and island. The west wall is reachable only across the pit. A dash kick from the top of the east wall starts no higher than feet y298 (vault ceiling) and travels at most about 70 px before landing; the island is over 300 px away. The vault ceiling is solid and unclimbable.
 - Needs a positioned stage-check fixture (hazard-route rule): slide in, ride out, collect, ride back, climb out; plus a missed-hop negative.
 
@@ -456,7 +456,7 @@ Reached only by the `yard-1` cell from the transformer. A kick off the transform
 
 ## Reachability audit
 
-Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. Measurements: full jump 51.5 px (simulated with the player constants), dash jump 143.5 px of travel plus up to 14 px of box overhang, so about 158 px of gap. A wall face is kickable while Nova's feet are between 6 px below its top and 20 px below its bottom (wall-contact probes at y+6 and y+20).
+Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. Measurements: full jump 51.5 px (simulated with the player constants), dash jump 143.5 px of travel plus up to 14 px of box overhang, so about 158 px of gap. A wall face is kickable while Giga's feet are between 6 px below its top and 20 px below its bottom (wall-contact probes at y+6 and y+20).
 
 | Place | Reachable how | Result |
 | --- | --- | --- |
@@ -483,7 +483,7 @@ Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. 
 
 ## Camera audit (what to capture before handover)
 
-| Nova stands at | Must see | Must not see |
+| Giga stands at | Must see | Must not see |
 | --- | --- | --- |
 | Roof beside the well (col 197, feet y176) | The opening, rungs, amber lamp (rows 11–13) | Anything of the vault |
 | Pad (col 199, feet y400) | Spikes, `vault-1..2` blinking, the wave heading west | The heart (col 178) or the island |

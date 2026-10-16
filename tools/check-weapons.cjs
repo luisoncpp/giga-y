@@ -122,7 +122,7 @@ const result = game.run(`(() => {
   const orbit = new PShot('ice',60,100,1); orbit.update();
   assert(seenKinds.includes('pellet') && seenKinds.includes('ice'), 'legacy Buster and orbiting Cryo call the shared world hook');
   G.level.weaponImpact = shot => shot.kind === 'ice' ? 'deflect' : 'none'; orbit.update();
-  assert(orbit.deflected && !orbit.orbit, 'deflected orbiting Cryo detaches from Nova immediately');
+  assert(orbit.deflected && !orbit.orbit, 'deflected orbiting Cryo detaches from Giga immediately');
   G.level.weaponImpact = null;
 
   const lifetimeCases = [

@@ -15,14 +15,14 @@ Status: redesigned 2026-10-06 to the approved [Foundry direction](02-magma-found
 ## Design rules
 
 - The stage descends: surface row 11 (y176), caves and ridge row 18 (y288), and row 25 (y400) for the lake, the plant floor and the lair. It is the first stage whose boss arena sits at the bottom of the map.
-- Main route: run, jump and the Nova Buster only. No weapon-keyed doors. Ice blocks are an environmental material: the one on the main route only guards a supply, and the other is the hidden ceiling of the Heart room, opened only by a non-obvious use of Blaze (user playtest, 2026-10-06: a visible plug that only asks for the weapon is not a secret).
+- Main route: run, jump and the Giga Buster only. No weapon-keyed doors. Ice blocks are an environmental material: the one on the main route only guards a supply, and the other is the hidden ceiling of the Heart room, opened only by a non-obvious use of Blaze (user playtest, 2026-10-06: a visible plug that only asks for the weapon is not a secret).
 - Thin ice is taught in four steps:
-  1. The pond: a 64 px sheet that always drops a walking Nova 32 px into a dry dip, with a capsule visible underneath.
-  2. The cave floor over the grotto: a fall costs progress, because Nova has to climb back up through the ice hole.
-  3. The plant step: a missed jump drops Nova to the dry floor, and the step reforms.
+  1. The pond: a 64 px sheet that always drops a walking Giga 32 px into a dry dip, with a capsule visible underneath.
+  2. The cave floor over the grotto: a fall costs progress, because Giga has to climb back up through the ice hole.
+  3. The plant step: a missed jump drops Giga to the dry floor, and the step reforms.
   4. The lethal crossings: the bridge over the bottomless lake chasm and the ice over the ridge spikes.
 
-  The rule the player learns: thin ice holds for a moment, so keep moving. Records 32 px wide always hand a walking Nova to the next record before they fall.
+  The rule the player learns: thin ice holds for a moment, so keep moving. Records 32 px wide always hand a walking Giga to the next record before they fall.
 - Icicles are taught in three steps:
   1. On plain floor at the cave mouth, where they land behind a steady walker.
   2. In the low galleries.
@@ -43,7 +43,7 @@ Status: redesigned 2026-10-06 to the approved [Foundry direction](02-magma-found
 | Pond | 50–63 | 64 px of thin ice over a 32 px dry dip; a small capsule sits visible under the ice. |
 | Crevasse | 64–72 | Walk off the rim for a 112 px drop to dry floor. CP 67. |
 | Ice caves | 73–127 | An icicle at the mouth, a Walker and a low gallery with three icicles. Then an ice hole (48 px jump), four 32 px thin-ice records over the grotto with a Drone above, and a Walker. Last, a low gallery over an ice floor with three icicles. |
-| Frozen lake | 128–199 | Blind drop to the shore. CP 138. A floe carries Nova over the bottomless chasm to an island. Four thin-ice records lead on under an ice overhang with two icicles (64 px headroom). A second island and floe lead to the far shore, which has a Walker and a capsule. |
+| Frozen lake | 128–199 | Blind drop to the shore. CP 138. A floe carries Giga over the bottomless chasm to an island. Four thin-ice records lead on under an ice overhang with two icicles (64 px headroom). A second island and floe lead to the far shore, which has a Walker and a capsule. |
 | Refrigeration plant | 200–231 | CP 202 inside the door. Iced step, 48 px thin step, iced ledge, then the exit lip. The lip overhangs a recess so the east wall cannot be kicked to skip the climb. A Drone, then an exit tunnel with a perched Turret. |
 | Ridge | 232–287 | Outdoor at row 18. A Walker, then three thin-ice records over ice spikes under a serac with two icicles. A Hopper and a perched Turret. A floe over an 8-tile spike crater, with an icicle on the serac above its path. A last Walker. |
 | Lair | 288–303 | A shaft drops to row 25, then supplies and the shared `BOSS_ROOM` shutter at column 304, rows 22–24. |
@@ -62,13 +62,13 @@ Rhythm:
 - **Heart in the lake overhang (hidden; dexterity and a clever Blaze use; `heart-ice` col 163, row 14).**
   - Replaces the first version (an ice plug in the crevasse wall), which the user rejected in playtest: it was visible from the route and only asked for the weapon.
   - Clue: a notch high in the overhang's west face (cols 158–160, rows 14–15) holds a small energy capsule. From the first island it shows as a ledge with a capsule near the top of the screen; the ice ceiling and the room above are off-screen.
-  - Access: the face starts above the bridge's headroom, so Nova grabs it with a straight-up jump at the island's east edge, then wall-kicks up into the notch. A careless kick can carry her over the visible bottomless chasm.
+  - Access: the face starts above the bridge's headroom, so Giga grabs it with a straight-up jump at the island's east edge, then wall-kicks up into the notch. A careless kick can carry her over the visible bottomless chasm.
   - Opening: the notch's ceiling (cols 159–160, row 13) is an ice block. Straight shots cannot reach it; Blaze fired from the notch mouth arcs up into it and melts it. The notch is 32 px tall, so a closed ceiling also blocks any jump.
   - Inside: a 32 px hop through the melted ceiling reaches the room (floor row 14) and the Heart. The room is shown only from the notch.
   - Exit: drop back down the hole and off the notch onto the island.
 - **Tank under the thin ice (hazard as route; `tank-health-1` col 119, row 23).**
   - Clue: the four thin-ice records at cols 98–105 cover a grotto (rows 19–22, floor row 23) that shows as a dark void under the ice. The pond already taught that thin ice drops you into what lies below.
-  - Access: standing still drops Nova in. She can also drop through the ice hole at cols 95–97.
+  - Access: standing still drops Giga in. She can also drop through the ice hole at cols 95–97.
   - Hidden reward: a tunnel leaves the grotto's east end at rows 21–22, below every row visible from the cave floor. The tank sits farther than the camera's 128 px from the grotto.
   - Exit: back west, then up the steps under the ice hole (32 px, 16 px, 32 px).
 - **Serac Extra Life (col 243, row 7).**
@@ -101,7 +101,7 @@ Choose `spikes/spin/stomp` from shuffled bags with no repeat across bag boundari
 | Spin | Extend windup20→24; shell closes at6, movement begins24. Retain speed3.5, or4.2 below14HP, and exactly three wall bounces. On final bounce, stop and unshell into new guaranteed30-tick recovery, then ordinary idle. Jump body rushes; do not expect a weakness to penetrate the shell. |
 | Stomp | Add24-tick stationary crouch warning, then active0 launches vy−6.2. Landing marks Icicle positions immediately. Delays change10+i×8→24+i×8; state still exits after active80. Reserve one40px lane, deduplicate positions, and keep the low-HP extra Icicle outside it. Move into that lane after landing; attack when safely aligned. |
 
-Choose the stomp safe lane on the side opposite Nova at landing, within arena interior. Allocate Icicle columns outside that lane; if an extra column cannot fit, omit it rather than destroy the guaranteed route. Mark positions until their drops start. Low HP retains faster spin/additional eligible Icicle/shorter idle; warning durations and30-tick unshelled recovery remain fixed.
+Choose the stomp safe lane on the side opposite Giga at landing, within arena interior. Allocate Icicle columns outside that lane; if an extra column cannot fit, omit it rather than destroy the guaranteed route. Mark positions until their drops start. Low HP retains faster spin/additional eligible Icicle/shorter idle; warning durations and30-tick unshelled recovery remain fixed.
 
 ## Expanded-roster encounters (2026-10-06)
 

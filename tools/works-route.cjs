@@ -93,7 +93,7 @@ function mainRoute(options = {}) {
     d.fight(300, 360, 'intake walker', { approach: 282 });
     d.go(416);                       // I0 lesson frost (cols 26-31)
     d.go(512);                       // solid floor at col 32
-    // The W0 dish (cols 33-37) is 16 px deep and 80 px wide: Nova drops in, collects the small health on its floor and jumps out east
+    // The W0 dish (cols 33-37) is 16 px deep and 80 px wide: Giga drops in, collects the small health on its floor and jumps out east
     // once the dish stops pulling (a pull toward the hub at x 568 only holds her while it is active).
     d.go(586);
     d.wait(`${gimmickState('works-well-w0')}!=='active'`, 'W0 stops', 200);
@@ -232,8 +232,8 @@ if (require.main === module) {
 }
 
 // ---- Secrets: each is a positioned fixture (its setup is stated here), played with real input from there ----
-// The fixture starts Nova on a floor at (x, feet) with the stage clock set to a record's phase (`clock`, `phase`); the checkpoints
-// are untouched, so a checkpoint is active only when Nova has stood beside it (activation is by column and height).
+// The fixture starts Giga on a floor at (x, feet) with the stage clock set to a record's phase (`clock`, `phase`); the checkpoints
+// are untouched, so a checkpoint is active only when Giga has stood beside it (activation is by column and height).
 function fixture(x, feet, { clock = null, phase = 0, setup = '', combat = false } = {}) {
   const s = startFresh('fortress2', { isolateEnemies: !combat });
   advance(s, [], 180);
@@ -263,7 +263,7 @@ function overflowRoute() {
 module.exports.overflowRoute = overflowRoute;
 module.exports.fixture = fixture;
 
-// Valve pocket (S2): Nova stands on the bay floor (x 1400, feet 192; no clock). The bay hole (cols 89-90) drops her onto the step
+// Valve pocket (S2): Giga stands on the bay floor (x 1400, feet 192; no clock). The bay hole (cols 89-90) drops her onto the step
 // (feet 240), she walks off the step into the pocket (feet 256), collects the large energy (col 88) and large health (col 85), then
 // jumps back onto the step from its west side and jumps up through the hole from the step's east side with a steer east.
 // A ground dash-jump across a gap: the dash is held along a run-up until the centre passes x0 (dir +1 east, -1 west), then the jump
@@ -282,7 +282,7 @@ function dashJump(d, dir, x0, hold = 12, label = 'dash jump') {
   }
   throw Error(label + ': ' + JSON.stringify(d.state()));
 }
-// Valve pocket (S2): Nova stands on the bay floor (x 1400, feet 192; no clock). The bay hole (cols 89-90) drops her onto the step
+// Valve pocket (S2): Giga stands on the bay floor (x 1400, feet 192; no clock). The bay hole (cols 89-90) drops her onto the step
 // (feet 240); she walks off the step onto the pocket floor (feet 256, col 88) and collects the large energy. The viewing hole (cols
 // 86-87) splits the pocket floor: a ground dash-jump west (run-up held, take-off at x 1410, hold 12) crosses it to col 85 and she
 // collects the large health; a dash-jump east (take-off at x 1368, hold 12) crosses back to col 88. From col 88 she hops onto the
@@ -312,7 +312,7 @@ function valvePocketRoute() {
 }
 module.exports.valvePocketRoute = valvePocketRoute;
 
-// Frost duct (S3): Nova stands on the gantry (x 1496, feet 80, the lift well still in its warning, so no pull). She steps off the
+// Frost duct (S3): Giga stands on the gantry (x 1496, feet 80, the lift well still in its warning, so no pull). She steps off the
 // gantry's west end onto the 64 px frost records (cols 84-91, feet 96) and dashes west with the dash held: 22 ticks per record,
 // before the 30-tick shake drops either. She stops on solid col 83 and walks to the Extra Life at col 68.
 function frostDuctRoute() {
@@ -428,7 +428,7 @@ module.exports.disable = disable; module.exports.attempt = attempt; module.expor
 module.exports.floatPolicy = floatPolicy; module.exports.markCp = markCp;
 
 // ---- Recovery with real input: each fall lands on safe floor that leads back ----
-// H1: Nova walks onto H1's first cell at phase 150 (cell 44 is off, cell 53 lit): she drops onto the channel steps and climbs west.
+// H1: Giga walks onto H1's first cell at phase 150 (cell 44 is off, cell 53 lit): she drops onto the channel steps and climbs west.
 function recoverH1() {
   const s = fixture(690, 336, { clock: 'works-light-h1', phase: 150 });
   const d = worksDriver(s, false);
@@ -447,7 +447,7 @@ function recoverSump() {
   climb(d, 336, 1530, 'I1 climb back west');
   return { s, d };
 }
-// C1: Nova walks the runway; the frost falls under her into the 32 px trench; she hops out west over the wall at col 117.
+// C1: Giga walks the runway; the frost falls under her into the 32 px trench; she hops out west over the wall at col 117.
 function recoverC1() {
   const s = fixture(1900, 336);
   const d = worksDriver(s, false);
@@ -456,7 +456,7 @@ function recoverC1() {
   climb(d, 336, 1880, 'C1 hop out west');
   return { s, d };
 }
-// Stair miss: Nova stands on s1 as it turns off (phase 120): she drops 32 px onto the hall floor.
+// Stair miss: Giga stands on s1 as it turns off (phase 120): she drops 32 px onto the hall floor.
 function recoverStair() {
   const s = fixture(2822, 304, { clock: 'works-light-stair', phase: 115 });
   const d = worksDriver(s, false);
@@ -531,7 +531,7 @@ module.exports.recoverStair = recoverStair; module.exports.recoverLiftFromBay = 
 module.exports.skipClaims = skipClaims;
 
 // ===== Null Architect (fortress2 boss): door fixture and a real-input Buster bot =====
-// Nova stands 30 px before the shutter (the pre-door point) with the ordinary enemies isolated. The bot reads the live boss and
+// Giga stands 30 px before the shutter (the pre-door point) with the ordinary enemies isolated. The bot reads the live boss and
 // presses only real keys (left, right, jump, shoot): it jumps at the start of a low scan, climbs onto a floor-wipe slab, otherwise
 // holds about 70 px from the Architect, shoots, and jumps for the body at the apex of its float (a standing muzzle passes under it).
 function architectDoorFixture(seed = 2026) {
@@ -555,7 +555,7 @@ function architectDecide(v, st) {
   const dx = v.bx - v.px;
   // Low scan: its beam crosses the body band over the floor; the jump is taken at the start of the 18-tick beam.
   if (v.batt === 'scan' && v.bai === 'scan' && v.scanLow && v.baiT <= 2) st.jumpHold = 22;
-  // Floor wipe: climb onto the slab nearest to Nova and stand on it through the strip.
+  // Floor wipe: climb onto the slab nearest to Giga and stand on it through the strip.
   let move = 0;
   if (v.batt === 'wipe' && v.slabs.length && (v.bai === 'warning' || v.bai === 'wipe')) {
     const sl = v.slabs.reduce((a, b) => (Math.abs(b.x - v.px) < Math.abs(a.x - v.px) ? b : a));
@@ -568,7 +568,7 @@ function architectDecide(v, st) {
     if (Math.abs(dx - want) > 10) move = Math.sign(dx - want);
     if (Math.abs(dx) > 150) move = Math.sign(dx);
   }
-  // Body shots: a standing muzzle passes under the float band, so Nova jumps, charges the Buster while rising and releases at the
+  // Body shots: a standing muzzle passes under the float band, so Giga jumps, charges the Buster while rising and releases at the
   // apex (feet 140 or higher), which fires a charge-1 shot (2 damage) at the body's height.
   // Body-shot jumps only where no beam or orb can meet her apex (idle, recovery, and the wipe's warning).
   const quiet = v.bai === 'idle' || v.bai === 'recover' || (v.bai === 'warning' && v.batt === 'wipe');

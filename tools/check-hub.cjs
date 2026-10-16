@@ -18,7 +18,7 @@ function hold(game, buttons, ticks = 1) {
 const release = game => hold(game, [], 1);
 const feet = game => game.run('G.player.y+G.player.h');
 const cxOf = game => game.run('cx(G.player)');
-// Walks Nova's centre to x with the left or right key, releasing when she arrives.
+// Walks Giga's centre to x with the left or right key, releasing when she arrives.
 function walkTo(game, x, limit = 3000) {
   for (let i = 0; i < limit; i++) {
     const d = x - cxOf(game);
@@ -61,7 +61,7 @@ function climbSpire(game, side, onTick = () => {}) {
   assert.equal(feet(game), 176, 'the climb reaches the spire top');
   assert.ok(cxOf(game) >= 688 && cxOf(game) < 720, 'the climb stands on the spire top');
 }
-// From the spire top, a held jump toward `dir` carries Nova over the 48 px gap onto the deck.
+// From the spire top, a held jump toward `dir` carries Giga over the 48 px gap onto the deck.
 function hopToDeck(game, dir) {
   release(game); // a jump press needs a fresh edge, so the climb's held jump is let go first
   for (let t = 0; t < 300; t++) {
@@ -156,7 +156,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   let maxStep = 0, last = game.run('G.camy');
   climbSpire(game, 'east', () => { const y = game.run('G.camy'); maxStep = Math.max(maxStep, Math.abs(y - last)); last = y; });
   assert.ok(maxStep <= 4, 'the atrium camera eases by at most 4 px a tick, saw ' + maxStep);
-  assert.equal(game.run('G.camy'), 0, 'the upper view once Nova is on the spire top');
+  assert.equal(game.run('G.camy'), 0, 'the upper view once Giga is on the spire top');
   hopToDeck(game, 'right');
   pass('the east climb reaches the spire top with the camera easing up the atrium');
 }
@@ -205,7 +205,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
 }
 
 // Negative route check. Every lower-floor start outside the spire (centre x24-624 or 768-1392, 16 px steps) is tried with
-// a held jump, a left or right steer or none, with and without dash, re-pressing the jump on each wall contact. Before Nova
+// a held jump, a left or right steer or none, with and without dash, re-pressing the jump on each wall contact. Before Giga
 // first touches a spire face, her feet never rise above the lower concourse's ceiling (y256, so feet 282): no route off the
 // floor reaches the upper floor except the spire. (The plan's y300 is one tile too tight: the outer west wall kicks to 282.)
 {
@@ -238,7 +238,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   const game = startAt('trans');
   walkTo(game, 1464); runPresses(game, ['up']); finishFade(game);
   assert.equal(game.run('G.camx'), 168, 'camera follows into the concourse');
-  pass('framed doors fade between rooms and place Nova at the paired door');
+  pass('framed doors fade between rooms and place Giga at the paired door');
 }
 
 {
@@ -380,7 +380,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.hub.card && G.hub.card.lines[0]'), 'HEALTH RESTORED', 'a notice reports the restored health after the blackout');
   walkTo(game, 1880);
   runPresses(game, ['up']);
-  assert.equal(game.run('G.hub.dialog.lines[0][1]'), 'YOU LOOK FINE TO ME.', 'a full Nova is turned away');
+  assert.equal(game.run('G.hub.dialog.lines[0][1]'), 'YOU LOOK FINE TO ME.', 'a full Giga is turned away');
   pass('the Nurse in the Simulator Bay restores HP and energy through her door without refilling tanks');
 }
 
@@ -429,7 +429,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.player.hp'), 5, 'the hub HP carries into the rematch');
   assert.equal(game.run('G.ents.some(e=>e.enemy||e.item||e.permanent)'), false, 'no ordinary spawns or permanents');
   hold(game, [], 300);
-  assert.equal(game.run('G.player.hp'), 5, 'a safe start: nothing hurts Nova while idle');
+  assert.equal(game.run('G.player.hp'), 5, 'a safe start: nothing hurts Giga while idle');
   assert.equal(game.run('G.lives'), 2, 'rematches cost no lives');
   assert.equal(game.run('G.state'), 'play');
   pass('EX rematch starts at the shutter with carried HP, spawns and permanents removed');
@@ -438,13 +438,13 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
 {
   const game = createGame();
   assert.equal(game.run('exBossDurability(4)'), 4, 'ordinary stages are unscaled');
-  assert.equal(game.run('rematchNovaDamage(4)'), 4, 'normal damage outside EX');
+  assert.equal(game.run('rematchGigaDamage(4)'), 4, 'normal damage outside EX');
   game.run("G.rematch={stage:'fire',boss:'mantis',key:'mantis'}");
   assert.equal(game.run('exBossDurability(1)'), 1, 'minimum one damage');
   assert.equal(game.run('exBossDurability(4)'), 3, 'boss takes 3 of a 4 hit');
   assert.equal(game.run('exBossDurability(3)'), 3, 'a 3 hit rounds up to 3');
-  assert.equal(game.run('rematchNovaDamage(4)'), 6, 'Nova takes 1.5x rounded up');
-  pass('EX damage levers: boss takes 0.75x (min 1), Nova takes 1.5x, both rounded up');
+  assert.equal(game.run('rematchGigaDamage(4)'), 6, 'Giga takes 1.5x rounded up');
+  pass('EX damage levers: boss takes 0.75x (min 1), Giga takes 1.5x, both rounded up');
 }
 
 {
@@ -568,7 +568,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.hub.choice.sel'), 1, 'NO is the default');
   runPresses(game, ['back']);
   assert.equal(game.run('G.hub.choice'), null, 'ui_back closes the prompt');
-  assert.ok(Math.abs(cxOf(game) - 1928) < 2, 'Nova stays on the pad');
+  assert.ok(Math.abs(cxOf(game) - 1928) < 2, 'Giga stays on the pad');
   runPresses(game, ['up']); runPresses(game, ['ok']);
   assert.equal(game.run('G.hub.choice'), null, 'NO closes the prompt');
   assert.equal(game.run('G.player.state'), 'normal', 'and no beam-out starts');
@@ -607,12 +607,12 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   game.run("startHub('sim',{refill:true});startRematch('fire');G.player.hp=9;exitRematch();");
   hold(game, [], 60);
   assert.equal(game.run('cx(G.player)'), 1928, 'a pause exit beams back in on the fire pad');
-  assert.equal(game.run('G.player.hp'), 9, 'and keeps the HP Nova had');
+  assert.equal(game.run('G.player.hp'), 9, 'and keeps the HP Giga had');
   game.run("startHub('sim',{refill:true});startRematch('fire');endRematchDeath();");
   hold(game, [], 60);
   assert.equal(game.run('cx(G.player)'), 1928, 'a rematch death beams back in on the fire pad');
   assert.equal(game.run('G.player.hp === G.player.maxhp && G.energy.every(e=>e===28)'), true, 'and refills');
-  pass('finishing, dying or exiting a rematch all return Nova to the pad she left');
+  pass('finishing, dying or exiting a rematch all return Giga to the pad she left');
 }
 {
   const game = startAt('trans');
@@ -634,10 +634,10 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.level.id'), 'hub', 'the base stays loaded behind the menu');
   const camx = game.run('G.camx'), camy = game.run('G.camy'), x = cxOf(game);
   hold(game, [], 30);
-  assert.deepEqual([game.run('G.camx'), game.run('G.camy'), cxOf(game)], [camx, camy, x], 'the camera and Nova hold still under the menu');
+  assert.deepEqual([game.run('G.camx'), game.run('G.camy'), cxOf(game)], [camx, camy, x], 'the camera and Giga hold still under the menu');
   runPresses(game, ['back']);
   assert.equal(game.run('G.state'), 'hub');
-  assert.equal(cxOf(game), 1584, 'ui_back returns Nova to the Trans pad');
+  assert.equal(cxOf(game), 1584, 'ui_back returns Giga to the Trans pad');
   pass('the teleport menu opens over the live base, and ui_back returns to the Trans pad');
 }
 console.log('Vanguard Base checks passed.');

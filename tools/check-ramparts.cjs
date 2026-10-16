@@ -117,7 +117,7 @@ if (process.argv.includes('--structure')) process.exit(0);
   const full = r.mainRoute();
   assert.equal(full.s.game.run('G.phase'), 'door', 'main route with enemies reaches the shutter');
   assert.equal(full.s.game.run('G.lives'), 3, 'no deaths on the route with enemies');
-  console.log('PASS Ramparts: main route with actual enemies to the shutter, Nova HP ' + full.s.game.run('G.player.hp'));
+  console.log('PASS Ramparts: main route with actual enemies to the shutter, Giga HP ' + full.s.game.run('G.player.hp'));
 }
 // Aegis Warden: Buster-only wins (fixture starts at the shutter; the eight master flags are set as a positioned fixture so the clear
 // flag is legal), then an Arms run.
@@ -125,20 +125,20 @@ const wardenRuns = [];
 for (const seed of [...Array.from({ length: 20 }, (_, i) => i + 1), 2026]) {
   const session = r.wardenDoorFixture(seed, { ownSpecials: true });
   const res = r.fightWarden(session);
-  assert.equal(res.dead, false, 'Nova survives the Buster-only fight, seed ' + seed);
+  assert.equal(res.dead, false, 'Giga survives the Buster-only fight, seed ' + seed);
   assert.equal(res.victory, true, 'Warden defeated, seed ' + seed);
   assert.equal(res.phase, 'victory');
   assert.equal(session.game.run('G.progress.fortress1'), true, 'fortress1 is cleared, seed ' + seed);
   wardenRuns.push({ seed, ticks: res.ticks, lost: res.hpStart - res.hp });
 }
 const tickList = wardenRuns.map(w => w.ticks);
-console.log('PASS Ramparts: Aegis Warden Buster-only, ' + wardenRuns.length + ' of ' + wardenRuns.length + ' wins, Nova HP lost ' + wardenRuns.reduce((n, w) => n + w.lost, 0) + ' in total, ticks ' + Math.min(...tickList) + '-' + Math.max(...tickList));
+console.log('PASS Ramparts: Aegis Warden Buster-only, ' + wardenRuns.length + ' of ' + wardenRuns.length + ' wins, Giga HP lost ' + wardenRuns.reduce((n, w) => n + w.lost, 0) + ' in total, ticks ' + Math.min(...tickList) + '-' + Math.max(...tickList));
 {
   const session = r.wardenDoorFixture(2026, { ownSpecials: true, arms: true });
   const res = r.fightWarden(session);
-  assert.equal(res.dead, false, 'Nova survives the Arms fight');
+  assert.equal(res.dead, false, 'Giga survives the Arms fight');
   assert.equal(res.victory, true, 'Warden defeated with Arms');
-  console.log('PASS Ramparts: Aegis Warden with Arms, ' + res.ticks + ' ticks, Nova HP ' + res.hpStart + ' to ' + res.hp);
+  console.log('PASS Ramparts: Aegis Warden with Arms, ' + res.ticks + ' ticks, Giga HP ' + res.hpStart + ' to ' + res.hp);
 }
 // Secrets, each in and out with real input.
 r.cellarRoute(); console.log('PASS Ramparts: sally cellar, grille ride down, two supplies, hop out in the next hold');

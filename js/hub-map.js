@@ -27,7 +27,7 @@ const HUB_ROOMS = [
     { id: 'trophy', x0: 1440, x1: 2272, y0: 0, y1: 224, floorY: HUB_UPPER_Y },
     { id: 'sim', x0: 1728, x1: 2368, y0: 224, y1: 448, floorY: HUB_LOWER_Y },
 ];
-// `front` is where Nova appears when she comes through the door's pair (the other end of `to`).
+// `front` is where Giga appears when she comes through the door's pair (the other end of `to`).
 const HUB_DOORS = [
     { id: 'c-trans', room: 'concourse', x0: 248, x1: 280, floorY: HUB_LOWER_Y, to: 't-out', front: 296 },
     { id: 't-out', room: 'trans', x0: 1448, x1: 1480, floorY: HUB_LOWER_Y, to: 'c-trans', front: 1496 },
@@ -36,7 +36,7 @@ const HUB_DOORS = [
     { id: 'c-sim', room: 'concourse', x0: 1080, x1: 1112, floorY: HUB_LOWER_Y, to: 's-out', front: 1128 },
     { id: 's-out', room: 'sim', x0: 1736, x1: 1768, floorY: HUB_LOWER_Y, to: 'c-sim', front: 1784 },
 ];
-// Nova's feet (centre x and floor) on each entry.
+// Giga's feet (centre x and floor) on each entry.
 const HUB_SPAWNS = {
     trans: { x: 1584, floorY: HUB_LOWER_Y }, sim: { x: 1784, floorY: HUB_LOWER_Y },
     lift: { x: 64, floorY: HUB_LOWER_Y }, gate: { x: 1296, floorY: HUB_UPPER_Y },
@@ -74,7 +74,7 @@ const HUB_POINTS = [
     }),
 ];
 const HUB_WELCOME = [
-    ['OPERATOR', 'WELCOME TO VANGUARD BASE, NOVA.'],
+    ['OPERATOR', 'WELCOME TO VANGUARD BASE, GIGA.'],
     ['OPERATOR', 'SELECT A DESTINATION.'],
 ];
 // The map rows: the rectangles above stamped over a solid grid, joined into strings.

@@ -1,11 +1,11 @@
 'use strict';
 const HUB_NURSE_HOME = 1880, HUB_NURSE_DOOR = 1832, HUB_NURSE_WALK = 40, HUB_NURSE_HEAL = 120, HUB_NURSE_DOOR_X = 1824, HUB_NURSE_NOTICE = 150;
-// The room whose x span holds `x` and whose vertical span holds Nova's feet (so the two Trophy and Trans floors can share x).
+// The room whose x span holds `x` and whose vertical span holds Giga's feet (so the two Trophy and Trans floors can share x).
 const hubRoomAt = (x, feet) => HUB_ROOMS.find(r => x >= r.x0 && x < r.x1 && feet > r.y0 && feet <= r.y1) || HUB_ROOMS[0];
 const masterClearCount = () => MASTER_KEYS.filter(k => G.progress[k]).length;
-const isNovaFull = () => G.player.hp >= G.player.maxhp && G.energy.every(e => e >= 28);
+const isGigaFull = () => G.player.hp >= G.player.maxhp && G.energy.every(e => e >= 28);
 // Enters the base at a named spawn. `refill` is a return from a stage: full HP and weapon energy, and on the Trans pad
-// the beam-in. Otherwise Nova keeps `hp` (grid returns and rematch ends).
+// the beam-in. Otherwise Giga keeps `hp` (grid returns and rematch ends).
 function startHub(spawn, entry = {}) {
     if (!G.level || G.level.id !== 'hub')
         G.level = loadLevel('hub');
@@ -57,7 +57,7 @@ function hubEntities(HB) {
     HB.actors = [...residents, nurse, operator];
     return [...['concourse', 'trans', 'trophy', 'sim'].map(hubRoomScenery), hubPadsActor(), hubPedestalsActor(), hubGateActor(), ...HB.actors];
 }
-// A person standing on `floorY` at `x`; faces Nova when she is close.
+// A person standing on `floorY` at `x`; faces Giga when she is close.
 function hubActor(x, floorY, look) {
     const a = {
         x: x - 7, y: floorY - 26, w: 14, h: 26, face: -1, look, homeX: x,
@@ -89,7 +89,7 @@ function hubNurseActor(HB) {
 }
 function updateHub() {
     const HB = G.hub, P = G.player;
-    // Effects keep aging while hub interactions lock Nova's movement.
+    // Effects keep aging while hub interactions lock Giga's movement.
     for (const f of G.fx)
         f.update();
     G.fx = G.fx.filter(f => !f.dead);
@@ -134,7 +134,7 @@ function updateHub() {
     if (P.state === 'normal' && btnp('up'))
         hubInteract();
 }
-// The camera stays inside the room Nova is standing in. Wings keep one view per floor (y0 of the room); in the atrium it follows
+// The camera stays inside the room Giga is standing in. Wings keep one view per floor (y0 of the room); in the atrium it follows
 // her feet, so crossing from the atrium into a wing never jumps. `snap` jumps at once (entries, placements); otherwise it eases.
 function hubCamera(snap = false) {
     const P = G.player, x = cx(P), feet = P.y + P.h, room = hubRoomAt(x, feet);
@@ -188,9 +188,9 @@ function useHubDoor(id) {
     const from = HUB_DOORS.find(d => d.id === id), to = HUB_DOORS.find(d => d.id === from.to);
     G.hub.doorX = from.x0 + 8;
     SFX('dooropen');
-    fadeHub(() => placeNova(to.front, to.floorY));
+    fadeHub(() => placeGiga(to.front, to.floorY));
 }
-function placeNova(x, floorY) {
+function placeGiga(x, floorY) {
     const P = G.player;
     P.x = x - 7;
     P.y = floorY - P.h;
@@ -222,13 +222,13 @@ function useZenithGate() {
 // ---------- Nurse ----------
 function talkNurse() {
     const HB = G.hub;
-    if (isNovaFull()) {
+    if (isGigaFull()) {
         openDialog([['LADY', 'YOU LOOK FINE TO ME.']]);
         return;
     }
     openDialog([['LADY', 'PLEASE LET ME HELP YOU. COME INSIDE.']], () => { HB.nurse = 'walk'; HB.nurseT = HUB_NURSE_WALK; });
 }
-// How far a base door's leaves have slid open (0 shut, 16 open). Nova's doors slide during her fade-out; the Nurse's door
+// How far a base door's leaves have slid open (0 shut, 16 open). Giga's doors slide during her fade-out; the Nurse's door
 // opens as she walks through it, so it is open before she reaches the frame.
 function hubDoorSlide(x, floorY) {
     const HB = G.hub;
@@ -237,14 +237,14 @@ function hubDoorSlide(x, floorY) {
     const fadeSlide = HB.doorX === x && HB.fade?.phase === 'out' && Math.abs(G.player.y + G.player.h - floorY) < 2 ? Math.min(16, HB.fade.t) : 0;
     return Math.max(fadeSlide, x === HUB_NURSE_DOOR_X && floorY === HUB_LOWER_Y ? HB.nurseDoor : 0);
 }
-// Behind the door: a black hold while the health-recover sound plays, then Nova steps back out with HP full and every energy
+// Behind the door: a black hold while the health-recover sound plays, then Giga steps back out with HP full and every energy
 // pool at 28, and a HEALTH RESTORED notice appears as the screen fades back in.
 function healAtNurse() {
     const HB = G.hub;
     HB.doorX = HUB_NURSE_DOOR_X;
     SFX('dooropen');
     fadeHub(() => {
-        const restored = !isNovaFull();
+        const restored = !isGigaFull();
         G.player.hp = G.player.maxhp;
         G.healQueue = 0;
         G.energy = Array(WPN.length).fill(28);
@@ -324,7 +324,7 @@ function drawHub() {
         drawHubFade(HB.fade);
     drawAchievementBanner();
 }
-// The ▲ marker bobs over Nova when she can use something here (hub points and armor capsules in reach).
+// The ▲ marker bobs over Giga when she can use something here (hub points and armor capsules in reach).
 function drawInteractMarker() {
     const P = G.player, x = Math.round(cx(P) - G.camx), y = Math.round(P.y - G.camy - 10 - ((G.t >> 3) & 1) * 2);
     ctx.fillStyle = '#ffe070';

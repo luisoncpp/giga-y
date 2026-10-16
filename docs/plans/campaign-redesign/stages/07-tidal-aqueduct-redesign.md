@@ -2,7 +2,7 @@
 
 Status: **implemented 2026-10-07; art pass 2026-10-08 ([art direction](../../../architecture/art-direction.md#tidal-aqueduct)); `node tools/check-water.cjs` passes (see [implementation notes and deviations](#implementation-notes-and-deviations)); awaiting the owner's art review and user playtest.** Originally a design page (2026-10-06). This page replaces the twenty-screen 14-row manifest in the [previous Tidal Aqueduct page](07-tidal-aqueduct.md) with a 320×28 sawtooth route. It keeps that page's identity (stage ID `water`, Tidal Manta, the Tidal Burst reward, the `water` theme and music key) and its Manta encounter, but its routes, enclosures, gates and steam timings are superseded. Several mechanics used here were new at design time (marked **new** below) and are now built; see [engine work required](#engine-work-required). Return to the [campaign plan](../README.md).
 
-The layout was authored as rectangles and markers in a script, and the grid below was generated from it. The script checked row widths, marker support, 2-row clearances, crusher and platform validation rules, and simulated the key jumps with the player constants from `src/player.ts` (`JUMPV −5.2`, `GRAV 0.25`, `MAXFALL 5.5`, `WALK 1.5`, `DASH 3.5`, `KICKV −5.0`, `WALLSLIDE 1.1`) and the force-zone constants from `src/world.ts`. The wall probe matches the code: `solidAt` at y+6 and y+h−6, so **any solid cell, even a one-tile lip, is kickable** while Nova's feet are within about [top+6, bottom+20) of it. A randomized input search (thousands of jump, dash, direction and kick sequences per target) was run against every main-route challenge and sealed area with that probe. These are static simulations, not route checks with real input.
+The layout was authored as rectangles and markers in a script, and the grid below was generated from it. The script checked row widths, marker support, 2-row clearances, crusher and platform validation rules, and simulated the key jumps with the player constants from `src/player.ts` (`JUMPV −5.2`, `GRAV 0.25`, `MAXFALL 5.5`, `WALK 1.5`, `DASH 3.5`, `KICKV −5.0`, `WALLSLIDE 1.1`) and the force-zone constants from `src/world.ts`. The wall probe matches the code: `solidAt` at y+6 and y+h−6, so **any solid cell, even a one-tile lip, is kickable** while Giga's feet are within about [top+6, bottom+20) of it. A randomized input search (thousands of jump, dash, direction and kick sequences per target) was run against every main-route challenge and sealed area with that probe. These are static simulations, not route checks with real input.
 
 ## Identity
 
@@ -22,12 +22,12 @@ The layout was authored as rectangles and markers in a script, and the grid belo
 
 ## Design rules for this stage
 
-- Main route: run, jump and the Nova Buster only. No dash, wall kick, special weapon or armor is ever required.
+- Main route: run, jump and the Giga Buster only. No dash, wall kick, special weapon or armor is ever required.
 - No weapon-keyed doors or controls. The only weapon interaction is the water jet (Cryo, another master's weapon), and it guards only an Extra Life whose climb is a real skill test. The cracked valve-house door uses the base-kit charged shot.
-- The stage's verb is **reading the water**. Inside water Nova jumps much higher and falls slowly, so every water room asks "how high, how far, how long": a weir only a water jump clears, a girder only a full-hold water jump reaches, and finally a culvert where a full jump is lethal and only short hops survive.
+- The stage's verb is **reading the water**. Inside water Giga jumps much higher and falls slowly, so every water room asks "how high, how far, how long": a weir only a water jump clears, a girder only a full-hold water jump reaches, and finally a culvert where a full jump is lethal and only short hops survive.
 - Shape: sawtooth. Channel (row 11) → cistern (row 25) → channel → quay (row 17) → channel → intake (row 25). No other stage repeats a high-low-high-low-high-low profile; Foundry is high→low→high, Storm low→high→low, Glacier descends.
 - Lethal falls only into visible urchin grates (spike tiles, drawn as rusted grates with urchins). Every blind drop (into the Settling Cistern, onto the quay, into the intake) lands on a safe floor and has a kickable wall back up.
-- Turrets stand on a one-tile perch above the surface Nova fights from.
+- Turrets stand on a one-tile perch above the surface Giga fights from.
 - Water teach order: harmless pillar reward (cistern) → forced but safe weir (cistern) → optional expert girder (sump) → safe basin under raft 1 (a fall costs a short climb) → lethal basin under raft 2 → lethal culvert where water height must be controlled.
 - Geyser teach order: always-on lift out of the cistern → timed lift on the quay (missing it means waiting) → timed pair bridging Breach 1 over spikes (lethal).
 - Sluice teach order: Gate 1 alone on dry floor → Gate 2 shows that a gate's top is a lift (a visible niche reward) → Gates 3–4 alternate over a forward current → Gate 5 hides the Heart → Gate 6 outdoors over a current before a spike breach.
@@ -37,7 +37,7 @@ The layout was authored as rectangles and markers in a script, and the grid belo
 
 ### Water (physics zone, `water` skin; new)
 
-Record: `{ id, kind: 'physics', skin: 'water', rect: [x, y, w, h] }` in world px. Nova uses water physics while her **center point** (x+7, y+13) is inside a water rect; everything else (enemies, items, shots) is unaffected. Proposed constants:
+Record: `{ id, kind: 'physics', skin: 'water', rect: [x, y, w, h] }` in world px. Giga uses water physics while her **center point** (x+7, y+13) is inside a water rect; everything else (enemies, items, shots) is unaffected. Proposed constants:
 
 | Quantity | Air | Water |
 | --- | --- | --- |
@@ -56,8 +56,8 @@ Design consequences used below: a 64 px rise (4 tiles) is the main-route maximum
 
 ### Geysers and the culvert current (force zone, skins `geyser` and `current`; skins new, mechanic exists)
 
-- Existing `force` behavior: while Nova overlaps an active zone, upward zones subtract 0.6 from her vertical speed per tick with a rise cap of 2.8 px/tick; horizontal zones push 1.0 px/tick grounded, 1.4 airborne. Timed zones run a 180-tick cycle: warning 0–45, active 45–120, off 120–180, after the 60-tick grace and `delay`. `always: true` zones never switch off. Air dash ignores them. No geyser scalds (`scald` is omitted).
-- Simulated: Nova floats with her feet about 15 px above a geyser's top edge (geyser 1 and 2 peak at feet y≈144 for a top at y160), bobbing there until she steps sideways.
+- Existing `force` behavior: while Giga overlaps an active zone, upward zones subtract 0.6 from her vertical speed per tick with a rise cap of 2.8 px/tick; horizontal zones push 1.0 px/tick grounded, 1.4 airborne. Timed zones run a 180-tick cycle: warning 0–45, active 45–120, off 120–180, after the 60-tick grace and `delay`. `always: true` zones never switch off. Air dash ignores them. No geyser scalds (`scald` is omitted).
+- Simulated: Giga floats with her feet about 15 px above a geyser's top edge (geyser 1 and 2 peak at feet y≈144 for a top at y160), bobbing there until she steps sideways.
 - Tell (timed geysers): bubbles and a rising foam column during the 45-tick warning, a white spout while active.
 
 ### Channel current (conveyor)
@@ -68,29 +68,29 @@ Existing `conveyor`, 0.8 px/tick, grounded only, also carries enemies and items.
 
 Every gate uses rect `[x, 48, 32, 128]`: housing y48–76, head 20 px, travel 80 px. Raised, the head (y76–96) sits flush inside a 2-tile roof slot (rows 3–5) or under an outdoor gantry, leaving the whole 80 px channel clear below. Slammed, the head is at y156–176. The existing fixed 180-tick cycle applies: warning 0–45 (floor shadow, dripping chains), slam 45–53, hold 53–83, slow rise 83–143, rest 143–180. The head is up for 82 consecutive ticks (rest + warning). Pinning kills, edge contact during the slam deals 3 and pushes out, heads crush enemies.
 
-**Riding a gate:** the head's top is a platform. Hopping onto a slammed head (20 px) during hold or rise carries Nova 80 px up in 60 ticks, to feet y76; the roof slot's ceiling (y48) leaves 2 px over her head, so she is never crushed. Crusher heads are entities, not tiles, so their sides cannot be wall-kicked.
+**Riding a gate:** the head's top is a platform. Hopping onto a slammed head (20 px) during hold or rise carries Giga 80 px up in 60 ticks, to feet y76; the roof slot's ceiling (y48) leaves 2 px over her head, so she is never crushed. Crusher heads are entities, not tiles, so their sides cannot be wall-kicked.
 
 ### Rafts (platform shuttle, `raft` skin; skin new, mechanic exists)
 
-32×8 shuttles riding the waterline: top y296, 8 px above the surface (y304), so Nova standing on a raft is in air physics. Both paths stay within the 256 px validation limit.
+32×8 shuttles riding the waterline: top y296, 8 px above the surface (y304), so Giga standing on a raft is in air physics. Both paths stay within the 256 px validation limit.
 
 ### Materials
 
 | ID | Kind | Tile rect | Reaction | Result |
 | --- | --- | --- | --- | --- |
 | `aqueduct-valve-door` | cracked (exists) | [240,9,1,2] | Charged Buster (level 2) or Quake Driver shatters it; other shots chip | Opens the valve-house cache (large health). Stays open across retry |
-| `aqueduct-pipe-jet` | jet (**new**) | [225,4,1,7], nonsolid | A Cryo Shield orb (orbiting or released) touching it freezes the whole column into solid ice | Solid for 240 ticks, flashing for the last 60, then it melts back into a jet. It never freezes while Nova overlaps the column (the orbs only fizzle with frost chips), so it cannot close on her. Resets on retry and fresh load |
+| `aqueduct-pipe-jet` | jet (**new**) | [225,4,1,7], nonsolid | A Cryo Shield orb (orbiting or released) touching it freezes the whole column into solid ice | Solid for 240 ticks, flashing for the last 60, then it melts back into a jet. It never freezes while Giga overlaps the column (the orbs only fizzle with frost chips), so it cannot close on her. Resets on retry and fresh load |
 
 ## Route
 
 | Section | Columns | Floor | Content |
 | --- | --- | --- | --- |
 | 1 Spillway Head | 0–47 | 11 | Outdoor start on Channel A. **Current lesson (harmless):** a forward channel current (cols 6–21) under a Walker. Crate hop, Hopper. The channel ends at a spillway lip (col 47) with rungs and a lamp on the shaft wall. |
-| 2 Settling Cistern | 48–89 | 25 | Walk off the lip: a 96 px air fall, then a slow sink to the flooded floor (water rows 17–24). The sump culvert mouth (secret) is right beside the landing. **Water lesson 1 (harmless):** a 64 px pillar with a small energy on top, impossible in air. **Water lesson 2 (forced, safe):** a 64 px weir across the hall. Drone above the water, Walker on the flooded floor. **Geyser lesson (always on):** the shaft at cols 88–89 lifts Nova 224 px into the gallery. |
+| 2 Settling Cistern | 48–89 | 25 | Walk off the lip: a 96 px air fall, then a slow sink to the flooded floor (water rows 17–24). The sump culvert mouth (secret) is right beside the landing. **Water lesson 1 (harmless):** a 64 px pillar with a small energy on top, impossible in air. **Water lesson 2 (forced, safe):** a 64 px weir across the hall. Drone above the water, Walker on the flooded floor. **Geyser lesson (always on):** the shaft at cols 88–89 lifts Giga 224 px into the gallery. |
 | 3 Sluice Gallery | 88–143 | 11 | Covered aqueduct gallery (ceiling y96). CP 92. **Gate 1** alone on dry floor. **Gate 2** with a visible roof niche (small health) that only riding its head reaches. Walker carried by a forward current into **Gates 3–4** (alternating, plain-floor refuge cols 120–123). Drone. **Gate 5** (Heart secret; a capsule glints in the roof beside its slot). Turret on a perch. The gallery opens onto the reservoir. |
 | 4 Raft Reservoir | 144–199 | 17 | Outdoor reservoir. Blind 96 px drop onto the quay; CP 146. **Raft 1** over a safe basin (a fall lands on the dry floor; steps lead back). Pier 1 with small health. **Raft 2** over an urchin bed with a Drone overhead (lethal). Pier 2 and the **timed Geyser 2** up to Channel C. |
 | 5 Broken Spans | 200–263 | 11 | Outdoor channel on broken arches. CP 202. **Geyser bridge:** an 11-tile spike breach crossed only by riding two alternating timed geysers (lethal). Hopper under the overhead pipe and its water jet (Cryo revisit), Turret on a perch, the valve house (cracked door, roof capsule), then **Gate 6** under a gantry over a forward current that feeds a 3-tile spike breach. Walker. Intake lip with rungs and a lamp. |
-| 6 Intake | 264–287 | 25 | Blind drop into the flooded intake shaft; CP 4 on the flooded floor. **Culvert finale:** a current pushes Nova east through a flooded culvert with urchins on the floor and the ceiling. Short hops clear the floor urchins; a full water jump reaches the ceiling urchins. Standing still drifts into the urchins. |
+| 6 Intake | 264–287 | 25 | Blind drop into the flooded intake shaft; CP 4 on the flooded floor. **Culvert finale:** a current pushes Giga east through a flooded culvert with urchins on the floor and the ceiling. Short hops clear the floor urchins; a full water jump reaches the ceiling urchins. Standing still drifts into the urchins. |
 | 7 Approach | 288–303 | 25 | Dry, enemy-free. Large health and large energy, then the shared `BOSS_ROOM` shutter at 304 (rows 22–24). |
 | Arena | 304–319 | 25 | `BOSS_ROOM` copied at rows 14–27; `bossRoomY` = 224. Boss marker col 315, row 24. Dry floor (see [Tidal Manta](#tidal-manta)). |
 
@@ -420,7 +420,7 @@ Delays are extra ticks after the 60-tick grace.
 
 | ID | Skin | Rect [x, y, w, h] | Dir | Timing | Role |
 | --- | --- | --- | --- | --- | --- |
-| `aqueduct-geyser-1` | geyser | [1408,160,32,240] | [0,−1] | `always: true` | Lesson lift: cistern floor (y400) to the gallery (y176); Nova floats at feet ≈y144 and steps east onto col 90 |
+| `aqueduct-geyser-1` | geyser | [1408,160,32,240] | [0,−1] | `always: true` | Lesson lift: cistern floor (y400) to the gallery (y176); Giga floats at feet ≈y144 and steps east onto col 90 |
 | `aqueduct-geyser-2` | geyser | [3168,160,32,112] | [0,−1] | timed, delay 0 | Quay lift: Pier 2 (y272) to Channel C (y176), column against the Channel C wall; missing it means waiting on Pier 2. Simulated: standing in the column at any phase reaches Channel C |
 | `aqueduct-geyser-a` | geyser | [3360,112,32,80] | [0,−1] | timed, delay 0 (active ticks 45–120) | Breach 1, first column (cols 210–211) |
 | `aqueduct-geyser-b` | geyser | [3424,112,32,80] | [0,−1] | timed, delay 45 (active 90–165) | Breach 1, second column (cols 214–215) |
@@ -433,7 +433,7 @@ Geyser bridge timing (simulated): a walking jump off the west edge (col 206) hol
 | ID | Rect [x, y, w, h] | Direction | Role |
 | --- | --- | --- | --- |
 | `aqueduct-head-current` | [96,176,256,16] | +1 | Harmless lesson, cols 6–21 |
-| `aqueduct-gallery-current-1` | [1792,176,128,16] | +1 | Cols 112–119: carries Nova (and the Walker) into Gate 3's lane |
+| `aqueduct-gallery-current-1` | [1792,176,128,16] | +1 | Cols 112–119: carries Giga (and the Walker) into Gate 3's lane |
 | `aqueduct-gallery-current-2` | [1984,176,64,16] | +1 | Cols 124–127: under Gate 4 |
 | `aqueduct-spans-current` | [3920,176,144,16] | +1 | Cols 245–253: under Gate 6, ends at Breach 2 |
 
@@ -475,36 +475,36 @@ Do not describe these placements to the user in chat.
 
 ### Sump girder: `tank-health-2` (signature hazard as route: a full-hold water jump)
 
-- **Clue.** Where Nova lands in the Settling Cistern, the shaft's west wall has a dark two-row culvert mouth at floor level (cols 44–47, rows 23–24) with a small energy capsule lying in it and bubbles drifting out.
+- **Clue.** Where Giga lands in the Settling Cistern, the shaft's west wall has a dark two-row culvert mouth at floor level (cols 44–47, rows 23–24) with a small energy capsule lying in it and bubbles drifting out.
 - **Way in.** Walk west through the mouth into the sump, a fully flooded room (rows 18–24, ceiling y288). From the landing the camera shows only the first two sump columns; the tank on its girder (cols 34–35) is about 16 tiles from the landing.
 - **Earning it.** The girder top is y320, 80 px above the sump floor: a water jump peaks at 87.5 px, so only a full-hold jump with a late drift lands on it (simulated: take-off from x488–528 works, which is the 2.5 tiles west of the girder). In air it would need 80 px against a 51.5 px jump. The cistern weir and pillar taught 64 px water jumps first.
 - **Second way: a kick off the girder itself.** The girder is a one-tile lip, so it is kickable: a water jump that brushes its side with the feet between about y326 and y356, then a kick (about 81 px in water, capped by the ceiling), lands on top (the randomized search found this). That is also a skill move, and optional secrets may require one-tile kicks, so it is accepted. It does not make the girder trivial: both ways need a deliberate jump at the right spot.
 - **Bypass check.** Kick climbs up the sump walls (col 27 east face, col 43 west face) stop at the ceiling with feet no higher than y314, and a kick from there drifts at most about 30 px before the feet drop below the girder top; the girder is 96 px from the west wall and 128 px from the east wall. The sump connects to nothing else. There is no slot under 2 rows: 32 px above the girder and 64 px below it.
-- **Exit.** Drop off and walk back east through the mouth. Nothing can trap Nova.
+- **Exit.** Drop off and walk back east through the mouth. Nothing can trap Giga.
 - Needs a positioned stage-check fixture (hazard-route rule): enter, girder jump, collect, exit; plus negatives (a jump released early falls short; climbs on the room walls cannot reach the girder).
 
 ### Gate 5 tunnel: `heart-water` (hazard as route: a sluice gate's top as a lift)
 
-- **Taught first.** Gate 2's head carries Nova up into its slot, where an open niche with a small health is visible from the gallery floor.
+- **Taught first.** Gate 2's head carries Giga up into its slot, where an open niche with a small health is visible from the gallery floor.
 - **Clue.** Gate 5 looks like the others, but a small energy capsule glints inside the roof beside its slot (col 134, row 4). The tunnel around it is painted as solid ground, so only the capsule shows; an amber lamp blinks on the slot's chain housing.
 - **Way in.** Hop onto Gate 5's slammed head (20 px) during its hold or rise, ride it 80 px up into the slot (feet y76), and walk east off the head onto the tunnel floor (y80). The tunnel (rows 3–4) runs nine tiles east to the Heart at col 142, 144 px from the slot, out of the side view.
 - **Other way in.** A jump from the slammed head top reaches feet y104.5, close enough to wall-kick off the slot's west side and up into the tunnel. That still starts from the gate and needs a kick, so it is accepted as a skilled variant.
 - **Bypass check.** From the gallery floor a jump peaks at feet y124.5, and touching the slot walls needs feet at or above y116, so the slot cannot be entered without the gate. While the head is raised it fills the slot. The tunnel is sealed on every other side: roof mass above (rows 0–2), the gallery ceiling below (row 5), and one solid column (143) between it and the reservoir sky. The roof's east face over the reservoir (col 143, rows 0–5) needs feet at or above y116 to touch and is out of reach from the gallery exit and the quay.
-- **Safety.** At the top of the ride the slot ceiling (y48) leaves 2 px above Nova. Exit: wait for the slam, then drop down the slot onto the head or the floor; the head's 82 ticks up and the warning shadow give time. Pinning is possible only by standing under the head on the gallery floor, as on the main route.
+- **Safety.** At the top of the ride the slot ceiling (y48) leaves 2 px above Giga. Exit: wait for the slam, then drop down the slot onto the head or the floor; the head's 82 ticks up and the warning shadow give time. Pinning is possible only by standing under the head on the gallery floor, as on the main route.
 - Needs a positioned fixture: ride, collect, return; plus the negative that a floor jump cannot enter the slot.
 
 ### Intake alcove: large health and large energy (pit-wall)
 
-- **Clue.** At the intake lip (Channel C, col 263) maintenance rungs and an amber lamp mark the shaft's west wall in rows 12–13, inside the 48 px the camera shows below Nova's feet.
-- **Way in.** Drop into the shaft holding left: Nova slides down the col 263 face and into the alcove opening (rows 15–16, floor y272). Simulated: holding left from the shaft top lands on the alcove floor. The supplies sit at cols 254–255, at least 144 px from the shaft, so they are hidden from the shaft floor too, where the camera shows the dark opening.
+- **Clue.** At the intake lip (Channel C, col 263) maintenance rungs and an amber lamp mark the shaft's west wall in rows 12–13, inside the 48 px the camera shows below Giga's feet.
+- **Way in.** Drop into the shaft holding left: Giga slides down the col 263 face and into the alcove opening (rows 15–16, floor y272). Simulated: holding left from the shaft top lands on the alcove floor. The supplies sit at cols 254–255, at least 144 px from the shaft, so they are hidden from the shaft floor too, where the camera shows the dark opening.
 - **Exit.** Drop back into the shaft (safe flooded floor). From the shaft floor the alcove can also be reached by kicks up the wall (water kicks rise about 81 px).
 - Placed right before the culvert and the boss, so the supplies matter.
 
 ### Overhead pipe: Extra Life (Cryo material, revisit, plus movement skill)
 
 - **Clue.** A water jet pours from the east end of a floating pipe (cols 220–225, row 3) into a drain grate on Channel C. An Extra Life lies on top of the pipe, 128 px above the channel. This is a deliberate tease of a hard reward.
-- **Earning it.** Throw Cryo Shield orbs into the jet (it will not freeze while Nova stands in it). The column freezes into a 112 px ice face for 240 ticks. Kick-climb the single ice face, kick east off its top, then steer west onto the pipe. Simulated: a plain single-wall climb lands on the pipe in about 73 ticks, so the 240-tick window allows a couple of failed attempts but not a casual one.
-- **Bypass check.** The pipe's ends are one-tile faces, kickable while Nova's feet are between about y54 and y84. Nothing outside the jet reaches that band near the pipe: the channel floor jump peaks at feet y124.5, the turret perch (col 230) at y108.5, and a float on geyser B (Breach 1, 96 px west of the pipe) at about y97. The valve-house roof (y128) is the only spot high enough, and it is 224 px east of the pipe. The first draft put the pipe at cols 230–235, 64 px from the valve house; the search found a dash jump off the house roof, a kick off the pipe end and a landing on the pipe, so the pipe and turret were moved. Gate 6's gantry is 400 px east. A Cryo-frozen enemy (planned) used as a step is fine, because Cryo is the key here anyway.
+- **Earning it.** Throw Cryo Shield orbs into the jet (it will not freeze while Giga stands in it). The column freezes into a 112 px ice face for 240 ticks. Kick-climb the single ice face, kick east off its top, then steer west onto the pipe. Simulated: a plain single-wall climb lands on the pipe in about 73 ticks, so the 240-tick window allows a couple of failed attempts but not a casual one.
+- **Bypass check.** The pipe's ends are one-tile faces, kickable while Giga's feet are between about y54 and y84. Nothing outside the jet reaches that band near the pipe: the channel floor jump peaks at feet y124.5, the turret perch (col 230) at y108.5, and a float on geyser B (Breach 1, 96 px west of the pipe) at about y97. The valve-house roof (y128) is the only spot high enough, and it is 224 px east of the pipe. The first draft put the pipe at cols 230–235, 64 px from the valve house; the search found a dash jump off the house roof, a kick off the pipe end and a landing on the pipe, so the pipe and turret were moved. Gate 6's gantry is 400 px east. A Cryo-frozen enemy (planned) used as a step is fine, because Cryo is the key here anyway.
 - **Exit.** Drop 128 px to the dry channel.
 
 ### Valve house: large health (cracked block, base kit)
@@ -517,7 +517,7 @@ Visible from the gallery floor. Reached only by riding Gate 2 (same bypass analy
 
 ## Reachability audit
 
-Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks, in air and in water. Any solid cell is kickable, one-tile lips included, while one of Nova's wall probes (y+6 and y+20 of her box) touches it: feet between about 6 px below the cell's top and 20 px below its bottom. Rows marked *search* were tested by the randomized input search with that probe.
+Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks, in air and in water. Any solid cell is kickable, one-tile lips included, while one of Giga's wall probes (y+6 and y+20 of her box) touches it: feet between about 6 px below the cell's top and 20 px below its bottom. Rows marked *search* were tested by the randomized input search with that probe.
 
 | Place | Reachable how | Result |
 | --- | --- | --- |
@@ -550,7 +550,7 @@ Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks, 
 | Valve house cache | Charged Buster | Large health |
 | Gate 6 gantry (cols 250–251, rows 0–2, to the map top) | Riding Gate 6 then jumping sideways and kicking | Nothing; the glide from it reaches no ledge (pipe 400 px away; the valve-house roof is reachable anyway) |
 | Breach 2 (48 px) | Walking jump (simulated) | Main route |
-| Breach lips (cols 206, 218, 253, 257: row 11 plus the face beside the grate) | Contact only with feet between y182 and y191, just before the grate kills | A short dash jump at Breach 1 is still about 20 px from the east lip when it enters that band, so there is no rescue kick; kicking the west lip only returns Nova west |
+| Breach lips (cols 206, 218, 253, 257: row 11 plus the face beside the grate) | Contact only with feet between y182 and y191, just before the grate kills | A short dash jump at Breach 1 is still about 20 px from the east lip when it enters that band, so there is no rescue kick; kicking the west lip only returns Giga west |
 | Intake shaft west face (col 263) | Slide or water/air kicks | Alcove and Channel C |
 | Intake tower face (col 270, rows 0–17) | Kick climb to the map top | Gives and crosses nothing |
 | Culvert ceiling | Full water jump | Ceiling urchins (lethal by design). The culvert has no wall, lip or block to kick: the floor urchins are flush spikes and the ceiling is a flat underside |
@@ -566,20 +566,20 @@ Every main-route challenge was rechecked for kicks off one-tile faces (lips, per
 | --- | --- | --- | --- |
 | Weir (forced water jump) | None needed; it is a lesson | — | Walking into the weir without jumping stays on the floor |
 | Geyser 1 | Kick up the shaft | Same destination; not a challenge | — |
-| Gate pair | Waiting on the refuge is the intended play | Standing on the current carries Nova into the lane | Idle on `gallery-current-1` gets crushed when Gate 3 slams |
+| Gate pair | Waiting on the refuge is the intended play | Standing on the current carries Giga into the lane | Idle on `gallery-current-1` gets crushed when Gate 3 slams |
 | Gate 5 slot | Floor jump plus kick | Feet peak y124.5, contact needs y116 | Jump and kick from the floor under the slot never enters |
 | Raft 1 | Water-walk the floor, kick up Pier 1 | Safe basin; accepted | — |
 | Raft 2 | Dash jump plus underwater drift and a kick off Pier 2 | Dies about 80 px short | Dash jump from Pier 1's edge dies on the urchins |
 | Geyser 2 | Kick up the Channel C wall | Same destination; accepted | — |
 | Geyser bridge | Dash jump; a rescue kick off the east lip | Lands about 36 px short; the lip is out of reach before the grate kills | Dash jump from col 206 dies; take-off after geyser A switches off dies |
 | Gate 6 and Breach 2 | Idle on the current | Carried under the gate or into the breach | Idle on `spans-current` dies |
-| Culvert | Full jump; standing still | Ceiling urchins; the current carries Nova into floor urchins | Hold-jump sweep (simulated: holds of 2–16 ticks pass, a 1-tick tap or holds of 17 or more die), idle dies |
+| Culvert | Full jump; standing still | Ceiling urchins; the current carries Giga into floor urchins | Hold-jump sweep (simulated: holds of 2–16 ticks pass, a 1-tick tap or holds of 17 or more die), idle dies |
 | Sump girder (optional) | Kicks off the room walls; a kick off the girder's own side | Room walls: the ceiling caps the climb and the glide is about 30 px of 96. The girder kick works and is accepted as an optional skill move | Kick climbs on both sump walls never land on the girder |
 | Pipe (optional, Cryo) | Dash jump off the valve-house roof plus a kick off the pipe's one-tile end (worked in the first draft) | The pipe was moved 224 px from the house; nothing else reaches the kick band | Without Cryo, every approach to the pipe fails, including the dash-kick from the house roof |
 
 ## Camera audit plan (capture before handover)
 
-| Nova stands at | Must see | Must not see |
+| Giga stands at | Must see | Must not see |
 | --- | --- | --- |
 | Channel A lip (col 46, feet y176) | The drop, the rungs on the shaft wall | The sump, the cistern contents |
 | Cistern landing (col 50, feet y400) | Culvert mouth with its capsule, the pillar | The tank and girder (cols 34–35) |
@@ -616,9 +616,9 @@ Unchanged from the [previous page's encounter](07-tidal-aqueduct.md#tidal-manta-
 
 None of this exists yet; the layout depends on it.
 
-1. **Physics zone** (`kind: 'physics'`, skin `water`): Nova's gravity scale 0.6, max fall 2.5 and horizontal scale 0.75 while her center is inside a rect; validation, a `WORLD_GIMMICK_KINDS` entry, the splash effect and water rendering. Not applied to enemies, items or shots.
+1. **Physics zone** (`kind: 'physics'`, skin `water`): Giga's gravity scale 0.6, max fall 2.5 and horizontal scale 0.75 while her center is inside a rect; validation, a `WORLD_GIMMICK_KINDS` entry, the splash effect and water rendering. Not applied to enemies, items or shots.
 2. **Skins:** force `geyser` and `current`, crusher `sluice`, platform `raft` for the `water` theme in `WORLD_SKINS` and `src/world-art.ts`; channel-current conveyor art.
-3. **Jet material** (`kind: 'jet'`): Cryo freeze into temporary solid ice (240 ticks, flash for the last 60), no freeze while overlapping Nova, reset on retry and load, nonsolid claim rule like the coil.
+3. **Jet material** (`kind: 'jet'`): Cryo freeze into temporary solid ice (240 ticks, flash for the last 60), no freeze while overlapping Giga, reset on retry and load, nonsolid claim rule like the coil.
 4. **`water` theme** in `THEMES` (terrain, spikes, sky, far/mid layers), enemy sprite variants, `paintAqueductBackWall()`, and `aqueductHiddenCells` in the loader's hidden-cell switch.
 5. **Registry:** `UPGRADE_DATA` coordinates for `heart-water` (142/5) and `tank-health-2` (34/20) with their clue rects, `heart-water` added to the ungated list, the placement registry table in the [campaign plan](../README.md) updated.
 6. **Tidal Manta** attack implementation reading `ROOM()`, and the `water` song.
@@ -635,9 +635,9 @@ Deviations and decisions (all smallest-possible; the page's values were otherwis
 - **Supply at col 204 moved to col 205** (row 10): the page puts it inside checkpoint 3's three clear columns (202-204), which `check-stages.cjs` forbids.
 - **Enemy count.** The marker table has four Walkers, two Hoppers, three Drones and two Turrets (eleven); the text's "three Walkers" miscounts. The table was built.
 - **Sluice rider nudge.** A rider standing at the very edge of a head overlapped the slot wall as the head rose and was snapped onto the wall tiles. `Player.update` now slides a rider of a crusher head toward the head's centre until her box is clear (`nudgeRiderFromWalls`).
-- **Heart tunnel fake wall.** The fake wall that conceals actors in the painted tunnel leaves the capsule cell (134,4) uncovered, so the clue capsule shows as specified while the Heart and Nova inside the tunnel stay hidden.
+- **Heart tunnel fake wall.** The fake wall that conceals actors in the painted tunnel leaves the capsule cell (134,4) uncovered, so the clue capsule shows as specified while the Heart and Giga inside the tunnel stay hidden.
 - **Culvert hold window** measured with real input: a held jump of 5 to 18 ticks (from x 4340-4350) clears both urchin pairs, 1-3 ticks land on the floor urchins and 19 or more reach the ceiling urchins (the page's simulation said 2-16 and 17+).
 - **Geyser lift speed.** With the jump button released the updraft nets 1.65 px/tick (the jump-release cut applies, as in the Foundry), so a rider peaks near feet y150 over a floor at y176; holding jump rises faster.
 - **Valve house.** Its 48 px wall spans Channel C, so the 48 px jump onto the roof (3.5 px margin) is on the main route, not only a reward; the real-input route makes it with a plain held jump.
-- **Tidal Manta details the encounter page leaves open:** the second blade volley (below 14 HP, tick 20) captures a fresh aim after its pulse; between attacks the body drifts (1.2 px/tick) to the far side of the arena from Nova; a weakness hit also removes any live fountain jets; the lane marks are clamped 6 px inside the arena walls.
+- **Tidal Manta details the encounter page leaves open:** the second blade volley (below 14 HP, tick 20) captures a fresh aim after its pulse; between attacks the body drifts (1.2 px/tick) to the far side of the arena from Giga; a weakness hit also removes any live fountain jets; the lane marks are clamped 6 px inside the arena walls.
 - **Rafts** draw no stop marks (the page's `raft` stop marks); the art pass gave rafts, the jet, its pipe and every other skin their final look.

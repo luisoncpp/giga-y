@@ -61,7 +61,7 @@ class Warden extends Boss {
         this.setAI('warning');
         SFX(this.attack === 'rush' ? 'gustwarn' : this.attack === 'fan' ? 'arcwarn' : 'chain');
     }
-    // Drop lanes are fixed at the warning start: one 32 px lane centred on Nova and one on her mirror image, both 24 px inside the room.
+    // Drop lanes are fixed at the warning start: one 32 px lane centred on Giga and one on her mirror image, both 24 px inside the room.
     dropLanes() {
         const R = ROOM(), c = cx(G.player), m = R.l + R.r - c;
         return [c, m].map(v => clamp(v - 16, R.l + 24, R.r - 24 - 32));
@@ -81,7 +81,7 @@ class Warden extends Boss {
                 this.vx = 0;
                 this.physics();
                 if (this.attack === 'rush')
-                    this.pushNova(); // the shield vents its gust toward Nova for the whole warning
+                    this.pushGiga(); // the shield vents its gust toward Giga for the whole warning
                 if (++this.aiT >= WARDEN_WARN[this.attack])
                     this.setAI(this.attack);
                 return;
@@ -133,7 +133,7 @@ class Warden extends Boss {
         this.recover();
     }
     // Stationary and vulnerable. Volleys at active 24, 48 and 72 (and 96 in the pinch); surviving bolts are cleaned at 162 before
-    // recovery. Each volley re-aims at Nova.
+    // recovery. Each volley re-aims at Giga.
     fightFan() {
         if (this.aiT === WARDEN_FAN_END) {
             this.clearOwned();
@@ -183,7 +183,7 @@ class Warden extends Boss {
         const y = this.grilleY(this.aiT);
         for (const s of this.grilles)
             s.y = y;
-        this.pushOutNova();
+        this.pushOutGiga();
     }
     // Rail top at active tick a: falls from the ceiling in 8 ticks, holds on the floor for 20, lifts back to the ceiling in 8.
     grilleY(a) {
@@ -194,8 +194,8 @@ class Warden extends Boss {
             return rest;
         return rest + (R.top - rest) * Math.min(1, (a - D.fall - D.hold + 1) / D.lift);
     }
-    // Strike-zone push-out: on every tick Nova overlaps a grille she is shoved 4 px/tick away from its centre, invulnerable or not.
-    pushOutNova() {
+    // Strike-zone push-out: on every tick Giga overlaps a grille she is shoved 4 px/tick away from its centre, invulnerable or not.
+    pushOutGiga() {
         const P = G.player;
         if (P.state !== 'normal' && P.state !== 'hurt')
             return;
@@ -207,7 +207,7 @@ class Warden extends Boss {
             }
     }
     // The gust is Raptor's push: 1.0 px/tick grounded, 1.4 airborne, resolved against terrain; an air dash ignores it.
-    pushNova() {
+    pushGiga() {
         const P = G.player;
         if (P.state !== 'normal' || P.airDashT > 0)
             return;
@@ -257,7 +257,7 @@ class Warden extends Boss {
             ctx.fillRect(Math.round(mx - 3 - G.camx), Math.round(my - 3 - G.camy), 6, 6);
         }
     }
-    // Gust streaks leave the shield toward Nova through the warning: sparse and slow, the same streak shape as the Raptor's gust.
+    // Gust streaks leave the shield toward Giga through the warning: sparse and slow, the same streak shape as the Raptor's gust.
     drawGust() {
         const R = ROOM(), ox = cx(this) + this.dir * 13, span = this.dir > 0 ? R.r - ox : ox - R.l, t = this.aiT;
         ctx.fillStyle = (G.t >> 2) & 1 ? '#9cffc4' : '#ffffff';

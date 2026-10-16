@@ -12,7 +12,7 @@ All energy pools retain a 28-unit cap. Initialize nine pools on fresh stage entr
 
 | Index / weapon | Owner | Cost | Cap | Main regular-enemy damage |
 | --- | --- | ---: | --- | --- |
-| 0 Nova Buster | Always | 0 | 3 pellets; charge shots uncapped | Pellet 1, charge 2/4; Arms maximum 6 |
+| 0 Giga Buster | Always | 0 | 3 pellets; charge shots uncapped | Pellet 1, charge 2/4; Arms maximum 6 |
 | 1 Blaze Arc | `mantis` | 2 | 2 active fireballs; floor flames preserve legacy separate lifetime | Fireball 3, flames 2 |
 | 2 Cryo Shield | `tortoise` | 3 | One orbiting group of four; released groups may coexist | Orb 2 |
 | 3 Spark Seeker | `serpent` | 1 | 3 sparks | 2 |
@@ -42,7 +42,7 @@ Ordinary enemy projectile damage uses the metadata damage above. Boss damage is 
 
 ### Gale Cutter
 
-Rectangle14x10, spawn at existing muzzle; outgoing vx=direction*4, vy=0 for24 updates. Turn early on ordinary solid terrain, retaining the last non-overlapping position. Return at speed5 toward Nova's current center, recalculating direction each update; return flight ignores ordinary terrain to prevent trapped blades. Collection within12px of Nova removes the blade without refunding ammo. Total cast lifetime90 ticks. Damage each enemy at most once across both legs, including after a boss's invulnerability expires. Gale clears its tagged leaf screen on either leg; gate processing precedes outbound terrain reversal.
+Rectangle14x10, spawn at existing muzzle; outgoing vx=direction*4, vy=0 for24 updates. Turn early on ordinary solid terrain, retaining the last non-overlapping position. Return at speed5 toward Giga's current center, recalculating direction each update; return flight ignores ordinary terrain to prevent trapped blades. Collection within12px of Giga removes the blade without refunding ammo. Total cast lifetime90 ticks. Damage each enemy at most once across both legs, including after a boss's invulnerability expires. Gale clears its tagged leaf screen on either leg; gate processing precedes outbound terrain reversal.
 
 ### Quake Driver
 
@@ -62,7 +62,7 @@ Rectangle12x4, horizontal7 px/tick, no gravity, lifetime60. Swept collision cove
 
 Orb12x12, horizontal3 px/tick, no gravity, up to30 updates. Stop before solid terrain or at age30, then create a stationary field radius40 for90 ticks. The orb triggers magnetic latches but deals no enemy damage; the field supplies the three-damage hit. The field checks circle/rectangle overlap using the nearest point on a target rectangle, not its80x80 bounding square. Share one hit set and cast ID; damage each eligible enemy once over the whole field lifetime.
 
-The field destroys overlapping ordinary non-big enemy shots (including ordinary pierce shots) and does not destroy big beams. It never displaces bosses, enemies, platforms or terrain and does not slow Nova; Beetle's hostile slowing patch is a distinct attack. Field-to-latch contact opens marked magnetic gates. Field expires normally even if no target was hit. A jumped cast lowers the center-to-airborne-target separation; Raptor/Hornet also expose low positions during recovery.
+The field destroys overlapping ordinary non-big enemy shots (including ordinary pierce shots) and does not destroy big beams. It never displaces bosses, enemies, platforms or terrain and does not slow Giga; Beetle's hostile slowing patch is a distinct attack. Field-to-latch contact opens marked magnetic gates. Field expires normally even if no target was hit. A jumped cast lowers the center-to-airborne-target separation; Raptor/Hornet also expose low positions during recovery.
 
 ## Collision, deflection and cleanup order
 

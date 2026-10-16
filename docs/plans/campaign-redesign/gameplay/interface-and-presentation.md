@@ -52,13 +52,13 @@ Storage write failure shows `SAVE UNAVAILABLE` for180 update ticks on current me
 | Masters | Raptor, Rhino, Manta, Hornet, Beetle sprite families | Explicit idle/warning/attack/recovery/hurt poses, mirrored anchors and flashes |
 | Fortress bosses | Warden and Architect | Warden shield/rush/fan/stamp; Architect float/scan/partition/blink |
 | Existing bosses | Goliath/Mantis/Tortoise/Serpent warning overlays, Zenith outlines/lanes | Preserve identity and existing art helpers; silhouettes not hitboxes |
-| Nova | Boots, Arms, Body, Helmet overlay parts for every pose/palette | Preserve14x26 collision box,36x36 art canvas, feet anchor18/35 and muzzle alignment |
+| Giga | Boots, Arms, Body, Helmet overlay parts for every pose/palette | Preserve14x26 collision box,36x36 art canvas, feet anchor18/35 and muzzle alignment |
 | Projectiles | Gale/Quake/Tidal/Hive/Gravity moving/transforming frames | Two motion frames plus impact/field states; visible at logical resolution |
 | Equipment |12x12 heart,20x28 capsule,12x16 tanks; ownership and fill icons | Fixed bottom anchors; tank contents distinguish empty/partial/full |
 | Gates | coolant/frozen valve/magnet/leaf/sediment/drain/thorn/socket/mesh/vent | Full passage hitbox signaled by weapon symbol; opened variant leaves no invisible art |
 | World warnings | fan arrows, piston shadow, steam bubbles, thorn buds, platform arrows | Harmless warning distinctly precedes active damage/force |
 
-Cache Nova sprites by palette+four-bit armor mask, generated lazily for masks actually used. Flash/mirror caches include that mask. Do not prebuild every armor combination or recolor the same global sprite in place. Nova collision and gunPos remain consistent across idle/run/dash/air/wall/warp variants; beams/warp squash also carry equipment where visible.
+Cache Giga sprites by palette+four-bit armor mask, generated lazily for masks actually used. Flash/mirror caches include that mask. Do not prebuild every armor combination or recolor the same global sprite in place. Giga collision and gunPos remain consistent across idle/run/dash/air/wall/warp variants; beams/warp squash also carry equipment where visible.
 
 Proposed main palette cues: Gale pale cyan/brass, Quake ochre/amber, Tidal teal/white, Hive emerald/lime, Gravity violet/cream. Use at least a dark outline and brighter leading edge against matching terrain. Boss preparations need distinct pose/color/reticle, not only a small sound. Rain/partition/bolt warnings show the full dangerous region and safe lane; do not rely solely on color for accessibility. Arrow direction, outlined lanes and shape changes remain visible muted.
 

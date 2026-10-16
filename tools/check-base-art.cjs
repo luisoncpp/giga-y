@@ -15,7 +15,7 @@ game.run('drawHub();',10000);
 assert.deepEqual(read('({x:G.player.x,y:G.player.y,hp:G.player.hp,progress:G.progress,t:G.t})'),before);
 assert.equal(game.writes,writes);
 for(const d of read('HUB_DOORS')) {
-  game.run(`placeNova(${d.x0+16},${d.floorY});useHubDoor(${JSON.stringify(d.id)});`);
+  game.run(`placeGiga(${d.x0+16},${d.floorY});useHubDoor(${JSON.stringify(d.id)});`);
   assert.equal(game.run('G.hub.doorX'),d.x0+8);
   game.run('for(let i=0;i<8;i++)tick();drawHub();');
   assert.equal(game.run('G.hub.fade.phase'),'out');
@@ -26,7 +26,7 @@ for(const d of read('HUB_DOORS')) {
   assert.equal(game.run('G.player.y+G.player.h'),target.floorY);
 }
 console.log('PASS door animation source and reset across every paired room; drawing is read-only');
-game.run("startHub('sim');G.player.hp=1;G.hub.nurse='inside';placeNova(HUB_NURSE_DOOR,HUB_LOWER_Y);healAtNurse();");
+game.run("startHub('sim');G.player.hp=1;G.hub.nurse='inside';placeGiga(HUB_NURSE_DOOR,HUB_LOWER_Y);healAtNurse();");
 assert.equal(game.run('G.hub.doorX'),1824);
 game.run('for(let i=0;i<160;i++)tick();drawHub();');
 assert.equal(game.run('G.hub.doorX'),null);

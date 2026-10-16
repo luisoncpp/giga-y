@@ -8,7 +8,7 @@ const { createGame } = require('./game-harness.cjs');
 const { advance, startFresh } = require('./stage-harness.cjs');
 const r = require('./water-route.cjs');
 
-const game = createGame({ botTuning: true }); // boss values as authored; Nova's damage scale is checked in check-upgrades.cjs
+const game = createGame({ botTuning: true }); // boss values as authored; Giga's damage scale is checked in check-upgrades.cjs
 const data = game.run(`(() => {const d=LEVEL_DATA.water;const rows=Array.from({length:28},()=> '');
   for(const c of d.chunks){for(let y=0;y<28;y++)rows[y]+=c[y];}
   return {rows,def:d,chunks:d.chunks.length,chunkShape:d.chunks.every(c=>c.length===28&&c.every(x=>x.length===16))}})()`);
@@ -101,7 +101,7 @@ for (const [id, rect] of [['aqueduct-raft-1', [2448, 296, 2672, 296]], ['aqueduc
   const g = byId[id]; assert.deepEqual(g.c, rect, id); assert.equal(g.skin, 'raft'); assert.equal(g.mode, 'shuttle'); assert.equal(g.dwell, 60); assert.equal(g.delay || 0, 0);
 }
 assert.equal(byId['aqueduct-raft-1'].travel, 140); assert.equal(byId['aqueduct-raft-2'].travel, 160);
-// Rafts ride 8 px above the waterline (y304) so Nova on one is in air physics.
+// Rafts ride 8 px above the waterline (y304) so Giga on one is in air physics.
 assert.ok(byId['aqueduct-raft-1'].c[1] + 8 === 304);
 // Materials and permanents.
 assert.deepEqual(level.materials.map(m => [m.id, m.kind, m.rect]), [['aqueduct-valve-door', 'cracked', [240, 9, 1, 2]], ['aqueduct-pipe-jet', 'jet', [225, 4, 1, 7]]]);
@@ -165,7 +165,7 @@ if (process.argv.includes('--structure')) process.exit(0);
     const a = st('aqueduct-gate-3', 60 + t), b = st('aqueduct-gate-4', 60 + t), down = s => ['slam', 'hold', 'rise'].includes(s), up = s => ['rest', 'warning'].includes(s);
     if (down(a) && down(b)) both++; if (up(a) && up(b)) bothUp++;
   }
-  assert.equal(bothUp, 0, 'the pair never has both heads up: Nova waits in the refuge between them');
+  assert.equal(bothUp, 0, 'the pair never has both heads up: Giga waits in the refuge between them');
   // rafts: dwell 60, travel 140/160, dwell 60, travel back
   assert.equal(st('aqueduct-raft-1', 60 + 59), 'dwell0'); assert.equal(st('aqueduct-raft-1', 60 + 60), 'travel01'); assert.equal(st('aqueduct-raft-1', 60 + 199), 'travel01');
   assert.equal(st('aqueduct-raft-1', 60 + 200), 'dwell1'); assert.equal(st('aqueduct-raft-1', 60 + 260), 'travel10'); assert.equal(st('aqueduct-raft-1', 60 + 400), 'dwell0');
@@ -264,14 +264,14 @@ inVM(() => {
   for (const hp of [28, 14, 13]) {
     const b = T.make(hp), P = G.player; P.x = R.l + 40; P.y = R.floor - P.h;
     T.toWarning(b, 'blades');
-    P.x = R.r - 40; T.run(b, 29); P.x = R.l + 40; b.update(); // the aim follows Nova until the last warning tick
+    P.x = R.r - 40; T.run(b, 29); P.x = R.l + 40; b.update(); // the aim follows Giga until the last warning tick
     a(b.ai === 'blades' && b.aiT === 0 && G.eshots.length === 0, 'active after exactly 30 warning ticks');
     const aim = b.aimA; b.update();
     const shots = G.eshots.slice();
     a(shots.length === 3, 'three blades, got ' + shots.length);
     const angs = shots.map(s => Math.atan2(s.vy, s.vx)).sort((x, y) => x - y), d20 = 20 * Math.PI / 180;
     a(Math.abs(angs[1] - aim) < 1e-9 && Math.abs(angs[0] - (aim - d20)) < 1e-9 && Math.abs(angs[2] - (aim + d20)) < 1e-9, 'the fan is the captured aim +-20 degrees');
-    a(Math.abs(aim - Math.atan2(cy(P) - cy(b), cx(P) - cx(b))) < 0.05, 'aimed at Nova where she stood on the last warning tick');
+    a(Math.abs(aim - Math.atan2(cy(P) - cy(b), cx(P) - cx(b))) < 0.05, 'aimed at Giga where she stood on the last warning tick');
     a(shots.every(s => Math.abs(Math.hypot(s.vx, s.vy) - 2.3) < 1e-9 && s.dmg === 3 && s.w === 12 && s.h === 6 && s.life >= 89), 'blades: 2.3 px/tick, 12x6, damage 3, life 90');
     // blades ignore terrain and end at the arena bounds or their lifetime
     for (let i = 0; i < 100; i++) for (const s of G.eshots) s.update();
@@ -284,7 +284,7 @@ inVM(() => {
     a(volleys.join() === (hp < 14 ? '0,20' : '0'), 'volleys at ticks ' + (hp < 14 ? '0 and 20' : '0') + ': ' + volleys.join());
     a(G.eshots.length === (hp < 14 ? 6 : 3), 'blade count at HP ' + hp);
   }
-  // the second volley takes a fresh aim: Nova moves during the pulse and the second fan follows her
+  // the second volley takes a fresh aim: Giga moves during the pulse and the second fan follows her
   const b = T.make(13), P = G.player; P.x = R.l + 30; P.y = R.floor - P.h; T.toActive(b, 'blades'); b.update(); const aim1 = b.aimA;
   P.x = R.r - 30; T.run(b, 20); a(Math.abs(b.aimA - aim1) > 0.05, 'the second volley captures a new aim at tick 20');
 });
@@ -295,7 +295,7 @@ inVM(() => {
   const { a } = T, R = T.stage();
   for (const side of [-1, 1]) {
     const b = T.make(28, side > 0 ? R.l + 30 : R.r - 30), P = G.player; P.x = side > 0 ? R.r - 40 : R.l + 30; P.y = R.floor - P.h;
-    T.toWarning(b, 'sweep'); a(b.dir === side && b.face === side, 'direction locked toward Nova at the start of the warning');
+    T.toWarning(b, 'sweep'); a(b.dir === side && b.face === side, 'direction locked toward Giga at the start of the warning');
     P.x = side > 0 ? R.l + 30 : R.r - 40;
     T.run(b, 29); a(b.face === side && b.vx === 0, 'faces the locked direction'); b.update(); a(b.ai === 'sweep' && b.aiT === 0);
     a(Math.abs(cy(b) - (R.floor - 28)) < 1e-9, 'the sweep line is 28 px above the floor, centre y372: ' + cy(b));
@@ -382,24 +382,24 @@ inVM(() => {
 console.log('PASS manta: draw() is pure and silent in every pose; twelve poses share one cached anchor');
 
 // ---- Real-input boss fights (reuses the door fixture and the Manta bot from water-route.cjs) ----
-const survives = (res, label) => { assert.equal(res.dead, false, 'Nova survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
+const survives = (res, label) => { assert.equal(res.dead, false, 'Giga survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
 for (const seed of [1, 2, 2026]) {
   const res = survives(r.fightManta(r.doorFixture(seed)), 'Buster-only seed ' + seed);
   assert.equal(res.g.run('G.lives'), 3);
-  console.log(`PASS manta: real-input Buster-only fight in the bottom arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Nova HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
+  console.log(`PASS manta: real-input Buster-only fight in the bottom arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Giga HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
 }
 for (const [weapon, label] of [[4, 'Gale Cutter'], [2, 'Cryo Shield']]) {
   const res = survives(r.fightManta(r.doorFixture(2026, { ownSpecials: true, weapon }), { weapon }), label);
   assert.equal(res.maxStun, 30);
-  console.log(`PASS manta: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Nova HP ${res.hp}`);
+  console.log(`PASS manta: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Giga HP ${res.hp}`);
 }
-// Nova dying mid-fight: retry clears the Manta and its shots, returns to the door checkpoint with a fresh 28 HP boss.
+// Giga dying mid-fight: retry clears the Manta and its shots, returns to the door checkpoint with a fresh 28 HP boss.
 {
   const s = r.doorFixture(5), g = s.game;
   for (let i = 0; i < 600 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });
   assert.equal(g.run('G.phase'), 'boss');
   for (let i = 0; i < 4000 && g.run("G.player.state!=='dead'"); i++) advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run('G.player.state'), 'dead', 'a passive Nova is killed');
+  assert.equal(g.run('G.player.state'), 'dead', 'a passive Giga is killed');
   advance(s, [], 175, { assertAlive: false });
   assert.equal(g.run('G.boss===null&&G.eshots.length===0&&!G.ents.some(e=>e.boss)&&G.player.hp===G.player.maxhp&&G.player.state!=="dead"'), true, 'retry clears the encounter');
   assert.equal(g.run('Math.abs(G.checkpoint.y-(G.level.door.bot+1)*16)<1&&G.checkpoint.x<G.level.door.col*16&&G.camy===224'), true, 'returns to the door checkpoint on the bottom band');
@@ -432,7 +432,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [2, 'Cryo Shield']]) {
   assert.equal(reload.run('loadGame()&&G.progress.manta===true&&hasWeapon(6)'), true, 'reload keeps Tidal Burst');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
   assert.equal(g.run('G.state'), 'hub');
-  console.log(`PASS Aqueduct: whole stage with actual enemies, baseline Buster Nova (no dash, no upgrades), door, Tidal Manta defeated in ${fight.ticks} ticks -> clear flag 'manta' -> Tidal Burst reward -> save -> reload -> select`);
+  console.log(`PASS Aqueduct: whole stage with actual enemies, baseline Buster Giga (no dash, no upgrades), door, Tidal Manta defeated in ${fight.ticks} ticks -> clear flag 'manta' -> Tidal Burst reward -> save -> reload -> select`);
 
   // Optional routes, each in and out.
   const girder = r.girderRoute(); assert.equal(girder.s.game.run("hasCollectible('tank-health-2')"), true);
@@ -510,7 +510,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [2, 'Cryo Shield']]) {
     if (setup) g.run(setup);
     g.run(`G.player.x=${x}-7;G.player.y=${feet}-26;G.player.onGround=true;G.player.vy=0;`);
     for (const [buttons, ticks] of script) for (let i = 0; i < ticks && g.run("G.player.state!=='dead'"); i++) advance(s, buttons, 1, { assertAlive: false });
-    assert.equal(g.run('G.player.state'), 'dead', label + ': Nova dies');
+    assert.equal(g.run('G.player.state'), 'dead', label + ': Giga dies');
     advance(s, [], 175, { assertAlive: false });
     assert.equal(g.run('G.lives'), 2, label + ': one life spent');
     assert.equal(g.run(`Math.round((G.checkpoint.x-8)/16)===${expectCp}&&Math.abs(G.player.x+7-G.checkpoint.x)<1&&Math.abs(G.player.y+26-G.checkpoint.y)<1`), true, label + ': respawns at checkpoint ' + expectCp);

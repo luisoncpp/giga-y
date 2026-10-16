@@ -1,6 +1,6 @@
 # Architecture
 
-Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Audio, browser input, and localStorage. Scripts share global lexical bindings; `G` is central mutable state. There is no import/export graph or backend.
+Giga Y is static HTML with ordered classic JavaScript, Canvas 2D, Web Audio, browser input, and localStorage. Scripts share global lexical bindings; `G` is central mutable state. There is no import/export graph or backend.
 
 ## Script composition
 

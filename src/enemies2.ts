@@ -29,8 +29,8 @@ function rosterShotDraw(name: string, frames: number) {
   };
 }
 
-// ---- Gnat (6×6): hovers beside Nova, shivers, then darts in a straight line. It is leashed to a home (its marker,
-// or the Hive Carrier that released it) and flies back when Nova leaves; a released Gnat whose Carrier dies flies off.
+// ---- Gnat (6×6): hovers beside Giga, shivers, then darts in a straight line. It is leashed to a home (its marker,
+// or the Hive Carrier that released it) and flies back when Giga leaves; a released Gnat whose Carrier dies flies off.
 class Gnat extends Enemy {
   declare mode: 'idle' | 'hover' | 'tell' | 'dart' | 'home' | 'leave'; declare timer: number; declare side: number;
   declare homeX: number; declare homeY: number; declare hive: HiveCarrier | null;
@@ -149,7 +149,7 @@ class Crawler extends Enemy {
   }
 }
 
-// ---- Shellguard (16×15): shut armor deflects every shot; it opens near Nova to fire a three-way spread.
+// ---- Shellguard (16×15): shut armor deflects every shot; it opens near Giga to fire a three-way spread.
 class Shellguard extends Enemy {
   declare mode: number; declare timer: number;
   constructor(x: number, y: number) { super(x, y, 16, 15, 3); this.mode = 0; this.timer = 70; }
@@ -231,7 +231,7 @@ class Lancer extends Enemy {
   }
 }
 
-// ---- Bomber (24×14): patrols at its marker height and drops bombs when it passes over Nova.
+// ---- Bomber (24×14): patrols at its marker height and drops bombs when it passes over Giga.
 class Bomber extends Enemy {
   declare baseY: number; declare x0: number; declare cool: number; declare bay: number;
   constructor(x: number, y: number) { super(x, y - 4, 24, 14, 4); this.baseY = this.y; this.x0 = x; this.cool = 50; this.bay = 0; }
@@ -312,7 +312,7 @@ function bigEnemyDeath(e: Enemy) {
   SFX('bigexplode');
 }
 
-// ---- Hive Carrier (40×22): drifts above the route toward Nova and releases Gnats, keeping up to three alive.
+// ---- Hive Carrier (40×22): drifts above the route toward Giga and releases Gnats, keeping up to three alive.
 class HiveCarrier extends Enemy {
   declare baseY: number; declare x0: number; declare timer: number; declare bay: number; declare brood: Gnat[];
   constructor(x: number, y: number) {

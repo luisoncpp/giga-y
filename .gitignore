@@ -1,6 +1,7 @@
 node_modules/
 .claude/worktrees/
 .captures/
+/dist/
 /assets/hornet-rework-v2
 /assets/hub-npcs-v1
 /assets/jackpot-orbit-preview-v1

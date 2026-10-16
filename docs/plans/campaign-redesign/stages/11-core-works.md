@@ -65,7 +65,7 @@ Offsets follow the shared startup clock. Load/ordinary retry supplies 60 travers
 
 ## Null Architect
 
-Register `architect` as a `Boss` subclass, 24×34 body, 32 HP, contact damage 5 and no elemental weakness. Use `ROOM()` for all clamps. Buster damage is 1/2/3, or maximum charge 4 with Arms; special weapons deal 2. Float centers remain within room bounds and between y80 and y112 during ordinary vulnerable movement, allowing a charged dash-jump shot. During beam preparation the body stays above standing Nova and near the far side, rather than blocking the safe lane.
+Register `architect` as a `Boss` subclass, 24×34 body, 32 HP, contact damage 5 and no elemental weakness. Use `ROOM()` for all clamps. Buster damage is 1/2/3, or maximum charge 4 with Arms; special weapons deal 2. Float centers remain within room bounds and between y80 and y112 during ordinary vulnerable movement, allowing a charged dash-jump shot. During beam preparation the body stays above standing Giga and near the far side, rather than blocking the safe lane.
 
 Use a shuffled three-attack bag with no immediate repeats. Each attack owns its shots. Low HP means strictly below 16 and subtracts eight recovery ticks, without shortening warnings. Beam warnings are non-damaging overlays, not `EShot`s. Recovery starts after the active window and owned-projectile drain.
 
@@ -73,9 +73,9 @@ Use a shuffled three-attack bag with no immediate repeats. Each attack owns its 
 | --- | --- | --- | --- |
 | Scan beam | 32 ticks; draw full-width warning, alternating center y164 and y128 on successive scans. | One stationary 224×8 beam across room interior, damage 5, life 18, big/piercing, no motion. Low beam is jumpable; high beam permits standing underneath. Active ticks 32–49; cleanup at 50. | 36 ticks, 28 below 16 HP. |
 | Column partition | 36 ticks; divide room into lanes widths 75,75,74 from left interior bound; illuminate the two unsafe lanes. | Two stationary vertical rectangles, lane width ×144, y32..176, damage 5, life 20, big/piercing. Active 36–55, cleanup 56. Exactly one entire lane stays safe. | 36/28 ticks. |
-| Blink volley | Destination outline for 30 ticks; destination chosen at warning start at the farther side center, at least 64 px from Nova's snapshot. Teleport at 30; remain intangible for 18 further ticks. | Become tangible and fire 8×8 aimed orbs at local 48/60/72, speed 2.8, damage 4, life 90, solid-colliding, ordinary/non-piercing. Re-aim each release. End at 162 and clear remaining owned orbs. | 42/34 ticks. |
+| Blink volley | Destination outline for 30 ticks; destination chosen at warning start at the farther side center, at least 64 px from Giga's snapshot. Teleport at 30; remain intangible for 18 further ticks. | Become tangible and fire 8×8 aimed orbs at local 48/60/72, speed 2.8, damage 4, life 90, solid-colliding, ordinary/non-piercing. Re-aim each release. End at 162 and clear remaining owned orbs. | 42/34 ticks. |
 
-Partition chooses a safe lane adjacent to Nova's current lane; from the middle it alternates outer lanes. This limits the necessary travel to base-dash range within 36 ticks. Clear earlier owned shots before partition preparation so a supposedly safe lane has no orphan projectile. Teleport intangibility prevents contact or damage during the 18-tick arrival preparation, allowing Nova to leave the announced destination; it is not a hidden telefrag.
+Partition chooses a safe lane adjacent to Giga's current lane; from the middle it alternates outer lanes. This limits the necessary travel to base-dash range within 36 ticks. Clear earlier owned shots before partition preparation so a supposedly safe lane has no orphan projectile. Teleport intangibility prevents contact or damage during the 18-tick arrival preparation, allowing Giga to leave the announced destination; it is not a hidden telefrag.
 
 Preserve the standard boss health-fill, damage invulnerability and death sequence. Beams never mutate map collision. Clear every owned shot on transform-free ordinary defeat, death retry and stage exit.
 

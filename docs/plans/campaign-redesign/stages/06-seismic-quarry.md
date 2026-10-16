@@ -39,7 +39,7 @@ Five four-screen acts: **quarry benches; piston loading yard; crusher tunnels; e
 | 6 / 80–95 | U | Conveyor local 4–11 at floor 10, rightward 0.5; Drone `(13, 5)`; neutral endpoints. |
 | 7 / 96–111 | F | Checkpoint `(96, 10)`, large health `(99, 10)`; initial four columns safe. |
 | 8 / 112–127 | F | Piston columns 6–7 rows 7–10 delay 0; Turret `(13, 10)` outside the waiting pocket. |
-| 9 / 128–143 | F | Ceiling row 7, Walker `(12, 10)`; enough headroom for Nova, no active crusher. |
+| 9 / 128–143 | F | Ceiling row 7, Walker `(12, 10)`; enough headroom for Giga, no active crusher. |
 | 10 / 144–159 | F | Pistons columns 3–4/10–11 rows 7–10 delays 0/90; Hopper `(14, 10)`. |
 | 11 / 160–175 | F | Heart vault at columns 162–175; Roller `(14, 10)` on the independent main route. |
 | 12 / 176–191 | G3 | Drone `(13, 5)`; ordinary three-column gap, no conveyor. |
@@ -56,9 +56,9 @@ No additional enemy may occupy a checkpoint's first four columns, a first-demo w
 
 ## Signature mechanics
 
-Each piston is a world-record damage actor with a **180-tick cycle: 45 warning, 45 active, 90 rest**. Its outlined strike rectangle becomes bright during warning; active contact deals 3. It never writes hard solid tiles, traps Nova between moving solids, or instantly crushes the player. Its extension animation stays inside the declared rectangle. Offset 90 separates adjacent strikes, while the safe middle pocket remains outside both. Ground conveyors contribute grounded ±0.5 pixels/tick on non-ice floors, using collision resolution; leaving support immediately removes drift. Conveyors end on neutral floor before gaps, stairs, and checkpoints.
+Each piston is a world-record damage actor with a **180-tick cycle: 45 warning, 45 active, 90 rest**. Its outlined strike rectangle becomes bright during warning; active contact deals 3. It never writes hard solid tiles, traps Giga between moving solids, or instantly crushes the player. Its extension animation stays inside the declared rectangle. Offset 90 separates adjacent strikes, while the safe middle pocket remains outside both. Ground conveyors contribute grounded ±0.5 pixels/tick on non-ice floors, using collision resolution; leaving support immediately removes drift. Conveyors end on neutral floor before gaps, stairs, and checkpoints.
 
-For all listed world records, `delay` is a nonnegative first-cycle start delay, not a raw phase jump into an active hazard. Start with the shared 60-tick safe retry grace, then wait the listed delay and run the complete cycle from its safe first phase. Preserve configured delays between records. Advance cycle clocks only in `G.phase === 'play'` while Nova is alive; death recovery, pause, menus, boss-door transit, and boss encounters freeze traversal records. Checkpoint retry restores each record to its safe origin and repeats warning timing. Platforms begin at their first anchor. Gate-open state lasts for the current loaded map, while collectible acquisition is persisted separately.
+For all listed world records, `delay` is a nonnegative first-cycle start delay, not a raw phase jump into an active hazard. Start with the shared 60-tick safe retry grace, then wait the listed delay and run the complete cycle from its safe first phase. Preserve configured delays between records. Advance cycle clocks only in `G.phase === 'play'` while Giga is alive; death recovery, pause, menus, boss-door transit, and boss encounters freeze traversal records. Checkpoint retry restores each record to its safe origin and repeats warning timing. Platforms begin at their first anchor. Gate-open state lasts for the current loaded map, while collectible acquisition is persisted separately.
 
 ## Optional secrets and return routes
 
@@ -89,7 +89,7 @@ A heart grants permanent +2 max HP and heals 2, with the eight-heart campaign ca
 
 The flat arena begins at world x 4864. Its movement limits follow `ROOM()`: left 4880, right 5104, floor 176, top 32. Use ordinary boss entry, full 28-HP intro, death/victory, and weapon acquisition sequencing. Contact damage is 4; damaging encounter projectiles/fields are 3. Patrol/clamp hitboxes within bounds; no attack creates an instant-death terrain tile. Unless the attack says otherwise, shots launch from the boss center, have an 8×8 damage rectangle, ignore ordinary terrain until reaching room bounds, and expire at their stated lifetime. Blade variants use 12×6 rectangles, ground waves 12×12, and floor fountains a 12-pixel width spanning y 32–176. Warning shapes show these same lanes. A direction lock at equal player/boss x retains the current facing.
 
-Select attacks through a shuffled three-entry bag, never repeating the previous bag's last attack as the next bag's first. All warnings retain full duration at low HP. Generic exposed recovery is 36 ticks, or 24 only while HP<14; table-specific 48-tick charge/roll recovery overrides it. During recovery accept Buster hits and face Nova without firing another attack. A warning's captured aim never tracks later movement unless the table explicitly captures a new launch aim.
+Select attacks through a shuffled three-entry bag, never repeating the previous bag's last attack as the next bag's first. All warnings retain full duration at low HP. Generic exposed recovery is 36 ticks, or 24 only while HP<14; table-specific 48-tick charge/roll recovery overrides it. During recovery accept Buster hits and face Giga without firing another attack. A warning's captured aim never tracks later movement unless the table explicitly captures a new launch aim.
 
 | Attack | Warning / aim lock | Active behavior / duration | Safe response |
 | --- | --- | --- | --- |
@@ -105,9 +105,9 @@ The reward weapon uses a 28-energy pool: **3 energy per cast; at most 1 active p
 
 ## Recovery, replay, and saves
 
-On checkpoint death, preserve acquired hearts/armor/tanks, current special ammo, and acquired unique-ID flags. Restore full derived max HP and Buster selection, reset transient enemies/projectiles, reset traversal records safely, and respawn at the latest checkpoint; Nova's death during a boss encounter returns to the door checkpoint. Keep the stage's opened marked gates for this loaded-map retry. Do not refill tank contents as a side effect of death.
+On checkpoint death, preserve acquired hearts/armor/tanks, current special ammo, and acquired unique-ID flags. Restore full derived max HP and Buster selection, reset transient enemies/projectiles, reset traversal records safely, and respawn at the latest checkpoint; Giga's death during a boss encounter returns to the door checkpoint. Keep the stage's opened marked gates for this loaded-map retry. Do not refill tank contents as a side effect of death.
 
-Exiting/re-entering this stage reloads its map and clears traversal checkpoints, restores ordinary stage-start weapon energy, and suppresses previously acquired uniques. Tank contents stay carried and do not automatically refill. Continue follows campaign flags rather than saving Nova's exact position. A clear records `rhino`, writes progress, and shows the weapon reward; collection itself must already have saved the unique flags, even if Nova exits or dies before the boss. Cleared missions remain replayable for missed secrets.
+Exiting/re-entering this stage reloads its map and clears traversal checkpoints, restores ordinary stage-start weapon energy, and suppresses previously acquired uniques. Tank contents stay carried and do not automatically refill. Continue follows campaign flags rather than saving Giga's exact position. A clear records `rhino`, writes progress, and shows the weapon reward; collection itself must already have saved the unique flags, even if Giga exits or dies before the boss. Cleared missions remain replayable for missed secrets.
 
 ## Generated presentation
 

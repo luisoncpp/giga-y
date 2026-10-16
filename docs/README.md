@@ -1,4 +1,4 @@
-# Nova Vanguard documentation
+# Giga Y documentation
 
 These documents describe the current working-tree implementation. Product behavior is derived from `index.html` and the TypeScript sources in `src/` (compiled to `js/`); proposals are not implementation claims.
 

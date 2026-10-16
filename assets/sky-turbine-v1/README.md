@@ -1,6 +1,6 @@
 # Sky Turbine: ImageGen v1 art proposal
 
-Status: rejected by the owner for high-resolution shading and pixel-resize artifacts. Preserved as comparison evidence; the inspector now uses [v2](../sky-turbine-v2/README.md). Generated with the built-in ImageGen tool, then mechanically imported into Nova Vanguard's pixel grid. This does not implement or unlock Sky Turbine.
+Status: rejected by the owner for high-resolution shading and pixel-resize artifacts. Preserved as comparison evidence; the inspector now uses [v2](../sky-turbine-v2/README.md). Generated with the built-in ImageGen tool, then mechanically imported into Giga Y's pixel grid. This does not implement or unlock Sky Turbine.
 
 Open [the existing backdrop inspector](../../tools/backdrop-visuals.html?stage=wind) through `python tools/capture-server.py 8766`, then visit `http://127.0.0.1:8766/tools/backdrop-visuals.html?stage=wind`. Five views use the real `loadLevel`, `drawBackground`, `drawWorld` and HUD inside an isolated iframe with memory saves. The preview-only importer is [sky-turbine-art.js](../../tools/sky-turbine-art.js); no asset loading is added to production `index.html`.
 
@@ -23,7 +23,7 @@ Atlas modules, left to right:
 | 2 | Rear wall panels | Pipes | Turbine hub | Distant tower |
 | 3 | Cloud bank | Wispy clouds | Distant rotor tower | Moored airship |
 
-The importer samples wall/top/alternate pixels through the existing terrain function contract. Neighbor exposure, bevels and collision remain the engine's responsibility. Background props receive a hard palette remap to lower their contrast; interior modules are composed on a scratch layer behind terrain. Review Nova against foreground, rear walls, girders and clouds using **Draw actors** and integer zoom.
+The importer samples wall/top/alternate pixels through the existing terrain function contract. Neighbor exposure, bevels and collision remain the engine's responsibility. Background props receive a hard palette remap to lower their contrast; interior modules are composed on a scratch layer behind terrain. Review Giga against foreground, rear walls, girders and clouds using **Draw actors** and integer zoom.
 
 Reproduce conversion with `python tools/convert-sky-tiles.py <source.png>`. Crops intentionally belong to this particular generated sheet: ImageGen did not deliver the requested exact output dimensions or uniformly spaced rows. The script asserts its input dimensions. It uses nearest-neighbor resizing, sixteen-color quantization per row and an alpha threshold; these operations adapt the generated art rather than painting a replacement.
 

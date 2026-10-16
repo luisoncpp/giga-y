@@ -39,7 +39,7 @@ function bioDriver(s, combat) {
   return d;
 }
 
-// Main route: run, jump and the Nova Buster only. Every snapper is baited, never rushed; the lifts and caps are used as taught.
+// Main route: run, jump and the Giga Buster only. Every snapper is baited, never rushed; the lifts and caps are used as taught.
 function mainRoute(options = {}) {
   const s = startFresh('nature', { isolateEnemies: !!options.isolateEnemies });
   s.game.run(`Math.random=srng(${options.seed || 2026})`);
@@ -54,7 +54,7 @@ function mainRoute(options = {}) {
   assert.equal(s.game.run(cellOpen(40, 14) + '&&' + cellOpen(40, 15) + '&&' + cellOpen(40, 16)), true, 'the bite chewed the whole hedge');
   d.go(700); assert.equal(s.game.run(cpActive(43)), true, 'first checkpoint');
 
-  // Vine Scaffold: updraft U1 lifts Nova onto L1, cap C1 launches her onto the canopy
+  // Vine Scaffold: updraft U1 lifts Giga onto L1, cap C1 launches her onto the canopy
   d.go(768); d.wait('G.player.y+26<=205', 'U1 lifts', 120);
   d.wait('G.player.onGround', 'ledge L1', 90, ['right']);
   d.landFeet(208, 'ledge L1');
@@ -151,7 +151,7 @@ function hornetHazards(v, t) {
   for (const pod of v.live) out.push({ x: pod.x - 6, y: pod.y - 6, w: 12, h: 12, m: 2 });
   return out;
 }
-// Nova's box for a candidate input script: walk `dir` for 16 ticks then stand; a jump is a full jump pressed on tick 0.
+// Giga's box for a candidate input script: walk `dir` for 16 ticks then stand; a jump is a full jump pressed on tick 0.
 function hornetPath(v, dir, jump, steps) {
   let x = v.px, y = v.py - 13, vy = v.pg ? 0 : v.pvy, ground = v.pg;
   const path = [];
@@ -185,7 +185,7 @@ function fightHornet(s, { weapon = 0, limit = 12000 } = {}) {
     const v = g.run(HORNET_FRAME);
     maxStun = Math.max(maxStun, v.stun); if (v.ai !== 'idle') seen.add(v.att || v.ai);
     const dx = v.bx - v.px, want = dx > 0 ? 1 : -1, gap = Math.abs(dx);
-    // home: the open spot nearest Nova that keeps 70 px from the body (55 from a dive's marked landing) and 40 px from the walls
+    // home: the open spot nearest Giga that keeps 70 px from the body (55 from a dive's marked landing) and 40 px from the walls
     const mid = (v.l + v.r) / 2, diving = v.att === 'dive' && (v.ai === 'warning' || (v.ai === 'dive' && !v.arrived)), keep = diving ? v.tx : v.bx, minGap = diving ? 55 : 70;
     let homeX = v.px, bestCost = Infinity;
     for (let x = v.l + 40; x <= v.r - 40; x += 2) {
@@ -217,7 +217,7 @@ function fightHornet(s, { weapon = 0, limit = 12000 } = {}) {
 }
 const WPN_COST = [0, 2, 3, 1, 2, 3, 2, 1, 4];
 
-// ---- Positioned fixtures (Nova stands at (x, feet) with the camera where the route would have it) ----
+// ---- Positioned fixtures (Giga stands at (x, feet) with the camera where the route would have it) ----
 // Enemies are isolated unless `combat`. `setup` runs after the opening 180 ticks.
 function section(x, feet, options = {}) {
   const s = startFresh('nature', { isolateEnemies: !options.combat });
@@ -231,7 +231,7 @@ function section(x, feet, options = {}) {
 }
 const crownState = gimmickState('bioforge-spore-crown');
 // Crown funnel (armor-helmet): from the atrium floor, take a held jump toward the stump cap when the funnel's puffballs swell, land on
-// the cap with jump held and steer west at once. The held bounce (157 px) enters the funnel mouth and the updraft carries Nova to its
+// the cap with jump held and steer west at once. The held bounce (157 px) enters the funnel mouth and the updraft carries Giga to its
 // roof; she walks west across the crown room to the capsule.
 function crownFunnelRoute() {
   const d = section(350, 272);
@@ -249,7 +249,7 @@ function crownFunnelRoute() {
   return d;
 }
 // Crown loft (Extra Life): walk west onto cap C2; the bounce rams the brittle ceiling with the Helmet, the next one passes through
-// the hole and Nova steers east onto the loft floor; the Extra Life is at its east end.
+// the hole and Giga steers east onto the loft floor; the Extra Life is at its east end.
 const brittleGone = "G.level.materials.filter(m=>m.kind==='brittle').map(m=>m.shattered)";
 function crownLoftRoute(d) {
   for (let k = 0; k < 400; k++) {
@@ -314,7 +314,7 @@ function wellClimb(d, topFeet = 112) {
 }
 
 // ---- Negative checks: raw input for attempts that must fail ----
-// Raw input stepper: Nova may die. Script items are [buttons, ticks] or [policy(state, tick) => buttons, ticks]. Returns the lowest
+// Raw input stepper: Giga may die. Script items are [buttons, ticks] or [policy(state, tick) => buttons, ticks]. Returns the lowest
 // feet, every landing and the outcome.
 function attempt(x, feet, setup, script, options = {}) {
   const s = startFresh('nature', { isolateEnemies: true });
@@ -355,7 +355,7 @@ const atPhase = ph => `G.level.playAge=${60 + ph};`;
 
 // Cap C0 launch from the atrium floor: a walking jump from `takeoff` (jump held through the contact tick, or released after 14 ticks
 // for a plain bounce), then `steer` ('left', 'right' or null) for `steerT` ticks after the launch. The funnel's phase is set on the world
-// clock. Returns the lowest feet, whether Nova ever stood in the crown room and whether she ever stood in the Helmet's reach (UP equips it).
+// clock. Returns the lowest feet, whether Giga ever stood in the crown room and whether she ever stood in the Helmet's reach (UP equips it).
 function capBounce(takeoff, phase, { steer = 'left', steerT = 200, plain = false } = {}) {
   const s = startFresh('nature', { isolateEnemies: true });
   advance(s, [], 180);
@@ -379,7 +379,7 @@ function capBounce(takeoff, phase, { steer = 'left', steerT = 200, plain = false
 }
 
 // ---- Boss door ----
-// Nova stands 30 px before the shutter with the camera where the route would have it; ordinary enemies are isolated.
+// Giga stands 30 px before the shutter with the camera where the route would have it; ordinary enemies are isolated.
 function doorFixture(seed, { ownSpecials = false, weapon = 0, setup = '' } = {}) {
   const s = startFresh('nature', { isolateEnemies: true }), g = s.game;
   if (ownSpecials) g.run('G.progress.raptor=true;G.progress.beetle=true;'); // Gale Cutter and Gravity Anchor

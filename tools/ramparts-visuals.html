@@ -1,19 +1,19 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nova Vanguard — Citadel Ramparts mechanic skins</title>
+<title>Giga Y — Citadel Ramparts mechanic skins</title>
 <style>
 body{background:#151421;color:#eee;font:14px system-ui;margin:16px}h1{font-size:22px;margin:8px 0}p{max-width:960px}
 button,input,select{padding:7px;font:inherit;margin-right:8px}#grid{display:grid;grid-template-columns:repeat(3,max-content);gap:12px;margin-top:18px}
 figure{margin:0}figcaption{margin:4px 0;color:#c6bfd4;font-size:12px}canvas{image-rendering:pixelated;display:block;border:1px solid #51465f}iframe{display:none}pre{white-space:pre-wrap}
 </style>
 <h1>Citadel Ramparts — gates, trapdoor and blowers</h1>
-<p>Production map and production art: every portcullis gate, the trapdoor and every blower posed through its cycle on the real stage, with Nova and the enemies in view. Weather motes are switched off so frames compare pixel for pixel. <em>Save PNGs</em> writes 1× frames to <code>.captures/rampartsm-gate-&lt;tag&gt;-NN.png</code> and <code>rampartsm-gust-&lt;tag&gt;-NN.png</code>; review them with <code>python tools/contact-sheet.py rampartsm-gate-&lt;tag&gt; 2 6</code>. Saves are isolated in memory.</p>
+<p>Production map and production art: every portcullis gate, the trapdoor and every blower posed through its cycle on the real stage, with Giga and the enemies in view. Weather motes are switched off so frames compare pixel for pixel. <em>Save PNGs</em> writes 1× frames to <code>.captures/rampartsm-gate-&lt;tag&gt;-NN.png</code> and <code>rampartsm-gust-&lt;tag&gt;-NN.png</code>; review them with <code>python tools/contact-sheet.py rampartsm-gate-&lt;tag&gt; 2 6</code>. Saves are isolated in memory.</p>
 <label>Scale <select id="scale"><option>1</option><option selected>2</option><option>3</option></select></label>
 <input id="tag" value="before" aria-label="Capture tag"><button id="render" disabled>Render</button><button id="save" disabled>Save PNGs</button>
 <pre id="result">Loading isolated game…</pre><div id="grid"></div><iframe id="game" title="Isolated review game"></iframe>
 <script>
 'use strict';
-// [group, label, camera x, camera y, Nova feet x, Nova feet y, gimmick id whose cycle the frames step through, cycle ticks]
+// [group, label, camera x, camera y, Giga feet x, Giga feet y, gimmick id whose cycle the frames step through, cycle ticks]
 const GATE_TICKS = [8, 40, 49, 60, 110, 160], GUST_TICKS = [150, 8, 40, 70];
 const SCENES = [
  ['gate', 'Barbican P0 + headwind', 300, 160, 356, 336, 'ramparts-gate-barbican', GATE_TICKS],

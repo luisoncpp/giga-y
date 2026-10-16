@@ -8,7 +8,7 @@
 
 | # | Requested feature | Hub element |
 | --- | --- | --- |
-| 1 | Teleport to the robot masters' stages | **Trans Server** room: an operator console opens the existing 3×3 grid, and Nova beams out from the pad |
+| 1 | Teleport to the robot masters' stages | **Trans Server** room: an operator console opens the existing 3×3 grid, and Giga beams out from the pad |
 | 2 | Room of unlocked trophies | **Trophy Gallery**: pedestals with boss statues and collection awards |
 | 3 | Rematch beaten bosses with extra difficulty | **Combat Simulator**: a console lists beaten robot masters and starts an EX fight; no lives lost, no automatic healing, one-life gauntlet achievements |
 | 4 | NPCs that say "blah, blah, blah" | Six base residents along the concourse |
@@ -21,14 +21,14 @@
 ## Look and feel (MMZ2 reference)
 
 - **Interior base, not an outdoor stage.** Dim steel corridors, teal monitor light, cable runs, crates and sliding door frames, as in the Resistance Base. No enemies, no hazards, no pits.
-- **Doors you enter with UP.** Each room is entered through a framed door: stand in front and press `up`. The screen fades out, Nova appears inside, and it fades in. This is the MMZ2 room model and keeps every room one screen tall.
-- **Talk with UP.** A small ▲ marker bobs over anything Nova can use or talk to. Pressing `up` opens a bottom dialog box (MMZ-style: name tag, typed text, ▼ to advance with `ui_ok`). Movement is locked while the box is open.
+- **Doors you enter with UP.** Each room is entered through a framed door: stand in front and press `up`. The screen fades out, Giga appears inside, and it fades in. This is the MMZ2 room model and keeps every room one screen tall.
+- **Talk with UP.** A small ▲ marker bobs over anything Giga can use or talk to. Pressing `up` opens a bottom dialog box (MMZ-style: name tag, typed text, ▼ to advance with `ui_ok`). Movement is locked while the box is open.
 - **No shooting in the base.** As in the Zero series, `shoot`, charge and weapon switching are ignored in the hub, so NPCs cannot be shot. Pause still works.
 - Art follows the [art direction](../../../architecture/art-direction.md) and the `stage-art` skill; a new `base` theme needs owner approval before production art, like every stage palette.
 
 ## Layout
 
-One hub map, 14 rows (one screen tall), floor at row 11 (y176) in every room. Rooms are separate regions of the same map, divided by solid walls; the camera clamps to the room Nova is in. Column numbers are global tiles and are a starting point for the layout pass, not final.
+One hub map, 14 rows (one screen tall), floor at row 11 (y176) in every room. Rooms are separate regions of the same map, divided by solid walls; the camera clamps to the room Giga is in. Column numbers are global tiles and are a starting point for the layout pass, not final.
 
 ```text
  CONCOURSE (cols 0..79, five screens)
@@ -49,14 +49,14 @@ One hub map, 14 rows (one screen tall), floor at row 11 (y176) in every room. Ro
 | Trophy Gallery | Two tiers of pedestals: a floor row and a raised gallery reached by 32 px steps. Nothing to jump for beyond that |
 | Combat Simulator | A console, a glass observation window onto a holographic grid, a pad |
 
-Nova arrives in the Trans Server room on the pad (beam-in) after every mission and on Continue. The Simulator door and the Nurse's door are side by side (cols 50 and 53) so the healing is offered right where a rematch begins and ends.
+Giga arrives in the Trans Server room on the pad (beam-in) after every mission and on Continue. The Simulator door and the Nurse's door are side by side (cols 50 and 53) so the healing is offered right where a rematch begins and ends.
 
 ## Elements
 
 ### 1. Trans Server (master stages)
 
 - Talking to the operator opens the existing `select` grid. Its center cell becomes **RETURN** (back to the hub) instead of the fortress emblem; the fortress submenu moves to the Zenith Gate.
-- Choosing a master runs the existing boss reveal, then a beam-out from the pad, then `startStage()`. `ui_back` on the grid returns to the hub with Nova standing at the console.
+- Choosing a master runs the existing boss reveal, then a beam-out from the pad, then `startStage()`. `ui_back` on the grid returns to the hub with Giga standing at the console.
 - The operator is the one NPC with real text: a first-visit welcome after the intro, and "SELECT A DESTINATION." afterwards.
 
 ### 2. Trophy Gallery
@@ -69,7 +69,7 @@ A pedestal per trophy. Walking up to one shows its name and how it was earned; l
 | EX statue | 8 (masters only) | EX rematch win | Same statue in a gold ramp with a star plinth |
 | Fortress statue | 3 (Warden, Architect, Zenith) | `fortress1`, `fortress2`, `final` (or `legacyFinal`) | Bronze statue; added when each boss has a sprite |
 | Heart Core display | 1 | `all-hearts` [achievement](#achievements) | Case with eight heart slots, filled per Heart owned |
-| Armor display | 1 | `full-armor` achievement | Nova armor stand that gains each owned part |
+| Armor display | 1 | `full-armor` achievement | Giga armor stand that gains each owned part |
 | Generals' plaque | 1 | `all-masters` achievement | Plaque above the eight bronze statues; its eight lamps light per master cleared |
 | Tank display | 1 | All three tanks | Three tanks, lit when owned |
 | Gauntlet medals | 4 | [Gauntlet](#gauntlet-runs-and-achievements) achievements | Medal case: bronze (no death), silver (≤2 heals), gold (≤1 heal), platinum (no heals) |
@@ -80,7 +80,7 @@ Partial displays (hearts, armor, tanks, the plaque's lamps) show progress even w
 ### 3. Combat Simulator (EX rematches)
 
 - **Robot masters only.** The console opens the eight-master portrait grid; a slot is selectable once that master's ordinary clear is set, and blank before. Goliath (Highway Ruins) and the fortress bosses (Warden, Architect, Zenith) are never in the Simulator. The grid also shows the current [gauntlet run](#gauntlet-runs-and-achievements): a lit mark on each master beaten in this run and the run's heal count.
-- **Arena:** a rematch loads the boss's own stage with `loadLevel(id)` and starts Nova at the **shutter checkpoint**: `{x: door.col*16 - 40, y: (door.bot + 1)*16}`, the point `updatePlay()` already records as the retry checkpoint when Nova reaches the shutter. Every master stage has it, so no per-stage start data is needed; Nova walks 40 px right into the normal door sequence and boss intro. This reuses each arena exactly (Manta's water, Beetle's gravity patch, Hornet's seed pods, arena back walls) instead of rebuilding eight arenas. Ordinary enemy spawns, supply markers, permanent pickups, checkpoint markers and enemy drops are suppressed in a rematch; world gimmicks keep running. See the [rematch contract](#rematch-contract).
+- **Arena:** a rematch loads the boss's own stage with `loadLevel(id)` and starts Giga at the **shutter checkpoint**: `{x: door.col*16 - 40, y: (door.bot + 1)*16}`, the point `updatePlay()` already records as the retry checkpoint when Giga reaches the shutter. Every master stage has it, so no per-stage start data is needed; Giga walks 40 px right into the normal door sequence and boss intro. This reuses each arena exactly (Manta's water, Beetle's gravity patch, Hornet's seed pods, arena back walls) instead of rebuilding eight arenas. Ordinary enemy spawns, supply markers, permanent pickups, checkpoint markers and enemy drops are suppressed in a rematch; world gimmicks keep running. See the [rematch contract](#rematch-contract).
 - **EX rules** (proposed values, tune per boss in playtest):
 
 | Lever | Rule | Owner |
@@ -91,9 +91,9 @@ Partial displays (hearts, armor, tanks, the plaque's lamps) show progress even w
 | EX pattern | One added or upgraded attack per boss from 50% HP | Per-boss, designed with each boss page |
 | Look | EX palette (darker body, red trim) and an `EX` tag under the boss bar | Boss sprite tint; `drawHUD()` |
 
-- **HP carries in and out; no automatic healing.** Nova enters a rematch with her current hub HP and weapon energy instead of the usual stage refill, and a win restores nothing: she leaves the arena with whatever HP and energy she had at the end of the fight. The only ways to recover are the [Nurse](#7-the-nurse-zelda-ii-easter-egg) and the tanks. Ordinary stage starts keep the refill.
-- **No lives are lost.** Rematches never touch `G.lives`, and there is no Game Over. Dying returns Nova to the hub in front of the Simulator door with full HP and energy (the death has already ended the gauntlet run, so this free restore earns nothing).
-- **Outcomes:** a win records the EX clear, updates the gauntlet run, shows a short `EX CLEAR` card (no weapon reward), and returns Nova to the hub in front of the Simulator door. Pause EXIT returns to the hub with HP unchanged and counts as abandoning the fight (it ends the run, like a death).
+- **HP carries in and out; no automatic healing.** Giga enters a rematch with her current hub HP and weapon energy instead of the usual stage refill, and a win restores nothing: she leaves the arena with whatever HP and energy she had at the end of the fight. The only ways to recover are the [Nurse](#7-the-nurse-zelda-ii-easter-egg) and the tanks. Ordinary stage starts keep the refill.
+- **No lives are lost.** Rematches never touch `G.lives`, and there is no Game Over. Dying returns Giga to the hub in front of the Simulator door with full HP and energy (the death has already ended the gauntlet run, so this free restore earns nothing).
+- **Outcomes:** a win records the EX clear, updates the gauntlet run, shows a short `EX CLEAR` card (no weapon reward), and returns Giga to the hub in front of the Simulator door. Pause EXIT returns to the hub with HP unchanged and counts as abandoning the fight (it ends the run, like a death).
 
 #### Gauntlet runs and achievements
 
@@ -102,7 +102,7 @@ A **gauntlet run** tracks the masters beaten in EX rematches on one life, in any
 - **Starts** with the first EX win when no run is active.
 - **Advances** with each EX win over a master not yet beaten in this run. Re-fighting a master already beaten in the run is allowed but adds nothing.
 - **Counts a heal** for each Nurse visit that restores anything and each health-tank transfer (one per transfer, however large) while the run is active. The ammo tank is not a heal.
-- **Ends** (silently reset) when Nova dies in a rematch, exits a rematch from pause, leaves the hub through the Trans Server, Surface Lift or Zenith Gate, or returns to the title. A reload ends it too, since HP is not saved.
+- **Ends** (silently reset) when Giga dies in a rematch, exits a rematch from pause, leaves the hub through the Trans Server, Surface Lift or Zenith Gate, or returns to the title. A reload ends it too, since HP is not saved.
 - **Completes** when all eight masters are in `beaten`. The game then awards, at once, every achievement the run qualifies for, shows a medal card, and resets the run:
 
 | Achievement ID | Name (placeholder) | Condition at completion |
@@ -135,7 +135,7 @@ One registry, `ACHIEVEMENTS` in `src/hub.ts`, holds every achievement: ID, place
 
 ### 4. Residents
 
-Six NPCs: a mechanic by crates, two resistance soldiers, an engineer at a terminal, a child, and the guard by the Zenith Gate. Each has its own two-frame idle sprite and turns to face Nova when she is near. All of them say exactly:
+Six NPCs: a mechanic by crates, two resistance soldiers, an engineer at a terminal, a child, and the guard by the Zenith Gate. Each has its own two-frame idle sprite and turns to face Giga when she is near. All of them say exactly:
 
 > BLAH, BLAH, BLAH.
 
@@ -156,10 +156,10 @@ A lift pad at the west end. Using it asks `RETURN TO HIGHWAY RUINS? YES / NO`. Y
 A woman stands beside a plain house door immediately east of the Simulator door. She is the one resident who does not say "blah".
 
 1. Near her, the ▲ appears. Talking, speaker `LADY`: `PLEASE LET ME HELP YOU. COME INSIDE.` (the Zelda II line; the first wording was replaced)
-2. She turns and walks into the door. Nova follows by pressing `up` at the door (as in Zelda II, the player has to follow her in).
+2. She turns and walks into the door. Giga follows by pressing `up` at the door (as in Zelda II, the player has to follow her in).
 3. Inside is never shown: the screen holds black for about 2 seconds while the health-recover sound plays.
-4. Nova steps back out with full HP and every weapon energy pool at 28, and a `HEALTH RESTORED` notice appears as the screen fades back in. Tanks are not refilled; they stay a saved, scarce resource.
-5. If Nova is already full: `YOU LOOK FINE TO ME.` and she stays put.
+4. Giga steps back out with full HP and every weapon energy pool at 28, and a `HEALTH RESTORED` notice appears as the screen fades back in. Tanks are not refilled; they stay a saved, scarce resource.
+5. If Giga is already full: `YOU LOOK FINE TO ME.` and she stays put.
 
 No sign, no label and no mention in menus; the door looks like every other house door. The joke is for players who recognise it.
 
@@ -179,7 +179,7 @@ Game Over -> RETURN TO BASE -> HUB (at the Zenith Gate after a fortress mission)
 - Pause in the hub: WEAPONS tab is read-only (no firing in the base), EQUIPMENT/TANKS works (tank use before a rematch is useful, and counts as a gauntlet heal), SYSTEM offers CONFIG and RETURN TO TITLE.
 - Game Over inside a normal stage keeps today's Continue behavior; its second option becomes `RETURN TO BASE` (replacing `STAGE SELECT`) once the intro is cleared, and stays `TITLE` before that.
 - Lives carry through the hub and are never spent in rematches; Continue and Game Over in normal stages reset them to 2 as now.
-- Arriving in the hub from a normal stage (clear, exit or Game Over) gives Nova full HP and energy, as a fresh stage start would. Only rematches carry HP.
+- Arriving in the hub from a normal stage (clear, exit or Game Over) gives Giga full HP and energy, as a fresh stage start would. Only rematches carry HP.
 
 ## Save
 
@@ -190,7 +190,7 @@ Bump the progress record to **version 3**, add the `gateOnline` boolean ([decisi
 - `rematches`: master boss keys (`mantis`, `tortoise`, `serpent`, `raptor`, `rhino`, `manta`, `hornet`, `beetle`) won in EX mode. Normalization keeps only those eight keys, each only when its ordinary clear is set.
 - `achievements`: earned IDs from the [achievement registry](#achievements). Normalization keeps only known IDs, adds any easier gauntlet tier implied by a harder one, and adds each campaign achievement whose condition the record already meets.
 
-Migration from version 2 adds both arrays empty and derives `gateOnline` as above; versions 0/1 migrate through the existing path. Write once after each EX win (a completing win writes both fields in the same write) and once when the gate activates. Campaign achievements join the write that already happens for the pickup or the clear that earns them, so they add no extra write. The gauntlet run itself, Nova's hub HP/energy and everything else in the hub (trophies, residents) stay transient or derived.
+Migration from version 2 adds both arrays empty and derives `gateOnline` as above; versions 0/1 migrate through the existing path. Write once after each EX win (a completing win writes both fields in the same write) and once when the gate activates. Campaign achievements join the write that already happens for the pickup or the clear that earns them, so they add no extra write. The gauntlet run itself, Giga's hub HP/energy and everything else in the hub (trophies, residents) stay transient or derived.
 
 - **One bump, early.** The version 3 bump, with `gateOnline` and both arrays, lands in phase 1b so later phases add no second migration. The arrays stay empty until phases 3 and 4 fill them.
 - **Downgrade.** `normalizeProgress()` in [core.ts](../../../../src/core.ts) rejects any version other than 1 or 2, so an older build treats a v3 save as *no save* and offers only NEW GAME, which would overwrite it. Accepted as a known limitation ([decision 10](#implementation-decisions-owner-2026-10-14)).
@@ -211,11 +211,11 @@ Decisions the [implementation outline](#implementation-outline) depends on, chec
 The hub runs as a new `G.state` `'hub'` with `updateHub()`/`drawHub()` in `src/hub.ts`, not as a branch of `updatePlay()`. `updatePlay()` owns doors, boss phases, spawns, checkpoints, world clocks and death for twelve stages; none of that applies to the hub, and branching it would put every stage at risk.
 
 - **Map:** `LEVEL_DATA.hub` is loaded through the ordinary `loadLevel('hub')`, so tiles, theme, prerender and collision are reused. Its `campaign` block uses category `'hub'` (`tools/check-campaign.cjs` reads `campaign.category` on every entry), which `isStageUnlocked()`, `masterClearFields()` and `canLaunchStage()` already ignore (no boss).
-- **Nova:** the ordinary `Player`, updated by `updateHub()`. `Player.weapons()` returns early while `G.state === 'hub'`, so shooting, charging and weapon switching do nothing.
+- **Giga:** the ordinary `Player`, updated by `updateHub()`. `Player.weapons()` returns early while `G.state === 'hub'`, so shooting, charging and weapon switching do nothing.
 - **Actors:** residents, the Nurse, the operator and consoles are non-enemy entries in `G.ents`, so `drawWorld()` draws them unchanged and `drawPause()` (which calls `drawWorld()`) shows the base behind the pause panel.
 - **Camera:** clamped to the current room rect instead of `camMaxX()`/`camMaxY()`.
 - **Pause:** `updatePause()` resumes to a new `G.pauseRet` (`'play'` or `'hub'`) instead of always `'play'`. In the hub the SYSTEM tab offers CONFIG and RETURN TO TITLE; EXIT STAGE is never offered there.
-- **Entry:** `startHub(spawn)` loads the map, places Nova at a named spawn (`trans`, `sim-door`, `lift`, `gate`), plays the beam-in on `trans`, and sets her HP and energy (full on arrival from a normal stage; carried values otherwise).
+- **Entry:** `startHub(spawn)` loads the map, places Giga at a named spawn (`trans`, `sim-door`, `lift`, `gate`), plays the beam-in on `trans`, and sets her HP and energy (full on arrival from a normal stage; carried values otherwise).
 
 ### Rematch contract
 
@@ -223,18 +223,18 @@ A rematch is an ordinary `'play'` session on the master's map with `G.rematch = 
 
 | Seam | Normal stage | Rematch |
 | --- | --- | --- |
-| Start (`startStage()`) | Energy refilled to 28, Nova at `L.start` | `startRematch(id)`: `G.checkpoint` set to the shutter checkpoint before `spawnPlayer()`; HP set from the hub value afterwards; `G.energy` left as is |
+| Start (`startStage()`) | Energy refilled to 28, Giga at `L.start` | `startRematch(id)`: `G.checkpoint` set to the shutter checkpoint before `spawnPlayer()`; HP set from the hub value afterwards; `G.energy` left as is |
 | `updateSpawns()` in `updatePlay()` | Runs during `'play'` | Skipped; also suppresses supply markers (`e`, `E`, `p`, `P`, `L`) |
 | Permanent actors in `spawnPlayer()` | Spawned unless owned | Not spawned |
-| Checkpoint loop in `updatePlay()` | Lights markers Nova has passed | Skipped (on 14-row maps it would light every marker behind the start at once) |
+| Checkpoint loop in `updatePlay()` | Lights markers Giga has passed | Skipped (on 14-row maps it would light every marker behind the start at once) |
 | Enemy drops (`enemies.ts`, death drop) | Random health/energy | None |
-| Damage to Nova (the two collision lines in `updatePlay()`) | `e.dmg` / `s.dmg` | ×1.5 rounded up. With ordinary spawns suppressed, every enemy contact and enemy shot in a rematch belongs to the boss or its minions. World hazard damage in `world.ts` is not scaled |
+| Damage to Giga (the two collision lines in `updatePlay()`) | `e.dmg` / `s.dmg` | ×1.5 rounded up. With ordinary spawns suppressed, every enemy contact and enemy shot in a rematch belongs to the boss or its minions. World hazard damage in `world.ts` is not scaled |
 | Damage to the boss (`Boss.hurt()` in `bosses.ts`, after `dmgMod`) | As computed | ×0.75 rounded up, minimum 1 |
 | Victory (`finishStage()` at `G.vt === 330`) | Clear flag, save, reward/next stage | `finishRematch()`: record `rematches`, advance the gauntlet, `EX CLEAR` card, hub at `sim-door` with HP as left |
 | Death (`P.deadT === 170`) | `G.lives--`, retry or Game Over | Lives untouched; gauntlet ends; hub at `sim-door`, full HP and energy |
 | Pause EXIT | `goSelect()` | Hub at `sim-door`, HP unchanged; gauntlet ends |
 
-A search on 2026-10-13 found no damage to Nova from the eight master bosses outside those two lines (the other `P.damage()` calls are world hazards and tremor stones in `world.ts`). Re-check this in phase 3, and when a boss gains a new attack.
+A search on 2026-10-13 found no damage to Giga from the eight master bosses outside those two lines (the other `P.damage()` calls are world hazards and tremor stones in `world.ts`). Re-check this in phase 3, and when a boss gains a new attack.
 
 ### Routing call sites
 
@@ -297,7 +297,7 @@ External dependencies: the gate's chain reaches `final`, which still loads the 1
 - Zenith Gate: locked with seven clears (correct count text); with eight, the activation event fires once, saves `gateOnline`, and does not replay after a reload; a save with `fortress1` cleared normalizes to `gateOnline` with no event; the submenu launches `fortress1`; the compatibility finale still behaves as today.
 - Nurse: from partial HP and drained energy, the sequence restores both and leaves tanks unchanged; the full-health branch does not enter and does not count as a heal.
 - Rematch: the roster offers only cleared masters (never Goliath or fortress bosses); each launches in its own arena with the EX flag, ordinary enemies and drops absent, HP carried in; a win restores nothing, records `rematches` and returns to the hub; death returns to the hub with lives unchanged.
-- Rematch start, per launchable master: from the shutter checkpoint, 180 idle ticks leave Nova in `normal` state with HP unchanged (the harness's *unsafe start* test), no checkpoint marker lights, then walking right triggers the door and the boss intro. Damage checks: one Buster pellet takes the EX boss's HP down by 1 (×0.75 rounded up), a weakness hit by 3, and a boss contact costs Nova `ceil(1.5 × B.dmg)` without Body armor (6 for the base `dmg` of 4).
+- Rematch start, per launchable master: from the shutter checkpoint, 180 idle ticks leave Giga in `normal` state with HP unchanged (the harness's *unsafe start* test), no checkpoint marker lights, then walking right triggers the door and the boss intro. Damage checks: one Buster pellet takes the EX boss's HP down by 1 (×0.75 rounded up), a weakness hit by 3, and a boss contact costs Giga `ceil(1.5 × B.dmg)` without Body armor (6 for the base `dmg` of 4).
 - Clear isolation: an EX win leaves every clear flag, `collectibles`, tank contents and `G.lives` exactly as they were, and shows no weapon reward.
 - Pause: resuming returns to the screen that paused (hub or stage); the hub's SYSTEM tab has no EXIT STAGE.
 - Gauntlet: eight EX wins on one life with 0, 1, 2 and 3 heals award exactly the cumulative tiers; a death, a pause exit, a Trans Server/Lift/Gate departure or a title return resets the run; a repeated master does not advance it; health-tank use counts, ammo-tank use does not.
@@ -319,9 +319,9 @@ External dependencies: the gate's chain reaches `final`, which still loads the 1
 ## Implementation decisions (owner, 2026-10-14)
 
 8. The Zenith Gate activation event plays **once ever**. It is recorded in a `gateOnline` save flag, so a player sitting on eight clears does not watch it on every boot.
-9. Highway Ruins replayed from the Surface Lift **can be left through pause**: EXIT STAGE is offered in `intro` once `progress.intro` is set, and returns Nova to the lift.
+9. Highway Ruins replayed from the Surface Lift **can be left through pause**: EXIT STAGE is offered in `intro` once `progress.intro` is set, and returns Giga to the lift.
 10. An older build seeing a v3 save as no save (where NEW GAME would overwrite it) is **accepted**, and is noted in the campaign docs.
-11. After Game Over in a fortress mission, RETURN TO BASE places Nova **at the Zenith Gate**.
+11. After Game Over in a fortress mission, RETURN TO BASE places Giga **at the Zenith Gate**.
 12. EX lever values stay **global** (×0.75 damage taken, ×1.5 damage dealt) until the phase 6 playtests tune them per boss.
 
 ## Documentation to update when implemented

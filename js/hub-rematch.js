@@ -4,8 +4,8 @@
 // seams: spawns, checkpoints, permanents and drops are skipped in game.ts and enemies.ts, and damage is scaled here.
 // Nothing about the rematch touches lives, clears, collectibles or tanks. Numbers are the proposed values from the hub plan.
 const EX_BOSS_DURABILITY = 0.75; // the boss takes this share of each hit, rounded up, at least 1
-const EX_NOVA_DAMAGE = 1.5; // Nova takes this multiple of contact and shot damage, rounded up
-function rematchNovaDamage(d) { return G.rematch ? Math.ceil(d * EX_NOVA_DAMAGE) : d; }
+const EX_GIGA_DAMAGE = 1.5; // Giga takes this multiple of contact and shot damage, rounded up
+function rematchGigaDamage(d) { return G.rematch ? Math.ceil(d * EX_GIGA_DAMAGE) : d; }
 function exBossDurability(d) { return G.rematch ? Math.max(1, Math.ceil(d * EX_BOSS_DURABILITY)) : d; }
 // Launches an EX rematch from the Simulator: the master's arena entered at its shutter, carrying the hub HP and the weapon energy.
 function startRematch(id) {
@@ -23,7 +23,7 @@ function startRematch(id) {
     spawnPlayer(false);
     G.player.hp = clamp(hp, 1, G.player.maxhp);
 }
-// EX win: the clear is recorded, the gauntlet advances, and Nova returns to the Simulator door with the HP she left with.
+// EX win: the clear is recorded, the gauntlet advances, and Giga returns to the Simulator door with the HP she left with.
 function finishRematch() {
     const r = G.rematch, hp = G.player.hp, P = G.progress;
     G.rematch = null;
@@ -36,14 +36,14 @@ function finishRematch() {
     if (tiers.length)
         G.hub.card = { lines: ['GAUNTLET COMPLETE', ...tiers.map(id => ACHIEVEMENTS.find(a => a.id === id).name)], t: 240 };
 }
-// Death in a rematch costs no lives: the run ends and Nova beams back in on the pad she left, with full HP and energy.
+// Death in a rematch costs no lives: the run ends and Giga beams back in on the pad she left, with full HP and energy.
 function endRematchDeath() {
     const pad = G.rematch ? G.rematch.stage : undefined;
     G.rematch = null;
     G.gauntlet = null;
     startHub('sim', { refill: true, pad });
 }
-// Pause EXIT from a rematch abandons the fight: the run ends, Nova keeps her HP and returns to the pad she left.
+// Pause EXIT from a rematch abandons the fight: the run ends, Giga keeps her HP and returns to the pad she left.
 function exitRematch() {
     const hp = G.player.hp, pad = G.rematch ? G.rematch.stage : undefined;
     G.rematch = null;
@@ -77,7 +77,7 @@ function useSimPad(stage) {
     }
     HB.choice = { prompt: 'EX REMATCH: ' + BOSS_DISPLAY[def.boss].name + '?', yes: () => launchRematchBeam(stage), sel: 1 };
 }
-// The beam-out: Nova rises from the pad, then the master's stage intro starts the rematch.
+// The beam-out: Giga rises from the pad, then the master's stage intro starts the rematch.
 function launchRematchBeam(stage) {
     const P = G.player;
     P.state = 'warpout';

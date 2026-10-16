@@ -35,7 +35,7 @@ function selout(c: HTMLCanvasElement, ol = '#0e0c1a', k = 0.42) {
 }
 
 const HERO_PALS = [
-  ['#1fa88e', '#6ff0cc', '#0b5e52'], // Nova buster
+  ['#1fa88e', '#6ff0cc', '#0b5e52'], // Giga buster
   ['#d8541c', '#ff9c5c', '#7a200c'], // Blaze Arc
   ['#3c8ce8', '#9cd4ff', '#1a4498'], // Cryo Shield
   ['#d4b418', '#fff278', '#806808'], // Spark Seeker
@@ -154,7 +154,7 @@ function energyCapsule(w: number, h: number, core: string[], frame: number) {
   }), OL);
   return mkSpr(sprite, (w + 2) >> 1, h + 2);
 }
-// Extra life: Nova's head with a periodic glint above the helmet.
+// Extra life: Giga's head with a periodic glint above the helmet.
 function oneUpFrames() {
   return [0, 0, 0, 0, 0, 1, 2, 0].map(size => {
     const c = selout(paint(15, 13, p => p.map(HERO_ART.headS, 0, 4, heroPal(HERO_PALS[0])), null));

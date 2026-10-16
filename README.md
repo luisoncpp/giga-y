@@ -1,6 +1,6 @@
-# Nova Vanguard
+# Giga Y
 
-A single-player browser action platformer starring Nova, an android fighting the orbital AI Zenith. The campaign includes a highway intro, three selectable elemental stages, weapon rewards, and a final citadel with a two-phase boss.
+A single-player browser action platformer starring Giga, an android fighting the orbital AI Zenith. The campaign includes a highway intro, three selectable elemental stages, weapon rewards, and a final citadel with a two-phase boss.
 
 Open `index.html` in a modern browser, or run `python -m http.server 8765` and visit `http://localhost:8765/`. The committed `js/` output runs without installation. To change code, edit TypeScript in `src/`, then run `npm install` once and `npm run build`. Graphics and sound come from JavaScript definitions.
 

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { startFresh, advance } = require('./stage-harness.cjs');
 const { driver } = require('./foundry-route.cjs');
 
-// Walk across a row of thin ice without stopping; Nova must stay at `feet`.
+// Walk across a row of thin ice without stopping; Giga must stay at `feet`.
 function walkAcross(d, x, feet, label) {
   d.go(x);
   d.wait('G.player.onGround', label + ' landing', 30, ['right']);
@@ -37,7 +37,7 @@ function mainRoute(options = {}) {
   d.clear(1100, 1300, 'cave walker');
   d.go(1440);
   d.go(1512);
-  // The cave drone wakes as Nova crosses the ice hole and hovers above the shot line over the thin ice:
+  // The cave drone wakes as Giga crosses the ice hole and hovers above the shot line over the thin ice:
   // shoot it from the descent of the hop, while the muzzle passes its height.
   d.step();
   for (let i = 0, shot = 0; i < 120; i++) {
@@ -103,7 +103,7 @@ function selectWeapon(d, index) {
   for (let i = 0; i < 10 && d.s.game.run('G.player.weapon') !== index; i++) { d.step(['next']); d.step(); }
   assert.equal(d.s.game.run('G.player.weapon'), index, 'weapon selected');
 }
-// Repeated full hops toward `direction` until Nova stands at `feet` past `x`.
+// Repeated full hops toward `direction` until Giga stands at `feet` past `x`.
 function hopUntil(d, direction, feet, x, label) {
   const done = () => { const p = d.state(); return p.ground && Math.abs(p.feet - feet) <= 1 && (direction === 'left' ? p.x <= x : p.x >= x); };
   for (let n = 0; n < 6 && !done(); n++) {
@@ -160,7 +160,7 @@ function heartRoute() {
 // then climb back out through the ice hole.
 function tankRoute() {
   const d = section(1600, 288);
-  d.wait('G.player.onGround&&G.player.y+26===368', 'thin ice drops Nova into the grotto', 120);
+  d.wait('G.player.onGround&&G.player.y+26===368', 'thin ice drops Giga into the grotto', 120);
   d.go(1912); d.wait('hasCollectible("tank-health-1")', 'tank', 60);
   d.go(1590, 'left');
   hopUntil(d, 'left', 288, 1525, 'climb out of the grotto');

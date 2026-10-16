@@ -1,8 +1,8 @@
 {
-  "name": "nova-vanguard",
+  "name": "giga-y",
   "private": true,
   "version": "0.0.0",
-  "description": "Nova Vanguard browser action platformer",
+  "description": "Giga Y browser action platformer",
   "scripts": {
     "build": "tsc && node tools/stamp-versions.cjs",
     "watch": "tsc -w",

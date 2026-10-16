@@ -77,7 +77,7 @@ console.log('PASS Glacier: the notch ice cannot be hit from the island, a Buster
 for (const [x, feet, label] of [[2600, 400, 'lake bridge'], [3880, 288, 'serac thin ice']]) {
   const d = section(x, feet);
   for (let i = 0; i < 120 && d.s.game.run("G.player.state!=='dead'"); i++) advance(d.s, [], 1, { assertAlive: false });
-  assert.equal(d.s.game.run('G.player.state'), 'dead', label + ' is lethal when Nova stops');
+  assert.equal(d.s.game.run('G.player.state'), 'dead', label + ' is lethal when Giga stops');
 }
 console.log('PASS Glacier: standing still on the lake bridge or the serac thin ice is lethal');
 {
@@ -101,7 +101,7 @@ console.log('PASS Glacier: standing still on the lake bridge or the serac thin i
 }
 console.log('PASS Glacier: the plant climb cannot be skipped by kicking the recess wall; the crevasse cliff climb stops at the map top');
 
-// Recovery: the thin plant step drops a waiting Nova onto the dry floor and reforms for another try.
+// Recovery: the thin plant step drops a waiting Giga onto the dry floor and reforms for another try.
 {
   const d = section(3330, 368);
   d.hop('right', 336, 'thin step');

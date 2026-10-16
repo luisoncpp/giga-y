@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nova Vanguard — Foundry playtest</title>
+<title>Giga Y — Foundry playtest</title>
 <style>
   body{background:#151421;color:#eee;font:14px system-ui;margin:12px}
   h1{font-size:22px;margin:8px 0}p{max-width:760px;line-height:1.4;margin:8px 0}
@@ -34,7 +34,7 @@ function startPreview(checkpoint){
       startStage('fire');
       if(${checkpoint}>0){const cp=[...G.level.checkpoints].sort((a,b)=>a.x-b.x)[${checkpoint}-1];cp.on=true;G.checkpoint=cp;spawnPlayer(false);}
     `);
-    statusLine.textContent='Baseline: 28 HP and Nova Buster. The main route needs no upgrades or special weapons.';
+    statusLine.textContent='Baseline: 28 HP and Giga Buster. The main route needs no upgrades or special weapons.';
     gameFrame.contentWindow.focus();
   }catch(error){statusLine.textContent='Could not start: '+error.message;}
 }
@@ -88,7 +88,7 @@ async function runReplay(generation){
         if(--remaining===0&&++index<trace.actions.length)remaining=trace.actions[index].ticks;
       }
       run('drawPlay();present()');
-      statusLine.textContent=failed?'Replay failed: Nova died.':`${trace.name} · ${Math.round(index/trace.actions.length*100)}% · HP ${run('G.player.hp')} · ${trace.start?'positioned route, ordinary enemies isolated':'baseline equipment, actual enemies'}`;
+      statusLine.textContent=failed?'Replay failed: Giga died.':`${trace.name} · ${Math.round(index/trace.actions.length*100)}% · HP ${run('G.player.hp')} · ${trace.start?'positioned route, ordinary enemies isolated':'baseline equipment, actual enemies'}`;
       if(!failed&&index<trace.actions.length)requestAnimationFrame(frame);
       else {
         const complete=!failed&&(trace.start?run(`hasCollectible('${trace.name.startsWith('Heart')?'heart-fire':'armor-arms'}')&&G.player.onGround`):run("G.phase==='door'"));

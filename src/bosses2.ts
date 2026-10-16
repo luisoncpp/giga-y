@@ -431,7 +431,7 @@ class Zenith extends Boss {
     }
     if (this.aiT >= 124) this.endAttack(70);
   }
-  // Rain: the safe lane is picked at tick 0 (the one nearest Nova), its balls fall from the ceiling outside it, and it stays shown until they are gone.
+  // Rain: the safe lane is picked at tick 0 (the one nearest Giga), its balls fall from the ceiling outside it, and it stays shown until they are gone.
   rain(P: Player, R: BossRoom) {
     if (this.aiT === 0) this.lane = R.l + ZENITH_LANES[this.nearestLane(P, R)] - 32;
     this.vx = (R.mid - cx(this)) * 0.06; this.vy = (R.top + 24 - cy(this)) * 0.06;
@@ -971,7 +971,7 @@ class Raptor extends Boss {
     SFX('gale');
   }
   // Same push as a wind force zone: 1.0 px/tick on the ground, 1.4 in the air, resolved against terrain; an air dash ignores it.
-  pushNova() {
+  pushGiga() {
     const P = G.player;
     if (P.state !== 'normal' || P.airDashT > 0) return;
     moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
@@ -1008,7 +1008,7 @@ class Raptor extends Boss {
       case 'gust':
         this.glide();
         if (this.aiT === 0) SFX('gust');
-        this.pushNova();
+        this.pushGiga();
         if (this.aiT === 30) { this.launch(this.aimAngle(), 2.5, 60); SFX('gale'); }
         if (++this.aiT >= 60) this.recover();
         return;
@@ -1042,7 +1042,7 @@ class Raptor extends Boss {
     if (fanTell) this.drawFanFeathers();
   }
   // Fan warning, behind the body: each blade's 6 px strip is a navy slipstream shade with two streaks racing outward along it.
-  // The lanes follow Nova until the aim locks at warning tick 30; the shade pulses darker every other frame from tick 22.
+  // The lanes follow Giga until the aim locks at warning tick 30; the shade pulses darker every other frame from tick 22.
   drawFanLanes() {
     const n = this.hp < 14 ? 7 : 5, R = ROOM(), x0 = cx(this), y0 = cy(this);
     ctx.fillStyle = RAPTOR_TELL.shade; ctx.globalAlpha = this.warningT >= 22 && (G.t >> 1) & 1 ? 0.34 : 0.22;
@@ -1545,7 +1545,7 @@ class Manta extends Boss {
   recover() {
     const R = ROOM();
     this.vx = 0; this.warningT = 0; this.attack = ''; this.second = false; this.settled = false; this.lanes = [];
-    this.homeX = cx(G.player) < R.mid ? R.r - 40 : R.l + 40; // keep the distance: rest on the far side from Nova
+    this.homeX = cx(G.player) < R.mid ? R.r - 40 : R.l + 40; // keep the distance: rest on the far side from Giga
     this.setAI('idle');
   }
   idleLength() { return this.initialIdle ? 50 : this.hp < 14 ? 24 : 36; }
@@ -1562,7 +1562,7 @@ class Manta extends Boss {
     if (this.attack === 'sweep') { this.dir = this.face; this.stance = 'sweep'; }
     else this.stance = 'hover';
     if (this.attack === 'fountain') {
-      const mid = clamp(cx(G.player), R.mid - 64, R.mid + 64); // captured now: the marks never track Nova
+      const mid = clamp(cx(G.player), R.mid - 64, R.mid + 64); // captured now: the marks never track Giga
       this.lanes = [-48, 0, 48].map(d => clamp(mid + d, R.l + 6, R.r - 6));
     }
     this.setAI('warning'); SFX(this.attack === 'fountain' ? 'geyserhiss' : 'gustwarn');
@@ -1643,7 +1643,7 @@ class Manta extends Boss {
   }
   // Pressure jets for the three blades: a translucent water band fills each 7 px strip a blade will fly (lane axis ±3, from 22 px
   // out to the arena bound where the blade dies, at most 198 px), droplet streaks race outward along it at 4 px/tick, and a foam
-  // splash with bounce-back droplets marks where it hits the wall, floor or ceiling. The jets follow Nova until the aim locks; from
+  // splash with bounce-back droplets marks where it hits the wall, floor or ceiling. The jets follow Giga until the aim locks; from
   // warning tick 22 and in the phase-two pulse the stream doubles, its heads and splash blink white and the band pulses.
   drawBladeLanes(blink: number) {
     const R = ROOM(), T = MANTA_TELL, ox = cx(this), oy = cy(this), t = G.t;

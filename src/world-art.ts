@@ -1685,7 +1685,7 @@ function drawWorldWater(): void {
     }
   }
 }
-// Splash droplets thrown up when Nova crosses a surface (debris kind 'splash'): four droplet shapes, lit top-left.
+// Splash droplets thrown up when Giga crosses a surface (debris kind 'splash'): four droplet shapes, lit top-left.
 function worldSplashSprite(v: number): Sprite {
   const T = WORLD_TIDE, rows = [['.w.', 'whl', 'lbb', '.d.'], ['.ww.', 'whhl', '.lb.', '..d.'], ['w.', 'hl', 'bd'], ['.h..', 'whl.', '.lbl', '..dd']][v & 3];
   return mkSpr(paint(rows[0].length, rows.length, p => p.map(rows, 0, 0, { w: T.w, h: T.h, l: T.l, b: T.b, d: T.d }), null), rows[0].length >> 1, rows.length >> 1);
@@ -2124,7 +2124,7 @@ function drawWorldFlux(g: LevelGimmick, age: number): void {
 
 // ---- Low-gravity bay (physics, skin lowgrav) ----
 // Chips and cards drift slowly upward through the bay, each tile column carrying two (hash-placed, slightly swaying), skipping solid cells.
-// Nova's landing dust floats up from the world clock's actor pass (stepLowgravDust in world.ts).
+// Giga's landing dust floats up from the world clock's actor pass (stepLowgravDust in world.ts).
 function drawWorldLowGrav(g: LevelGimmick, age: number): void {
   const r = g.rect!; if (!worldOnScreen(r)) return;
   const L = G.level, C = WORLD_CASINO, camx = Math.round(G.camx), span = r[3] + 12;

@@ -55,8 +55,8 @@ game.run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
     // a destroyed pod fires nothing; damage needs 2 HP
     { const b=make(hp);b.attack='pods';b.setAI('pods');b.update();const p=pods()[0];p.hurt({dmg:1,x:p.x,y:p.y,w:8,h:8});a(!p.dead&&p.hp===1,'one pellet does not kill');p.hurt({dmg:1,x:p.x,y:p.y,w:8,h:8});a(p.dead,'second kills');
       for(let i=1;i<=45;i++)b.update();a(G.eshots.length===1,'only the surviving pod fires'); }
-    // recovery: no new attack, faces Nova
-    { const b=make(hp);b.recover();G.player.x=R.l+10;b.update();a(b.face===-1&&!G.eshots.length,'recovery faces Nova');G.player.x=R.r-30;b.update();a(b.face===1,'recovery turns'); }
+    // recovery: no new attack, faces Giga
+    { const b=make(hp);b.recover();G.player.x=R.l+10;b.update();a(b.face===-1&&!G.eshots.length,'recovery faces Giga');G.player.x=R.r-30;b.update();a(b.face===1,'recovery turns'); }
   }
   // equal weaknesses: 4 damage, 30-tick stun and invulnerability, attack cancelled, owned pods removed, emitted shots kept; others deal 1
   for(const weapon of [8,4])for(const [attack,clock] of [['fan',20],['dive',20],['pods',20],['pods',60]]){
@@ -87,7 +87,7 @@ game.run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
     const b=make(28);b.attack='fan';b.setAI('warning');b.update();const before=JSON.stringify(b,(k,v)=>k==='S'||k==='pods'?undefined:v);let sounds=0,old=SFX;try{SFX=()=>sounds++;for(let i=0;i<4;i++)b.draw();}finally{SFX=old;}
     a(before===JSON.stringify(b,(k,v)=>k==='S'||k==='pods'?undefined:v)&&sounds===0,'draw read-only');
     for(const at of ['dive','pods']){const d=make(28);d.attack=at;d.setAI('warning');d.update();d.draw();d.setAI(at);d.update();d.draw();} }
-  // soak: a long fight with a moving Nova never throws, stays in the room and leaves no orphan pods
+  // soak: a long fight with a moving Giga never throws, stays in the room and leaves no orphan pods
   for(const seed of [7,11]){Math.random=srng(seed);const b=make(28);for(let i=0;i<3000;i++){G.player.x=R.l+10+((i*7)%190);G.player.y=R.floor-20-((i>>5)&1)*60;run(b,1);for(const s of G.eshots)s.update();G.eshots=G.eshots.filter(s=>!s.dead);G.ents=G.ents.filter(e=>!e.dead);
     a(b.x>=R.l-0.01&&b.x+b.w<=R.r+0.01&&cy(b)<=R.floor,'inside the room');if(i%400===399)b.hp=Math.max(1,b.hp-6);a(pods().length<=2,'at most two pods');}}
 })()`);

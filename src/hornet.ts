@@ -93,7 +93,7 @@ class Hornet extends Boss {
     const R = ROOM();
     this.attack = nextBossAttack(this, ['fan', 'dive', 'pods']); this.initialIdle = false; this.warningT = 0; this.arrived = false; this.second = false;
     this.stance = 'hover'; this.facePlayer();
-    if (this.attack === 'dive') this.tx = clamp(cx(G.player), R.l + 12, R.r - 12); // captured now: the marker never tracks Nova
+    if (this.attack === 'dive') this.tx = clamp(cx(G.player), R.l + 12, R.r - 12); // captured now: the marker never tracks Giga
     this.setAI('warning'); SFX('gustwarn');
   }
   fight() {
@@ -159,7 +159,7 @@ class Hornet extends Boss {
   }
   // Needle-fan wake: pollen motes stream outward along both edges of the 8 px strip each needle flies (3-pixel streaks, bright head),
   // a tracer runs down the centre line and a glint marks the lane mouth. Motion carries the direction without colour; the lanes read
-  // this.aimA, so they follow Nova until the aim locks.
+  // this.aimA, so they follow Giga until the aim locks.
   drawFanLanes(blink: number, which = [-1, 0, 1]) {
     const R = ROOM(), x0 = cx(this), y0 = cy(this);
     for (const d of which) {

@@ -1,5 +1,5 @@
 'use strict';
-// Reachability search over the real runtime: a breadth-first search over Nova's actual per-tick
+// Reachability search over the real runtime: a breadth-first search over Giga's actual per-tick
 // `Player.update` (tile collision, both wall probes, kicks, dash, wind zones, spring vents, spikes).
 // Each tick tries left/right/none x jump x dash (jump needs a released tick before each press, which the
 // state tracks). Mechanisms are held permanently on or off. Enemies, moving decks and the Boots air dash are

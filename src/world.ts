@@ -36,7 +36,7 @@ const RIDE_TELL = 12, RIDE_TRAVEL = 75, RIDE_RETURN_WAIT = 45;
 // rubble lifetime and the final cracking stretch, and the fall (the Icicle's: +0.3 px/tick^2, capped at 6).
 const TREMOR_TELL = 24, TREMOR_REGROW = 90, RUBBLE_LIFE = 360, RUBBLE_CRACK = 60;
 const STONE_GRAV = 0.3, STONE_FALL_CAP = 6, STONE_DMG = 3;
-// Water (hazards-rework.md, physics zone): while Nova's centre point is inside a `physics` rect her gravity is scaled, her fall
+// Water (hazards-rework.md, physics zone): while Giga's centre point is inside a `physics` rect her gravity is scaled, her fall
 // capped and her horizontal speed scaled. Jump, kick and wall-slide speeds are unchanged. Nothing else is affected. The three
 // numbers are the `water` skin's defaults: a record may set its own `gravity`, `maxFall` and `drag`. The `lowgrav` skin (Jackpot
 // Orbit's Zero-G Lounge) is the same zone with its own defaults and no drag, and it never splashes.
@@ -154,7 +154,7 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
         claimCells(cell.rect[0], cell.rect[1], 1, 1, 'Pulse ' + g.id);
       }
     } else if (g.kind === 'strike' && g.mode === 'trigger') {
-      // Snapper: `rect` is the bite, `trigger` the zone Nova's box must overlap; tell/active/rest are tick counts.
+      // Snapper: `rect` is the bite, `trigger` the zone Giga's box must overlap; tell/active/rest are tick counts.
       const bad = (what: string) => { throw new Error('Invalid snapper ' + what + ': ' + g.id); };
       try { worldRectValid(g.rect as Rect4, width * 16, height * 16, 'snapper bite ' + g.id); } catch { bad('bite rectangle'); }
       try { worldRectValid(g.trigger as Rect4, width * 16, height * 16, 'snapper trigger ' + g.id); } catch { bad('trigger rectangle'); }
@@ -193,7 +193,7 @@ function validateWorldMetadata(stageId: string, def: LevelDef, rows: string[], w
       if (g.kind === 'force' && g.unpowered !== undefined && typeof g.unpowered !== 'boolean') throw new Error('Invalid force unpowered flag: ' + g.id);
       if (g.kind === 'conveyor' && g.direction !== -1 && g.direction !== 1) throw new Error('Invalid conveyor direction: ' + g.id);
       if (g.kind === 'bounce') {
-        // The record only marks the pad; its cells are ordinary solid map tiles that Nova stands on.
+        // The record only marks the pad; its cells are ordinary solid map tiles that Giga stands on.
         if (!g.rect.every(v => Number.isInteger(v) && v % 16 === 0)) throw new Error('Bounce rectangle must use 16 px multiples: ' + g.id);
         for (let y = g.rect[1] / 16; y < (g.rect[1] + g.rect[3]) / 16; y++) for (let x = g.rect[0] / 16; x < (g.rect[0] + g.rect[2]) / 16; x++) {
           if (rows[y][x] !== '#' && rows[y][x] !== '=') throw new Error('Bounce pad must stand on solid map cells: ' + g.id);
@@ -374,7 +374,7 @@ function impactMaterial(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect,
   return 'deflect';
 }
 // Water jet: a Cryo Shield orb (orbiting or released) that touches the running column freezes all of it into solid ice, unless
-// Nova (or any enemy) overlaps it: then the orb only fizzles with frost chips. Orbs pass through the ice; other shots chip on it.
+// Giga (or any enemy) overlaps it: then the orb only fizzles with frost chips. Orbs pass through the ice; other shots chip on it.
 function impactJet(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect, to: ShotRect, t: number): WeaponImpactResult {
   const lerp = (a: number | undefined, b: number | undefined) => (a || 0) + ((b || 0) - (a || 0)) * t;
   const hx = lerp(from.x, to.x) + (from.w || 0) / 2, hy = lerp(from.y, to.y) + (from.h || 0) / 2;
@@ -390,7 +390,7 @@ function jetBlocked(m: LevelMaterial): boolean {
   const box = worldRect(m.rect, 16);
   return (!!G.player && overlap(G.player, box)) || G.ents.some(e => e.enemy && !e.dead && overlap(e, box));
 }
-// Freezes the whole column at once; refused while Nova or an enemy is in it, so the ice can never close over an actor.
+// Freezes the whole column at once; refused while Giga or an enemy is in it, so the ice can never close over an actor.
 function freezeJet(L: Level, m: LevelMaterial): boolean {
   if (m.frozenAt !== undefined || jetBlocked(m)) return false;
   setTileRect(L, m.rect, T_FROZEN);
@@ -591,7 +591,7 @@ function worldGimmickState(g: LevelGimmick, age: number): string {
 }
 function worldPlayerAlive(P: Player | null | undefined): boolean { return !!P && P.state !== 'dead' && P.hp > 0; }
 // ---- Physics zones (kind 'physics', skins 'water' and 'lowgrav'; the `wheel` and `flux` skins are circles, see applyWorldWheels) ----
-// Nova is in a zone while her centre point (x + 7, y + 13) is inside a record's rect (half-open, so abutting records share no seam);
+// Giga is in a zone while her centre point (x + 7, y + 13) is inside a record's rect (half-open, so abutting records share no seam);
 // the first matching record wins. A record's own `gravity`, `maxFall` and `drag` beat its skin's defaults. Enemies, items and
 // shots never ask: only Player.update does.
 function worldPhysicsZone(L: Level | null | undefined, x: number, y: number): LevelGimmick | undefined {
@@ -601,7 +601,7 @@ function worldPhysicsZone(L: Level | null | undefined, x: number, y: number): Le
 // A physics rect zone is water unless its skin says `lowgrav`.
 function worldIsWaterZone(g: LevelGimmick): boolean { return g.kind === 'physics' && !!g.rect && g.skin !== 'lowgrav'; }
 type WorldPhysics = { gravity: number; maxFall: number; drag: number; water: boolean };
-// The numbers Player.update uses while Nova's centre is in a zone (undefined outside every zone). `water` marks the zones that splash.
+// The numbers Player.update uses while Giga's centre is in a zone (undefined outside every zone). `water` marks the zones that splash.
 function worldPhysics(P: Box): WorldPhysics | undefined {
   const g = worldPhysicsZone(G.level, P.x + 7, P.y + 13);
   if (!g) return undefined;
@@ -803,7 +803,7 @@ function stepRidePlatform(L: Level, P: Player, g: LevelGimmick): void {
 }
 
 // ---- Tremor rockfall (hazards-rework.md, falling object) ----
-// A tremor record owns a trigger zone (`rect`), a tell and a list of hanging stones. Nova entering an armed zone starts
+// A tremor record owns a trigger zone (`rect`), a tell and a list of hanging stones. Giga entering an armed zone starts
 // it: the screen shakes for `tell` ticks, then each stone is released `tell + at` ticks after the trigger and falls like
 // an Icicle. Rocks shatter on landing; a boulder that lands on empty ground with no actor in its cell settles into a
 // solid T_RUBBLE cell that crumbles after RUBBLE_LIFE ticks. Hanging stones are harmless scenery.
@@ -852,7 +852,7 @@ function removeRubble(L: Level, cell: RubbleCell, burst: boolean, quiet = false)
 function stepRubble(L: Level): void {
   for (const cell of (L.rubble || []).slice()) if (++cell.age >= RUBBLE_LIFE) removeRubble(L, cell, /*burst=*/false);
 }
-// A boulder settles only into an empty cell that holds no actor (Nova or an enemy): rubble must never form over one.
+// A boulder settles only into an empty cell that holds no actor (Giga or an enemy): rubble must never form over one.
 function settleBoulder(L: Level, col: number, row: number, id: string): boolean {
   if (tileAt2(L, col, row) !== T_EMPTY) return false;
   const cell = { x: col * 16, y: row * 16, w: 16, h: 16 };
@@ -1008,7 +1008,7 @@ function nudgeRiderFromWalls(P: Player, head: Box): void {
   for (let i = 0; i < 16 && boxTouches(P.x, P.y, P.w, P.h, isSolidT); i++) P.x += cx(P) < head.x + head.w / 2 ? 1 : -1;
 }
 // Called by Player.update after movement. Sides block and the underside bonks. A
-// head that drives Nova into terrain kills when her center is under it; otherwise
+// head that drives Giga into terrain kills when her center is under it; otherwise
 // she is shoved out sideways (and hurt if it was slamming).
 function resolveWorldSolids(P: Player, prevX: number, prevY: number): void {
   for (const e of G.ents) {
@@ -1026,7 +1026,7 @@ function resolveWorldSolids(P: Player, prevX: number, prevY: number): void {
     if (overlap(P, e)) { P.die(); return; }
   }
 }
-// Damage hazards push Nova out on every tick she overlaps them, including while
+// Damage hazards push Giga out on every tick she overlaps them, including while
 // invulnerable, so a hit never buys a walk through.
 function worldPushOut(P: Player, box: Box, direction?: -1 | 1): void {
   moveX(P, direction ? direction * HAZARD_PUSH : cx(P) < box.x + box.w / 2 ? -HAZARD_PUSH : HAZARD_PUSH);
@@ -1082,7 +1082,7 @@ function stepWheelCues(L: Level, g: LevelGimmick, was: string | undefined): void
     if (since > 0 && since % WHEEL_SPIN_GAP === 0) SFX('wheelspin');
   }
 }
-// Low-gravity landing: the dust Nova kicks up drifts instead of settling (the dust sprite already rises). updateWorldActors runs before
+// Low-gravity landing: the dust Giga kicks up drifts instead of settling (the dust sprite already rises). updateWorldActors runs before
 // Player.update, so the tick after a landing sees `landT` at its starting value of 5. Cosmetic only.
 function stepLowgravDust(L: Level): void {
   const P = G.player;
@@ -1097,7 +1097,7 @@ function updateWorldActors(): void {
   stepLowgravDust(L);
   for (const g of L.gimmicks || []) {
     const was = g.lastState; g.lastState = g.state;
-    // A raft's travel legs creak (platforms carry no rect; their path bounds decide whether Nova can hear it).
+    // A raft's travel legs creak (platforms carry no rect; their path bounds decide whether Giga can hear it).
     if (g.kind === 'platform' && g.skin === 'raft' && was !== undefined && was !== g.state && (g.state === 'travel01' || g.state === 'travel10') && worldOnScreen(worldPlatformBounds(g))) SFX('creak');
     if (worldIsWell(g)) { stepWheelCues(L, g, was); continue; } // a well has a hub, not a rect
     if (was === undefined || was === g.state || !g.rect || !worldOnScreen(g.rect)) continue;
@@ -1180,7 +1180,7 @@ function moveWorldForce(P: Player, dx: number): boolean {
   return hit;
 }
 // ---- Gravity well (kind 'physics', skin 'wheel' or 'flux') ----
-// While a well is active and Nova's centre point (x + 7, y + 13) is within `r` of its hub she is shifted `pull` px toward the hub
+// While a well is active and Giga's centre point (x + 7, y + 13) is within `r` of its hub she is shifted `pull` px toward the hub
 // through ordinary collision (after her own move, like a force-zone push), and `grav` px/tick² is added to her vertical speed toward
 // it. The upward part follows the updraft rules (it stops at FORCE_RISE_CAP and clears onGround); the downward part never takes her past
 // her fall cap (the zone's `maxFall` inside a physics zone, MAXFALL otherwise). Wheels sum when their circles overlap. Air dash ignores

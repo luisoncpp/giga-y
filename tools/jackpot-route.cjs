@@ -2,7 +2,7 @@
 // Actual-input routes for the Jackpot Orbit layout (stage `gravity`, boss `beetle`). Wheel, card and bulb timing is read from the world
 // clock and the gimmick states, as a player reads the rattle, the card flip and the bulb glow; positions are only set for section fixtures
 // (the coin-chute heart, the high-roller suite lift and the marquee crown are secrets that need positioned fixtures because hazard
-// strength or timing changes break them without any visible error, and the negative checks). Main route: run, jump and the Nova Buster
+// strength or timing changes break them without any visible error, and the negative checks). Main route: run, jump and the Giga Buster
 // only (no dash, no kicks, no armor, no special weapon). Structure follows docs/plans/campaign-redesign/stages/09-jackpot-orbit-redesign.md
 // (Route, Checkpoints door and arena, Secrets, Skip analysis and planned negative checks, Hazard and platform records).
 const assert = require('node:assert/strict');
@@ -73,7 +73,7 @@ function jackpotDriver(s, combat) {
   d.waitFrom = (id, lo, span, label, limit = 520) => d.wait(`(()=>{const g=${rec(id)},p=g.period||${WHEEL.cycle},t=G.level.playAge-worldGraceAge(g);return t>=0&&((t%p)-${lo}+p)%p<${span};})()`, label || `${id} phase ${lo}`, limit);
   // Stand still until the wheel has just come to rest: its off window (60 ticks) and the next warning (45 ticks, no pull) give 105 pull-free ticks.
   d.waitOff = (n, label, fresh = 20) => d.wait(`${wheelState(n)}==='${WHEEL.off}'&&${wheelPhase(n)}<${WHEEL.activeEnd + fresh}`, label || `wheel ${n} rests`, 520);
-  // Nova's centre x range inside a wheel's circle at standing height (feet), from the record's hub and radius.
+  // Giga's centre x range inside a wheel's circle at standing height (feet), from the record's hub and radius.
   d.wheelSpan = (n, feet) => {
     const g = run(`(()=>{const g=${wheelRec(n)};return {hx:g.hub[0],hy:g.hub[1],r:g.r};})()`);
     const dy = (feet - 13) - g.hy, h = g.r * g.r - dy * dy, half = h > 0 ? Math.sqrt(h) : 0;
@@ -81,7 +81,7 @@ function jackpotDriver(s, combat) {
   };
   d.assertOutside = (n, label) => {
     const o = run(`(()=>{const g=${wheelRec(n)},P=G.player;return {d:Math.hypot(P.x+7-g.hub[0],P.y+13-g.hub[1]),r:g.r};})()`);
-    assert.ok(o.d > o.r, `${label}: Nova stands outside the ${n} wheel's circle (${o.d.toFixed(1)} px from the hub, radius ${o.r})`);
+    assert.ok(o.d > o.r, `${label}: Giga stands outside the ${n} wheel's circle (${o.d.toFixed(1)} px from the hub, radius ${o.r})`);
   };
   // Combat runs wait for flying enemies in [x0, x1] to come down and shoot them, jumping at ones that hover above the shot line.
   d.clearAir = (x0, x1, label, limit = 600) => {
@@ -98,7 +98,7 @@ function jackpotDriver(s, combat) {
   };
   // Cross a floor gap guarded by a timed wheel: stand outside its circle (`margin` px beyond the edge at standing height), wait for it to come
   // to rest, walk to the lip (`takeoff` px past it) and take one held hop that lands `land` (centre x) on the far floor. `bait` (combat only) is
-  // an x inside the circle where a sleeping Drone wakes: Nova walks there during the rest, retreats and shoots it down outside the circle.
+  // an x inside the circle where a sleeping Drone wakes: Giga walks there during the rest, retreats and shoots it down outside the circle.
   d.crossGap = (n, { gap, feet, land, dir = 1, hold = 24, margin = 14, takeoff = 3, bait = null, label }) => {
     label = label || `wheel ${n} gap`;
     const [a, b] = d.wheelSpan(n, feet), side = dir > 0 ? 'right' : 'left', back = dir > 0 ? 'left' : 'right';
@@ -115,7 +115,7 @@ function jackpotDriver(s, combat) {
     d.hopTo(land, feet, label, { hold });
   };
   // Card and bulb chains: hop onto each pair when its window opens (`from`..`from + span` ticks into its cycle), walk to its far edge and hop on.
-  // The last hop (no `edge`) leaves the last pair for the far floor; its window gates the take-off from the pair Nova stands on.
+  // The last hop (no `edge`) leaves the last pair for the far floor; its window gates the take-off from the pair Giga stands on.
   d.cardChain = ({ feet, lip, hops, label }) => {
     d.go(lip);
     hops.forEach((h, i) => {
@@ -129,7 +129,7 @@ function jackpotDriver(s, combat) {
 }
 
 // ---- Card chains of the main route (ids, take-off windows and landing centres from the redesign page's Crossings) ----
-// Each hop is gated by the window of the pair it lands on (the last one by the pair Nova leaves): `from` is the first phase a take-off is allowed
+// Each hop is gated by the window of the pair it lands on (the last one by the pair Giga leaves): `from` is the first phase a take-off is allowed
 // (the pair is on, or about to be when she lands ~36 ticks later), `span` how long she may still leave. A pair she stands on turns off at the end of
 // its window, so the span stops before that; a landing is 36 ticks after the take-off. Pairs: A [0,100), B [50,150) in the trenches; bulbs A [0,100),
 // B [40,140), C [80,180); every period is 180.
@@ -151,7 +151,7 @@ const BULBS = [
 ];
 
 // Run east with jump held at every floor edge ahead (what a player does over a gap): `ahead` px beyond the box's centre is the probe, so 8 px
-// takes off with the right foot about 1 px from the lip. Returns when Nova stands at or past toX.
+// takes off with the right foot about 1 px from the lip. Returns when Giga stands at or past toX.
 function runEdges(d, toX, { ahead = 8, hold = 8, limit = 400, label = 'run' } = {}) {
   let jump = 0;
   for (let i = 0; i < limit; i++) {
@@ -176,7 +176,7 @@ function edgeRunner({ ahead = 8, hold = 8 } = {}) {
 }
 
 // Q2 (lethal combo): a card bridge (cols 161-163, x2576-2624, top y384, 16 px over the flush spike bed) under the 48 px counting-machine hood.
-// Measured with real input (scratch scan of take-off phase, first-hop hold, last-hop edge and hold): Nova's hit box is 2 px inside her body, so
+// Measured with real input (scratch scan of take-off phase, first-hop hold, last-hop edge and hold): Giga's hit box is 2 px inside her body, so
 // she may stand at the lip up to cx 2554.9 (the bed starts at x2560) and landing on the far floor must put her whole hit box at x >= 2640 (cx >= 2645).
 // The first hop (hood-capped, 12 ticks, 18 px) lands on the bridge's west end, she walks the bridge, and hops off at cx >= 2626 (the box still
 // overlaps the card until cx 2631) to land at about cx 2653. With that policy every take-off from phase -12 to 40 crosses (the page says 0-36);
@@ -221,7 +221,7 @@ function cageLift(d, { from = 50, span = 10 } = {}) {
     d.step(['jump', ...(!p.ground && p.feet < 296 ? ['right'] : [])]);
   }
   d.landFeet(304, 'cashier gallery floor');
-  assert.ok(d.state().x > 2080, 'Nova stands east of the hatch on the gallery floor');
+  assert.ok(d.state().x > 2080, 'Giga stands east of the hatch on the gallery floor');
 }
 // The hidden lift in the vault ceiling: the same move under the notch (cols 276-277) with the suite wheel (delay 30); the suite floor is y304.
 function suiteLift(d, { from = 50, span = 10 } = {}) {
@@ -295,7 +295,7 @@ function mainRoute(options = {}) {
   d.go(1136); assert.equal(s.game.run(cpActive(70)), true, 'first checkpoint');
 
   // Pockets P1-P3 (lethal): a Drone over the first two, the wheels read from outside their circles, P3 off the beat of P1 and P2
-  // Combat: the Camera Drone's marker (x1320) must stay in view while Nova waits, or a killed Drone respawns when she steps back into range
+  // Combat: the Camera Drone's marker (x1320) must stay in view while Giga waits, or a killed Drone respawns when she steps back into range
   // (docs/lessons-learned), so P1 is read from 6 px outside its circle (cx 1186) instead of 14.
   d.crossGap('p1', { gap: [1216, 1264], feet: 112, land: 1276, bait: 1218, margin: options.isolateEnemies ? 14 : 6, label: 'pocket P1' });
   d.crossGap('p2', { gap: [1376, 1424], feet: 112, land: 1436, label: 'pocket P2' });
@@ -307,7 +307,7 @@ function mainRoute(options = {}) {
   assert.equal(s.game.run(cpActive(120)), true, 'second checkpoint');
 
   // Zero-G Lounge (west, low gravity): the bar counter (64 px, only a floaty jump), wheel W4 in low gravity, the 80 px chip pit, shaft B
-  d.go(1700, 'left'); d.clear(1580, 1660, 'lounge Walker');   // the Walker (x1608) spawns once Nova is within a screen of it
+  d.go(1700, 'left'); d.clear(1580, 1660, 'lounge Walker');   // the Walker (x1608) spawns once Giga is within a screen of it
   d.go(1548, 'left'); d.hopTo(1504, 208, 'bar counter', { hold: 44 });
   d.clearAir(1300, 1560, 'lounge Drone');
   d.go(1476, 'left'); at(272, 'down off the bar counter', 300, ['left']);
@@ -350,7 +350,7 @@ function mainRoute(options = {}) {
   return d;
 }
 
-// ---- Positioned fixtures (Nova stands at (x, feet) with the camera where the route would have it; enemies isolated unless `combat`) ----
+// ---- Positioned fixtures (Giga stands at (x, feet) with the camera where the route would have it; enemies isolated unless `combat`) ----
 function section(x, feet, options = {}) {
   const s = startFresh(STAGE, { isolateEnemies: !options.combat });
   s.game.run(`Math.random=srng(${options.seed || 2026})`);
@@ -383,7 +383,7 @@ function heartRoute() {
   d.go(841);
   for (let i = 0; i < 500; i++) { d.step(['left']); if (i > 3 && d.state().ground) break; }
   d.landFeet(304, 'chute alcove floor');
-  assert.ok(d.state().x < 832, 'Nova stands in the alcove, west of the chute: ' + d.state().x);
+  assert.ok(d.state().x < 832, 'Giga stands in the alcove, west of the chute: ' + d.state().x);
   d.go(740, 'left'); d.wait("hasCollectible('heart-gravity')", 'heart-gravity', 90, ['left']);
   return d;
 }
@@ -417,7 +417,7 @@ function tankExit(d) {
 // Marquee crown (Extra Life, bumper chain): from the walkway's west end, a held jump onto the chip stack lands on B2 with jump held (157.5 px bounce);
 // steering west `steerAt` ticks after the take-off (the spec's window is 32-60) carries her into the sign's mouth (cols 183-185, rows 6-8).
 // Steering west 28-36 ticks after the first step enters the mouth with the jump held (a sweep of steerAt 0-56 found only that window
-// entering the room; 40 and later carry Nova east onto the walkway).
+// entering the room; 40 and later carry Giga east onto the walkway).
 function crownHop(d, { held = true, steerAt = 32, limit = 200 } = {}) {
   d.step();
   for (let i = 0; i < limit; i++) {
@@ -441,7 +441,7 @@ function crownExit(d) {
   return d;
 }
 
-// ---- Boss door: Nova stands 30 px before the shutter with the camera where the route would have it (ordinary enemies isolated) ----
+// ---- Boss door: Giga stands 30 px before the shutter with the camera where the route would have it (ordinary enemies isolated) ----
 function doorFixture(seed, { setup = '' } = {}) {
   const s = startFresh(STAGE, { isolateEnemies: true }), g = s.game;
   g.run(`(()=>{const L=G.level,d=L.door;G.state='play';G.phase='play';G.pt=120;const P=G.player;P.state='normal';P.inv=0;
@@ -453,8 +453,8 @@ function doorFixture(seed, { setup = '' } = {}) {
 }
 
 // ---- Negative checks: raw input for attempts that must fail ----
-// Raw input stepper: Nova may die. Script items are [buttons, ticks] or [policy(state, tick, session) => buttons, ticks]. `watch(state)` flags a
-// place Nova must never reach. Returns the lowest feet, every landing and the outcome.
+// Raw input stepper: Giga may die. Script items are [buttons, ticks] or [policy(state, tick, session) => buttons, ticks]. `watch(state)` flags a
+// place Giga must never reach. Returns the lowest feet, every landing and the outcome.
 function attempt(x, feet, setup, script, options = {}) {
   const s = startFresh(STAGE, { isolateEnemies: true });
   s.game.run(`Math.random=srng(${options.seed || 2026})`);

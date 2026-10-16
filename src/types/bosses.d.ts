@@ -38,6 +38,8 @@ interface BossDisplay {
   sprite: () => Sprite;
   // Stage reveals use a native-scale gameplay pose; `sprite` remains the compact menu bust.
   introSprite?: () => Sprite;
+  // Band-relative y of the reveal sprite's anchor (default 80). Set it when the pose's art is not centred on that line.
+  introOffsetY?: number;
   reveal: boolean; portraitY: number; introY: number;
 }
 /** registerBoss() argument: definitions merge into the existing entry, so any field may be partial. */

@@ -41,8 +41,8 @@ function rosterShotDraw(name, frames) {
         drawW(set[frames > 1 ? (s.t >> 2) % frames : 0], cx(s), cy(s), s.vx < 0);
     };
 }
-// ---- Gnat (6×6): hovers beside Nova, shivers, then darts in a straight line. It is leashed to a home (its marker,
-// or the Hive Carrier that released it) and flies back when Nova leaves; a released Gnat whose Carrier dies flies off.
+// ---- Gnat (6×6): hovers beside Giga, shivers, then darts in a straight line. It is leashed to a home (its marker,
+// or the Hive Carrier that released it) and flies back when Giga leaves; a released Gnat whose Carrier dies flies off.
 class Gnat extends Enemy {
     constructor(x, y, hive = null) {
         super(x, y - 5, 6, 6, 1);
@@ -254,7 +254,7 @@ class Crawler extends Enemy {
         drawW(set[rot * 2 + ((this.t >> 3) & 1)], cx(this), cy(this), false, this.fl());
     }
 }
-// ---- Shellguard (16×15): shut armor deflects every shot; it opens near Nova to fire a three-way spread.
+// ---- Shellguard (16×15): shut armor deflects every shot; it opens near Giga to fire a three-way spread.
 class Shellguard extends Enemy {
     constructor(x, y) { super(x, y, 16, 15, 3); this.mode = 0; this.timer = 70; }
     hurt(s) { return this.mode === 2 ? super.hurt(s) : 'deflect'; }
@@ -385,7 +385,7 @@ class Lancer extends Enemy {
         drawW(S[f], cx(this), this.y + this.h, this.face < 0, this.fl());
     }
 }
-// ---- Bomber (24×14): patrols at its marker height and drops bombs when it passes over Nova.
+// ---- Bomber (24×14): patrols at its marker height and drops bombs when it passes over Giga.
 class Bomber extends Enemy {
     constructor(x, y) { super(x, y - 4, 24, 14, 4); this.baseY = this.y; this.x0 = x; this.cool = 50; this.bay = 0; }
     think() {
@@ -511,7 +511,7 @@ function bigEnemyDeath(e) {
         G.shake = 8;
     SFX('bigexplode');
 }
-// ---- Hive Carrier (40×22): drifts above the route toward Nova and releases Gnats, keeping up to three alive.
+// ---- Hive Carrier (40×22): drifts above the route toward Giga and releases Gnats, keeping up to three alive.
 class HiveCarrier extends Enemy {
     constructor(x, y) {
         super(x, y - 4, 40, 22, 12);

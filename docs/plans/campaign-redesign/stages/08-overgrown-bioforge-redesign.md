@@ -2,7 +2,7 @@
 
 Status: **implemented in the working tree (2026-10-08); awaiting playtest.** The map, records, triggered snappers, brambles, caps and updrafts are in `src/levels.ts` and `src/world.ts`; the Verdant Hornet is `src/hornet.ts`; the runtime art is `src/bioforge-art.ts`, `src/bioforge-rooms.ts` and `src/bioforge-hazards.ts` with the owner-approved v3 palette. Verified by `tools/check-bioforge.cjs` (structure, real-input route with and without enemies, door to Hive Needle, secrets, negatives, recovery and retries, hazard runtime), `tools/check-hornet.cjs`, the nature entry of `tools/check-stages.cjs`, and `tools/check-all.cjs` (20/20). Not done: the hidden-room reveal (engine item 4; the crown room stays behind fake walls), camera-audit captures in the browser, and the owner's playtest. Where the route check measured a different value from the static simulation, the text below gives the measured one. This page replaces the twenty-screen 14-row manifest in the [previous Overgrown Bioforge page](08-overgrown-bioforge.md) with a 320×28 layout. It keeps that page's identity (stage ID `nature`, the Verdant Hornet, the Hive Needle reward, the `nature` theme and music key) and its Hornet encounter contract, with the changes listed under [Verdant Hornet](#verdant-hornet). Its routes, gated chambers, thorn shutters and conveyors are superseded. Several mechanics used here do not exist yet; they are marked **new** and listed under [engine work required](#engine-work-required). Return to the [campaign plan](../README.md).
 
-The layout was authored as rectangles and markers in a scratch Python script, and the grid below was generated from it. The script checked row widths, marker support, checkpoint sanctuaries (three clear columns, no hazard in the two rows above), that every material cell is air in the authored map and that every fungus cap stands on solid cells. It simulated the key moves with the player constants from `src/player.ts` (`JUMPV −5.2`, `GRAV 0.25`, `MAXFALL 5.5`, `WALK 1.5`, `DASH 3.5`, `KICKV −5.0`, `WALLSLIDE 1.1`, the jump-release cut at −1.2, the 7-tick kick lock), the force constants from `src/world.ts` (`FORCE_LIFT 0.6`, rise cap −2.8) and the spring-vent speeds (−7.5, −9.0 held, release cut suppressed while rising). The wall probe matches the code: `solidAt` at y+6 and y+h−6, so **any solid cell, even a one-tile lip, is kickable** while Nova's feet are within about [top+6, bottom+20) of it. A randomized input search (thousands of jump, dash, direction and kick sequences per target) was run against every main-route challenge and sealed area with that probe, and a scripted bot walked the whole main route with plain jumps only. **These are static simulations, not route checks with real input.** Enemies, knockback, the Boots air dash and the Helmet ram (except where stated) are not modelled.
+The layout was authored as rectangles and markers in a scratch Python script, and the grid below was generated from it. The script checked row widths, marker support, checkpoint sanctuaries (three clear columns, no hazard in the two rows above), that every material cell is air in the authored map and that every fungus cap stands on solid cells. It simulated the key moves with the player constants from `src/player.ts` (`JUMPV −5.2`, `GRAV 0.25`, `MAXFALL 5.5`, `WALK 1.5`, `DASH 3.5`, `KICKV −5.0`, `WALLSLIDE 1.1`, the jump-release cut at −1.2, the 7-tick kick lock), the force constants from `src/world.ts` (`FORCE_LIFT 0.6`, rise cap −2.8) and the spring-vent speeds (−7.5, −9.0 held, release cut suppressed while rising). The wall probe matches the code: `solidAt` at y+6 and y+h−6, so **any solid cell, even a one-tile lip, is kickable** while Giga's feet are within about [top+6, bottom+20) of it. A randomized input search (thousands of jump, dash, direction and kick sequences per target) was run against every main-route challenge and sealed area with that probe, and a scripted bot walked the whole main route with plain jumps only. **These are static simulations, not route checks with real input.** Enemies, knockback, the Boots air dash and the Helmet ram (except where stated) are not modelled.
 
 ## Identity
 
@@ -14,7 +14,7 @@ The layout was authored as rectangles and markers in a scratch Python script, an
 | Size | 320×28 tiles, carved from a solid mass by `bioforgeRects` / `bioforgeMarkers` (proposed names); `BOSS_ROOM` copied at rows 6–19, so `bossRoomY` is 96 |
 | Floors | Greenhouse Atrium, Vine Scaffold, grow chamber, approach and arena: row 17 (y272). Canopy: row 7 (y112). Root Well and Pollination Engine floor W: row 19 (y304). Engine catwalk: row 13 (y208). Root Cellar: row 25 (y400). Crown room: row 5 (y80) |
 | Shape | **Swing (one full wave).** The run starts in the middle band, climbs into the canopy under the glass roof, plunges through the whole map into the root cellar and climbs back to the middle band, where the arena waits |
-| Signature hazard | Strike zone, `snapper` skin, **triggered** (**new** trigger mode): a thorn snapper that bites when Nova comes near |
+| Signature hazard | Strike zone, `snapper` skin, **triggered** (**new** trigger mode): a thorn snapper that bites when Giga comes near |
 | Also featured | Fungus caps (bounce pad, `fungus` skin, **new** skin); spore updrafts (force zone, `spore` skin, **new** skin). Thorn beds (spike tiles) are the only lethal surface |
 | Materials | Bramble (**new**: Blaze burns it, Gale cuts it, a snapper's bite chews it). Brittle block (exists; Helmet Ram Crest) in the helmet's proving ground |
 | Permanents | `heart-nature` (col 173, floor row 19) and `armor-helmet` (col 15, floor row 5). Both coordinates replace the registry values (152/8 and 232/7) |
@@ -22,9 +22,9 @@ The layout was authored as rectangles and markers in a scratch Python script, an
 
 ## Design rules for this stage
 
-- Main route: run, jump and the Nova Buster only. No dash, wall kick, special weapon or armor is ever required. A scripted bot crossed the whole map with plain jumps, the lifts and the caps (see [verification](#verification-of-this-design)).
+- Main route: run, jump and the Giga Buster only. No dash, wall kick, special weapon or armor is ever required. A scripted bot crossed the whole map with plain jumps, the lifts and the caps (see [verification](#verification-of-this-design)).
 - No weapon-keyed doors or controls. Snappers chew brambles, so the one bramble on the main route (the doorway hedge) is cleared by the stage's own hazard. The heart's bramble plug is also chewed by a snapper; Blaze or Gale is an optional shortcut, not the key.
-- The stage's verb is **baiting**. A snapper bites 18 ticks after Nova enters its reach, then rests for 72. Rushing in gets her bitten; stepping in and back out makes it bite the air, and the rest is the window to pass. Caps and updrafts add the second verb: **how high**.
+- The stage's verb is **baiting**. A snapper bites 18 ticks after Giga enters its reach, then rests for 72. Rushing in gets her bitten; stepping in and back out makes it bite the air, and the rest is the window to pass. Caps and updrafts add the second verb: **how high**.
 - **Shape: swing.** Middle band (atrium, row 17) → top (canopy, row 7) → bottom (roots, row 25) → middle band (engine and arena, row 17). The other stages:
   - Highway is deck → street → deck and the Foundry high → low → high; the Quarry is a valley (rim, gradual descent, climb out to the top).
   - Glacier descends to a bottom arena; Storm Reactor is low → high → low; Sky Turbine ascends from the map bottom to its crown.
@@ -32,7 +32,7 @@ The layout was authored as rectangles and markers in a scratch Python script, an
   - None starts and ends in the middle band or visits both the top and the bottom of the map, and no earlier arena sits in the middle band (`bossRoomY` 96; others use 0 or 224).
 - Lethal falls only into visible thorn beds: 32 px under the three canopy thorn gaps and in the engine's thorn pit. Every blind drop lands on safe floor: the grow chamber under the canopy gaps (a fall costs a walk back to the scaffold lift), the Root Well floor and the Plunge floor.
 - Turrets stand on a one-tile perch.
-- Snapper teach order: harmless (atrium A snaps ahead of a walker) → forced but safe (doorway B, 3 damage, chews the hedge) → costs progress (canopy C bites the landing of a gap; a bite drops Nova into the grow chamber) → lethal (D and the D2/D3 pair over thorn beds) → in tight tunnels (E/F with a Crawler, the heart tunnel) → combined with a Bomber (catwalk G) → as a tool (the hedge on the main route, the heart's plug).
+- Snapper teach order: harmless (atrium A snaps ahead of a walker) → forced but safe (doorway B, 3 damage, chews the hedge) → costs progress (canopy C bites the landing of a gap; a bite drops Giga into the grow chamber) → lethal (D and the D2/D3 pair over thorn beds) → in tight tunnels (E/F with a Crawler, the heart tunnel) → combined with a Bomber (catwalk G) → as a tool (the hedge on the main route, the heart's plug).
 - Fungus cap teach order: harmless (atrium C0 to an optional shelf) → forced, a miss costs a re-lift (scaffold C1) → lethal (engine island C3 over the thorn pit) → hidden route (C0 held, the helmet) → proving ground (crown C2 with the Helmet).
 - Spore updraft teach order: always-on lift (scaffold U1) → timed lift, a miss means waiting (root hall U2) → hidden route (crown U0).
 - The held-bounce lesson (C1 shelf) and the updraft lesson (U1) both come **after** the atrium, whose spore funnel the player passed on the way in. The helmet is found by going back with what the scaffold taught.
@@ -43,15 +43,15 @@ The layout was authored as rectangles and markers in a scratch Python script, an
 
 Record: `{ id, kind: 'strike', mode: 'trigger', skin: 'snapper', rect: [x, y, w, h], trigger: [x, y, w, h], tell: 18, active: 10, rest: 72, pushDir? }` in world px.
 
-- States: **armed** → (Nova's box overlaps `trigger`) **tell** 18 ticks (the pod rattles open, buds glow, a rising chirp) → **active** 10 ticks (the jaws snap across `rect`) → **rest** 72 ticks (jaws closed, wilted) → armed. Only Nova triggers it. The tell (18) is longer than the active window (10), per the hazards rework.
-- Bite: the **whole `rect`** is the damage area (today's timed `strike` beam uses a fixed 8 px width). While active it deals 3 to Nova and pushes her out at 4 px/tick on every overlapping tick, including while invulnerable (`pushDir`, else away from the rect's centre). It deals 3 to regular enemies in the rect, and on its first active tick it removes every bramble cell it overlaps.
+- States: **armed** → (Giga's box overlaps `trigger`) **tell** 18 ticks (the pod rattles open, buds glow, a rising chirp) → **active** 10 ticks (the jaws snap across `rect`) → **rest** 72 ticks (jaws closed, wilted) → armed. Only Giga triggers it. The tell (18) is longer than the active window (10), per the hazards rework.
+- Bite: the **whole `rect`** is the damage area (today's timed `strike` beam uses a fixed 8 px width). While active it deals 3 to Giga and pushes her out at 4 px/tick on every overlapping tick, including while invulnerable (`pushDir`, else away from the rect's centre). It deals 3 to regular enemies in the rect, and on its first active tick it removes every bramble cell it overlaps.
 - Reset: retry, respawn and the record's trigger and bite area leaving the screen return it to armed.
 - Timing used for every placement: a steady walker that enters a trigger zone ending 48 px or more before the bite reaches the bite after it has snapped (atrium A: arrives at tick 32). With the zone 32 px or less ahead, a walker is inside the bite at ticks 18–27 and is bitten. Every forced snapper needs at least 22 ticks for a dash to clear its bite from the trigger edge, so a rush is bitten (simulated, see [skip analysis](#skip-analysis-and-planned-negative-checks)).
-- Baiting: step into the trigger zone, step back out of the bite, wait for the snap, cross during the 72-tick rest. Every crossing below takes 52–63 ticks from the waiting spot. Once Nova has left a trigger zone the snapper stays armed and harmless until she enters it again.
+- Baiting: step into the trigger zone, step back out of the bite, wait for the snap, cross during the 72-tick rest. Every crossing below takes 52–63 ticks from the waiting spot. Once Giga has left a trigger zone the snapper stays armed and harmless until she enters it again.
 
 ### Fungus caps (bounce pad, `fungus` skin; skin new, mechanic exists)
 
-Existing `bounce` behavior: the pad is ordinary solid map cells; Nova resting on its top is launched at vy −7.5, or −9.0 if jump is held on the contact tick; the release cut is suppressed while she rises; enemies are launched at −7.5.
+Existing `bounce` behavior: the pad is ordinary solid map cells; Giga resting on its top is launched at vy −7.5, or −9.0 if jump is held on the contact tick; the release cut is suppressed while she rises; enemies are launched at −7.5.
 
 | Launch | Rise above the pad top | Ticks to apex | Horizontal drift at walk speed |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ Existing `force` behavior with `dir [0, −1]`: −0.6 px/tick per tick while ov
 | Zone | Rise | Simulated |
 | --- | --- | --- |
 | U1 scaffold (always) | floor y272 to float at feet ≈ y188–194 (zone top y192), then step east onto L1 (y208) | 44 ticks from the floor to feet y204, jump released |
-| U2 root hall (timed) | floor y400 to feet above y304, then step east onto W | 65 ticks jump released, 38 held: inside one 75-tick active window if Nova is in the column when it opens; otherwise she sinks back and waits |
+| U2 root hall (timed) | floor y400 to feet above y304, then step east onto W | 65 ticks jump released, 38 held: inside one 75-tick active window if Giga is in the column when it opens; otherwise she sinks back and waits |
 | U0 crown funnel (timed) | catches a held cap bounce whose head is in the funnel and carries her to its roof (feet y74) | needs the funnel active at the bounce apex |
 
 Tell: puffballs at the zone's foot swell and leak spores during the warning; a dense spore column while active.
@@ -85,12 +85,12 @@ Tell: puffballs at the zone's foot swell and leak spores during the warning; a d
 
 | Section | Columns | Floor | Content |
 | --- | --- | --- | --- |
-| 1 Greenhouse Atrium | 0–41 | 17 | Tall glasshouse hall (ceiling y96). **Snapper lesson (harmless):** A snaps ahead of a walker. Walker. **Cap lesson (harmless):** C0 on a stump bounces Nova to an optional planter shelf (small health). A hanging root and spores drifting from a dark notch in the ceiling (the helmet clue). **Doorway:** a bramble hedge fills the glasshouse doorway under snapper B (forced: B's bite chews the hedge and costs 3 HP if Nova stands in it). |
-| 2 Vine Scaffold | 42–53 | 17 → 7 | CP 1. **Updraft lesson (always on):** U1 lifts Nova onto the floating ledge L1. **Cap, forced:** C1 on L1 bounces her onto the canopy; a miss drops her back to the floor. A held bounce reaches a shelf above (small energy, the held-bounce lesson). Drone. |
-| 3 Canopy Walk | 54–111 | 7 | Branch walkways under the glass roof (headroom 80 px), over the open grow chamber (floor 17). Gap G1. Walker. **Snapper costs progress:** C hangs over the landing of gap G2; a bite drops Nova into the grow chamber, and she walks back to U1. Drone, gap G3, Hive Carrier. CP 2 on branch D, large health. |
-| 4 Thorn Canopy | 112–183 | 7 | The canopy over solid mass; gaps now have thorn beds 32 px down (visible). TG1 with a Turret on its perch. **Lethal snapper:** D hangs over TG2 (a bite mid-jump drops Nova into the thorns). **Pair:** D2 over TG3, D3 on the landing branch. The Root Well (2-wide hole, heart secret) is hopped. The canopy ends at the Plunge. |
+| 1 Greenhouse Atrium | 0–41 | 17 | Tall glasshouse hall (ceiling y96). **Snapper lesson (harmless):** A snaps ahead of a walker. Walker. **Cap lesson (harmless):** C0 on a stump bounces Giga to an optional planter shelf (small health). A hanging root and spores drifting from a dark notch in the ceiling (the helmet clue). **Doorway:** a bramble hedge fills the glasshouse doorway under snapper B (forced: B's bite chews the hedge and costs 3 HP if Giga stands in it). |
+| 2 Vine Scaffold | 42–53 | 17 → 7 | CP 1. **Updraft lesson (always on):** U1 lifts Giga onto the floating ledge L1. **Cap, forced:** C1 on L1 bounces her onto the canopy; a miss drops her back to the floor. A held bounce reaches a shelf above (small energy, the held-bounce lesson). Drone. |
+| 3 Canopy Walk | 54–111 | 7 | Branch walkways under the glass roof (headroom 80 px), over the open grow chamber (floor 17). Gap G1. Walker. **Snapper costs progress:** C hangs over the landing of gap G2; a bite drops Giga into the grow chamber, and she walks back to U1. Drone, gap G3, Hive Carrier. CP 2 on branch D, large health. |
+| 4 Thorn Canopy | 112–183 | 7 | The canopy over solid mass; gaps now have thorn beds 32 px down (visible). TG1 with a Turret on its perch. **Lethal snapper:** D hangs over TG2 (a bite mid-jump drops Giga into the thorns). **Pair:** D2 over TG3, D3 on the landing branch. The Root Well (2-wide hole, heart secret) is hopped. The canopy ends at the Plunge. |
 | 5 The Plunge | 184–187 | 25 | Blind 288 px drop down a vine shaft onto the root floor; CP 3, large health. |
-| 6 Root Cellar | 188–229 | 25 | Root tunnel T1 (64 px tall): ceiling snapper E, a Crawler, floor snapper F. Root Hall (192 px tall): Lancer, Hopper, small energy. **Timed updraft U2** lifts Nova onto the engine floor W. |
+| 6 Root Cellar | 188–229 | 25 | Root tunnel T1 (64 px tall): ceiling snapper E, a Crawler, floor snapper F. Root Hall (192 px tall): Lancer, Hopper, small energy. **Timed updraft U2** lifts Giga onto the engine floor W. |
 | 7 Pollination Engine | 230–271 | 19 → 13 | CP 4 on W. **Lethal cap:** hop onto island cap C3 in a thorn pit and steer the bounce onto the overhang catwalk E (96 px up). Catwalk snapper G under a Bomber, a Turret on its perch, then a 64 px drop into the approach. |
 | 8 Approach | 272–303 | 17 | Enemy-free. Large health and large energy, then the shared `BOSS_ROOM` shutter at 304 (rows 14–16). |
 | Arena | 304–319 | 17 | `BOSS_ROOM` copied at rows 6–19; `bossRoomY` 96. Boss marker col 315, row 16. |
@@ -357,13 +357,13 @@ Delays are extra ticks after the 60-tick grace. All rects are world pixels.
 | --- | --- | --- | --- | --- | --- |
 | `bioforge-snap-a` | [160,224,32,48] | cols 10–11, rows 14–16 (floor snapper) | [112,224,48,48] (cols 7–9) | away from centre | Atrium lesson: a walker arrives at tick 32, after the snap |
 | `bioforge-snap-b` | [624,224,32,48] | cols 39–40, rows 14–16 (hangs from the lintel) | [592,224,64,48] (cols 37–40) | −1 | Doorway: chews the hedge (col 40); a walker reaches the bite at tick 21 and is bitten |
-| `bioforge-snap-c` | [1232,64,32,48] | cols 77–78, rows 4–6 (hangs from the roof) | [1136,64,48,48] (cols 71–73, G2 take-off) | −1 | Bites the G2 landing; a bite mid-jump drops Nova into the grow chamber |
+| `bioforge-snap-c` | [1232,64,32,48] | cols 77–78, rows 4–6 (hangs from the roof) | [1136,64,48,48] (cols 71–73, G2 take-off) | −1 | Bites the G2 landing; a bite mid-jump drops Giga into the grow chamber |
 | `bioforge-snap-d` | [2080,48,64,64] | cols 130–133, rows 3–6 (over TG2) | [2064,48,16,64] (col 129, the edge) | −1 | Lethal: a jump taken at once is bitten over the thorns |
 | `bioforge-snap-d2` | [2304,48,64,64] | cols 144–147, rows 3–6 (over TG3) | [2288,48,16,64] (col 143) | −1 | Lethal, as D |
 | `bioforge-snap-d3` | [2400,64,48,48] | cols 150–152, rows 4–6 (floor snapper) | [2352,64,96,48] (cols 147–152) | −1 | TG3 landing: wait on cols 147–149 for the snap |
 | `bioforge-snap-well` | [2560,272,48,32] | cols 160–162, rows 17–18 (wall snapper at the well foot) | [2560,272,32,32] (well floor, cols 160–161) | −1 | Heart: its bite chews the plug (col 162) |
 | `bioforge-snap-tunnel` | [2720,272,32,32] | cols 170–171, rows 17–18 | [2688,272,64,32] (cols 168–171) | −1 | Heart tunnel bait |
-| `bioforge-snap-e` | [3088,336,32,48] | cols 193–194, rows 21–23 (ceiling snapper) | [3056,336,64,64] (cols 191–194) | away from centre | Root tunnel; reaches 10 px below the head of a standing Nova |
+| `bioforge-snap-e` | [3088,336,32,48] | cols 193–194, rows 21–23 (ceiling snapper) | [3056,336,64,64] (cols 191–194) | away from centre | Root tunnel; reaches 10 px below the head of a standing Giga |
 | `bioforge-snap-f` | [3216,352,32,48] | cols 201–202, rows 22–24 (floor snapper) | [3184,336,64,64] (cols 199–202) | away from centre | Root tunnel; the 64 px ceiling stops a jump over it |
 | `bioforge-snap-g` | [4192,160,32,48] | cols 262–263, rows 10–12 (floor snapper) | [4160,160,64,48] (cols 260–263) | away from centre | Catwalk, under the Bomber; the 64 px headroom stops a jump over it |
 
@@ -459,17 +459,17 @@ Do not describe these placements to the user in chat. The three use different pa
 ### Crown loft: Extra Life (Helmet Ram Crest proving ground)
 
 - **Where.** Inside the crown room, west of the capsule: cap C2 sits on the room floor under two brittle cells (9,2), (10,2); above them the loft (rows 0–1, floor y32) holds an Extra Life at col 12.
-- **Without the Helmet** the cap only bounces Nova into the brittle ceiling 6 px over her head (harmless). With it (collected 6 tiles east), a bounce aligned under one brittle cell breaks it (one cell costs 1.2 px/tick) and carries her through; she drifts east or west onto the loft floor. Simulated with the `ramBrittleCeilings` rule: plain and held bounces with west steering land in the loft. Two 1×1 records keep an aligned ram cheap; a ram straddling both cells costs 2.4, and by estimate a plain bounce then stops about 1 px short of the loft floor (a held one still makes it).
+- **Without the Helmet** the cap only bounces Giga into the brittle ceiling 6 px over her head (harmless). With it (collected 6 tiles east), a bounce aligned under one brittle cell breaks it (one cell costs 1.2 px/tick) and carries her through; she drifts east or west onto the loft floor. Simulated with the `ramBrittleCeilings` rule: plain and held bounces with west steering land in the loft. Two 1×1 records keep an aligned ram cheap; a ram straddling both cells costs 2.4, and by estimate a plain bounce then stops about 1 px short of the loft floor (a held one still makes it).
 - **Exit.** Drop back through the hole and steer while falling: simulated, she lands beside the pad within 43–124 ticks. Landing on the pad just bounces her again; steering ends the loop.
 - One-step chain: it needs only the Helmet, found in the same room. The fake wall hides the loft and the brittle cells from the atrium.
 
 ### Root Well: `heart-nature` (signature hazard as tool at the foot of a pit)
 
 - **Taught first.** At the doorway (the only way on) snapper B's bite chews the bramble hedge: "snappers eat brambles".
-- **Clue.** A 2-tile hole in the thorn canopy (cols 160–161) that the main route hops. Unlike the thorn gaps it shows no thorn bed: vines and an amber seed-glow run down its walls into the 48 px the camera shows below Nova's feet, and the snapper's rattle can be heard when she stands at the edge.
+- **Clue.** A 2-tile hole in the thorn canopy (cols 160–161) that the main route hops. Unlike the thorn gaps it shows no thorn bed: vines and an amber seed-glow run down its walls into the 48 px the camera shows below Giga's feet, and the snapper's rattle can be heard when she stands at the edge.
 - **Way in.** Drop or slide in: the floor (row 19) is dry, 192 px down. At the foot, a wall snapper (`bioforge-snap-well`) is rooted in the west wall and a bramble plug fills the east wall (col 162, rows 17–18). Landing triggers the snapper; its bite covers the bottom two rows and the plug.
 - **Earning it.** Jump when it rattles: a full jump pressed within 10 ticks of the tell (or within about 4 ticks of landing from a drop) clears the bite (simulated). The bite chews the plug, and the tunnel behind it opens at floor level. A player who just stands takes 3 damage and is pushed against the west wall, and the plug still goes, so the cost of not knowing is health, not progress. In the tunnel, snapper T must be baited in a 2-row passage (step in, step back, pass in its rest). The Heart lies at col 173, 13 tiles east of the shaft (more than 128 px, so it shows only inside the tunnel).
-- **Optional shortcut.** Blaze (burn) or Gale (cut, one cell per leg) clears the plug from a wall slide on the opposite wall, since a sliding Nova fires away from her wall. A small energy lies on the well floor for that.
+- **Optional shortcut.** Blaze (burn) or Gale (cut, one cell per leg) clears the plug from a wall slide on the opposite wall, since a sliding Giga fires away from her wall. A small energy lies on the well floor for that.
 - **Exit.** Back west and kick-climb the 2-wide well (simulated: 1,482 of 1,500 random sequences from the well floor reached the canopy). The snapper re-arms after its rest; jumping off the floor at once avoids it.
 - **Bypass check.** The tunnel is enclosed by mass on every side except the plug; nothing above (the canopy is 128 px up) or below (rows 19–27 are solid) connects to it. From the Plunge (x2944 or more) the camera's left edge stays east of x2823, so the tunnel's end (x2800) never shows.
 - Needs a positioned stage-check fixture: drop in, avoid the bite, enter after the chew, bait T, collect, climb out; negatives: the plug is solid until chewed, burned or cut; a Buster shot does nothing.
@@ -518,7 +518,7 @@ Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. 
 
 ## Skip analysis and planned negative checks
 
-Every main-route challenge was rechecked for kicks off one-tile faces (branch ends, lips, perches, the catwalk end). Snapper rushes were searched with a snapper model (trigger, 18-tick tell, 10-tick bite over the full rect, 72-tick rest): a run counts as a skip if Nova gets past the bite without ever having been bitten while the snapper has not yet bitten. Every row below is a static simulation.
+Every main-route challenge was rechecked for kicks off one-tile faces (branch ends, lips, perches, the catwalk end). Snapper rushes were searched with a snapper model (trigger, 18-tick tell, 10-tick bite over the full rect, 72-tick rest): a run counts as a skip if Giga gets past the bite without ever having been bitten while the snapper has not yet bitten. Every row below is a static simulation.
 
 | Challenge | Possible skip | Why it fails | Negative check |
 | --- | --- | --- | --- |
@@ -538,9 +538,9 @@ C3 timing (measured by the route check, real input, plain and held bounces alike
 
 ## Camera audit plan (capture before handover)
 
-The camera keeps Nova's feet at screen y176 and her centre at x128, clamped to the map (0–224 vertically, 0–4624 horizontally before the door). Positions below were computed from those rules.
+The camera keeps Giga's feet at screen y176 and her centre at x128, clamped to the map (0–224 vertically, 0–4624 horizontally before the door). Positions below were computed from those rules.
 
-| Nova stands at | Must see | Must not see |
+| Giga stands at | Must see | Must not see |
 | --- | --- | --- |
 | Atrium floor under the funnel (col 22, feet y272) | The hanging root, the spores falling, the planter shelf | The crown room and capsule (fake wall) |
 | Atrium jump apex there (feet y220) | The funnel mouth and shaft | The crown room interior, the capsule (both under the fake wall) |
@@ -553,7 +553,7 @@ The camera keeps Nova's feet at screen y176 and her centre at x128, clamped to t
 | Root Hall at U2 (col 228, feet y400) | The W edge 96 px up | — |
 | W edge (col 244, feet y304) | The island, the thorn pit, overhang E | — |
 
-Also check that every carved interior has a back wall, that the thorn beds read as lethal from every take-off, that the well's foot shows no thorns, and that the hidden crown cells show as solid ceiling until Nova enters.
+Also check that every carved interior has a back wall, that the thorn beds read as lethal from every take-off, that the well's foot shows no thorns, and that the hidden crown cells show as solid ceiling until Giga enters.
 
 ## Verdant Hornet
 
@@ -577,10 +577,10 @@ Unchanged from the [previous page's encounter](08-overgrown-bioforge.md#verdant-
 
 None of the following exists yet; the layout depends on it. Following the stored user preference, the hazard runtime changes (items 1–3) should go to a Sonnet agent, while the layout stays with the stage designer.
 
-1. **Triggered strike zone** (`kind: 'strike'`, `mode: 'trigger'`): validation of `trigger`, `tell`, `active`, `rest`; armed/tell/active/rest state driven by Nova's box, advancing with the world clock; the bite uses the full `rect` (today's beam uses a fixed 8 px width); 3 damage plus 4 px/tick push-out (`pushDir`) on every overlapping tick; 3 damage to regular enemies; reset on retry, respawn and when the record is fully offscreen; types in `src/types/model.d.ts`; art and the rattle/snap cues. The legacy `thorn` kind stays unused.
+1. **Triggered strike zone** (`kind: 'strike'`, `mode: 'trigger'`): validation of `trigger`, `tell`, `active`, `rest`; armed/tell/active/rest state driven by Giga's box, advancing with the world clock; the bite uses the full `rect` (today's beam uses a fixed 8 px width); 3 damage plus 4 px/tick push-out (`pushDir`) on every overlapping tick; 3 damage to regular enemies; reset on retry, respawn and when the record is fully offscreen; types in `src/types/model.d.ts`; art and the rattle/snap cues. The legacy `thorn` kind stays unused.
 2. **Bramble material** (`kind: 'bramble'`): solid claimed cells like a cracked block; Blaze fireball or flame removes the hit cell and every bramble cell touching it (spreading over a few ticks); a Gale blade removes one cell per leg; a triggered snapper's first active tick removes every bramble cell in its bite; other shots deflect. Loaded-map removal state (kept on retry, restored on a fresh load).
 3. **Skins:** `WORLD_SKINS.force.nature = 'spore'`, `WORLD_SKINS.bounce.nature = 'fungus'`, a `snapper` skin for `strike` (arc beams keep theirs), with art in `src/world-art.ts` and sounds in `src/audio.ts`.
-4. **Hidden-room reveal** (proposal): `bioforgeHiddenCells` in the loader's hidden-cell switch, plus a prerendered interior for those rects. While Nova's box overlaps a hidden rect, draw the interior and skip that fake wall, so she and the capsule are visible inside the crown room and loft. Without it the stage still works, but Nova is concealed inside them, as in the Aqueduct's Heart tunnel. The fake wall must also cover world-art materials (the brittle cells).
+4. **Hidden-room reveal** (proposal): `bioforgeHiddenCells` in the loader's hidden-cell switch, plus a prerendered interior for those rects. While Giga's box overlaps a hidden rect, draw the interior and skip that fake wall, so she and the capsule are visible inside the crown room and loft. Without it the stage still works, but Giga is concealed inside them, as in the Aqueduct's Heart tunnel. The fake wall must also cover world-art materials (the brittle cells).
 5. **`nature` theme art** (terrain, thorn beds, sky/far/mid, `paintBioforgeBackWall()`) and the `nature` enemy palette.
 6. **Stage content:** `bioforgeRects`, `bioforgeMarkers`, `bioforgeChunks()` copying `BOSS_ROOM` at rows 6–19 (door rows 14–16, `bossRoomY` 96), `LEVEL_DATA.nature` gimmicks, materials and permanents.
 7. **Registry:** `UPGRADE_DATA` coordinates and clue rects for `heart-nature` (173/19) and `armor-helmet` (15/5), both added to `UNGATED_IDS`; the placement registry in the [campaign plan](../README.md) updated.
@@ -603,5 +603,5 @@ The searches under-approximate an expert: their input family is finite, and they
 ## Open questions
 
 - **Hive Needle revisit.** The rework suggests a material that the stage's own reward affects on a revisit (gas sacs). This layout has none, to keep one new material family; a gas sac cache could be added later without changing the route.
-- **Hidden-room reveal** (engine item 4) is a proposal; the Aqueduct precedent (Nova concealed inside the hidden tunnel) is the fallback.
+- **Hidden-room reveal** (engine item 4) is a proposal; the Aqueduct precedent (Giga concealed inside the hidden tunnel) is the fallback.
 - **Snapper numbers** (tell 18, active 10, rest 72) are design values; route checks with real input should confirm the bait windows feel fair before tuning the placements.

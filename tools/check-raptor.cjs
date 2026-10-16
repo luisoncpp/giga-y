@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
 const { advance } = require('./stage-harness.cjs');
 
-// Helpers live in the VM so each case reads like game code: T.stage() puts Nova in a boss room, T.make(hp) spawns a fighting Raptor.
+// Helpers live in the VM so each case reads like game code: T.stage() puts Giga in a boss room, T.make(hp) spawns a fighting Raptor.
 const PRELUDE = `globalThis.T = (() => {
   const a = (ok, m) => { if (!ok) throw Error(m); };
   const stage = (id = 'intro') => {
@@ -30,7 +30,7 @@ const PRELUDE = `globalThis.T = (() => {
   return { a, stage, make, run, toWarning, toActive, rel };
 })()`;
 
-const game = createGame({ botTuning: true }); // boss values as authored; Nova's damage scale is checked in check-upgrades.cjs
+const game = createGame({ botTuning: true }); // boss values as authored; Giga's damage scale is checked in check-upgrades.cjs
 const inVM = fn => game.run('(' + fn + ')()');
 game.run(PRELUDE);
 
@@ -102,7 +102,7 @@ inVM(() => {
     const b = T.make(hp), P = G.player; P.x = R.l + 20; P.y = R.floor - P.h;
     T.toWarning(b, 'fan'); T.run(b, 29);
     a(Math.abs(T.rel(b, R) - 112) < 1e-9, 'fan warns at hover centre y 112');
-    P.x = R.r - 40; P.y = R.floor - P.h - 40; // Nova's position when the aim is captured (warning tick 30)
+    P.x = R.r - 40; P.y = R.floor - P.h - 40; // Giga's position when the aim is captured (warning tick 30)
     b.update(); const px = cx(P), py = cy(P), ox = cx(b), oy = cy(b), base = Math.atan2(py - oy, px - ox);
     a(Math.abs(b.aimA - base) < 1e-9 && !G.eshots.length, 'aim captured on warning tick 30');
     P.x = R.l + 8; P.y = R.floor - P.h; // later movement must not re-aim
@@ -131,7 +131,7 @@ inVM(() => {
     const b = T.make(28), P = G.player;
     P.x = dirWant > 0 ? R.r - 40 : R.l + 26; P.y = R.floor - P.h;
     T.toWarning(b, 'swoop');
-    a(b.dir === dirWant && b.stance === 'swoop', 'swoop direction locked toward Nova at warning start');
+    a(b.dir === dirWant && b.stance === 'swoop', 'swoop direction locked toward Giga at warning start');
     const x0 = b.x;
     for (let i = 0; i < 29; i++) { P.x = dirWant > 0 ? R.l + 20 : R.r - 40; b.update(); a(b.dir === dirWant, 'direction never re-aims'); }
     a(b.x === x0 && b.ai === 'warning', 'stationary horizontally while warning');
@@ -162,7 +162,7 @@ inVM(() => {
   const P = G.player;
   for (const [airborne, push] of [[false, 1.0], [true, 1.4]]) {
     const b = T.make(28); P.x = R.mid + 60; P.state = 'normal';
-    T.toWarning(b, 'gust'); a(b.dir === 1, 'gust direction locked toward Nova at warning start');
+    T.toWarning(b, 'gust'); a(b.dir === 1, 'gust direction locked toward Giga at warning start');
     T.run(b, 15); const warnX = P.x; T.run(b, 14);
     a(P.x === warnX && !G.eshots.length, 'no push or shot during the intake warning');
     P.x = R.mid - 40; // moves to the other side: direction stays
@@ -190,7 +190,7 @@ inVM(() => {
   const d = T.make(28); P.x = R.mid; T.toActive(d, 'gust'); d.dir = 1; P.airDashT = 5; const dx = P.x; d.update(); a(P.x === dx, 'air dash ignores the gust');
   // aim captured at tick 30
   const e = T.make(28); P.x = R.l + 30; P.y = R.floor - P.h; P.airDashT = 0; T.toActive(e, 'gust'); T.run(e, 30);
-  P.x = R.r - 30; P.airDashT = 5; const aim = Math.atan2(cy(P) - cy(e), cx(P) - cx(e)); e.update(); // air dash: no push moves Nova this tick
+  P.x = R.r - 30; P.airDashT = 5; const aim = Math.atan2(cy(P) - cy(e), cx(P) - cx(e)); e.update(); // air dash: no push moves Giga this tick
   const s = G.eshots[0]; a(Math.abs(Math.atan2(s.vy, s.vx) - aim) < 1e-9, 'blade aim captured at active tick 30');
   P.x = R.l + 30; const vx = s.vx; s.update(); a(s.vx === vx, 'blade never re-aims');
 });
@@ -262,7 +262,7 @@ inVM(() => {
   // retry clears the actor with the rest of the encounter
   R = T.stage(); b = T.make(28); T.toActive(b, 'fan'); T.run(b, 3);
   G.player.die(); for (let i = 0; i < 175; i++) tick();
-  a(G.boss === null && G.eshots.length === 0 && !G.ents.some(e => e.boss), 'retry after Nova dies clears the Raptor and its shots');
+  a(G.boss === null && G.eshots.length === 0 && !G.ents.some(e => e.boss), 'retry after Giga dies clears the Raptor and its shots');
 });
 console.log('PASS raptor: contact 4 and blade 3 through tick(), death clears shots then victory flag, retry clears the encounter');
 
@@ -337,16 +337,16 @@ function bossFight(stageId, { seed, weapon = 0, ownSpecials = false }) {
   }
   return { s, g, ticks, maxStun, dead: g.run("G.player.state==='dead'"), phase: g.run('G.phase'), hp: g.run('G.player.hp'), bossHp: g.run('G.boss?G.boss.hp:0') };
 }
-const fight = (stage, opts) => { const r = bossFight(stage, opts); assert.equal(r.dead, false, `Nova survived (${stage}, seed ${opts.seed}, weapon ${opts.weapon || 0})`); assert.equal(r.phase, 'victory'); return r; };
+const fight = (stage, opts) => { const r = bossFight(stage, opts); assert.equal(r.dead, false, `Giga survived (${stage}, seed ${opts.seed}, weapon ${opts.weapon || 0})`); assert.equal(r.phase, 'victory'); return r; };
 for (const seed of [1, 2, 2026]) {
   const r = fight('intro', { seed });
   assert.equal(r.g.run('G.lives'), 3);
-  console.log(`PASS raptor: real-input Buster-only fight on the flat arena, seed ${seed}: door, intro fill and victory in ${r.ticks} ticks, Nova HP ${r.hp}`);
+  console.log(`PASS raptor: real-input Buster-only fight on the flat arena, seed ${seed}: door, intro fill and victory in ${r.ticks} ticks, Giga HP ${r.hp}`);
 }
 {
   const r = fight('intro', { seed: 2026, weapon: 3, ownSpecials: true });
   assert.equal(r.maxStun, 30);
-  console.log(`PASS raptor: real-input Spark Seeker fight, weakness stun seen, victory in ${r.ticks} ticks, Nova HP ${r.hp}`);
+  console.log(`PASS raptor: real-input Spark Seeker fight, weakness stun seen, victory in ${r.ticks} ticks, Giga HP ${r.hp}`);
 }
 // Sky Turbine's own boss room, then the reward lifecycle: clear flag -> Gale Cutter -> saved -> reload -> select.
 {
@@ -364,7 +364,7 @@ for (const seed of [1, 2, 2026]) {
   assert.equal(g.run('G.state'), 'hub');
   console.log(`PASS raptor: Sky Turbine boss room fight (${r.ticks} ticks) -> clear flag 'raptor' -> Gale Cutter reward -> save -> reload -> select`);
 }
-// Nova dying mid-fight: retry clears the Raptor and its shots and returns to the door checkpoint with a fresh 28 HP boss.
+// Giga dying mid-fight: retry clears the Raptor and its shots and returns to the door checkpoint with a fresh 28 HP boss.
 {
   const { startFresh } = require('./stage-harness.cjs');
   const s = startFresh('wind', { isolateEnemies: true }), g = s.game;
@@ -372,7 +372,7 @@ for (const seed of [1, 2, 2026]) {
   for (let i = 0; i < 600 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });
   assert.equal(g.run("G.phase"), 'boss');
   for (let i = 0; i < 3000 && g.run("G.player.state!=='dead'"); i++) advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.player.state"), 'dead', 'a passive Nova is killed');
+  assert.equal(g.run("G.player.state"), 'dead', 'a passive Giga is killed');
   advance(s, [], 175, { assertAlive: false });
   assert.equal(g.run("G.boss===null&&G.eshots.length===0&&!G.ents.some(e=>e.boss)&&G.player.hp===G.player.maxhp&&G.player.state!=='dead'"), true, 'retry clears the encounter');
   assert.equal(g.run("Math.abs((G.checkpoint.y)-(G.level.door.bot+1)*16)<1&&G.checkpoint.x<G.level.door.col*16"), true, 'returns to the door checkpoint');

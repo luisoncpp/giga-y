@@ -109,7 +109,7 @@ interface LevelGimmick {
   /** State seen by the last updateWorldActors() call; drives one-shot sounds and impact effects. */
   lastState?: string;
   centerX0?: number; topY0?: number; centerX1?: number; topY1?: number; width?: number; height?: number;
-  /** platform: 'shuttle' (default) runs the timed cycle; 'ride' departs only while Nova stands on it. */
+  /** platform: 'shuttle' (default) runs the timed cycle; 'ride' departs only while Giga stands on it. */
   mode?: 'shuttle' | 'ride' | 'trigger';
   /** collapse: ticks of shaking before the slab falls (default 24); respawn false keeps it fallen until retry. */
   shake?: number; respawn?: boolean;
@@ -117,7 +117,7 @@ interface LevelGimmick {
   period?: number; cells?: { rect: Rect4; on?: number; off?: number; windows?: [number, number][]; active?: boolean }[];
   /** strike: beam timing in ticks; phase offsets stagger beams in a shared period. */
   warning?: number; active?: number; phaseOffset?: number; pushDir?: -1 | 1;
-  /** strike, mode 'trigger' (snapper): `rect` is the bite, `trigger` the zone Nova's box must overlap, `tell`/`active`/`rest` the phase lengths in world-clock ticks; `state` is armed|tell|active|rest and `snapT` the ticks spent in it. */
+  /** strike, mode 'trigger' (snapper): `rect` is the bite, `trigger` the zone Giga's box must overlap, `tell`/`active`/`rest` the phase lengths in world-clock ticks; `state` is armed|tell|active|rest and `snapT` the ticks spent in it. */
   trigger?: Rect4; rest?: number; snapT?: number;
   /** platform: travel duration for each shuttle leg. unpowered: lifts stay at stop 0 and force zones push nothing until a coil powers them. */
   travelTicks?: number; dwellTicks?: number; unpowered?: boolean;
@@ -129,9 +129,9 @@ interface LevelGimmick {
   powered?: boolean; launchAt?: number;
   /** tremor (`rect` is the trigger zone, world px): ticks of shaking before the first drop (default 24), the stones it releases, and its runtime state. */
   tell?: number; drops?: TremorDrop[]; tremor?: TremorState;
-  /** physics, skin `wheel` (gravity well; takes `hub` and `r` instead of `rect`): `hub` and radius `r` in world px; while active and Nova's centre is within `r`, she is shifted `pull` px/tick (default 1) toward the hub and `grav` px/tick² (default 0.2) is added to her vertical speed toward it. Timed like a force zone unless `always`. */
+  /** physics, skin `wheel` (gravity well; takes `hub` and `r` instead of `rect`): `hub` and radius `r` in world px; while active and Giga's centre is within `r`, she is shifted `pull` px/tick (default 1) toward the hub and `grav` px/tick² (default 0.2) is added to her vertical speed toward it. Timed like a force zone unless `always`. */
   hub?: [number, number]; r?: number; pull?: number; grav?: number;
-  /** physics, skins `water` and `lowgrav` (`rect` zones): gravity scale, fall cap (px/tick) and horizontal speed scale while Nova's centre is inside; each defaults from the skin (water 0.6 / 2.5 / 0.75, lowgrav 0.5 / 3 / 1). */
+  /** physics, skins `water` and `lowgrav` (`rect` zones): gravity scale, fall cap (px/tick) and horizontal speed scale while Giga's centre is inside; each defaults from the skin (water 0.6 / 2.5 / 0.75, lowgrav 0.5 / 3 / 1). */
   gravity?: number; maxFall?: number; drag?: number;
 }
 /** One stone hanging in tile (col, row); it releases `tell + at` ticks after the trigger. */

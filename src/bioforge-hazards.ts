@@ -295,7 +295,7 @@ function bioforgeFungusSprite(w: number, squash: number): Sprite {
     for (const dx of [-9, 4, 10]) p.px(Math.round(cx + dx), 14, b[1]);
     // stalk: pale bone, lit left, shaded right, between cap and mound
     for (let y = top + capH; y < 12; y++) for (let i = 0; i < 12; i++) p.px(Math.round(cx - 6 + i), y, i < 2 ? b[5] : i < 8 ? b[4] : i < 11 ? b[3] : b[2]);
-    // cap: a flat-crowned dome (so Nova stands on a broad top), rust body, lit top-left, shaded gills below the rim
+    // cap: a flat-crowned dome (so Giga stands on a broad top), rust body, lit top-left, shaded gills below the rim
     for (let y = 0; y < capH; y++) {
       const e = (capH - 1 - y) / (capH + 0.5), half = Math.round((w / 2 - 0.5) * Math.sqrt(Math.max(0, 1 - e * e * e))) + (squash ? 1 : 0), x0 = Math.round(cx - half), x1 = Math.round(cx + half);
       for (let x = x0; x <= x1; x++) {

@@ -51,7 +51,7 @@ function createGame(options = {}) {
   for (const script of scripts) vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context, { filename: script, timeout: 30000 });
   // Scripted route bots facetank fights, so route checks use the pre-retune combat tuning (authored damage, 80-tick
   // invulnerability) and prove reachability and clears, not difficulty. Rule checks keep the game's tuning (player.ts).
-  if (options.botTuning) run('novaDamageScale=1;novaHurtInv=80');
+  if (options.botTuning) run('gigaDamageScale=1;gigaHurtInv=80');
   return { context, run, store, options, listeners, get writes() { return writes; } };
 }
 module.exports = { createGame };

@@ -4,9 +4,9 @@ The owning behaviors are in [player and projectile code](../../src/player.ts); t
 
 ## Arrival and ordinary play
 
-1. Starting a stage loads its level, resets all weapon energy to 28, creates Nova at the start marker, clears actors and projectiles, and enters the `ready` phase. For the first 81 ticks `updatePlay` returns before player simulation. The arrival beam, warpland pose, and normal control then advance in `Player.update`.
-2. During play, each tick updates platforms first, other entities second, then Nova, player shots, enemy shots, and effects. After those updates, `game.js` checks ordinary pickups and eligible permanent pickups with the full player box, then enemy contact/enemy-shot hits with an inset body hitbox, and filters dead actors and shots. Permanent collection saves ownership before effects can be applied again. Healing advances one HP every third global tick while a heal queue remains; tank overflow is allocated once at pickup time.
-3. Checkpoints become active as Nova passes their world x-coordinate; tall maps additionally require grounded contact at the checkpoint elevation. Collision helpers treat map edges as solid horizontally, the space above the map as empty, and the space below as empty. Falling beyond the level bottom plus16px kills Nova, independently of camera position, so a valid lower route can continue below the previous viewport.
+1. Starting a stage loads its level, resets all weapon energy to 28, creates Giga at the start marker, clears actors and projectiles, and enters the `ready` phase. For the first 81 ticks `updatePlay` returns before player simulation. The arrival beam, warpland pose, and normal control then advance in `Player.update`.
+2. During play, each tick updates platforms first, other entities second, then Giga, player shots, enemy shots, and effects. After those updates, `game.js` checks ordinary pickups and eligible permanent pickups with the full player box, then enemy contact/enemy-shot hits with an inset body hitbox, and filters dead actors and shots. Permanent collection saves ownership before effects can be applied again. Healing advances one HP every third global tick while a heal queue remains; tank overflow is allocated once at pickup time.
+3. Checkpoints become active as Giga passes their world x-coordinate; tall maps additionally require grounded contact at the checkpoint elevation. Collision helpers treat map edges as solid horizontally, the space above the map as empty, and the space below as empty. Falling beyond the level bottom plus16px kills Giga, independently of camera position, so a valid lower route can continue below the previous viewport.
 
 ## Input and combat sequence
 
@@ -16,9 +16,9 @@ Each player projectile updates before its enemy overlap checks in `updatePlayerS
 
 ## Scripted movement and arena transitions
 
-Touching a closed boss door while grounded and normal freezes Nova, stops charge, clears player shots, and starts the door animation. Throughout the `door` phase Nova ignores enemy damage and tile hazards. Once open, `auto` carries the player through the opening while the camera moves into the boss room. Enemy projectiles are removed if they touch the shutter at any point, even while it is fully open. Nova is frozen again when the door closes; stage enemies are cleared and the boss is created. The boss intro raises boss health before activating its fight state and restoring Nova to `normal`.
+Touching a closed boss door while grounded and normal freezes Giga, stops charge, clears player shots, and starts the door animation. Throughout the `door` phase Giga ignores enemy damage and tile hazards. Once open, `auto` carries the player through the opening while the camera moves into the boss room. Enemy projectiles are removed if they touch the shutter at any point, even while it is fully open. Giga is frozen again when the door closes; stage enemies are cleared and the boss is created. The boss intro raises boss health before activating its fight state and restoring Giga to `normal`.
 
-When the boss is defeated, the game enters victory, stops charge, and clears player shots. At victory tick 60, normal or hurt Nova is frozen and invulnerability is cleared; tick 260 starts the warp-out animation; tick 330 completes stage progression. The intro stage returns to stage selection, elemental boss wins persist progress and show the acquired weapon, and the final stage enters the ending.
+When the boss is defeated, the game enters victory, stops charge, and clears player shots. At victory tick 60, normal or hurt Giga is frozen and invulnerability is cleared; tick 260 starts the warp-out animation; tick 330 completes stage progression. The intro stage returns to stage selection, elemental boss wins persist progress and show the acquired weapon, and the final stage enters the ending.
 
 ## Death, retry, and weapon unlocks
 

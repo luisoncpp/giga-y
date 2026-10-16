@@ -122,7 +122,7 @@ const { attempt, kickPolicy, dashJump, walkJump, reached, edgeRunner, atPhase, a
 const hasHeart = 'hasCollectible("heart-gravity")', hasTank = 'hasCollectible("tank-ammo")';
 // Real hops without wall kicks: press jump on the ground, hold it while rising, never press it again in the air.
 const hopper = dir => { let last = false; return p => { const j = p.ground ? !last : p.vy < 0; last = j; return [dir, ...(j ? ['jump'] : [])]; }; };
-// Hop until Nova first stands on the rim (feet at or above `rim`), then walk on to `standX` and stand there (outside the wheel's circle).
+// Hop until Giga first stands on the rim (feet at or above `rim`), then walk on to `standX` and stand there (outside the wheel's circle).
 const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; return p => { if (p.ground && p.feet <= rim) out = true; if (!out) return h(p); return (dir === 'right' ? p.x < standX : p.x > standX) ? [dir] : []; }; };
 
 // ---- Clock contract: wheels (grace 60 + delay, warning 45, active 75, rest 60), always-on wheels, cards and bulbs ----
@@ -153,16 +153,16 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
 
 // ---- Lessons: dish, ball trough, bumper B0 with the gantry, card shelf, lounge shelf ----
 {
-  // Dish W0 (16 px deep): Nova hops out against the pull from every clock phase tested.
+  // Dish W0 (16 px deep): Giga hops out against the pull from every clock phase tested.
   const phases = [0, 20, 40, 60, 80, 100, 120, 140, 160];
   for (const ph of phases) {
     const a = attempt(368, 128, atPhase(wheelId('dish'), ph), [[hopOut('right', 113, 424), 200]]);
     assert.equal(a.dead, false, `dish phase ${ph}: alive`);
     assert.ok(a.ground && Math.abs(a.feet - 112) <= 2 && a.x > 416, `dish phase ${ph}: hopped out onto the dock floor and walked clear of the circle ${JSON.stringify({ x: a.x, feet: a.feet })}`);
   }
-  console.log(`PASS Jackpot dish: Nova hops out of the 16 px dish against the pull from ${phases.length} clock phases (warning, pulling and resting)`);
+  console.log(`PASS Jackpot dish: Giga hops out of the 16 px dish against the pull from ${phases.length} clock phases (warning, pulling and resting)`);
 
-  // Ball trough W1, shipped behaviour. OPEN DESIGN QUESTION: the redesign page says a wheel that catches Nova inside the trough holds
+  // Ball trough W1, shipped behaviour. OPEN DESIGN QUESTION: the redesign page says a wheel that catches Giga inside the trough holds
   // her until it stops (at most 124 ticks). With the shipped pull (1.0 at r64 from a hub on the trough floor) that does not hold: the
   // pull falls to about 0.25 px/tick once she leaves the floor, so a jump taken as the wheel turns active clears the 32 px rim about
   // 18 ticks later. This check pins what the code does; if the user chooses a stronger hold, change this block with the design.
@@ -170,7 +170,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
   let n = 0, mid = null;
   const a = attempt(760, 144, atPhase(wheelId('trough'), 40), [[hopOut('right', 113, 815), 240]], { watch: p => { if (++n === 45) mid = p; return false; } });
   assert.equal(a.dead, false, 'trough: alive');
-  assert.ok(mid && !inTrough(mid), 'shipped pull: Nova has jumped out of the trough 40 ticks after the wheel turns active: ' + JSON.stringify(mid));
+  assert.ok(mid && !inTrough(mid), 'shipped pull: Giga has jumped out of the trough 40 ticks after the wheel turns active: ' + JSON.stringify(mid));
   assert.ok(a.ground && Math.abs(a.feet - 112) <= 2 && a.x > 805, 'and she stands on the casino floor past the east rim: ' + JSON.stringify({ x: a.x, feet: a.feet }));
   console.log('PASS Jackpot trough (shipped pull): a jump taken as the trough wheel turns active clears the rim and lands on the casino floor; the redesign page\'s hold is an open question');
 
@@ -320,7 +320,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
   }
   console.log('PASS Jackpot negatives (B1): without bumper B1 no walk, jump, dash jump or kick climb from the hull reaches the walkway; the post closes the hull');
 
-  // Timed pockets: standing near the lip while the wheel pulls drags Nova in; walking away escapes; a jump while it pulls dies; the same jump during the rest crosses.
+  // Timed pockets: standing near the lip while the wheel pulls drags Giga in; walking away escapes; a jump while it pulls dies; the same jump during the rest crosses.
   const p1 = atPhase(wheelId('p1'), 60);
   for (const x of [1197, 1205, 1212]) assert.equal(attempt(x, 112, p1, [[[], 200]]).dead, true, `P1: standing at ${x} (inside the circle, within a tile and a half of the lip) while it pulls is dragged into the spikes`);
   assert.equal(attempt(1165, 112, p1, [[[], 160]]).dead, false, 'P1: standing outside the circle is safe');
@@ -331,7 +331,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
   assert.equal(attempt(1190, 112, p1, dashJump('right')).dead, true, 'P1: a dash jump while it pulls dies');
   { const a = attempt(1219, 112, atPhase(wheelId('p1'), 125), walkJump('right', 24, 24)); assert.ok(!a.dead && reached(a, 112, 1264), 'P1: the same jump during the rest crosses'); }
   assert.equal(attempt(1075, 400, atPhase(wheelId('q1'), 60), [[[], 160]]).dead, true, 'Q1: standing near the lip while it pulls is dragged in');
-  console.log('PASS Jackpot negatives (timed pockets): a Nova standing near a pocket lip while its wheel pulls is dragged into the spikes, walking away escapes, a walking or dash jump while it pulls dies and the same jump during the rest crosses');
+  console.log('PASS Jackpot negatives (timed pockets): a Giga standing near a pocket lip while its wheel pulls is dragged into the spikes, walking away escapes, a walking or dash jump while it pulls dies and the same jump during the rest crosses');
 
   // Vault pockets (always on): a jump from within 24 px of the lip clears, from 30 px or more is dragged in.
   // The runtime cut lies between 32 and 36 px (the redesign page estimated 30); the 33-35 px band is not asserted.
@@ -384,7 +384,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
 // ---- Every checkpoint retry: one life, the clock and every wheel, card and bulb restarted, the next hazard crossed with real input ----
 {
   const timedWheels = "G.level.gimmicks.filter(q=>q.kind==='physics'&&q.skin==='wheel'&&!q.always)";
-  const die = (s, buttons, limit) => { for (let i = 0; i < limit && s.game.run("G.player.state!=='dead'"); i++) advance(s, typeof buttons === 'function' ? buttons(i) : buttons, 1, { assertAlive: false }); assert.equal(s.game.run('G.player.state'), 'dead', 'Nova dies'); };
+  const die = (s, buttons, limit) => { for (let i = 0; i < limit && s.game.run("G.player.state!=='dead'"); i++) advance(s, typeof buttons === 'function' ? buttons(i) : buttons, 1, { assertAlive: false }); assert.equal(s.game.run('G.player.state'), 'dead', 'Giga dies'); };
   // The retry itself: one life spent, back at the checkpoint, the world clock reset (every timed wheel, card and bulb in its grace, no pulse cell up), play resumes at full health.
   const afterDeath = (s, label, expectCol) => {
     const g = s.game;
@@ -400,7 +400,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
   };
   const fresh = (cps, x, feet) => { const s = startFresh('gravity', { isolateEnemies: true }); advance(s, [], 180); s.game.run(passed(cps) + place(x, feet)); return s; };
 
-  // CP1: Nova stands one tile from P1's lip and the wheel drags her in; from the checkpoint the whole pocket is crossed the way the route does it.
+  // CP1: Giga stands one tile from P1's lip and the wheel drags her in; from the checkpoint the whole pocket is crossed the way the route does it.
   {
     const s = fresh(1, 1200, 112);
     die(s, [], 500);
@@ -409,7 +409,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
     d.crossGap('p1', { gap: [1216, 1264], feet: 112, land: 1276, label: 'pocket P1 after the retry' });
     d.go(1330);
   }
-  // CP2: Nova walks into the 80 px chip pit instead of hopping; from the checkpoint the low-gravity counter hop still works.
+  // CP2: Giga walks into the 80 px chip pit instead of hopping; from the checkpoint the low-gravity counter hop still works.
   {
     const s = fresh(2, 1101, 272);
     die(s, ['left'], 300);
@@ -417,7 +417,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
     const d = jackpotDriver(s, false);
     d.go(1548, 'left'); d.hopTo(1504, 208, 'bar counter after the retry', { hold: 44 });
   }
-  // CP3: Nova walks into trench T (the cards only help whoever hops); from the checkpoint pocket Q1 is crossed.
+  // CP3: Giga walks into trench T (the cards only help whoever hops); from the checkpoint pocket Q1 is crossed.
   {
     const s = fresh(3, 1338, 400);
     die(s, ['right'], 400);
@@ -425,7 +425,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
     const d = jackpotDriver(s, false);
     d.crossGap('q1', { gap: [1088, 1136], feet: 400, land: 1148, label: 'pocket Q1 after the retry' });
   }
-  // CP4: Nova walks off the hull into the void; from the checkpoint bumper B1 lifts her onto the walkway.
+  // CP4: Giga walks off the hull into the void; from the checkpoint bumper B1 lifts her onto the walkway.
   {
     const s = fresh(4, 3356, 400);
     die(s, ['right'], 300);

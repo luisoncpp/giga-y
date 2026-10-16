@@ -220,7 +220,7 @@ inVM(() => {
     const b = T.make(28, R.mid), P = G.player;
     P.x = side > 0 ? R.r - 40 : R.l + 20; P.y = R.floor - P.h;
     b.attackBag = ['charge']; b.lastAttack = undefined; T.run(b, b.restLength());
-    a(b.dir === side && b.face === side, 'direction locked toward Nova at the start of the warning: ' + side);
+    a(b.dir === side && b.face === side, 'direction locked toward Giga at the start of the warning: ' + side);
     P.x = side > 0 ? R.l + 20 : R.r - 40; // moving later must not re-aim
     T.run(b, 31); a(b.face === side && b.vx === 0, 'faces the locked direction and stands still through the flare');
     b.update(); a(b.ai === 'charge');
@@ -248,7 +248,7 @@ inVM(() => {
     let n = 1, landed = false;
     while (n < 120 && G.eshots.length === 0) { b.update(); n++; if (b.onGround && b.landed) landed = true; }
     a(landed && n > 20 && n < 60, 'lands after the fixed jump: ' + n);
-    a(b.x === x0, 'the jump never tracks Nova');
+    a(b.x === x0, 'the jump never tracks Giga');
     const w = G.eshots.slice();
     a(w.length === 2 && w.every(s => s.dmg === 3 && s.w === 12 && s.h === 12 && s.life === 60 && Math.abs(Math.abs(s.vx) - 2.4) < 1e-9 && s.big), 'two 12x12 waves, 3 damage, 2.4 px/tick, life 60');
     a(w[0].vx * w[1].vx < 0, 'opposite directions');
@@ -381,24 +381,24 @@ function doorFixture(seed, { ownSpecials = false, weapon = 0 } = {}) {
     G.energy.fill(28);P.weapon=${weapon};})()`);
   return s;
 }
-const survives = (res, label) => { assert.equal(res.dead, false, 'Nova survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
+const survives = (res, label) => { assert.equal(res.dead, false, 'Giga survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
 for (const seed of [1, 2, 2026]) {
   const res = survives(fightBoss(doorFixture(seed)), 'Buster-only seed ' + seed);
   assert.equal(res.g.run('G.lives'), 3);
-  console.log(`PASS rhino: real-input Buster-only fight on the top-band arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Nova HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
+  console.log(`PASS rhino: real-input Buster-only fight on the top-band arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Giga HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
 }
 for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
   const res = survives(fightBoss(doorFixture(2026, { ownSpecials: true, weapon }), { weapon }), label);
   assert.equal(res.maxStun, 30);
-  console.log(`PASS rhino: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Nova HP ${res.hp}`);
+  console.log(`PASS rhino: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Giga HP ${res.hp}`);
 }
-// Nova dying mid-fight: retry clears the Rhino and its shots, returns to the door checkpoint with a fresh 28 HP boss.
+// Giga dying mid-fight: retry clears the Rhino and its shots, returns to the door checkpoint with a fresh 28 HP boss.
 {
   const s = doorFixture(5), g = s.game;
   for (let i = 0; i < 600 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });
   assert.equal(g.run('G.phase'), 'boss');
   for (let i = 0; i < 3000 && g.run("G.player.state!=='dead'"); i++) advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run('G.player.state'), 'dead', 'a passive Nova is killed');
+  assert.equal(g.run('G.player.state'), 'dead', 'a passive Giga is killed');
   advance(s, [], 175, { assertAlive: false });
   assert.equal(g.run('G.boss===null&&G.eshots.length===0&&!G.ents.some(e=>e.boss)&&G.player.hp===G.player.maxhp&&G.player.state!=="dead"'), true, 'retry clears the encounter');
   assert.equal(g.run('Math.abs(G.checkpoint.y-(G.level.door.bot+1)*16)<1&&G.checkpoint.x<G.level.door.col*16'), true, 'returns to the door checkpoint');
@@ -430,17 +430,17 @@ for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
   assert.equal(reload.run("loadGame()&&G.progress.rhino===true&&hasWeapon(5)"), true, 'reload keeps Quake Driver');
   advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
   assert.equal(g.run('G.state'), 'hub');
-  console.log(`PASS Quarry: whole stage with actual enemies, baseline Buster Nova (no dash, no upgrades), door, Seismic Rhino defeated in ${fight.ticks} ticks -> clear flag 'rhino' -> Quake Driver reward -> save -> reload -> select`);
+  console.log(`PASS Quarry: whole stage with actual enemies, baseline Buster Giga (no dash, no upgrades), door, Seismic Rhino defeated in ${fight.ticks} ticks -> clear flag 'rhino' -> Quake Driver reward -> save -> reload -> select`);
 
   // Optional routes, each in and out.
-  r.dipRoute(); console.log('PASS Quarry: rim dip ledge drops Nova 32 px into the dip, its supply, a hop out');
+  r.dipRoute(); console.log('PASS Quarry: rim dip ledge drops Giga 32 px into the dip, its supply, a hop out');
   const crag = r.cragRoute(); assert.equal(crag.state().hp, 28);
   console.log('PASS Quarry: rim tremor builds the two-boulder pillar; a hop from it reaches the crag shelf supply; drop back to the road');
   const bin = r.binRoute(); assert.equal(bin.state().hp, 28);
   console.log('PASS Quarry: crate step, slot, full Buster charge shatters the bin seal, cache supply, back onto the crate');
   r.ramLipRoute(); console.log('PASS Quarry: ride the lesson ram to its supply lip and drop back to the pit floor');
   const life = r.lifeRoute(); assert.equal(life.s.game.run('G.lives'), 4);
-  console.log('PASS Quarry: tall gantry ram carries Nova to the ledge, Extra Life, step off onto the head and ride down to the refuge');
+  console.log('PASS Quarry: tall gantry ram carries Giga to the ledge, Extra Life, step off onto the head and ride down to the refuge');
   const heart = r.heartRoute();
   assert.equal(heart.s.game.run("hasCollectible('heart-earth')&&G.player.maxhp===30"), true);
   const rel = createGame({ storage: Object.fromEntries(heart.s.game.store) });
@@ -465,7 +465,7 @@ for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
     // and the second one: dropping from tier 1 back to the Deep Cut floor
     d.go(3380); d.go(3300, 'left'); d.wait('G.player.onGround&&G.player.y+26===400', 'drop from tier 1', 160, ['left']);
     assert.equal(d.state().hp, 28);
-    // a head that is never boarded never harms Nova beside it
+    // a head that is never boarded never harms Giga beside it
     d.go(3236, 'left');
     console.log('PASS Quarry: missed ram lifts drop onto the dry Deep Cut floor and the lift is taken again');
   }
@@ -560,7 +560,7 @@ for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
     g.run(`for(const c of G.level.checkpoints)if(Math.round((c.x-8)/16)<=${cpCol})c.on=true;G.checkpoint=G.level.checkpoints.find(c=>Math.round((c.x-8)/16)===${cpCol})||null;`);
     g.run(`G.player.x=${x}-7;G.player.y=${feet}-26;G.player.onGround=true;G.player.vy=0;`);
     for (const [buttons, ticks] of script) for (let i = 0; i < ticks && g.run("G.player.state!=='dead'"); i++) advance(s, buttons, 1, { assertAlive: false });
-    assert.equal(g.run("G.player.state"), 'dead', label + ': Nova dies');
+    assert.equal(g.run("G.player.state"), 'dead', label + ': Giga dies');
     advance(s, [], 175, { assertAlive: false });
     assert.equal(g.run('G.lives'), 2, label + ': one life spent');
     assert.equal(g.run(`Math.round((G.checkpoint.x-8)/16)===${expectCp}&&Math.abs(G.player.x+7-G.checkpoint.x)<1&&Math.abs(G.player.y+26-G.checkpoint.y)<1`), true, label + ': respawns at checkpoint ' + expectCp);

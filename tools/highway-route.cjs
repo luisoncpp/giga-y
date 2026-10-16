@@ -12,7 +12,7 @@ function rideUp(d, id, centerX, endFeet) {
   d.wait(`G.player.ride&&Math.abs(G.player.y+G.player.h-${endFeet})<1`, id + ' arrival', 200);
   d.step(); d.landFeet(endFeet, id + ' top');
 }
-// Walk across a row of slabs without stopping; Nova must stay at `feet`.
+// Walk across a row of slabs without stopping; Giga must stay at `feet`.
 function walkAcross(d, x, feet, label) {
   d.go(x);
   d.wait('G.player.onGround', label + ' landing', 30, ['right']);
@@ -28,7 +28,7 @@ function mainRoute(options = {}) {
   // Deck intro: crate, pothole slab, open joint, give-way drop
   d.clear(200, 300, 'first walker');
   d.go(300); d.hop('right', 144, 'crate');
-  d.go(400); d.wait('G.player.onGround&&G.player.y+26===208', 'pothole slab drops Nova', 90, ['right']);
+  d.go(400); d.wait('G.player.onGround&&G.player.y+26===208', 'pothole slab drops Giga', 90, ['right']);
   d.hop('right', 176, 'out of the pothole');
   d.fight(480, 800, 'deck hopper and bomber'); d.go(640);
   d.go(812); d.hop('right', 176, 'open joint');

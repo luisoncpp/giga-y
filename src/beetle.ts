@@ -53,7 +53,7 @@ class Beetle extends Boss {
   restLength() { return this.initialIdle ? 50 : this.restOverride || (this.hp < 14 ? 24 : 36); }
   aimAngle() { return Math.atan2(cy(G.player) - cy(this), cx(G.player) - cx(this)); }
 
-  // The patch halves Nova's commanded horizontal movement inside its circle. Bosses update before Nova, so the half is taken back at
+  // The patch halves Giga's commanded horizontal movement inside its circle. Bosses update before Giga, so the half is taken back at
   // the start of the next tick from that tick's displacement (it is resolved against walls); vertical movement is never touched.
   override update() {
     this.settleSlow();
@@ -76,7 +76,7 @@ class Beetle extends Boss {
     const R = ROOM();
     this.attack = nextBossAttack(this, ['roll', 'bolts', 'patch']); this.initialIdle = false; this.warningT = 0; this.third = false;
     this.facePlayer(); this.dir = this.face; // the roll and the patch shots keep the direction locked now
-    if (this.attack === 'patch') this.patchX = clamp(cx(G.player), R.l + BEETLE_PATCH_R, R.r - BEETLE_PATCH_R); // captured now: the circle never tracks Nova
+    if (this.attack === 'patch') this.patchX = clamp(cx(G.player), R.l + BEETLE_PATCH_R, R.r - BEETLE_PATCH_R); // captured now: the circle never tracks Giga
     this.setAI('warning'); SFX(this.attack === 'roll' ? 'gustwarn' : this.attack === 'bolts' ? 'arcwarn' : 'rumble');
   }
   fight() {
@@ -87,7 +87,7 @@ class Beetle extends Boss {
         return;
       case 'warning':
         this.vx = 0; this.physics();
-        if (this.attack === 'bolts') { this.facePlayer(); this.aimA = this.aimAngle(); } // the lane follows Nova until a launch captures it
+        if (this.attack === 'bolts') { this.facePlayer(); this.aimA = this.aimAngle(); } // the lane follows Giga until a launch captures it
         else this.face = this.dir;
         if (++this.warningT === 30) this.setAI(this.attack);
         return;
@@ -107,7 +107,7 @@ class Beetle extends Boss {
   }
   // Ticks (active clock) at which a bolt launches; below 14 HP, fixed when the attack starts, a third one is added.
   boltTicks() { return this.third ? [0, 20, 40] : [0, 20]; }
-  // The 8 ticks before a later launch: the antenna pulses and the lane follows Nova until that launch captures its own aim.
+  // The 8 ticks before a later launch: the antenna pulses and the lane follows Giga until that launch captures its own aim.
   pulsing() { return this.ai === 'bolts' && this.boltTicks().some(s => s > 0 && this.aiT >= s - 8 && this.aiT < s); }
   fightBolts() {
     this.vx = 0; this.physics(); this.facePlayer();
@@ -185,7 +185,7 @@ class Beetle extends Boss {
     ctx.fillStyle = blink ? '#ffffff' : Mg[2]; ctx.fillRect(px - 1, top, 4, 2);
   }
   // Orbit-bolt tell along the aim (the 8 px strip the chip flies, 174 px or to the arena bound): hollow chip outlines the size of the
-  // shot stream out of the Beetle at 2 px/tick (the chip flies 2.3) and a corner bracket marks where the strip ends. It follows Nova
+  // shot stream out of the Beetle at 2 px/tick (the chip flies 2.3) and a corner bracket marks where the strip ends. It follows Giga
   // until a launch captures the aim; in the 8 ticks before a launch the outlines flash white.
   drawBoltLane(blink: number) {
     const R = ROOM(), { Mg } = BEETLE_RAMPS, a = this.aimA, ca = Math.cos(a), sa = Math.sin(a), x0 = cx(this), y0 = cy(this);

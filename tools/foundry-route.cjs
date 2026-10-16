@@ -86,7 +86,7 @@ function driver(s, combat = false) {
   const gimmickState = id => `worldGimmickState(G.level.gimmicks.find(g=>g.id==='${id}'),G.level.playAge)`;
   // Vents: cross from the start of the off phase (off and warning are both safe).
   function ventOff(id) { wait(`${gimmickState(id)}==='off'`, 'vent off ' + id, 480); }
-  // Presses: set off while the head is down; Nova meets its side and passes under as it rises.
+  // Presses: set off while the head is down; Giga meets its side and passes under as it rises.
   function pressDown(id) { wait(`${gimmickState(id)}==='hold'`, 'press down ' + id, 480); }
   function dwell0(id) { wait(`(${phase(id)})>=0&&(${phase(id)})%240===0`, id + ' dwell0', 480); }
   function rideHorizontal(id, approach, exit) {
@@ -130,7 +130,7 @@ function driver(s, combat = false) {
     return {k:e.constructor.name,dx:cx(e)-fx,ey:cy(e),top:e.y,bot:e.y+e.h,muzzle:P.y+10,ground:P.onGround,charge:P.charge,face:P.face,
       guard:!!(e.guarding&&e.guarding())&&e.face*(fx-cx(e))>0,wave,shell};})()`;
   // Walks right (up to `approach`, default far enough to bring x1 on screen) until an enemy in the range spawns;
-  // `min`/`max` keep Nova's centre inside a safe stretch while she spaces and dodges.
+  // `min`/`max` keep Giga's centre inside a safe stretch while she spaces and dodges.
   function fight(x0, x1, label, { approach = x1 - 140, min = -Infinity, max = Infinity, limit = 1500 } = {}) {
     if (!combat) return;
     let jump = 0, backing = false;

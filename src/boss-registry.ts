@@ -58,5 +58,6 @@ registerBoss('hornet', { ctor: Hornet, sprite: () => hornetPortrait(), introSpri
 registerBoss('beetle', { ctor: Beetle, sprite: () => beetlePortrait(), introSprite: () => beetleSprites().idle0 });
 registerBoss('warden', { ctor: Warden, name: 'AEGIS WARDEN', theme: 'fortress', sprite: () => wardenPortrait(), introSprite: () => wardenSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 // Aegis Warden has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).
-registerBoss('architect', { ctor: Architect, name: 'NULL ARCHITECT', theme: 'fortress', sprite: () => architectPortrait(), introSprite: () => architectSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+// The idle pose's art spans anchor-18 .. anchor+19, so anchor 45 (band top + 45) centres it in the band interior.
+registerBoss('architect', { ctor: Architect, name: 'NULL ARCHITECT', theme: 'fortress', sprite: () => architectPortrait(), introSprite: () => architectSprites().idle, introOffsetY: 45, reveal: true, portraitY: 48, introY: 86 });
 // Null Architect has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).

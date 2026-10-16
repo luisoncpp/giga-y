@@ -6,7 +6,7 @@
 
 ## Baseline and boundaries
 
-Nova Vanguard is a static single-player browser game with classic scripts, shared lexical globals, mutable `G`, Canvas2D and Web Audio. It has no package manifest, build, backend, configured linter, automated test suite or CI. Preserve the current working tree, including uncommitted changes; inspect source at implementation time rather than applying a design against an assumed clean revision. No dependencies, ES-module conversion or TypeScript facade is required.
+Giga Y is a static single-player browser game with classic scripts, shared lexical globals, mutable `G`, Canvas2D and Web Audio. It has no package manifest, build, backend, configured linter, automated test suite or CI. Preserve the current working tree, including uncommitted changes; inspect source at implementation time rather than applying a design against an assumed clean revision. No dependencies, ES-module conversion or TypeScript facade is required.
 
 Current script order is core -> audio -> art -> sprites -> levels -> player -> enemies -> bosses -> bosses2 -> game. Any added actor script must load after its base class and shared helpers, before registry assembly and boot. Keep stage content in levels.js. The design's schemas are plain JavaScript objects, not a parallel authoritative JSON map or an external editor.
 

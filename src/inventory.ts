@@ -33,7 +33,9 @@ const ARMOR_TEXT: Partial<Record<CollectibleId, { name: string; effect: string; 
   'armor-body': { name: 'ANCHOR PLATING', effect: 'LESS DAMAGE, NO LIGHT KNOCKBACK', how: () => 'ALWAYS ACTIVE' },
   'armor-helmet': { name: 'RAM CREST', effect: 'JUMP UP THROUGH BRITTLE BLOCKS', how: () => 'JUMP INTO CRACKED CEILINGS' },
 };
-// Armor is equipped with UP, not by touch: Nova must stand on the capsule's floor, within its reach, in normal control.
+// Dr. Simi's capsule message, shown above every part's description (pre-wrapped to the panel's text column).
+const ARMOR_CAPSULE_QUOTE = ['I CREATED YOU TO BE THE', 'SAME BUT CHEAPER, AND THAT', 'INCLUDES ARMOR PARTS'];
+// Armor is equipped with UP, not by touch: Giga must stand on the capsule's floor, within its reach, in normal control.
 const ARMOR_REACH_X = 20;
 function armorInReach(P: Player | null): PermanentPickup | null {
   if (!P || G.phase !== 'play' || P.state !== 'normal' || G.hold) return null;

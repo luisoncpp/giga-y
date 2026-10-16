@@ -31,8 +31,8 @@ const beam = game.run("G.level.gimmicks.find(g=>g.id==='corr-arc-1')");
 game.run(`G.level.playAge=105;G.player.x=${beam.rect[0]+1};G.player.y=${beam.rect[1]+20};G.player.hp=G.player.maxhp;G.player.inv=0;G.stormBeamStartX=G.player.x;`);
 game.run('updateWorldHazards();');
 const pushed = game.run(`({x:G.player.x,hp:G.player.hp})`);
-assert.ok(pushed.x > game.run('G.stormBeamStartX'), 'active arc beam pushes Nova out');
-assert.ok(pushed.hp < 28, 'active arc beam damages Nova');
+assert.ok(pushed.x > game.run('G.stormBeamStartX'), 'active arc beam pushes Giga out');
+assert.ok(pushed.hp < 28, 'active arc beam damages Giga');
 const coreBeam = game.run("G.level.gimmicks.find(g=>g.id==='core-arc-1')");
 game.run(`G.level.playAge=150;G.player.x=${coreBeam.rect[0]-4};G.player.y=${coreBeam.rect[1]+20};G.player.inv=50;G.player.state='normal';G.stormInvHp=G.player.hp;G.stormCoreX=G.player.x;updateWorldHazards();`);
 assert.ok(game.run('G.player.x>G.stormCoreX'), 'core arc beam always pushes east');
@@ -55,7 +55,7 @@ console.log('Storm Reactor checks passed: map, pulse windows, Spark coil, arc pu
   const full = r.mainRoute();
   console.log('PASS Storm: actual-enemy seeded 2026 baseline Buster route to the shutter, no deaths; HP=' + full.s.game.run('G.player.hp'));
 
-  r.yardShelfRoute(); console.log('PASS Storm: yard pulse lesson cell carries Nova to the supply shelf');
+  r.yardShelfRoute(); console.log('PASS Storm: yard pulse lesson cell carries Giga to the supply shelf');
   const cabinet = r.cabinetRoute(); assert.equal(cabinet.state().hp, 28);
   console.log('PASS Storm: full Buster charge shatters the relay cabinet seal; cache supply; back onto the step');
   const battery = r.batteryRoute(); assert.equal(battery.s.game.run('G.lives'), 4);
@@ -89,7 +89,7 @@ console.log('Storm Reactor checks passed: map, pulse windows, Spark coil, arc pu
   for (const [x, dir] of [[950, -1], [966, 1]]) assert.ok(r.attempt(x, 400, '', [[r.kickPolicy(dir), 300]]).minFeet > 288, 'unpowered battery shaft cannot be entered');
   console.log('PASS Storm: negatives — dash jumps fail at the gallery, roof and capacitor trenches and the vault pit; dashing outruns the rolling bridge; hall walls cannot skip the climb; shelf and battery shaft need their machines');
 
-  // A missed vault hop is a spike death that returns Nova to the roof checkpoint, Heart unclaimed.
+  // A missed vault hop is a spike death that returns Giga to the roof checkpoint, Heart unclaimed.
   const miss = r.section(2560, 176, { setup: 'G.level.checkpoints.find(c=>c.x===1288).on=true;' });
   miss.go(2600); assert.equal(miss.s.game.run('Math.round((G.checkpoint.x-8)/16)'), 161);
   miss.s.game.run('G.player.x=3163;G.camx=3042;'); miss.go(3200); miss.wait('G.player.onGround', 'slide', 200, ['right']);

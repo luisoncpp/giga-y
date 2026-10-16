@@ -10,7 +10,7 @@ const { kickClimb } = require('./storm-route.cjs');
 // Timed zones run 180 ticks after the 60-tick grace plus delay: warning 0-44, active 45-119, off 120-179.
 const phaseOf = id => `(()=>{const g=G.level.gimmicks.find(g=>g.id==='${id}');return ((G.level.playAge-worldGraceAge(g))%180+180)%180;})()`;
 const deckCycle = `(()=>{const g=G.level.gimmicks.find(g=>g.id==='dock-deck');return (G.level.playAge-worldGraceAge(g))%290;})()`;
-// Nova can overhang a ledge by about 6 px before she falls; take-offs stand 3 px past the edge.
+// Giga can overhang a ledge by about 6 px before she falls; take-offs stand 3 px past the edge.
 const OVERHANG = 3;
 
 function windDriver(s, combat) {
@@ -80,7 +80,7 @@ function windDriver(s, combat) {
     for (let i = 0; i < limit && s.game.run(alive); i++) d.step(i % 40 < 14 ? ['jump', ...(i % 40 === 8 ? ['shoot'] : [])] : []);
     if (s.game.run(alive)) throw Error(label + ' not cleared: ' + JSON.stringify(d.state()));
   };
-  // Hop onto a spring vent pad centre `tx`; returns once the vent has launched Nova.
+  // Hop onto a spring vent pad centre `tx`; returns once the vent has launched Giga.
   d.hopOntoVent = (tx, label) => {
     d.step();
     for (let i = 0; i < 140; i++) {
@@ -91,7 +91,7 @@ function windDriver(s, combat) {
     }
     throw Error(`no vent launch at ${label}: ${JSON.stringify(d.state())}`);
   };
-  // Keep bouncing on the vent (jump held) until a lift catches Nova; near the ceiling she steers off onto the lip.
+  // Keep bouncing on the vent (jump held) until a lift catches Giga; near the ceiling she steers off onto the lip.
   d.rideVentLift = (topFeet, label, limit = 1500) => {
     for (let i = 0; i < limit; i++) {
       const p = d.state();
@@ -177,7 +177,7 @@ function mainRoute(options = {}) {
   return d;
 }
 
-// Section fixture: Nova is placed once (geometry fixture); everything after uses real ticks.
+// Section fixture: Giga is placed once (geometry fixture); everything after uses real ticks.
 function section(x, feet, options = {}) {
   const s = startFresh('wind', { isolateEnemies: !options.combat });
   advance(s, [], 180);
@@ -190,7 +190,7 @@ function section(x, feet, options = {}) {
 const passed = col => `for(const c of G.level.checkpoints)if(Math.round((c.x-8)/16)<=${col}){c.on=true;if(!G.checkpoint||c.x>G.checkpoint.x)G.checkpoint=c;}`;
 
 // Fan roost: Spark Seeker fired on the balcony homes through the slab onto the coil, the fan starts,
-// the grille lifts Nova to the roost; large energy and the Extra Life; drop back to the balcony.
+// the grille lifts Giga to the roost; large energy and the Extra Life; drop back to the balcony.
 function roostRoute() {
   const d = section(1780, 512, { setup: 'G.progress.serpent=true;' + passed(89) });
   selectWeapon(d, 3);
@@ -198,7 +198,7 @@ function roostRoute() {
   d.wait("G.level.materials.find(m=>m.kind==='coil').powered", 'coil powered', 160);
   d.wait("!G.level.gimmicks.find(g=>g.id==='gallery-fan').unpowered", 'fan powered', 5);
   d.go(1808);
-  d.wait('G.player.y+26<=252', 'fan lifts Nova above the roost', 220, ['jump']);
+  d.wait('G.player.y+26<=252', 'fan lifts Giga above the roost', 220, ['jump']);
   d.wait('G.player.onGround&&G.player.y+26===256', 'step onto the roost', 100, ['right']);
   d.go(1880, 'right', 400);
   d.wait("G.lives===4&&G.level.spawns.find(sp=>sp.k==='P'&&sp.x>1800&&sp.x<1900).gone", 'roost supplies', 80, ['right']);
@@ -224,7 +224,7 @@ function kiteRoute() {
   return d;
 }
 
-// Kick-climb a two-tile shaft: hold toward one wall, kick off it, then toward the other, until Nova's feet clear `topFeet`.
+// Kick-climb a two-tile shaft: hold toward one wall, kick off it, then toward the other, until Giga's feet clear `topFeet`.
 function shaftClimb(d, topFeet, label, first = -1) {
   let target = first, lastJump = false;
   for (let i = 0; i < 700; i++) {
@@ -256,7 +256,7 @@ function wellRoute() {
   return d;
 }
 
-// Raw input stepper for negative checks: Nova may die. Script items are [buttons, ticks] or
+// Raw input stepper for negative checks: Giga may die. Script items are [buttons, ticks] or
 // [policy(state, tick) => buttons, ticks]. Returns the lowest feet, every landing and the outcome.
 function attempt(x, feet, setup, script) {
   const s = startFresh('wind', { isolateEnemies: true });
@@ -331,7 +331,7 @@ function runChecks() {
 
   const roost = roostRoute();
   assert.equal(roost.s.game.run('G.lives'), 4);
-  log('Spark through the balcony slab powers the gallery fan; the grille lifts Nova to the roost; large energy and the Extra Life; drop back');
+  log('Spark through the balcony slab powers the gallery fan; the grille lifts Giga to the roost; large energy and the Extra Life; drop back');
   const kite = kiteRoute();
   assert.equal(kite.s.game.run("hasCollectible('heart-wind')&&G.player.maxhp===30"), true);
   log('dash jump into the kite gust reaches the island Heart; dry drop back to the rest deck');

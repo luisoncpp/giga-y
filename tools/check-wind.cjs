@@ -83,7 +83,7 @@ for (const id of ['gallery-headwind', 'dock-headwind', 'ballast-headwind', 'kite
 for (const id of ['intake-updraft', 'gallery-return', 'gallery-fan', 'core-lift-1', 'core-lift-2', 'crown-lift']) assert.deepEqual(byId[id].dir, [0, -1], id + ' is an updraft');
 // Tailwinds start on the gap's first column, never over the take-off floor.
 for (const [id, col] of [['mooring-gust', 26], ['gallery-gust', 100], ['dock-gust', 182], ['crown-gust', 258]]) assert.equal(byId[id].rect[0], col * 16, id + ' starts at the gap');
-// Every updraft reaches at least a tile above the surface Nova steps onto.
+// Every updraft reaches at least a tile above the surface Giga steps onto.
 for (const [id, surfaceRow] of [['intake-updraft', 32], ['gallery-return', 32], ['core-lift-1', 25], ['core-lift-2', 11]]) assert.ok(byId[id].rect[1] <= (surfaceRow - 1) * 16, id + ' extends above its surface');
 // Airship deck: flush with the dock floor, inside the T2 trench span, never under wind.
 const deck = byId['dock-deck'];

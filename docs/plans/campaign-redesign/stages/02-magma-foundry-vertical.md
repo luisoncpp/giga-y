@@ -1,12 +1,12 @@
 # Magma Foundry: vertical slice layout
 
-> **Hazards (2026-10-05, implemented):** the presses are solid `crusher`s (forge skin) and the vents scalding steam updrafts, per the [hazards rework](../gameplay/hazards-rework.md). Belts run at 0.8. The lesson vent column is now 96 px tall and the bridge vent 80 px, so Nova can float on them; the second press belt was split so the floor between presses 3 and 4 is a belt-free refuge. Route recordings were regenerated and all Foundry checks pass.
+> **Hazards (2026-10-05, implemented):** the presses are solid `crusher`s (forge skin) and the vents scalding steam updrafts, per the [hazards rework](../gameplay/hazards-rework.md). Belts run at 0.8. The lesson vent column is now 96 px tall and the bridge vent 80 px, so Giga can float on them; the second press belt was split so the floor between presses 3 and 4 is a belt-free refuge. Route recordings were regenerated and all Foundry checks pass.
 
 Status: implemented in the working tree; actual-input route, branch and recovery checks pass. The user approved this as the campaign's level-design direction. This replaces the layouts in [the earlier rework](02-magma-foundry-rework.md) and the previous vertical proposal. Music (`fire`), theme/tiles/backgrounds, Cinder Mantis, the Blaze reward and permanent IDs `heart-fire`/`armor-arms` are unchanged.
 
 ## Design rules
 
-- The main route needs only run, jump and the Nova Buster: no special weapon, upgrade, dash or wall kick.
+- The main route needs only run, jump and the Giga Buster: no special weapon, upgrade, dash or wall kick.
 - No weapon-keyed doors (`gates`) and no weapon-operated controls. Secrets are found by exploring and are earned with base-kit movement skill. The engine has no environmental-puzzle elements yet, so none are used.
 - Every mechanic appears first in a safe form, then with pressure. Lethal falls are only into visible lava gaps; drops whose landing is offscreen land on dry floor.
 - Turrets stand on a perch one tile above the surface the player fights from. The Buster muzzle passes over a turret on the same floor.
@@ -24,7 +24,7 @@ The map is 320×28 tiles, carved from a solid mass in `foundryRects` ([levels.js
 | Press Line | 116–167 | One crusher on plain floor, one over an opposing belt, refuge block133–136, then an alternating crusher pair, each over its own opposing belt with plain floor between them. Hug a held press, pass under it as it rises. Hopper and Walker. |
 | Arms chimney | 134–135, rows9–16 | Opening in the Press Line ceiling above the refuge block, with a hood wall reaching down to y304. Wall-kick up the right wall to the hidden service room (rows4–8). Arms col129. |
 | Furnace Hall | 168–191 | Two chained vertical lifts (400→304, 304→208) with 8px transfer gaps; Drone during the first wait, Walker on the upper ledge. Dry floor below. |
-| Slag Bridge | 192–287 | Outdoor finale over a lava gorge. CP193, gap, forward belt carrying Nova into a steam updraft (jump in to float over the nozzle) toward a gap, turret on a perch, carrier over an 8-tile gorge with a Drone, a press gantry with a Roller, gap, last rise. |
+| Slag Bridge | 192–287 | Outdoor finale over a lava gorge. CP193, gap, forward belt carrying Giga into a steam updraft (jump in to float over the nozzle) toward a gap, turret on a perch, carrier over an 8-tile gorge with a Drone, a press gantry with a Roller, gap, last rise. |
 | Approach | 288–303 | Supplies, then the shared `BOSS_ROOM` shutter at304 (floor11). |
 
 Rhythm: calm intro → wow drop → lessons (steam, lava, carriers) → checkpoint → crusher timing with belts → vertical lift climb → checkpoint → combined finale → rest → Mantis.
@@ -55,6 +55,6 @@ No Bomber: its patrol over the slag bridge would pull a fight into the bridge st
 - recovery: missing hall lift2 lands on dry floor and lift1 can be re-boarded; an abandoned chimney climb lands safely;
 - all three checkpoint retries, and GameOver/Continue with both upgrades retained.
 
-`tools/foundry-playtest.html` offers baseline and checkpoint starts plus recorded replays (`node tools/foundry-route.cjs --record`). Section fixtures place Nova explicitly and isolate ordinary enemies.
+`tools/foundry-playtest.html` offers baseline and checkpoint starts plus recorded replays (`node tools/foundry-route.cjs --record`). Section fixtures place Giga explicitly and isolate ordinary enemies.
 
 Limits: scripted routes prove the layout is completable, not that it is fun. The browser review covered the roof, shaft, cellar, ladle floor, press line and service room; the hall and bridge were checked only through route runs in this pass.

@@ -106,20 +106,20 @@ const t0 = Date.now();
 {
   const iso = r.mainRoute({ isolateEnemies: true });
   assert.equal(iso.s.game.run('G.phase'), 'door', 'isolated main route reaches the shutter');
-  assert.ok(iso.s.game.run('G.lives') >= 3, 'no deaths on the isolated route (the driver asserts Nova alive on every tick)');
+  assert.ok(iso.s.game.run('G.lives') >= 3, 'no deaths on the isolated route (the driver asserts Giga alive on every tick)');
   assert.equal(iso.s.game.run('G.player.hp'), 28, 'the isolated route takes no damage');
   const m = clone(iso.T);
   console.log('PASS Works: isolated main route, real input to the shutter (ticks from stage start: CP1 ' + m.CP1.tick + ', stair top ' + m['stair top'].tick + ', gantry ' + m.gantry.tick + ', CP3 ' + m.CP3.tick + ', door ' + m.door.tick + ')');
   const full = r.mainRoute();
   assert.equal(full.s.game.run('G.phase'), 'door', 'main route with enemies reaches the shutter');
-  assert.ok(full.s.game.run('G.lives') >= 3, 'no deaths on the route with enemies (the driver asserts Nova alive on every tick; an enemy-dropped Extra Life may add a life)');
-  assert.ok(full.s.game.run('G.player.hp') > 0, 'Nova alive through the route with enemies');
-  console.log('PASS Works: main route with the enemies (Buster fights at each marker), Nova HP ' + full.s.game.run('G.player.hp') + ' at the shutter');
+  assert.ok(full.s.game.run('G.lives') >= 3, 'no deaths on the route with enemies (the driver asserts Giga alive on every tick; an enemy-dropped Extra Life may add a life)');
+  assert.ok(full.s.game.run('G.player.hp') > 0, 'Giga alive through the route with enemies');
+  console.log('PASS Works: main route with the enemies (Buster fights at each marker), Giga HP ' + full.s.game.run('G.player.hp') + ' at the shutter');
 }
 {
-  const o = r.overflowRoute(); assert.equal(o.s.game.run("G.player.state"), 'normal', 'S1 leaves Nova alive');
-  const p = r.valvePocketRoute(); assert.ok(p.s.game.run('G.player.hp') > 0, 'S2 leaves Nova alive');
-  const f = r.frostDuctRoute(); assert.ok(f.s.game.run('G.player.hp') > 0, 'S3 leaves Nova alive');
+  const o = r.overflowRoute(); assert.equal(o.s.game.run("G.player.state"), 'normal', 'S1 leaves Giga alive');
+  const p = r.valvePocketRoute(); assert.ok(p.s.game.run('G.player.hp') > 0, 'S2 leaves Giga alive');
+  const f = r.frostDuctRoute(); assert.ok(f.s.game.run('G.player.hp') > 0, 'S3 leaves Giga alive');
   console.log('PASS Works: secrets, each positioned from its stated setup and played with real input: overflow duct (Extra Life), valve pocket (large energy, a ground dash over the viewing hole for the large health, dash back, bay climb-out), frost duct (dash, Extra Life)');
 }
 {
@@ -140,14 +140,14 @@ const t0 = Date.now();
   const s = r.architectDoorFixture(2026);
   const res = r.fightArchitect(s);
   assert.equal(res.reached, true, 'the Null Architect is reached through the shutter');
-  assert.equal(res.doorAtBoss, 'closed', 'the shutter is closed behind Nova when the boss phase starts');
-  assert.equal(res.dead, false, 'Nova survives the Architect fight (no death)');
+  assert.equal(res.doorAtBoss, 'closed', 'the shutter is closed behind Giga when the boss phase starts');
+  assert.equal(res.dead, false, 'Giga survives the Architect fight (no death)');
   assert.deepEqual(['scan', 'blink', 'wipe'].filter(a => !res.attacks.some(x => x.attack === a)), [], 'every attack in the bag runs');
   assert.ok(res.hits.length > 0, 'Buster damage reduces the Architect HP (' + res.hits.length + ' hits)');
   assert.equal(res.bossDefeated, true, 'the Architect is defeated');
   assert.equal(res.victory, true, 'G.progress.fortress2 becomes true');
   assert.equal(s.game.run('G.state'), 'stageintro', 'the clear moves to the stage intro');
   assert.equal(s.game.run('G.nextStage'), 'final', 'the next stage is the final stage');
-  console.log('PASS Works: Null Architect, ' + res.ticks + ' ticks, ' + res.hits.length + ' Buster hits, Nova HP ' + res.hpStart + ' to ' + res.hp + ', attacks ' + [...new Set(res.attacks.map(a => a.attack))].join('/') + ', fortress2 cleared');
+  console.log('PASS Works: Null Architect, ' + res.ticks + ' ticks, ' + res.hits.length + ' Buster hits, Giga HP ' + res.hpStart + ' to ' + res.hp + ', attacks ' + [...new Set(res.attacks.map(a => a.attack))].join('/') + ', fortress2 cleared');
 }
 console.log('Core Works checks passed in ' + Math.round((Date.now() - t0) / 1000) + ' s.');

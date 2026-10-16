@@ -1,6 +1,6 @@
 # Sky Turbine: redesign layout
 
-Status: **design only, not implemented (2026-10-06).** This replaces the twenty-screen 14-row manifest in the [previous Sky Turbine page](05-sky-turbine.md), whose routes, gated chambers and fan timings are superseded. The stage keeps its identity, Gale Raptor, the Gale Cutter reward, the `wind` music and the permanent IDs `heart-wind` and `armor-boots`. The map is authored as rectangles and markers in a generator script, and the grid below comes from that script. The script checked row widths, marker support and clearance, items and checkpoints outside force zones, and trench widths, and it listed every wall face. A second scratch script searched Nova's real per-tick movement, including kicks off one-tile edges, to prove the skip and sealing claims (see the [reachability audit](#reachability-audit)). Nothing here has been run in the game. Return to the [campaign plan](../README.md).
+Status: **design only, not implemented (2026-10-06).** This replaces the twenty-screen 14-row manifest in the [previous Sky Turbine page](05-sky-turbine.md), whose routes, gated chambers and fan timings are superseded. The stage keeps its identity, Gale Raptor, the Gale Cutter reward, the `wind` music and the permanent IDs `heart-wind` and `armor-boots`. The map is authored as rectangles and markers in a generator script, and the grid below comes from that script. The script checked row widths, marker support and clearance, items and checkpoints outside force zones, and trench widths, and it listed every wall face. A second scratch script searched Giga's real per-tick movement, including kicks off one-tile edges, to prove the skip and sealing claims (see the [reachability audit](#reachability-audit)). Nothing here has been run in the game. Return to the [campaign plan](../README.md).
 
 ## Identity
 
@@ -19,8 +19,8 @@ Status: **design only, not implemented (2026-10-06).** This replaces the twenty-
 
 ## Design rules for this stage
 
-- Main route: run, jump and the Nova Buster. No dash, wall kick, special weapon or armor is ever required.
-- No weapon-keyed doors or controls. The only weapon interaction is the Spark coil, which starts a dead fan for an Extra Life. Spark fired near the fan curves down **through the floor** into a coil under the balcony. That is a non-obvious use of Spark's homing and its lack of a terrain test, and the reward stays hidden until the fan carries Nova up.
+- Main route: run, jump and the Giga Buster. No dash, wall kick, special weapon or armor is ever required.
+- No weapon-keyed doors or controls. The only weapon interaction is the Spark coil, which starts a dead fan for an Extra Life. Spark fired near the fan curves down **through the floor** into a coil under the balcony. That is a non-obvious use of Spark's homing and its lack of a terrain test, and the reward stays hidden until the fan carries Giga up.
 - The stage's verb is **reading the wind**. Every zone shows its direction with streaks. Tailwinds carry a jump almost twice as far, headwinds stop it dead, and updrafts lift. Before each jump the player has to check which way the wind blows and whether it is on.
 - Shape: **ascending.** The run starts at the foot of the turbine tower (row 39, near the map bottom), climbs through the intake, the gallery and the core, crosses the airship docks on the tower shoulder and finishes on the crown, the stage's highest floor (row 5), before dropping 96 px to the arena floor at row 11. The other stages run high → low → high (Foundry), deck → street → deck (Highway), descending (Glacier) and low → high → low (Storm Reactor).
 - The map is 42 rows tall. `loadLevel` takes its height from the tallest chunk and `camMaxY()` is `level.h*16 - 224`, so the engine supports it. Tools that assume 28 rows need checking (see [engine work needed](#engine-work-needed)).
@@ -55,14 +55,14 @@ Measurements were simulated with the `src/player.ts` and `src/world.ts` constant
 - **New:** a `wind` skin. The look is thin white streaks along `dir`; while the zone warns the streaks thicken and a wind sock or pennant at the zone edge lifts. An active zone gets a whoosh, and a new `gust` effect replaces the `steam` sound the runtime plays when a force turns active. No zone here uses `scald`.
 - **New:** `unpowered: true` on a force record (`gallery-fan` only). An unpowered zone pushes nothing and draws a still fan grille with dark lamps. Once powered it runs as `always` for the loaded map (retry keeps it, a fresh load resets it), like the Storm battery lift.
 - Authoring rules on this stage:
-  - Tailwind zones start at the gap's first column, never over the take-off floor, so standing at an edge never slides Nova into a gap. Headwind zones cover the take-off and at most one landing tile.
+  - Tailwind zones start at the gap's first column, never over the take-off floor, so standing at an edge never slides Giga into a gap. Headwind zones cover the take-off and at most one landing tile.
   - No zone covers an airship deck, a checkpoint or an item.
-  - Every updraft extends at least one tile above the surface Nova steps onto, or ends against a ceiling that pins her within reach of it.
+  - Every updraft extends at least one tile above the surface Giga steps onto, or ends against a ceiling that pins her within reach of it.
 
 ### Spring vents (bounce pad, `kind: 'bounce'`, skin `vent`) — new mechanic
 
 - A record owns a tile rect (2×1 here) whose cells are ordinary solid map tiles (`#`). It is not a damage hazard.
-- On the first tick Nova stands on its top, by landing or by walking onto it, she is launched: `vy = -7.5` (about 109 px), or `-9.0` (about 157 px) if jump is held on that tick. The jump-release cut is suppressed until `vy >= 0`, as during a wall kick, so the launch height does not depend on holding jump afterwards. Horizontal speed is unchanged. Landing resets the air dash as usual.
+- On the first tick Giga stands on its top, by landing or by walking onto it, she is launched: `vy = -7.5` (about 109 px), or `-9.0` (about 157 px) if jump is held on that tick. The jump-release cut is suppressed until `vy >= 0`, as during a wall kick, so the launch height does not depend on holding jump afterwards. Horizontal speed is unchanged. Landing resets the air dash as usual.
 - Enemies that land on it are launched at −7.5. Items are not.
 - Tell: the vent breathes a faint column of air and its louvers glow. After each launch a 4-tick compress animation plays and a `bounce` sound is heard. All three vents stand one tile above their floor, so stepping onto one is a deliberate hop.
 
@@ -82,10 +82,10 @@ The existing two-point shuttle (32×8 px, `travelTicks`, `dwellTicks`). Only the
 
 | Section | Columns | Floor | Content |
 | --- | --- | --- | --- |
-| 1 Mooring Field | 0–43 | 39 | Outdoor start on the tower's landing apron, clouds below. Walker, cargo crate hop. **Wind lesson 1 (harmless):** an always-on breeze over flat floor (cols 16–21) speeds Nova up. **Gust lesson:** a timed tailwind over a 6-tile dry dip (cols 26–31, 32 px deep). A walking jump falls in (small energy inside, climb out); a jump in the gust clears it. Hopper. Tower doorway at cols 44–45. |
-| 2 Intake Hall | 44–87 | 39 → 32 | Interior. Walker (gets lifted if it wanders into the column, which shows that wind moves enemies). **Updraft lesson:** an always-on column (cols 52–53) lifts Nova 112 px onto the upper deck. **Spring vent lesson:** a vent on the deck (cols 64–65). A plain bounce reaches a shelf with small health; a held bounce reaches a higher stack ledge with small energy. Walker and Drone on the deck. East doorway. |
-| 3 Gust Gallery | 88–139 | 32 | CP 1 at col 89. Outdoor balcony (a one-tile slab) over a lower terrace (floor 39). An always-on return lift rises through a 2-tile opening (cols 92–93). **G1 (forced, costs progress):** a timed tailwind over a 7-tile gap; a fall lands on the terrace, and Nova walks back to the return lift. The dead fan grille in the balcony (cols 112–113) is a Spark revisit. Walker. **G2:** a timed headwind over a 4-tile gap; jump in the lull. Drone, Turret on a perch, small health. Core doorway at cols 140–141. |
-| 4 Turbine Core | 140–175 | 32 → 25 → 11 | CP 2 at col 143. A tall core: a chamber whose low west bay caps the west wall, under a 20-wide neck. **Timed lift 1** (cols 153–154) lifts Nova onto girder L1 (row 25). The **core vent** on L1's east end launches her straight up into **timed lift 2** (cols 159–160). If the lift is off she falls back onto the vent and bounces again until it catches her; a drift off the vent drops her to the floor, which costs progress. The lift pins her under the neck ceiling and she drifts onto the exit lip (row 11), a shelf that protrudes 8 tiles from the east wall, then into the exit corridor. Drone. The corridor (small health) opens over the docks, a 112 px drop. |
+| 1 Mooring Field | 0–43 | 39 | Outdoor start on the tower's landing apron, clouds below. Walker, cargo crate hop. **Wind lesson 1 (harmless):** an always-on breeze over flat floor (cols 16–21) speeds Giga up. **Gust lesson:** a timed tailwind over a 6-tile dry dip (cols 26–31, 32 px deep). A walking jump falls in (small energy inside, climb out); a jump in the gust clears it. Hopper. Tower doorway at cols 44–45. |
+| 2 Intake Hall | 44–87 | 39 → 32 | Interior. Walker (gets lifted if it wanders into the column, which shows that wind moves enemies). **Updraft lesson:** an always-on column (cols 52–53) lifts Giga 112 px onto the upper deck. **Spring vent lesson:** a vent on the deck (cols 64–65). A plain bounce reaches a shelf with small health; a held bounce reaches a higher stack ledge with small energy. Walker and Drone on the deck. East doorway. |
+| 3 Gust Gallery | 88–139 | 32 | CP 1 at col 89. Outdoor balcony (a one-tile slab) over a lower terrace (floor 39). An always-on return lift rises through a 2-tile opening (cols 92–93). **G1 (forced, costs progress):** a timed tailwind over a 7-tile gap; a fall lands on the terrace, and Giga walks back to the return lift. The dead fan grille in the balcony (cols 112–113) is a Spark revisit. Walker. **G2:** a timed headwind over a 4-tile gap; jump in the lull. Drone, Turret on a perch, small health. Core doorway at cols 140–141. |
+| 4 Turbine Core | 140–175 | 32 → 25 → 11 | CP 2 at col 143. A tall core: a chamber whose low west bay caps the west wall, under a 20-wide neck. **Timed lift 1** (cols 153–154) lifts Giga onto girder L1 (row 25). The **core vent** on L1's east end launches her straight up into **timed lift 2** (cols 159–160). If the lift is off she falls back onto the vent and bounces again until it catches her; a drift off the vent drops her to the floor, which costs progress. The lift pins her under the neck ceiling and she drifts onto the exit lip (row 11), a shelf that protrudes 8 tiles from the east wall, then into the exit corridor. Drone. The corridor (small health) opens over the docks, a 112 px drop. |
 | 5 Airship Docks | 176–247 | 18 | Outdoor, on the tower's shoulder. CP 3 at col 178. **T1 (first lethal gust):** a timed tailwind over a 7-tile trench with shredder grates. Drone. The Mooring Well, a 2-tile dry shaft (cols 194–195, secret). Turret on a perch. **T2 (airship deck):** a shuttle across a 12-tile shredder trench with a Drone overhead. Small health. **T3 (lethal headwind):** a 4-tile shredder trench; jump in the lull. Then a long rest deck with a Roller, and 192 px above it the kite island (a tease: its underside shows at the top edge, and a jump brings the heart into view). CP 4 at col 244. |
 | 6 Crown | 245–287 | 18 → 11 → 5 | Outdoor finale above dry deck, so a miss costs progress. **Crown vent** (cols 249–250) to girder G1 (row 11, cols 252–257). **Crown gust:** a timed tailwind jump over a 7-tile gap to G2 (cols 265–270). **Crown lift:** a timed updraft (cols 271–272) through a 2-tile gap in the crown top (row 5). Drone over the gap, Hopper on the deck. On top: the west span leads to the kite lip at col 245 (heart, secret); the east span ends over the approach lip. |
 | 7 Approach | 288–303 | 11 | Enemy-free. Large health and large energy, then the `BOSS_ROOM` shutter at col 304 (rows 8–10). The approach floor overhangs a 5-tile recess (cols 283–287) so the crown deck cannot climb straight to it. |
@@ -471,13 +471,13 @@ Timed zones use the runtime's fixed 180-tick cycle (warning 0–44, active 45–
 | --- | --- | --- | --- | --- | --- | --- |
 | `mooring-breeze` | [16,34,6,5] | [256,544,96,80] | [1,0] | always | 0 | Harmless tailwind on flat floor: feel the push |
 | `mooring-gust` | [26,33,8,6] | [416,528,128,96] | [1,0] | timed | 0 | Lesson: jump with the gust over the dry dip |
-| `intake-updraft` | [52,30,2,9] | [832,480,32,144] | [0,-1] | always | 0 | Lesson: updraft lifts Nova to the deck |
+| `intake-updraft` | [52,30,2,9] | [832,480,32,144] | [0,-1] | always | 0 | Lesson: updraft lifts Giga to the deck |
 | `gallery-return` | [92,29,2,10] | [1472,464,32,160] | [0,-1] | always | 0 | Return lift from the terrace to the balcony |
 | `gallery-gust` | [100,26,9,6] | [1600,416,144,96] | [1,0] | timed | 0 | G1: tailwind jump, fall costs progress |
 | `gallery-fan` | [112,13,2,19] | [1792,208,32,304] | [0,-1] | unpowered | 0 | Dead fan; Spark coil powers it (always on after) |
 | `gallery-headwind` | [115,26,8,6] | [1840,416,128,96] | [-1,0] | timed | 90 | G2: jump in the lull, fall costs progress |
 | `core-lift-1` | [153,24,2,8] | [2448,384,32,128] | [0,-1] | timed | 0 | Timed lift to L1 |
-| `core-lift-2` | [159,7,2,12] | [2544,112,32,192] | [0,-1] | timed | 0 | Timed lift over the vent; pins Nova under the neck ceiling beside the exit lip |
+| `core-lift-2` | [159,7,2,12] | [2544,112,32,192] | [0,-1] | timed | 0 | Timed lift over the vent; pins Giga under the neck ceiling beside the exit lip |
 | `dock-gust` | [182,12,9,6] | [2912,192,144,96] | [1,0] | timed | 0 | T1: first lethal tailwind jump |
 | `ballast-headwind` | [198,23,20,5] | [3168,368,320,80] | [-1,0] | timed | 0 | Boots tunnel: walk and hop in the lulls |
 | `dock-headwind` | [215,12,7,6] | [3440,192,112,96] | [-1,0] | timed | 90 | T3: lethal lull jump |
@@ -487,7 +487,7 @@ Timed zones use the runtime's fixed 180-tick cycle (warning 0–44, active 45–
 
 Delay notes:
 - `gallery-headwind` (90) is calm while the G1 gust blows, so a player arriving from G1 usually finds G2 calm. The two crossings are independent, though.
-- `core-lift-2` (0) needs no tuning: Nova keeps bouncing on the vent under it until its active window catches her.
+- `core-lift-2` (0) needs no tuning: Giga keeps bouncing on the vent under it until its active window catches her.
 - `dock-headwind` (90) is calm about when a player who crossed T1 on its gust and rode the deck reaches T3. This is not required.
 - `crown-lift` (135) opens about as a player who crossed on the `crown-gust` (0) reaches G2's east end. Otherwise she waits on G2.
 
@@ -525,18 +525,18 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ### Mooring Well: `armor-boots` (pit-wall secret, base kit)
 
-- **Clue.** On the docks, between T1's landing and the turret pier, a 2-tile shaft (cols 194–195) opens in the deck. Unlike every lethal trench on the docks it shows no shredder grate. Maintenance rungs run down its east wall, an amber cargo lamp hangs at row 19–20 inside the 48 px the camera shows below Nova's feet, and loose mooring cables flap in a draught that blows *out of the wall* below. The main route hops it with an ordinary jump.
-- **Way in.** Drop in and hold right. Nova slides down the east wall (col 196, face rows 18–22) and, where the face gives way, drifts into the tunnel mouth (rows 23–27, floor row 28). From the dock floor (feet y288, camera rows 7–20) the mouth and the tunnel are out of view.
-- **Earning it (headwind tunnel).** The ballast tunnel runs 23 tiles east to the capsule. A timed headwind (`ballast-headwind`, cols 198–217) blows toward the shaft. On the ground Nova still makes headway (net 0.5 px/tick against an active gust), but two 3-tile dry dips (cols 203–205 and 210–212, 32 px deep) can be jumped only in the lull (a walking jump in the gust travels 4 px), or by a dash jump through the gust (86 px). A miss drops her into the dip; she climbs out once the gust drops (32 px step). The capsule (col 219) is 368 px from the mouth, out of view until she is past the second dip.
+- **Clue.** On the docks, between T1's landing and the turret pier, a 2-tile shaft (cols 194–195) opens in the deck. Unlike every lethal trench on the docks it shows no shredder grate. Maintenance rungs run down its east wall, an amber cargo lamp hangs at row 19–20 inside the 48 px the camera shows below Giga's feet, and loose mooring cables flap in a draught that blows *out of the wall* below. The main route hops it with an ordinary jump.
+- **Way in.** Drop in and hold right. Giga slides down the east wall (col 196, face rows 18–22) and, where the face gives way, drifts into the tunnel mouth (rows 23–27, floor row 28). From the dock floor (feet y288, camera rows 7–20) the mouth and the tunnel are out of view.
+- **Earning it (headwind tunnel).** The ballast tunnel runs 23 tiles east to the capsule. A timed headwind (`ballast-headwind`, cols 198–217) blows toward the shaft. On the ground Giga still makes headway (net 0.5 px/tick against an active gust), but two 3-tile dry dips (cols 203–205 and 210–212, 32 px deep) can be jumped only in the lull (a walking jump in the gust travels 4 px), or by a dash jump through the gust (86 px). A miss drops her into the dip; she climbs out once the gust drops (32 px step). The capsule (col 219) is 368 px from the mouth, out of view until she is past the second dip.
 - **Exit.** Back west with the wind behind her, out of the mouth and across the 2-tile shaft. Both shaft walls run unbroken to the deck (west wall col 193, rows 18–35; east wall col 196, rows 18–22 above the mouth and rows 28–35 below it), so she kick-climbs out. A player who misses the mouth lands on the dry shaft floor (row 36, small energy) and climbs out or kicks into the mouth.
 - **Rules check.** The bottom is dry and visible as not-a-grate. Nothing is above an unseen death. The opening is on the wall she slides on. Getting Boots does not require Boots. Fixture needed: slide in, both dips in the lull, collect, return, climb out; plus a missed-mouth recovery.
 
 ### Kite island: `heart-wind` (hazard as route: dash jump with the gust)
 
-- **Tease.** On the long rest deck after T3 (cols 221–243), the kite island floats 192 px overhead (cols 228–232, row 6). Standing, Nova sees only its underside at the top edge of the screen; any jump lifts the camera enough to show the heart. Nothing nearby can be climbed to it (searched).
+- **Tease.** On the long rest deck after T3 (cols 221–243), the kite island floats 192 px overhead (cols 228–232, row 6). Standing, Giga sees only its underside at the top edge of the screen; any jump lifts the camera enough to show the heart. Nothing nearby can be climbed to it (searched).
 - **Clue at the take-off.** On the crown top, the west span leads away from the route to a lip at col 245, where a wind sock streams west. During the gust, `kite-gust` blows streaks west into the empty sky. From the lip (feet y80, camera rows 0–13, ±128 px) the island, 192 px away, is out of view.
-- **Earning it.** The gap is 12 tiles (192 px, cols 233–244). A walking jump into the gust falls short, and so does a dash jump without the gust, even with a kick off the island's one-tile edge (searched). Only a **dash jump launched into the active gust** (213 px of reach, landing 16 px lower) reaches the island. The main route taught "jump with the gust" (G1, T1, crown gust) and the dash jump is base kit, so the skill is combining them. Standing on the lip during the gust slides Nova off, so the natural take-off is a dash from the span into the zone with a jump at the edge.
-- **Risk.** A miss falls 208 px onto the dry rest deck beside CP 4, so Nova has to climb the crown again. No death.
+- **Earning it.** The gap is 12 tiles (192 px, cols 233–244). A walking jump into the gust falls short, and so does a dash jump without the gust, even with a kick off the island's one-tile edge (searched). Only a **dash jump launched into the active gust** (213 px of reach, landing 16 px lower) reaches the island. The main route taught "jump with the gust" (G1, T1, crown gust) and the dash jump is base kit, so the skill is combining them. Standing on the lip during the gust slides Giga off, so the natural take-off is a dash from the span into the zone with a jump at the edge.
+- **Risk.** A miss falls 208 px onto the dry rest deck beside CP 4, so Giga has to climb the crown again. No death.
 - **Exit.** Drop off the island onto the rest deck (dry).
 - **Boots.** A dash jump plus an air dash without the gust also reaches it (about 211 px). That is accepted as a revisit perk of the movement armor and is not a requirement.
 - Fixture needed: dash-jump crossing in the gust; negatives for a walking jump in the gust and a dash jump without it; a missed jump lands on the dry deck.
@@ -544,7 +544,7 @@ Do not describe these placements to the user in chat. The three use different pa
 ### Fan roost: Extra Life and large energy (Spark material, revisit)
 
 - **Clue.** In the gallery between G1 and G2, a fan grille sits in the balcony floor (cols 112–113) with dark lamps and still blades. A cable runs from it into the slab. Under the slab, a wall coil (col 113, row 33) spits sparks; it is visible from the terrace and from the balcony's camera view of row 33.
-- **Way in.** Fire Spark Seeker on the balcony near the grille. It homes on the coil and passes through the slab. The fan starts (`gallery-fan`, always on for the loaded map). Walking over the grille then lifts Nova to hover just above a roost 256 px up (cols 114–118, row 16) hidden above the camera's view (the balcony shows rows 21–34). Players who first see the coil from the terrace can also shoot it from there.
+- **Way in.** Fire Spark Seeker on the balcony near the grille. It homes on the coil and passes through the slab. The fan starts (`gallery-fan`, always on for the loaded map). Walking over the grille then lifts Giga to hover just above a roost 256 px up (cols 114–118, row 16) hidden above the camera's view (the balcony shows rows 21–34). Players who first see the coil from the terrace can also shoot it from there.
 - **Exit.** Drop back to the balcony (or into G1/G2 and the terrace, which is safe).
 - **Bypass check.** The roost is 256 px above the balcony, and the nearest climbable faces (tower col 87, core col 140) are more than 26 tiles away. The search found no route to it from the balcony or the terrace with the fan off, kicks included.
 
@@ -555,9 +555,9 @@ Do not describe these placements to the user in chat. The three use different pa
 
 ## Reachability audit
 
-**Wall-contact rule used throughout.** `src/player.ts` tests wall contact with `solidAt` at y+6 and y+h−6 (h = 26). Any solid cell under either probe counts as a wall, including the end of a one-tile girder, lip, island or trench edge. A face whose cells span [top, bottom) can be kicked while Nova's feet are in [top+6, bottom+20); for a one-tile face that is [top+6, top+36). A kick works rising or falling, and it lifts about 47 px. The level design guide's "32 px face" threshold is therefore too generous. This page treats every exposed solid edge as kickable.
+**Wall-contact rule used throughout.** `src/player.ts` tests wall contact with `solidAt` at y+6 and y+h−6 (h = 26). Any solid cell under either probe counts as a wall, including the end of a one-tile girder, lip, island or trench edge. A face whose cells span [top, bottom) can be kicked while Giga's feet are in [top+6, bottom+20); for a one-tile face that is [top+6, top+36). A kick works rising or falling, and it lifts about 47 px. The level design guide's "32 px face" threshold is therefore too generous. This page treats every exposed solid edge as kickable.
 
-**Search.** The skip and sealing results below come from `reach.cjs`, a scratch breadth-first search over Nova's per-tick update. It uses the real constants, tile collision, the two wall probes, spike death and the force-zone and spring-vent rules above. Each tick it tries left, right or no input, with or without a jump press (one released tick, with its jump cut, is implied before each press), and with or without dash where dash matters. States are merged on 1 px position and 0.25 px/tick vertical speed. Mechanisms are either off or permanently on (on is the worst case for skips). The search does not model the moving deck, enemies, knockback or the Boots air dash. Route checks with real input must still confirm each result.
+**Search.** The skip and sealing results below come from `reach.cjs`, a scratch breadth-first search over Giga's per-tick update. It uses the real constants, tile collision, the two wall probes, spike death and the force-zone and spring-vent rules above. Each tick it tries left, right or no input, with or without a jump press (one released tick, with its jump cut, is implied before each press), and with or without dash where dash matters. States are merged on 1 px position and 0.25 px/tick vertical speed. Mechanisms are either off or permanently on (on is the worst case for skips). The search does not model the moving deck, enemies, knockback or the Boots air dash. Route checks with real input must still confirm each result.
 
 | Place | Reachable how | Result |
 | --- | --- | --- |
@@ -568,7 +568,7 @@ Do not describe these placements to the user in chat. The three use different pa
 | Intake shelf (top y416), stack ledge (top y368) | Plain / held bounce; also kicks off the shelf ends and the stack walls (col 59, col 70) | Small health / small energy. Optional supplies, so kick routes are fine |
 | Hall east wall above the doorway (col 86, rows 26–27) | Jump-grab from the deck | Hall ceiling only |
 | Tower east face over the gallery (col 87, rows 0–27), core west face (col 140, rows 0–27) | Kick climb from the balcony | Map top; the fan roost is more than 26 tiles away |
-| Balcony slab edges at G1, G2 and the return opening (one tile) | Kickable | Searched: G1 without the gust and G2 in the headwind cannot be crossed by a walking Nova even with kicks off these edges |
+| Balcony slab edges at G1, G2 and the return opening (one tile) | Kickable | Searched: G1 without the gust and G2 in the headwind cannot be crossed by a walking Giga even with kicks off these edges |
 | Terrace walls (col 87 and col 140, rows 33–38) | From the terrace | Bonk the balcony slab |
 | Fan roost (row 16) | Powered fan only | Searched sealed: no input from the balcony or the terrace reaches it with the fan off |
 | Core low west bay (cols 142–148, ceiling row 22) | Kick climb of col 141 | Pins at feet y394. A dash kick east cannot reach L1's west end (208 px away) inside its kick window |
@@ -582,7 +582,7 @@ Do not describe these placements to the user in chat. The three use different pa
 | Kite island (cols 228–232, top y96) | Dash jump in the gust from the crown lip; Boots | Heart. Searched: no route from the docks, the lip without the gust, or a walking jump in the gust |
 | Crown vent pad (one tile above the deck) | Standing on it with the vent off | A jump from its top (feet y220) misses G1's kick window (y182–212) |
 | Crown girders G1/G2 (top y176), crown top spans (top y80) | Vent, gust jump, timed lift | Searched: the deck cannot reach G1 without the vent, G1 cannot reach G2 walking without the gust, and the crown top and approach cannot be reached without the lift |
-| Crown top west end (col 245) | Kick window y86–116 | The vent pad is 64 px inside the span's shadow, so a launch bonks the underside before Nova can drift out from under it |
+| Crown top west end (col 245) | Kick window y86–116 | The vent pad is 64 px inside the span's shadow, so a launch bonks the underside before Giga can drift out from under it |
 | Approach lip (cols 283–287, one tile) and approach face (col 288, rows 12–17) | Kick climb of col 288 | Pins under the 5-tile lip. G2's east end is 192 px from the lip, beyond a dash jump plus kick |
 | Arena west wall above the door (col 304, rows 0–7) | Kick climb from the approach | Map top; nothing |
 
@@ -625,9 +625,9 @@ Route checks to write with real input:
 
 ## Camera audit plan
 
-Camera rule: `camy = clamp(feetY - 176, 0, 448)`; Nova sees 176 px above her feet, 48 px below and 128 px to each side. The camera follows her feet while she jumps.
+Camera rule: `camy = clamp(feetY - 176, 0, 448)`; Giga sees 176 px above her feet, 48 px below and 128 px to each side. The camera follows her feet while she jumps.
 
-| Nova stands at | Must see | Must not see |
+| Giga stands at | Must see | Must not see |
 | --- | --- | --- |
 | Apron before the dip (col 24, feet y624, camera rows 28–41) | Whole dip, gust streaks, energy in the dip | — |
 | Balcony on the fan grille (col 112, feet y512, rows 21–34) | Grille, cable seam, the coil under the slab (row 33) | The roost (row 16) |

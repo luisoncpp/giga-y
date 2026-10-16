@@ -93,7 +93,7 @@ function mainRoute(options = {}) {
   d.wait('G.player.onGround&&G.player.y+26===176', 'geyser 1 lift', 400, ['right']);
   d.go(1500); assert.equal(s.game.run(cpActive(92)), true, 'first checkpoint');
 
-  // Sluice Gallery: every gate is crossed with its head raised; the current carries Nova (and the Walker) into the second pair
+  // Sluice Gallery: every gate is crossed with its head raised; the current carries Giga (and the Walker) into the second pair
   d.go(1530); d.passGate('aqueduct-gate-1', 1640);
   d.go(1680); d.passGate('aqueduct-gate-2', 1760);
   d.go(1780); d.clear(1790, 1900, 'gallery Walker');
@@ -142,7 +142,7 @@ function mainRoute(options = {}) {
   d.landFeet(176, 'past breach 2');
   d.clear(4120, 4210, 'spans Walker');
 
-  // Intake: a blind drop into the flooded shaft (fourth checkpoint), then the culvert: the current carries Nova east, so short
+  // Intake: a blind drop into the flooded shaft (fourth checkpoint), then the culvert: the current carries Giga east, so short
   // hops (a held jump of 6 to 14 ticks) clear each pair of floor urchins and stay under the ceiling urchins
   d.go(4200);
   d.wait('G.player.onGround&&G.player.y+26===400', 'sink into the intake', 300, ['right']);
@@ -201,7 +201,7 @@ function heartRoute() {
   d.landFeet(80, 'tunnel floor');
   d.go(2270); d.wait('hasCollectible("heart-water")', 'Heart', 100, ['right']);
   d.go(2150, 'left');
-  // the head slams while Nova is in the tunnel; she drops down the slot onto it (or the floor) once it has come down
+  // the head slams while Giga is in the tunnel; she drops down the slot onto it (or the floor) once it has come down
   d.wait(`${gimmickState('aqueduct-gate-5')}==='hold'`, 'gate 5 head down again', 420, ['left']);
   d.go(2136, 'left'); d.wait('G.player.onGround&&G.player.y+26>=150', 'down the slot', 100, ['left']);
   d.go(2060, 'left'); d.wait('G.player.onGround&&G.player.y+26===176', 'back on the gallery floor', 200, ['left']);
@@ -288,7 +288,7 @@ function fightManta(s, { weapon = 0, limit = 12000, bait = false } = {}) {
     maxStun = Math.max(maxStun, v.stun); if (v.ai !== 'idle') seen.add(v.ai);
     const gap = Math.abs(v.px - v.bx), want = v.px < v.bx ? 1 : -1;
     const laneSafe = x => !(v.lanes || []).some(l => Math.abs(l - x) < 22);
-    // Nova standing at x (hit box y floor-23..floor) against each blade's straight path over its remaining lifetime
+    // Giga standing at x (hit box y floor-23..floor) against each blade's straight path over its remaining lifetime
     const bladeSafe = x => !v.blades.some(b => { for (let t = 0; t < 90; t += 2) { const bx = b.x + b.vx * t, by = b.y + b.vy * t; if (bx < x + 7 + 3 && bx + 12 > x - 7 + 2 && by - 3 < v.floor && by + 3 > v.floor - 23) return true; } return false; });
     let move = 0;
     if (v.ai === 'warning' && v.att === 'fountain' || v.ai === 'fountain') {
@@ -298,7 +298,7 @@ function fightManta(s, { weapon = 0, limit = 12000, bait = false } = {}) {
       let best = null, bd = 1e9; for (let x = Math.max(v.l + 10, v.px - 70); x <= Math.min(v.r - 10, v.px + 70); x += 2) if (bladeSafe(x) && Math.abs(x - v.px) < bd) { bd = Math.abs(x - v.px); best = x; }
       if (best !== null) move = best > v.px ? 1 : -1;
     } else if (jumpT === 0) {
-      // fight close, on the side of the Manta that Nova is already on: the blades are steep there and can be sidestepped
+      // fight close, on the side of the Manta that Giga is already on: the blades are steep there and can be sidestepped
       const side = v.px >= v.bx ? 1 : -1;
       let home = clamp2(v.bx + side * 62, v.l + 12, v.r - 12);
       if (Math.abs(home - v.bx) < 44) home = clamp2(v.bx - side * 62, v.l + 12, v.r - 12);
@@ -316,7 +316,7 @@ function fightManta(s, { weapon = 0, limit = 12000, bait = false } = {}) {
     if (v.weapon !== 0 && (!weapon || v.energy < WPN_COST[v.weapon])) { if (ticks % 2 === 0) keys.push('next'); } // out of energy: back to the Buster with the real next-weapon input
     else if (!weapon || v.weapon === 0) { if (ticks % 6 < 3) keys.push('shoot'); }
     else if (!spent) {
-      // specials are spent only when the muzzle is level with the Manta's body and Nova faces it
+      // specials are spent only when the muzzle is level with the Manta's body and Giga faces it
       const aligned = Math.abs(v.py - 3 - (v.by - 13)) < 14 + (v.pg ? 0 : 6) && v.pf === want && gap > 40;
       if (aligned && ticks % 4 === 0) keys.push('shoot');
     }
@@ -328,7 +328,7 @@ function fightManta(s, { weapon = 0, limit = 12000, bait = false } = {}) {
   }
   return { s, g, ticks, maxStun, seen, dead: g.run("G.player.state==='dead'"), phase: g.run('G.phase'), hp: g.run('G.player.hp'), bossHp: g.run('G.boss?G.boss.hp:0') };
 }
-// Nova stands 30 px before the shutter with the camera where the route would have it; ordinary enemies are isolated.
+// Giga stands 30 px before the shutter with the camera where the route would have it; ordinary enemies are isolated.
 function doorFixture(seed, { ownSpecials = false, weapon = 0 } = {}) {
   const s = startFresh('water', { isolateEnemies: true }), g = s.game;
   if (ownSpecials) g.run('G.progress.mantis=true;G.progress.tortoise=true;G.progress.raptor=true;'); // Blaze Arc, Cryo Shield and Gale Cutter
@@ -338,7 +338,7 @@ function doorFixture(seed, { ownSpecials = false, weapon = 0 } = {}) {
   return s;
 }
 
-// Positioned fixture: Nova stands at (x, feet) with the camera where the route would have it. Enemies are isolated unless `combat`.
+// Positioned fixture: Giga stands at (x, feet) with the camera where the route would have it. Enemies are isolated unless `combat`.
 function section(x, feet, options = {}) {
   const s = startFresh('water', { isolateEnemies: !options.combat });
   advance(s, [], 180);
@@ -350,7 +350,7 @@ function section(x, feet, options = {}) {
 }
 
 // ---- Negative checks: raw input for attempts that must fail ----
-// Raw input stepper: Nova may die. Script items are [buttons, ticks] or [policy(state, tick) => buttons, ticks]. Returns the lowest
+// Raw input stepper: Giga may die. Script items are [buttons, ticks] or [policy(state, tick) => buttons, ticks]. Returns the lowest
 // feet, every landing and the outcome.
 function attempt(x, feet, setup, script) {
   const s = startFresh('water', { isolateEnemies: true });

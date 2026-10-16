@@ -141,7 +141,7 @@ function section(x, feet, options = {}) {
   return stormDriver(s, !!options.combat);
 }
 
-// Kick-climb the face on `dir`'s side until Nova's feet clear `topFeet`, then step onto the top.
+// Kick-climb the face on `dir`'s side until Giga's feet clear `topFeet`, then step onto the top.
 function kickClimb(d, dir, topFeet, label) {
   const side = dir > 0 ? 'right' : 'left';
   d.step(); for (let i = 0; i < 16; i++) d.step(['jump', side]);
@@ -210,7 +210,7 @@ function yardShelfRoute() {
   return d;
 }
 
-// Raw input stepper for negative checks: Nova may die. Script items are [buttons, ticks] or
+// Raw input stepper for negative checks: Giga may die. Script items are [buttons, ticks] or
 // [policy(state, tick) => buttons, ticks]. Returns the lowest feet, every landing and the outcome.
 function attempt(x, feet, setup, script) {
   const s = startFresh('elec', { isolateEnemies: true });

@@ -64,7 +64,7 @@ for (const [name, run] of [['pier alcove (slide)', pierSlideRoute], ['pier alcov
 }
 console.log('PASS Highway: pier alcove by wall slide and by wall kicks, service room under the slab patch, cut-off deck by dash jump and kick, each with an extra life and a base-kit exit');
 
-// Stopping on a lethal slab bridge drops Nova into the visible sinkhole.
+// Stopping on a lethal slab bridge drops Giga into the visible sinkhole.
 const stop = section(2320, 368);
 stop.go(2350);
 for (let i = 0; i < 90 && stop.s.game.run("G.player.state!=='dead'"); i++) advance(stop.s, [], 1, { assertAlive: false });
