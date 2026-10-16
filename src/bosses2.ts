@@ -505,24 +505,17 @@ class Zenith extends Boss {
     }
     drawW(s, cx(this), this.y + this.h + 1, this.face < 0, this.fl());
   }
-  // Warnings: a dashed outline of the warp destination, the exact beam with its refuge strip (green) before the laser, and the rain lane's
-  // two edges and floor mark while balls are still falling. Shapes carry each meaning; colour is secondary.
+  // Warnings, drawn behind the body (helpers after drawLaser): the warp destination materialises as Zenith's own silhouette over a
+  // bracketed footprint; the laser band shows energy streaming into the emitter and a core line thickening toward the shot, with the
+  // refuge behind Zenith as a green-lit column; the rain's safe lane is the same refuge column, while the charged ceiling outside it
+  // sheds a falling static curtain during the warning and emission. Danger flows or falls, refuges only rise: motion and shape carry
+  // each meaning, colour is secondary.
   drawTells(R: BossRoom) {
-    const dash = (x: number, y: number, w: number, h: number, col: string) => {
-      ctx.strokeStyle = col; ctx.setLineDash([4, 3]); ctx.strokeRect(Math.round(x - G.camx) + 0.5, Math.round(y - G.camy) + 0.5, w, h); ctx.setLineDash([]);
-    };
-    if (this.ai === 'warp' && this.aiT < 24) dash(this.dest - 10, R.floor - 42, 20, 42, '#ff60a0');
-    if (this.ai === 'laser' && this.phase === 2 && this.aiT < 70) {
-      const beamLeft = this.face < 0, bx0 = beamLeft ? R.l : cx(this) + 16, bx1 = beamLeft ? cx(this) - 16 : R.r;
-      const sx0 = beamLeft ? cx(this) - 16 : R.l, sx1 = beamLeft ? R.r : cx(this) + 16;
-      ctx.fillStyle = (G.t & 4) ? 'rgba(80,255,152,0.35)' : 'rgba(80,255,152,0.2)';
-      ctx.fillRect(Math.round(sx0 - G.camx), Math.round(R.top - G.camy), sx1 - sx0, R.floor - R.top);
-      dash(bx0, R.floor - 17, bx1 - bx0, 10, '#ff60a0');
-    }
+    if (this.ai === 'warp' && this.aiT < 24) zenithWarpTell(this, R);
+    if (this.ai === 'laser' && this.phase === 2 && this.aiT < 70) zenithLaserTell(this, R);
     if (this.lane >= 0) {
-      ctx.fillStyle = '#50ff98';
-      for (const lx of [this.lane, this.lane + 63]) for (let y = R.top; y < R.floor; y += 6) ctx.fillRect(Math.round(lx - G.camx), Math.round(y - G.camy), 1, 3);
-      ctx.fillRect(Math.round(this.lane - G.camx), Math.round(R.floor - 2 - G.camy), 64, 2);
+      if (this.ai === 'rain' && this.aiT < 120) zenithRainCurtain(this, R);
+      zenithRefuge(this.lane, this.lane + 64, R.top, R.floor);
     }
   }
 }
@@ -557,6 +550,123 @@ function drawLaser(s: EShot) {
   ctx.fillStyle = '#801040'; ctx.fillRect(x, y - 2 + shrink, s.w, s.h + 4 - shrink * 2);
   ctx.fillStyle = f ? '#ff3080' : '#ff60a0'; ctx.fillRect(x, y + shrink, s.w, s.h - shrink * 2);
   ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y + 3 + shrink, s.w, Math.max(0, 4 - shrink * 2));
+}
+
+// ---------- Overlord Zenith telegraphs (Zenith.drawTells) ----------
+// One language for the whole fight: danger is Zenith's magenta energy flowing or falling toward where it will strike; a refuge is a
+// green-lit column with a solid floor plate, end posts and motes drifting slowly upward. Nothing inside a refuge moves down or
+// sideways, so safe and dangerous areas read by shape and motion without colour. Colours come from ZENITH_SECOND_PAL / ZENITH_FIRST_PAL.
+const ZENITH_TELL_GHOST = '#c787f3';   // warp silhouette (palette 5)
+const ZENITH_TELL_HOT = '#ffffff';
+const ZENITH_TELL_MAG = '#f244b7';     // palette K
+const ZENITH_TELL_MAG_DIM = '#9b1b72'; // palette J
+const ZENITH_TELL_PALE = '#ffc0eb';    // palette L
+const ZENITH_TELL_VIO = '#9347de';     // palette 4
+const ZENITH_TELL_SAFE = '#5beb8a';    // palette O
+const ZENITH_TELL_SAFE_HI = '#d6ffe7'; // palette P
+const ZENITH_TELL_SAFE_DK = '#14a754'; // palette N
+
+// Refuge column [x0, x1) from top to floor (world px): a faint green wash with the old two-step flicker, a solid 2 px floor plate
+// with a lit top row, 2x6 end posts on both edges, and one 1x2 mote per 8 px of width rising at 0.5 px/tick.
+function zenithRefuge(x0: number, x1: number, top: number, floor: number) {
+  const L = Math.round(x0 - G.camx), w = Math.round(x1 - x0), T = Math.round(top - G.camy), F = Math.round(floor - G.camy), h = F - T;
+  if (w < 8) return;
+  ctx.fillStyle = (G.t & 4) ? 'rgba(91,235,138,0.26)' : 'rgba(91,235,138,0.16)';
+  ctx.fillRect(L, T, w, h);
+  ctx.fillStyle = ZENITH_TELL_SAFE_DK; ctx.fillRect(L, F - 2, w, 2);
+  ctx.fillStyle = (G.t >> 3) & 1 ? ZENITH_TELL_SAFE_HI : ZENITH_TELL_SAFE;
+  ctx.fillRect(L + 2, F - 2, w - 4, 1); ctx.fillRect(L, F - 6, 2, 6); ctx.fillRect(L + w - 2, F - 6, 2, 6);
+  const n = w >> 3, span = h - 10;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i % 3 === 0 ? ZENITH_TELL_SAFE_HI : ZENITH_TELL_SAFE;
+    ctx.fillRect(L + 3 + i * 8 + (i * 5) % 3, F - 6 - Math.floor((G.t * 0.5 + i * 37) % span), 1, 2);
+  }
+}
+
+// Sprite `s` as a ZENITH_TELL_GHOST silhouette drawn one scanline at a time, anchored like drawW (foot point x, footY). Until
+// `solid`, only every other row is drawn and the row set swaps every 2 ticks (interlace shimmer); each row is shifted by a sine
+// wobble of (1 - p) * 6 px, so the image settles as p reaches 1. Alpha rises 0.35 -> 0.75 with p. A 2-row white scan band (the
+// same silhouette in ZENITH_TELL_HOT, unwobbled, full alpha) sweeps from 46 rows above the feet down to the feet as p goes 0 -> 1, so
+// the materialisation also shows how much warning is left. Uses drawSpr's silhouette cache (keys colour + 'f'/'n').
+function zenithWarpGhost(s: Sprite, x: number, footY: number, flip: boolean, p: number, solid: boolean) {
+  const k = ZENITH_TELL_GHOST + (flip ? 'f' : 'n'), img = s.sil[k] || (s.sil[k] = silhouette(flip ? s.f : s.c, ZENITH_TELL_GHOST));
+  const dx = Math.round(x - (flip ? s.w - s.ax : s.ax) - G.camx), dy = Math.round(footY - s.ay - G.camy), amp = (1 - p) * 6;
+  ctx.globalAlpha = 0.35 + 0.4 * p;
+  for (let row = solid ? 0 : (G.t >> 1) & 1; row < s.h; row += solid ? 1 : 2) {
+    ctx.drawImage(img, 0, row, s.w, 1, dx + Math.round(Math.sin(row * 0.6 + G.t * 0.4) * amp), dy + row, s.w, 1);
+  }
+  ctx.globalAlpha = 1;
+  const hk = ZENITH_TELL_HOT + (flip ? 'f' : 'n'), hot = s.sil[hk] || (s.sil[hk] = silhouette(flip ? s.f : s.c, ZENITH_TELL_HOT));
+  const sr = clamp(s.ay - 46 + Math.round(p * 44), 0, s.h - 2);
+  ctx.drawImage(hot, 0, sr, s.w, 2, dx, dy + sr, s.w, 2);
+}
+
+// Warp warning (phase one, aiT 0-23): Zenith's idle silhouette assembles at the destination (facing the room centre), eight motes
+// spiral inward onto its centre (an ellipse 30 px wide by 19.5 px tall shrinking every 12 ticks), and two floor brackets mark the
+// exact 20 px arrival footprint while a floor line grows from its middle to fill the 12 px between them by tick 23.
+function zenithWarpTell(b: Zenith, R: BossRoom) {
+  const p = Math.min(1, b.aiT / 23), x = b.dest, fy = Math.round(R.floor - G.camy), fx = Math.round(x - 10 - G.camx);
+  zenithWarpGhost(b.firstS.idle, x, R.floor + 1, x > R.mid, p, b.aiT >= 18);
+  for (let i = 0; i < 8; i++) {
+    const a = i * 0.785 + G.t * 0.09, r = 30 - (b.aiT * 2 + i * 3) % 24;
+    ctx.fillStyle = i & 1 ? ZENITH_TELL_HOT : ZENITH_TELL_MAG;
+    ctx.fillRect(Math.round(x + Math.cos(a) * r - 1 - G.camx), Math.round(R.floor - 21 + Math.sin(a) * r * 0.65 - 1 - G.camy), 2, 2);
+  }
+  ctx.fillStyle = (G.t >> 2) & 1 ? ZENITH_TELL_HOT : ZENITH_TELL_MAG;
+  ctx.fillRect(fx, fy - 2, 4, 2); ctx.fillRect(fx + 16, fy - 2, 4, 2); ctx.fillRect(fx, fy - 6, 1, 4); ctx.fillRect(fx + 19, fy - 6, 1, 4);
+  const w = 2 * Math.round(6 * p);
+  if (w > 0) ctx.fillRect(fx + 10 - (w >> 1), fy - 1, w, 1);
+}
+
+// Laser warning (phase two, aiT 0-69). The beam band is rows floor-17 .. floor-8 from the wall to 16 px in front of Zenith's centre,
+// exactly the EShot made at tick 70; the refuge is everything behind that point. One intake streak per 6 px of band (3/5/7 px long,
+// spread over all ten rows, a pale head pixel at the emitter end, a magenta tail) flows toward the emitter (1 px/tick while Zenith
+// takes position, 3 px/tick once it charges at tick 40), so the streak cloud fills exactly the band; a core line along the
+// band's middle flickers at 1 px, then thickens 2/4/6 px in three 10-tick steps with a white 2 px heart from tick 60; a plate on the
+// far wall marks where the beam ends and sparks once charging.
+function zenithLaserTell(b: Zenith, R: BossRoom) {
+  const t = b.aiT, beamLeft = b.face < 0, near = beamLeft ? cx(b) - 16 : cx(b) + 16;
+  const bx0 = beamLeft ? R.l : near, bx1 = beamLeft ? near : R.r, span = Math.round(bx1 - bx0);
+  zenithRefuge(beamLeft ? near : R.l, beamLeft ? R.r : near, R.top, R.floor);
+  if (span < 8) return;
+  const N = Math.round(near - G.camx), x0 = Math.round(bx0 - G.camx), top = Math.round(R.floor - 17 - G.camy), charged = t >= 40;
+  const flow = charged ? 40 + (t - 40) * 3 : t;
+  const head = charged && (G.t & 2) ? ZENITH_TELL_HOT : ZENITH_TELL_PALE;
+  for (let i = 0, n = Math.ceil(span / 6); i < n; i++) {
+    const d = (((i * 6 + (i * 5) % 4 - flow) % span) + span) % span, len = Math.min(3 + (i % 3) * 2, span - d), y = top + (i * 7) % 10;
+    ctx.fillStyle = ZENITH_TELL_MAG; ctx.fillRect(beamLeft ? N - d - len : N + d, y, len, 1);
+    ctx.fillStyle = head; ctx.fillRect(beamLeft ? N - d - 1 : N + d, y, 1, 1);
+  }
+  if (charged || (G.t >> 2) & 1) {
+    const th = !charged ? 1 : t < 50 ? 2 : t < 60 ? 4 : 6;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = charged ? ZENITH_TELL_MAG : ZENITH_TELL_MAG_DIM;
+    ctx.fillRect(x0, top + 5 - (th >> 1), span, th);
+    ctx.globalCompositeOperation = 'source-over';
+    if (t >= 60 && (G.t & 2)) { ctx.fillStyle = ZENITH_TELL_HOT; ctx.fillRect(x0, top + 4, span, 2); }
+  }
+  const wx = beamLeft ? x0 : x0 + span - 2;
+  ctx.fillStyle = !charged ? ZENITH_TELL_MAG_DIM : (G.t & 2) ? ZENITH_TELL_HOT : ZENITH_TELL_PALE;
+  ctx.fillRect(wx, top, 2, 10);
+  if (charged) ctx.fillRect(beamLeft ? wx + 2 : wx - 2, top + (G.t * 3) % 9, 2, 2);
+}
+
+// Rain cause (phase two, while ai is 'rain' and aiT < 120, i.e. the 20-tick warning and the emission): outside the safe lane
+// [lane, lane + 64) static falls from the ceiling at 3 px/tick in columns on a grid fixed to the room (every 8 px from R.l + 4 plus a
+// 0-2 px jitter per column, so nothing slides when the lane changes): one 1x(3-5) streak per column during the warning, two once the
+// balls drop. A column whose first streak has just left the ceiling (its first 6 px) shows a 3x1 spark there, so the ceiling crackles
+// irregularly instead of showing a row of dots.
+function zenithRainCurtain(b: Zenith, R: BossRoom) {
+  const T = Math.round(R.top - G.camy), h = R.floor - R.top - 12, heavy = b.aiT > 20, lo = b.lane - 1, hi = b.lane + 65;
+  for (let c = 0; R.l + 6 + c * 8 < R.r; c++) {
+    const wx = R.l + 4 + c * 8 + (c * 5) % 3;
+    if (wx >= lo && wx < hi) continue;
+    const sx = Math.round(wx - G.camx), len = 3 + c % 3, y0 = (G.t * 3 + c * 29) % h;
+    ctx.fillStyle = c & 1 ? ZENITH_TELL_VIO : ZENITH_TELL_GHOST;
+    ctx.fillRect(sx, T + 2 + y0, 1, len);
+    if (heavy) ctx.fillRect(sx, T + 2 + (y0 + (h >> 1)) % h, 1, len);
+    if (y0 < 6) { ctx.fillStyle = (G.t & 2) ? ZENITH_TELL_HOT : ZENITH_TELL_MAG; ctx.fillRect(sx - 1, T, 3, 1); }
+  }
 }
 
 // ===== GALE RAPTOR : wind stage (Sky Turbine) =====
@@ -765,6 +875,47 @@ function drawRaptorBlade(s: EShot) {
   drawW(slope > 0.45 ? B[1] : slope < -0.45 ? B[2] : B[0], cx(s), cy(s), s.vx < 0);
 }
 
+// Raptor telegraphs show the wind that carries each attack instead of outlines: a navy slipstream shade over the exact strip,
+// cyan-white streaks with a housing-dark underside flowing the way the attack travels, and real feathers (the fan's blades fanning
+// out of the wing, loose down tumbling down the swoop lane). Colours come from the Raptor kit (D[1], H[3], H[0], Wn[4], Br[3]).
+const RAPTOR_TELL = { shade: '#1a2136', rim: '#a5ddea', streak: '#ffffff', under: '#1f3a58', down: '#eefcff', brass: '#eed07a', flash: '#ffffff' } as const;
+// A fan lane starts 22 px from the body centre and reaches 198 px or the arena bound, whichever is nearer (the old dotted lane's extent).
+const RAPTOR_FAN_ROOT = 22, RAPTOR_FAN_REACH = 198;
+function raptorFanLaneEnd(x0: number, y0: number, c: number, s: number, R: ReturnType<typeof ROOM>): number {
+  let d = RAPTOR_FAN_REACH;
+  if (c > 1e-6) d = Math.min(d, (R.r - x0) / c); else if (c < -1e-6) d = Math.min(d, (R.l - x0) / c);
+  if (s > 1e-6) d = Math.min(d, (R.floor - y0) / s); else if (s < -1e-6) d = Math.min(d, (R.top - y0) / s);
+  return d;
+}
+// Fills the 6 px wide strip along direction (c, s) from distance d0 to d1 of (x0, y0) in the current fillStyle/globalAlpha:
+// one 1 px column (or row, for steep lanes) per pixel along the major axis, so the edges are crisp pixel stairs.
+function raptorTellBand(x0: number, y0: number, c: number, s: number, d0: number, d1: number) {
+  if (d1 <= d0) return;
+  if (Math.abs(c) >= Math.abs(s)) {
+    const hh = 3 / Math.abs(c), h = Math.max(1, Math.round(hh * 2)), xb = x0 + c * d1, step = c > 0 ? 1 : -1;
+    for (let x = Math.round(x0 + c * d0); step > 0 ? x <= xb : x >= xb; x += step) {
+      const yc = y0 + s * ((x - x0) / c);
+      ctx.fillRect(Math.round(x - G.camx), Math.round(yc - hh - G.camy), 1, h);
+    }
+  } else {
+    const hw = 3 / Math.abs(s), w = Math.max(1, Math.round(hw * 2)), yb = y0 + s * d1, step = s > 0 ? 1 : -1;
+    for (let y = Math.round(y0 + s * d0); step > 0 ? y <= yb : y >= yb; y += step) {
+      const xc = x0 + c * ((y - y0) / s);
+      ctx.fillRect(Math.round(xc - hw - G.camx), Math.round(y - G.camy), w, 1);
+    }
+  }
+}
+// One wind streak `len` px long starting at distance d along (c, s), offset e px sideways from the lane's centre line:
+// white with a cyan 3 px tail and a dark pixel under each, so it reads on pale cloud as well as on the dark tower.
+function raptorTellStreak(x0: number, y0: number, c: number, s: number, d: number, len: number, e: number) {
+  const nx = -s * e, ny = c * e;
+  for (let k = 0; k < len; k++) {
+    const x = Math.round(x0 + c * (d + k) + nx - G.camx), y = Math.round(y0 + s * (d + k) + ny - G.camy);
+    ctx.fillStyle = RAPTOR_TELL.under; ctx.fillRect(x, y + 1, 1, 1);
+    ctx.fillStyle = k < 3 ? RAPTOR_TELL.rim : RAPTOR_TELL.streak; ctx.fillRect(x, y, 1, 1);
+  }
+}
+
 // Gale Raptor: 30x28 body. Hover centre is 64 px above the floor, the swoop lane 32 px and the grounded recovery 14 px
 // (room-relative 112 / 144 / 162 for a 176 px floor). A shuffled fan/swoop/gust bag; every attack has a 30-tick warning.
 class Raptor extends Boss {
@@ -882,36 +1033,67 @@ class Raptor extends Boss {
     return grounded ? S.landed : flap;
   }
   draw() {
-    const live = this.state === 'fight' && this.stun === 0, warn = live && this.ai === 'warning', blink = (G.t >> 1) & 1;
-    if (warn && this.attack === 'fan' && this.warningT > 6) this.drawFanLanes(blink);
-    if (warn && this.attack === 'swoop') this.drawSwoopLane(blink);
+    const live = this.state === 'fight' && this.stun === 0, warn = live && this.ai === 'warning';
+    const fanTell = warn && this.attack === 'fan' && this.warningT > 6;
+    if (fanTell) this.drawFanLanes();
+    if (warn && this.attack === 'swoop') this.drawSwoopLane();
     if (live && this.attack === 'gust' && (warn || this.ai === 'gust')) this.drawGust(warn);
     drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
+    if (fanTell) this.drawFanFeathers();
   }
-  // Dotted lanes follow Nova until the aim locks at warning tick 30; each is the 6 px wide strip a blade then flies.
-  drawFanLanes(blink: number) {
-    const n = this.hp < 14 ? 7 : 5, R = ROOM();
-    ctx.fillStyle = blink ? '#ffffff' : '#9fe8ff';
+  // Fan warning, behind the body: each blade's 6 px strip is a navy slipstream shade with two streaks racing outward along it.
+  // The lanes follow Nova until the aim locks at warning tick 30; the shade pulses darker every other frame from tick 22.
+  drawFanLanes() {
+    const n = this.hp < 14 ? 7 : 5, R = ROOM(), x0 = cx(this), y0 = cy(this);
+    ctx.fillStyle = RAPTOR_TELL.shade; ctx.globalAlpha = this.warningT >= 22 && (G.t >> 1) & 1 ? 0.34 : 0.22;
     for (let i = 0; i < n; i++) {
-      const a = this.aimA + (i / (n - 1) - 0.5) * (Math.PI / 3);
-      for (let d = 22; d < 198; d += 4) {
-        const x = cx(this) + Math.cos(a) * d, y = cy(this) + Math.sin(a) * d;
-        if (x < R.l || x > R.r || y < R.top || y > R.floor) break;
-        // two dotted edges 6 px apart: the blade's 12x6 rectangle sweeps between them
-        for (const e of [-3, 3]) ctx.fillRect(Math.round(x - Math.sin(a) * e - G.camx), Math.round(y + Math.cos(a) * e - G.camy), 1, 1);
-      }
+      const a = this.aimA + (i / (n - 1) - 0.5) * (Math.PI / 3), c = Math.cos(a), s = Math.sin(a);
+      raptorTellBand(x0, y0, c, s, RAPTOR_FAN_ROOT, raptorFanLaneEnd(x0, y0, c, s, R));
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < n; i++) {
+      const a = this.aimA + (i / (n - 1) - 0.5) * (Math.PI / 3), c = Math.cos(a), s = Math.sin(a);
+      const span = raptorFanLaneEnd(x0, y0, c, s, R) - RAPTOR_FAN_ROOT - 12;
+      if (span > 0) for (let k = 0; k < 2; k++) raptorTellStreak(x0, y0, c, s, RAPTOR_FAN_ROOT + ((G.t * 4 + k * 53 + i * 29) % span), 12, k ? -1 : 1);
     }
   }
-  // The lane is the body's swept rectangle from the Raptor to the wall in the locked direction.
-  drawSwoopLane(blink: number) {
-    const L = this.swoopLane(), x0 = Math.round(L.x - G.camx), y0 = Math.round(L.y - G.camy), w = Math.round(L.w), mid = y0 + (L.h >> 1);
-    ctx.fillStyle = blink ? '#ffffff' : '#ffcc78';
-    for (let x = 0; x < w; x += 6) { ctx.fillRect(x0 + x, y0, 3, 1); ctx.fillRect(x0 + x, y0 + L.h - 1, 3, 1); }
-    ctx.fillStyle = blink ? '#9fe8ff' : '#ffffff';
-    for (let x = 18; x < w - 6; x += 24) {
-      const px = x0 + (this.dir > 0 ? x : w - x);
-      for (let k = 0; k < 3; k++) { ctx.fillRect(px - this.dir * k, mid - 2 + k, 1, 1); ctx.fillRect(px - this.dir * k, mid + 2 - k, 1, 1); }
+  // Fan warning, over the body: the real blade sprites, one per lane at its angle, slide 8 px out of the wing between warning
+  // ticks 7 and 22 (to 30 px from the centre, 38 with seven blades so they do not overlap), then flash white every 4 frames.
+  drawFanFeathers() {
+    const n = this.hp < 14 ? 7 : 5, B = this.S.blade, x0 = cx(this), y0 = cy(this);
+    const d = (n === 7 ? 38 : 30) - 8 + Math.min(8, (this.warningT - 6) >> 1), flash = this.warningT >= 22 && (G.t >> 2) & 1 ? RAPTOR_TELL.flash : null;
+    for (let i = 0; i < n; i++) {
+      const a = this.aimA + (i / (n - 1) - 0.5) * (Math.PI / 3), c = Math.cos(a), s = Math.sin(a), slope = s / (Math.abs(c) || 0.01);
+      drawW(slope > 0.45 ? B[1] : slope < -0.45 ? B[2] : B[0], Math.round(x0 + c * d), Math.round(y0 + s * d), c < 0, flash);
     }
+  }
+  // Swoop warning: the lane is the body's swept rectangle from the Raptor to the wall in the locked direction. A navy slipstream
+  // shade with soft cyan top and bottom rims fills it, eight streaks and three loose down feathers rush along it in the swoop
+  // direction, and a brass bracket (flashing white) stands at the wall where the body stops.
+  drawSwoopLane() {
+    const L = this.swoopLane(), x0 = Math.round(L.x - G.camx), y0 = Math.round(L.y - G.camy), w = Math.round(L.w), h = L.h, dir = this.dir;
+    ctx.fillStyle = RAPTOR_TELL.shade; ctx.globalAlpha = this.warningT >= 22 && (G.t >> 1) & 1 ? 0.32 : 0.2;
+    ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = RAPTOR_TELL.rim; ctx.globalAlpha = 0.6;
+    ctx.fillRect(x0, y0, w, 1); ctx.fillRect(x0, y0 + h - 1, w, 1);
+    ctx.globalAlpha = 1;
+    for (let k = 0; k < 8; k++) {
+      const row = y0 + 3 + ((k * 13) % (h - 7)), len = 8 + (k % 3) * 4, speed = 4 + (k % 3);
+      const travel = (G.t * speed + k * 47) % Math.max(1, w - len), sx = dir > 0 ? x0 + travel : x0 + w - travel - len;
+      ctx.fillStyle = RAPTOR_TELL.under; ctx.fillRect(sx, row + 1, len, 1);
+      ctx.fillStyle = RAPTOR_TELL.streak; ctx.fillRect(sx, row, len, 1);
+      ctx.fillStyle = RAPTOR_TELL.rim; ctx.fillRect(dir > 0 ? sx : sx + len - 3, row, 3, 1);
+    }
+    for (let k = 0; k < 3; k++) {
+      const travel = (G.t * 3 + k * 71) % Math.max(1, w - 7), fx = dir > 0 ? x0 + travel : x0 + w - travel - 7;
+      const fy = y0 + 6 + k * 7 + (((G.t >> 3) + k) & 1);
+      ctx.fillStyle = RAPTOR_TELL.under; ctx.fillRect(fx + 1, fy, 5, 1); ctx.fillRect(fx, fy + 1, 7, 1); ctx.fillRect(fx + 1, fy + 2, 5, 1);
+      ctx.fillStyle = RAPTOR_TELL.down; ctx.fillRect(fx + 1, fy + 1, 5, 1);
+      ctx.fillStyle = RAPTOR_TELL.brass; ctx.fillRect(dir > 0 ? fx + 1 : fx + 5, fy + 1, 1, 1);
+    }
+    const wx = dir > 0 ? x0 + w - 2 : x0, lip = dir > 0 ? wx - 4 : wx + 2;
+    ctx.fillStyle = (G.t >> 1) & 1 ? RAPTOR_TELL.flash : RAPTOR_TELL.brass;
+    ctx.fillRect(wx, y0, 2, h); ctx.fillRect(lip, y0, 4, 2); ctx.fillRect(lip, y0 + h - 2, 4, 2);
   }
   // Streaks flow in the locked push direction across the whole arena: sparse and slow in the warning, dense while it blows.
   drawGust(warn: boolean) {
@@ -928,9 +1110,8 @@ class Raptor extends Boss {
 // ===== SEISMIC RHINO : earth stage (docs/plans/campaign-redesign/stages/06-seismic-quarry-redesign.md) =====
 // 32x34 body, contact damage 4, 28 HP. A shuffled horn charge / seismic stomp / rockfall bag; every attack has its warning and
 // the rockfall warning uses the stage's tremor language (screen shake, dust lanes, floor brackets). Tidal Burst and Blaze Arc are
-// equal weaknesses (the Boss base deals 4 and a 30-tick stun). All ten poses share one 64x52 canvas with the hitbox on columns
-// 16-47 / rows 13-46 (anchor 32, 48), so the body keeps its place relative to the hitbox between poses.
-// The art is a mining machine: construction-yellow armour plates over a slate frame, brass hip bearings, a seismic emitter
+// equal weaknesses (the Boss base deals 4 and a 30-tick stun). Native art lives in rhino-art.ts: ten 80x64 poses at (40,60).
+// The 32x34 collision body and simulation remain independent of the art padding. This retained procedural draft is a mining machine: construction-yellow armour plates over a slate frame, brass hip bearings, a seismic emitter
 // port on the flank, twin exhaust stacks and a rock-drill horn, cel-shaded with the shared kit (raptorKit) and selout outlines.
 interface RhinoSprites {
   entry: Sprite; idle0: Sprite; idle1: Sprite; warnCharge: Sprite; charge: Sprite; crouch: Sprite; air: Sprite; command: Sprite; stun: Sprite; death: Sprite;
@@ -978,8 +1159,9 @@ function rhinoHead(p: Painter, hx: number, hy: number, s: number, o: { eye?: str
   K.fill(p, SH.poly(eye), eb, (x, y) => y < eb[1] + 1 ? ey2 : ey);
 }
 let RHINO_SPRITES: RhinoSprites | null = null;
-function rhinoSprites(): RhinoSprites {
-  if (RHINO_SPRITES) return RHINO_SPRITES;
+let RHINO_DRAFT_SPRITES: RhinoSprites | null = null;
+function rhinoDraftSprites(): RhinoSprites {
+  if (RHINO_DRAFT_SPRITES) return RHINO_DRAFT_SPRITES;
   const K = raptorKit(), { A, Af, D, Df, Br, FLARE, GLOW } = RHINO_RAMPS;
   const art = (o: RhinoPose) => mkSpr(selout(paint(64, 52, p => {
     const dy = o.dy || 0, lift = o.lift || 0, by = 26 + dy - lift, foot = 47 - lift, legs = o.legs || 'stand';
@@ -1040,14 +1222,14 @@ function rhinoSprites(): RhinoSprites {
     stun: art({ dy: 2, head: 6, eye: '#ffffff', fx: p => { p.px(52, 12, '#ffffff'); p.px(30, 10, '#fff0b0'); p.px(58, 18, '#ffffff'); p.px(42, 8, '#fff0b0'); } }),
     death: art({ dy: 6, head: 9, legs: 'splay', rear: -4, front: 4, eye: RHINO_RAMPS.D[0] }),
   };
-  return RHINO_SPRITES = S;
+  return RHINO_DRAFT_SPRITES = S;
 }
 // The select-screen and stage-intro portrait: a 40x40 bust of the same design (anchor 20, 40), facing right like the poses.
-let RHINO_PORTRAIT: Sprite | null = null;
-function rhinoPortrait(): Sprite {
-  if (RHINO_PORTRAIT) return RHINO_PORTRAIT;
+let RHINO_DRAFT_PORTRAIT: Sprite | null = null;
+function rhinoDraftPortrait(): Sprite {
+  if (RHINO_DRAFT_PORTRAIT) return RHINO_DRAFT_PORTRAIT;
   const K = raptorKit(), { A, D } = RHINO_RAMPS;
-  return RHINO_PORTRAIT = mkSpr(selout(paint(40, 40, p => {
+  return RHINO_DRAFT_PORTRAIT = mkSpr(selout(paint(40, 40, p => {
     const seam = (it: ReturnType<typeof K.P>) => { it.ol = A[0]; return it; };
     K.group(p, [K.C(6, 17, 5, 9, 2.2, 2.2, D), K.C(11, 15, 10, 7, 2.2, 2.2, D)]);
     for (const [x, y] of [[5, 8], [10, 6]]) { p.hl(x - 1, y, 3, D[0]); p.px(x, y + 1, D[1]); }
@@ -1303,6 +1485,28 @@ function drawMantaBlade(s: EShot) {
   const slope = s.vy / (Math.abs(s.vx) || 0.01), B = mantaSprites().blade;
   drawW(slope > 0.45 ? B[1] : slope < -0.45 ? B[2] : B[0], cx(s), cy(s), s.vx < 0);
 }
+// Telegraph colours and patterns for the Manta's pressure-jet (blade) and riptide (sweep) warnings, from the wing-edge ramp
+// (MANTA_RAMPS.FLARE) so the tells match the charged fins. `ofs` is the lateral offset cycle of the jet droplets (lane axis ±3,
+// the strip a blade flies); `spray` is the lateral cycle of the droplets bouncing back from a jet's impact point.
+const MANTA_TELL = {
+  w: '#ffffff', h: MANTA_RAMPS.FLARE[3], m: MANTA_RAMPS.FLARE[2], d: MANTA_RAMPS.FLARE[1], foam: '#e6fbf4', tint: MANTA_RAMPS.GLOW[1],
+  ofs: [0, -3, 2, -1, 3, -2, 1, 0, -3, 3, -1, 2, -2, 1, 0, 3] as readonly number[],
+  spray: [-2, -1, 1, 2] as readonly number[],
+};
+// Fills a straight strip of half-width `half` around the axis from (ox, oy) at direction (c, s), between distances r0 and r1, pixel
+// crisp: one 1 px column per x for shallow axes, one 1 px row per y for steep ones, so pixels never overlap under a
+// translucent fill. World coordinates; uses the current fillStyle and globalAlpha.
+function mantaJetBand(ox: number, oy: number, c: number, s: number, r0: number, r1: number, half: number) {
+  if (Math.abs(c) >= Math.abs(s)) {
+    const xa = ox + c * r0, xb = ox + c * r1, lo = Math.round(Math.min(xa, xb)), hi = Math.round(Math.max(xa, xb));
+    const hh = half / Math.abs(c), k = s / c, hgt = Math.round(hh * 2) + 1;
+    for (let x = lo; x < hi; x++) ctx.fillRect(Math.round(x - G.camx), Math.round(oy + (x + 0.5 - ox) * k - hh - G.camy), 1, hgt);
+  } else {
+    const ya = oy + s * r0, yb = oy + s * r1, lo = Math.round(Math.min(ya, yb)), hi = Math.round(Math.max(ya, yb));
+    const hw = half / Math.abs(s), k = c / s, wid = Math.round(hw * 2) + 1;
+    for (let y = lo; y < hi; y++) ctx.fillRect(Math.round(ox + (y + 0.5 - oy) * k - hw - G.camx), Math.round(y - G.camy), wid, 1);
+  }
+}
 
 class Manta extends Boss {
   declare S: MantaSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string; declare dir: number;
@@ -1437,27 +1641,82 @@ class Manta extends Boss {
     if (live && this.attack === 'fountain' && (warn || this.ai === 'fountain')) this.drawFountainMarks(warn, blink);
     drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
   }
-  // Dotted lanes for the three blades; they follow Nova until the aim locks, and each is the 6 px strip a blade then flies.
+  // Pressure jets for the three blades: a translucent water band fills each 7 px strip a blade will fly (lane axis ±3, from 22 px
+  // out to the arena bound where the blade dies, at most 198 px), droplet streaks race outward along it at 4 px/tick, and a foam
+  // splash with bounce-back droplets marks where it hits the wall, floor or ceiling. The jets follow Nova until the aim locks; from
+  // warning tick 22 and in the phase-two pulse the stream doubles, its heads and splash blink white and the band pulses.
   drawBladeLanes(blink: number) {
-    const R = ROOM();
-    ctx.fillStyle = blink ? '#ffffff' : '#9fe8ff';
-    for (const d of [-1, 0, 1]) {
-      const a = this.aimA + d * (20 * Math.PI / 180);
-      for (let r = 22; r < 198; r += 4) {
-        const x = cx(this) + Math.cos(a) * r, y = cy(this) + Math.sin(a) * r;
-        if (x < R.l || x > R.r || y < R.top || y > R.floor) break;
-        for (const e of [-3, 3]) ctx.fillRect(Math.round(x - Math.sin(a) * e - G.camx), Math.round(y + Math.cos(a) * e - G.camy), 1, 1);
+    const R = ROOM(), T = MANTA_TELL, ox = cx(this), oy = cy(this), t = G.t;
+    const built = this.ai !== 'warning' || this.warningT >= 22, n = built ? 28 : 14;
+    for (let lane = 0; lane < 3; lane++) {
+      const a = this.aimA + (lane - 1) * (20 * Math.PI / 180), c = Math.cos(a), s = Math.sin(a);
+      let end = 198; // distance along the axis to the first arena bound
+      if (c > 0.001) end = Math.min(end, (R.r - ox) / c); else if (c < -0.001) end = Math.min(end, (R.l - ox) / c);
+      if (s > 0.001) end = Math.min(end, (R.floor - oy) / s); else if (s < -0.001) end = Math.min(end, (R.top - oy) / s);
+      const len = Math.floor(end) - 22;
+      if (len < 6) continue;
+      const ga = ctx.globalAlpha;
+      ctx.globalAlpha = built && blink ? 0.3 : 0.2; ctx.fillStyle = T.tint;
+      mantaJetBand(ox, oy, c, s, 22, end, 3);
+      ctx.globalAlpha = ga;
+      for (let k = 0; k < n; k++) {
+        const r = 22 + (t * 4 + k * 37 + lane * 13) % len, e = T.ofs[(k + lane * 5) & 15];
+        for (let tail = 3; tail >= 0; tail--) {
+          const rr = r - tail * 1.25;
+          if (rr < 22) continue;
+          ctx.fillStyle = tail === 3 ? T.d : tail === 2 ? T.m : tail === 1 ? T.h : built && blink ? T.w : T.foam;
+          ctx.fillRect(Math.round(ox + c * rr - s * e - G.camx), Math.round(oy + s * rr + c * e - G.camy), 1, 1);
+        }
+      }
+      const ex = Math.round(ox + c * end - G.camx), ey = Math.round(oy + s * end - G.camy);
+      worldDisc(ex, ey, 2, T.m);
+      worldDisc(ex, ey, 1, blink ? T.w : T.foam);
+      for (let j = 0; j < 4; j++) {
+        const f = (t + j * 3) % 8, back = 3 + f, e = T.spray[j] * (1 + (f >> 2));
+        ctx.fillStyle = f < 3 ? T.w : f < 6 ? T.h : T.m;
+        ctx.fillRect(Math.round(ox + c * (end - back) - s * e - G.camx), Math.round(oy + s * (end - back) + c * e - G.camy), 1, 1);
       }
     }
   }
+  // Riptide channel for the low sweep: the body's swept rectangle (sweepLane()) holds a faint water tint, its top and bottom are a
+  // continuous stepped wave scrolling with the sweep, current streaks run through it at the sweep's 3 px/tick in the locked
+  // direction, and a churning breaker with bounce-back spray foams at the wall where the body will stop. Everything stays inside
+  // the rectangle; the tint is the only alpha.
   drawSweepLane(blink: number) {
-    const L = this.sweepLane(), x0 = Math.round(L.x - G.camx), y0 = Math.round(L.y - G.camy), w = Math.round(L.w), mid = y0 + (L.h >> 1);
-    ctx.fillStyle = blink ? '#ffffff' : '#ffcc78';
-    for (let x = 0; x < w; x += 6) { ctx.fillRect(x0 + x, y0, 3, 1); ctx.fillRect(x0 + x, y0 + L.h - 1, 3, 1); }
-    ctx.fillStyle = blink ? '#9fe8ff' : '#ffffff';
-    for (let x = 18; x < w - 6; x += 24) {
-      const px = x0 + (this.dir > 0 ? x : w - x);
-      for (let k = 0; k < 3; k++) { ctx.fillRect(px - this.dir * k, mid - 2 + k, 1, 1); ctx.fillRect(px - this.dir * k, mid + 2 - k, 1, 1); }
+    const L = this.sweepLane(), T = MANTA_TELL, d = this.dir, t = G.t;
+    const x0 = Math.round(L.x - G.camx), y0 = Math.round(L.y - G.camy), w = Math.round(L.w), h = L.h;
+    if (w < 8) return;
+    const ga = ctx.globalAlpha;
+    ctx.globalAlpha = 0.2; ctx.fillStyle = T.tint; ctx.fillRect(x0, y0, w, h);
+    ctx.globalAlpha = ga;
+    // surfaces: 4 px on the edge row, 4 px one row in, period 8, scrolling 1 px/tick in the sweep direction
+    for (let x = 0; x < w;) {
+      const p = (((x - d * t) % 8) + 8) % 8, up = p < 4, run = Math.min(up ? 4 - p : 8 - p, w - x);
+      ctx.fillStyle = T.h; ctx.fillRect(x0 + x, up ? y0 : y0 + 1, run, 1);
+      if (up && p <= 1 && 2 - p < run) { ctx.fillStyle = T.w; ctx.fillRect(x0 + x + 1 - p, y0, 2, 1); } // crest highlight
+      ctx.fillStyle = T.m; ctx.fillRect(x0 + x, up ? y0 + h - 2 : y0 + h - 1, run, 1);
+      x += run;
+    }
+    // current streaks with a white leading pixel, clipped to the strip
+    for (let i = 0; i < 10; i++) {
+      const len = 6 + (i % 3) * 2, row = 3 + ((i * 5) % (h - 6)), travel = ((t * 3 + i * 41) % (w + len)) - len;
+      const sx = d > 0 ? travel : w - travel - len, a = Math.max(0, sx), b = Math.min(w, sx + len);
+      if (b <= a) continue;
+      ctx.fillStyle = T.h; ctx.fillRect(x0 + a, y0 + row, b - a, 1);
+      const hx = d > 0 ? sx + len - 1 : sx;
+      if (hx >= 0 && hx < w) { ctx.fillStyle = T.w; ctx.fillRect(x0 + hx, y0 + row, 1, 1); }
+    }
+    // breaker: a churning foam column against the wall and three droplets bouncing back off it
+    const bx = d > 0 ? x0 + w - 3 : x0;
+    for (let j = 2; j < h - 2; j++) {
+      const v = (j + (t >> 1)) % 5;
+      if (v === 4) continue;
+      ctx.fillStyle = v === 0 ? (blink ? T.w : T.foam) : v < 3 ? T.foam : T.h;
+      ctx.fillRect(bx + (((j >> 1) + (t >> 2)) & 1), y0 + j, 2, 1);
+    }
+    for (let k = 0; k < 3; k++) {
+      const f = (t + k * 4) % 12, sx = d > 0 ? x0 + w - 4 - f : x0 + 3 + f, sy = y0 + 5 + k * 6 - ((f * (12 - f) / 12) | 0);
+      ctx.fillStyle = f < 6 ? T.w : T.h; ctx.fillRect(sx, sy, 1, 1);
     }
   }
   // Floor marks at the three lanes: a bracket 12 px wide, bubbles rising inside it, a taller marker on the centre lane.

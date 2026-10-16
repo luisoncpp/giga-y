@@ -329,8 +329,9 @@ function mantisPlate(p: Painter, cx: number, cy: number, rx: number, ry: number,
     if (dx * dx + dy * dy <= 1) p.px(x, y, MANTIS_PAL[tone(dx, dy)]);
   }
 }
-function mantisSprites(): MantisSprites {
-  if (SPR.boss.mantis) return SPR.boss.mantis;
+let MANTIS_DRAFT_SPRITES: MantisSprites | null = null;
+function mantisDraftSprites(): MantisSprites {
+  if (MANTIS_DRAFT_SPRITES) return MANTIS_DRAFT_SPRITES;
   const art = (pose: string) => mkSpr(selout(paint(46, 46, p => {
     const air = pose === 'hop' || pose === 'warnHop' || pose === 'warnLeap';
     const slash = pose === 'slash' || pose === 'warnSlash', raise = pose === 'throw' || pose === 'warnCrescent', hurt = pose === 'hurt';
@@ -374,7 +375,7 @@ function mantisSprites(): MantisSprites {
     if (pose === 'warnCrescent') p.hl(27, 20, 8, '#fff1bb');
     if (pose === 'warnLeap') { p.r(14, 31, 18, 3, '#632c31'); p.hl(13, 32, 20, '#ffe6ac'); p.hl(3, 38, 7, '#ffaf65'); p.hl(36, 38, 7, '#ffaf65'); }
   }, OL), OL), 22, 46);
-  return SPR.boss.mantis = { idle:art('idle'),hop:art('hop'),slash:art('slash'),throw:art('throw'),hurt:art('hurt'),warnHop:art('warnHop'),warnSlash:art('warnSlash'),warnCrescent:art('warnCrescent'),warnLeap:art('warnLeap') };
+  return MANTIS_DRAFT_SPRITES = { idle:art('idle'),hop:art('hop'),slash:art('slash'),throw:art('throw'),hurt:art('hurt'),warnHop:art('warnHop'),warnSlash:art('warnSlash'),warnCrescent:art('warnCrescent'),warnLeap:art('warnLeap') };
 }
 
 class Mantis extends Boss {
@@ -561,8 +562,9 @@ const TORTOISE_ART = {
     '......XXXXXXXXXXXXXXXXXXXXXX........',
   ],
 };
-function tortoiseSprites(): TortoiseSprites {
-  if (SPR.boss.tortoise) return SPR.boss.tortoise;
+let TORTOISE_DRAFT_SPRITES: TortoiseSprites | null = null;
+function tortoiseDraftSprites(): TortoiseSprites {
+  if (TORTOISE_DRAFT_SPRITES) return TORTOISE_DRAFT_SPRITES;
   const P = TORTOISE_PAL;
   const far = { ...P, w: P.c, l: P.m, c: P.b, m: P.b, h: P.o, o: P.a };
   const art = (pose: string) => mkSpr(paint(54, 44, p => {
@@ -601,7 +603,7 @@ function tortoiseSprites(): TortoiseSprites {
     if (pose === 'warnSpinOpen') { p.hl(9, 35, 6, P.i); p.hl(22, 36, 9, P.i); }
     if (pose === 'warnStomp') { p.hl(7, 41, 7, P.w); p.hl(31, 41, 7, P.w); }
   }, null), 26, 43);
-  return SPR.boss.tortoise = { idle:art('idle'),walk:art('walk'),shoot:art('shoot'),stomp:art('stomp'),shell0:art('shell0'),shell1:art('shell1'),warnSpikes:art('warnSpikes'),warnSpinOpen:art('warnSpinOpen'),warnSpin:art('warnSpin'),warnStomp:art('warnStomp') };
+  return TORTOISE_DRAFT_SPRITES = { idle:art('idle'),walk:art('walk'),shoot:art('shoot'),stomp:art('stomp'),shell0:art('shell0'),shell1:art('shell1'),warnSpikes:art('warnSpikes'),warnSpinOpen:art('warnSpinOpen'),warnSpin:art('warnSpin'),warnStomp:art('warnStomp') };
 }
 
 class Tortoise extends Boss {

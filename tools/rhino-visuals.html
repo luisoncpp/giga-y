@@ -1,50 +1,58 @@
-<!doctype html><meta charset="utf-8"><title>Seismic Rhino pixel art inspection</title>
+<!doctype html><meta charset="utf-8"><title>Rhino pixel art inspection</title>
 <style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
-<h1>Seismic Rhino</h1><p>All ten poses at 3x with the 32x34 hitbox outlined, the select portrait and stage-intro reveal, and the Seismic Quarry arena at 2x with each attack's warning. Isolated memory saves; no animation loop.</p>
-<button id="build" disabled>Rebuild and check</button><input id="tag" value="rhino" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
-<canvas id="atlas" width="780" height="480"></canvas><canvas id="portrait" width="1024" height="448"></canvas><canvas id="arena" width="1024" height="1344"></canvas><iframe id="game" title="Isolated game"></iframe>
+<h1>Seismic Rhino</h1><p>Ten checkerboard-guided native poses and mirrors at 2×. 80×64 cells, foot anchor (40,60). Arena: original left, rework right; unchanged 32×34 collision. Memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="after" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<label>Arena pose <select id="pose" disabled><option>idle0</option><option>idle1</option><option>entry</option><option>warnCharge</option><option>charge</option><option>crouch</option><option>air</option><option>command</option><option>stun</option><option>death</option></select></label> <label><input type="checkbox" id="facing">Face right</label>
+<canvas id="arena" width="1024" height="448"></canvas><canvas id="portrait" width="160" height="160"></canvas><canvas id="presentation" width="1024" height="448"></canvas><canvas id="atlas" width="896" height="800"></canvas><iframe id="game" title="Isolated game"></iframe>
 <script>
-const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),port=document.querySelector('#portrait'),run=code=>frame.contentWindow.eval(code);
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
 function build(){try{
-  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#2a2430';g.fillRect(0,0,780,480);g.font='12px monospace';
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#182233';g.fillRect(0,0,896,800);g.font='12px monospace';
   const keys=['entry','idle0','idle1','warnCharge','charge','crouch','air','command','stun','death'],hashes=[];
   keys.forEach((key,i)=>{
-    const s=run(`rhinoSprites().${key}`),x=(i%4)*195+3,y=Math.floor(i/4)*160+4;
-    if(s.w!==64||s.h!==52||s.ax!==32||s.ay!==48)throw Error('anchor '+key);
-    const normal=s.c.getContext('2d').getImageData(0,0,64,52).data;
+    const s=run(`rhinoSprites().${key}`),x=(i%2)*448+12,y=Math.floor(i/2)*160+6;
+    if(s.w!==80||s.h!==64||s.ax!==40||s.ay!==60)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,80,64).data,mirror=s.f.getContext('2d').getImageData(0,0,80,64).data;
+    for(let y=0;y<64;y++)for(let x=0;x<80;x++)for(let c=0;c<4;c++)if(normal[(y*80+x)*4+c]!==mirror[(y*80+79-x)*4+c])throw Error('mirror '+key);
     if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
-    hashes.push(Array.from(normal).join(','));
-    g.drawImage(s.c,x,y,192,156);
-    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+16*3+.5,y+13*3+.5,32*3-1,34*3-1);
-    g.fillStyle='#f6dfb0';g.fillText(key,x+4,y+14);
+    if(!normal.some((v,i)=>i%4===3&&v===255))throw Error('empty '+key);
+    hashes.push(Array.from(normal).join(','));g.drawImage(s.c,x,y,160,128);g.drawImage(s.f,x+208,y,160,128);g.fillStyle='#f6dfb0';g.fillText(key,x,y+148);
   });
-  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
-  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
-  [['idle',0],['charge-warning',20],['charge',6],['stomp-warning',18],['rockfall-warning',12],['stun',0]].forEach(([name,t],i)=>{
-    run(`startStage('earth');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=${t*3};
-      const f=new Rhino(ROOM().r-70);f.y=ROOM().floor-f.h;f.hp=28;f.start();G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];f.initialIdle=false;f.face=-1;
-      const kind='${name}';
-      if(kind==='idle')f.setAI('idle');
-      if(kind==='charge-warning'){f.attack='charge';f.dir=-1;f.setAI('warning');f.warningT=${t};}
-      if(kind==='charge'){f.attack='charge';f.dir=-1;f.setAI('charge');f.aiT=${t};f.x-=40;}
-      if(kind==='stomp-warning'){f.attack='stomp';f.dir=-1;f.setAI('warning');f.warningT=${t};}
-      if(kind==='rockfall-warning'){f.attack='rockfall';const o=ROOM().l-16;f.lanes=[48,128,208,88].map(v=>o+v);f.setAI('warning');f.warningT=${t};}
-      if(kind==='stun'){f.setAI('idle');f.stun=20;}
-      G.shake=0;drawPlay();`);
-    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
-  });
-  // portrait: the bare 40x40 bust at 4x, the select-screen tile at 4x and the stage-intro reveal at 2x
-  const q=port.getContext('2d');q.imageSmoothingEnabled=false;q.fillStyle='#2a2430';q.fillRect(0,0,1024,448);
-  const ps=run('bossSprite("rhino")');if(ps.w!==40||ps.h!==40||ps.ax!==20||ps.ay!==40)throw Error('portrait size');
-  const pd=ps.c.getContext('2d').getImageData(0,0,40,40).data;if(pd.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha portrait');
-  q.drawImage(ps.c,8,8,160,160);q.fillStyle='#f6dfb0';q.font='12px monospace';q.fillText('portrait 4x (faces right, drawn flipped in the game)',8,190);
-  run("G.state='select';G.selCur=STAGES.findIndex(e=>e.boss==='rhino');ctx.fillStyle='#04030a';ctx.fillRect(0,0,256,224);drawPortrait(G.selCur,128,90);");
-  q.drawImage(run('buf'),102,88,52,52,184,8,208,208);
-  run("G.nextStage='earth';G.st=110;drawStageIntro();");q.drawImage(run('buf'),0,62,256,106,0,228,512,212);
-  result.textContent='PASS: ten distinct poses at one 64x52 / (32,48) anchor, opaque pixels. Browser errors: '+run('JSON.stringify(validationErrors)');
+  const distinct=new Set(hashes).size;if(distinct!==keys.length)throw Error('poses indistinct');
+  const readOnly=run(`(()=>{startStage('earth');const b=new Rhino(ROOM().mid);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.setAI('rockfall');const before=JSON.stringify(b,(k,v)=>k==='S'?undefined:v);let calls=0,old=SFX;try{SFX=()=>calls++;for(let i=0;i<8;i++)b.draw();}finally{SFX=old;}return before===JSON.stringify(b,(k,v)=>k==='S'?undefined:v)&&calls===0;})()`);
+  if(!readOnly)throw Error('draw mutated actor/audio');
+  drawArena();
+  const portrait=run('bossSprite("rhino")'),pg=document.querySelector('#portrait').getContext('2d');pg.imageSmoothingEnabled=false;pg.fillStyle='#182233';pg.fillRect(0,0,160,160);pg.drawImage(portrait.c,0,0,160,160);
+  if(portrait.w!==40||portrait.h!==40||portrait.ax!==20||portrait.ay!==40)throw Error('portrait anchor');
+  const presentation=document.querySelector('#presentation').getContext('2d');presentation.imageSmoothingEnabled=false;
+  run("G.nextStage='earth';G.st=110;drawStageIntro();");presentation.drawImage(run('buf'),0,0,512,448);
+  run("ctx.fillStyle='#182233';ctx.fillRect(0,0,256,224);G.selCur=MENU_STAGES.indexOf('earth');G.st=20;drawMenuPortrait(G.selCur,100,80);");presentation.drawImage(run('buf'),512,0,512,448);
+  const errors=JSON.parse(run('JSON.stringify(validationErrors)'));if(errors.length)throw Error('browser errors '+JSON.stringify(errors));
+  result.textContent='PASS: '+distinct+' distinct poses, exact mirrors, 80×64 / (40,60), binary alpha, registered portrait, menu/intro, and read-only drawing without audio. Browser errors: 0.';
 }catch(e){result.textContent='FAIL '+e.stack;}}
+function drawArena(pose=document.querySelector('#pose').value){
+  const face=document.querySelector('#facing').checked?1:-1;
+  const setups={idle0:"b.setAI('idle');b.t=0;",idle1:"b.setAI('idle');b.t=32;",entry:"b.state='enter';b.y-=18;",warnCharge:"b.attack='charge';b.dir=b.face;b.ai='warning';b.warningT=16;",charge:"b.attack='charge';b.dir=b.face;b.ai='charge';b.aiT=10;",crouch:"b.attack='stomp';b.ai='warning';b.warningT=15;",air:"b.ai='stomp';b.onGround=false;b.y-=22;",command:"b.attack='rockfall';b.ai='warning';b.warningT=15;const o=ROOM().l-16;b.lanes=[48,128,208,88].map(v=>o+v);",stun:'b.stun=20;',death:"b.state='dying';"};
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [true,false].forEach((draft,i)=>{
+    run(`(()=>{Math.random=srng(2026);startStage('earth');G.t=120;G.shake=0;G.flash=0;G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;const b=new Rhino(ROOM().r-65);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.face=${face};${setups[pose]}${draft?'b.S=rhinoDraftSprites();':''}G.boss=b;G.ents=[b];G.pshots=[];G.eshots=[];G.fx=[];drawPlay();})()`);
+    a.drawImage(run('buf'),i*512,0,512,448);
+  });
+}
+document.querySelector('#pose').onchange=()=>drawArena();
+document.querySelector('#facing').onchange=()=>drawArena();
 document.querySelector('#build').onclick=build;
-document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['rhino',atlas],['rhino-arena',arena],['rhino-portrait',port]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/rhino-*-'+tag+'.png.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+document.querySelector('#save').onclick=async()=>{try{
+  if(!result.textContent.startsWith('PASS:'))throw Error('validation must pass first');
+  const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');
+  const save=async(name,c)=>{const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);};
+  await save('rhino',atlas);await save('rhino-portrait',document.querySelector('#portrait'));await save('rhino-presentation',document.querySelector('#presentation'));
+  for(const pose of [...document.querySelector('#pose').options].map(o=>o.value)){drawArena(pose);await save('rhino-'+pose,arena);}
+  drawArena();
+  const report={result:result.textContent,browserErrors:JSON.parse(run('JSON.stringify(validationErrors)')),scenes:10};
+  const r=await fetch('/__report?name=rhino-validation-'+tag,{method:'POST',body:JSON.stringify(report,null,2)});if(!r.ok)throw Error(r.status);
+  result.textContent+='\nSaved atlas, portrait, ten arena pairs and validation report to .captures/.';
+}catch(e){result.textContent+='\nSave failed: '+e.message;}};
 (async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
-frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&rhino=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}rhino=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button,select,input').forEach(b=>b.disabled=false);build();};})();
 </script>

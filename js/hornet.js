@@ -251,49 +251,104 @@ class Hornet extends Boss {
             this.drawPodLanes(blink, warn);
         drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
     }
-    // Dotted lanes for the needles (the 8 px strip each flies); they follow Nova until the aim locks.
+    // Needle-fan wake: pollen motes stream outward along both edges of the 8 px strip each needle flies (3-pixel streaks, bright head),
+    // a tracer runs down the centre line and a glint marks the lane mouth. Motion carries the direction without colour; the lanes read
+    // this.aimA, so they follow Nova until the aim locks.
     drawFanLanes(blink, which = [-1, 0, 1]) {
-        const R = ROOM();
-        ctx.fillStyle = blink ? '#ffffff' : '#e4f59c';
+        const R = ROOM(), x0 = cx(this), y0 = cy(this);
         for (const d of which) {
-            const a = this.aimA + d * (25 * Math.PI / 180);
-            for (let r = 20; r < 220; r += 4) {
-                const x = cx(this) + Math.cos(a) * r, y = cy(this) + Math.sin(a) * r;
+            const a = this.aimA + d * (25 * Math.PI / 180), ux = Math.cos(a), uy = Math.sin(a);
+            let len = 20; // the strip ends at the first 4 px step outside the arena, at most 220 px out
+            while (len < 220) {
+                const x = x0 + ux * len, y = y0 + uy * len;
                 if (x < R.l || x > R.r || y < R.top || y > R.floor)
                     break;
-                for (const e of [-4, 4])
-                    ctx.fillRect(Math.round(x - Math.sin(a) * e - G.camx), Math.round(y + Math.cos(a) * e - G.camy), 1, 1);
+                len += 4;
             }
+            const span = len - 20;
+            if (span >= 8) {
+                for (let k = 0; k < 20; k++) {
+                    const e = k & 1 ? 4 : -4, r = 20 + Math.floor(G.t * 3 + (k >> 1) * span / 10 + (k & 1) * span / 20 + (d + 1) * 7) % span;
+                    for (let i = 0; i < 3; i++) {
+                        const q = r - i * 2;
+                        if (q < 20)
+                            break;
+                        ctx.fillStyle = i === 0 ? (blink ? '#ffffff' : '#e4f59c') : i === 1 ? '#a4d64c' : '#408e38';
+                        ctx.fillRect(Math.round(x0 + ux * q - uy * e - G.camx), Math.round(y0 + uy * q + ux * e - G.camy), 1, 1);
+                    }
+                }
+                const tr = 20 + (G.t * 6 + (d + 1) * 23) % span;
+                for (let i = 0; i < 6; i++) {
+                    const q = tr - i;
+                    if (q < 20)
+                        break;
+                    ctx.fillStyle = i < 2 ? '#ffffff' : i < 4 ? '#e4f59c' : '#a4d64c';
+                    ctx.fillRect(Math.round(x0 + ux * q - G.camx), Math.round(y0 + uy * q - G.camy), 1, 1);
+                }
+            }
+            ctx.fillStyle = blink ? '#ffffff' : '#ffc84a';
+            ctx.fillRect(Math.round(x0 + ux * 16 - G.camx) - 1, Math.round(y0 + uy * 16 - G.camy) - 1, 2, 2);
         }
     }
-    // The dive target: floor brackets round the landing point and a dashed line from the body to it.
+    // The dive target: a landing shadow that grows to the body's width over the warning, the floor brackets round it, and amber chevrons
+    // streaming from the body to the landing point (arrowheads point at the target).
     drawDiveMarker(blink) {
         const R = ROOM(), x = Math.round(this.tx - G.camx), fy = Math.round(R.floor - G.camy);
+        const hw = this.ai === 'warning' ? 4 + ((this.warningT * 8 / 30) | 0) : 12;
+        ctx.fillStyle = '#052b30';
+        ctx.fillRect(x - hw, fy, hw * 2, 2);
+        ctx.fillRect(x - hw + 3, fy - 1, hw * 2 - 6, 1);
         ctx.fillStyle = blink ? '#ffffff' : '#ffc84a';
         ctx.fillRect(x - 13, fy - 2, 4, 2);
         ctx.fillRect(x + 9, fy - 2, 4, 2);
         ctx.fillRect(x - 13, fy - 8, 1, 6);
         ctx.fillRect(x + 12, fy - 8, 1, 6);
-        ctx.fillStyle = '#e4f59c';
-        const x0 = cx(this), y0 = cy(this), y1 = R.floor - 14, n = Math.max(1, Math.floor(Math.hypot(this.tx - x0, y1 - y0) / 6));
-        for (let i = 1; i < n; i++)
-            ctx.fillRect(Math.round(x0 + (this.tx - x0) * i / n - G.camx), Math.round(y0 + (y1 - y0) * i / n - G.camy), 1, 2);
-    }
-    // The two pod columns: a dotted 8 px lane from each site to the floor and a bracket on the floor.
-    drawPodLanes(blink, warn) {
-        const R = ROOM();
-        for (const px of this.podSites()) {
-            ctx.fillStyle = blink ? '#ffffff' : '#ffc84a';
-            for (let y = R.floor - 72; y < R.floor; y += 5) {
-                ctx.fillRect(Math.round(px - 4 - G.camx), Math.round(y - G.camy), 1, 2);
-                ctx.fillRect(Math.round(px + 3 - G.camx), Math.round(y - G.camy), 1, 2);
+        const x0 = cx(this), y0 = cy(this), dx = this.tx - x0, dy = R.floor - 14 - y0, L = Math.hypot(dx, dy), span = L - 14;
+        if (span < 6)
+            return;
+        const ux = dx / L, uy = dy / L;
+        for (let k = 0; k < 4; k++) {
+            const s = 14 + Math.floor(G.t * 2 + k * span / 4) % span, tx = x0 + ux * s, ty = y0 + uy * s;
+            ctx.fillStyle = blink ? '#ffffff' : '#ffe9a0';
+            ctx.fillRect(Math.round(tx - G.camx) - 1, Math.round(ty - G.camy) - 1, 2, 2);
+            ctx.fillStyle = '#ffc84a';
+            for (const sd of [-1, 1]) {
+                const bx = (-ux - uy * sd) * Math.SQRT1_2, by = (-uy + ux * sd) * Math.SQRT1_2;
+                for (let j = 2; j <= 5; j++)
+                    ctx.fillRect(Math.round(tx + bx * j - G.camx), Math.round(ty + by * j - G.camy), 1, 1);
             }
-            const fy = Math.round(R.floor - G.camy), x = Math.round(px - 6 - G.camx);
-            ctx.fillRect(x, fy - 2, 3, 2);
-            ctx.fillRect(x + 9, fy - 2, 3, 2);
+        }
+    }
+    // The two pod columns: spores fall down each 8 px lane from the pod site to the floor bracket. While warning, four pips orbit
+    // the site and close in as the pod forms; from pods tick 30 (the charged pod frame) the spores fall faster and turn amber. A
+    // column whose pod was shot is no longer drawn, because firePods() skips dead pods.
+    drawPodLanes(blink, warn) {
+        const R = ROOM(), sites = this.podSites(), hot = !warn && this.aiT >= 30, sp = hot ? 3 : 2, top = R.floor - 72, fy = Math.round(R.floor - G.camy);
+        for (let i = 0; i < sites.length; i++) {
+            if (!warn) {
+                const p = this.pods[i];
+                if (!p || p.dead)
+                    continue;
+            }
+            const px = sites[i];
+            for (let k = 0; k < 8; k++) {
+                const x = Math.round(px - 4 + ((k * 3 + i * 5) % 8) - G.camx), y = Math.round(top + 8 + ((G.t * sp + k * 8) % 62) - G.camy);
+                ctx.fillStyle = hot ? '#e0902e' : '#408e38';
+                ctx.fillRect(x, y - 2, 1, 2);
+                ctx.fillStyle = blink ? '#ffffff' : hot ? '#ffc84a' : '#e4f59c';
+                ctx.fillRect(x, y, 1, 2);
+            }
+            const bx = Math.round(px - 6 - G.camx);
+            ctx.fillStyle = blink ? '#ffffff' : '#ffc84a';
+            ctx.fillRect(bx, fy - 2, 3, 2);
+            ctx.fillRect(bx + 9, fy - 2, 3, 2);
             if (warn) {
-                ctx.fillStyle = '#e4f59c';
-                ctx.fillRect(Math.round(px - 2 - G.camx), Math.round(R.floor - 74 - G.camy), 4, 4);
+                const r = Math.max(2, 9 - (this.warningT >> 2)), a0 = G.t * 0.2;
+                ctx.fillStyle = blink ? '#ffffff' : '#e4f59c';
+                for (let j = 0; j < 4; j++) {
+                    const a = a0 + j * Math.PI / 2;
+                    ctx.fillRect(Math.round(px + Math.cos(a) * r - G.camx) - 1, Math.round(top + Math.sin(a) * r - G.camy) - 1, 2, 2);
+                }
             }
         }
     }

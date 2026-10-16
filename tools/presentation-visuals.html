@@ -49,6 +49,6 @@ document.querySelector('#offline').onclick=async()=>{
   }catch(e){result.textContent='FAIL '+e.stack;}finally{buttons.forEach(b=>b.disabled=false);}
 };
 (async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
-frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&presentation=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}presentation=${Date.now()}"`).replace('<head>','<head>'+bootstrap);
 frame.onload=()=>{try{for(const key of run('Object.keys(SONGS)')){const o=document.createElement('option');o.value=key;o.textContent=key;document.querySelector('#song').append(o);}document.querySelector('#song').value='wind';document.querySelectorAll('button').forEach(b=>b.disabled=false);full();run('goSelect();');render();result.textContent='Ready: isolated real game.';}catch(e){result.textContent='FAIL '+e.stack;}};})();
 </script>

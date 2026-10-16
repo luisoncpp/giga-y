@@ -28,27 +28,35 @@ function masterPortrait(key: string) {
     if (key === 'beetle') { p.vl(19, 0, 12, '#e0c9f8'); p.hl(14, 2, 11, '#e0c9f8'); }
   }, null), 20, 40);
 }
+let SERPENT_REVEAL: Sprite | null = null;
+function serpentRevealSprite(): Sprite {
+  if (SERPENT_REVEAL) return SERPENT_REVEAL;
+  const S = serpentSprites(), c = makeCanvas(128, 56), g = c.getContext('2d')!;
+  const put = (s: Sprite, x: number, y: number) => g.drawImage(s.c, Math.round(x - s.ax), Math.round(y - s.ay));
+  put(S.tail, 20, 42);
+  [[29, 37], [38, 31], [47, 25], [56, 20], [65, 18], [74, 20], [83, 24], [91, 28]].forEach(([x, y], i) => put(S.body[7 - i], x, y));
+  put(S.open, 100, 29);
+  return SERPENT_REVEAL = mkSpr(c, 64, 56);
+}
 registerBoss('goliath', { ctor: Goliath, name: 'GOLIATH MK-II', theme: 'city', sprite: () => goliathSprites().idle, reveal: false, portraitY: 48, introY: 86 });
-registerBoss('mantis', { ctor: Mantis, name: 'CINDER MANTIS', theme: 'fire', sprite: () => mantisSprites().idle, reveal: true, portraitY: 48, introY: 86 });
-registerBoss('tortoise', { ctor: Tortoise, name: 'GLACIER TORTOISE', theme: 'ice', sprite: () => tortoiseSprites().idle, reveal: true, portraitY: 48, introY: 86 });
-registerBoss('serpent', { ctor: Serpent, name: 'VOLT SERPENT', theme: 'elec', sprite: () => serpentSprites().open, reveal: true, portraitY: 28, introY: 62 });
-registerBoss('zenith', { ctor: Zenith, name: 'OVERLORD ZENITH', theme: 'fortress', sprite: () => zenithSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+registerBoss('mantis', { ctor: Mantis, name: 'CINDER MANTIS', theme: 'fire', sprite: () => mantisPortrait(), introSprite: () => mantisSprites().idle, reveal: true, portraitY: 44, introY: 76 });
+registerBoss('tortoise', { ctor: Tortoise, name: 'GLACIER TORTOISE', theme: 'ice', sprite: () => tortoisePortrait(), introSprite: () => tortoiseSprites().idle, reveal: true, portraitY: 44, introY: 76 });
+registerBoss('serpent', { ctor: Serpent, name: 'VOLT SERPENT', theme: 'elec', sprite: () => serpentSprites().open, introSprite: () => serpentRevealSprite(), reveal: true, portraitY: 28, introY: 62 });
+registerBoss('zenith', { ctor: Zenith, name: 'OVERLORD ZENITH', theme: 'fortress', sprite: () => zenithSprites().idle, introSprite: () => zenithSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 for (const [key, name, theme] of [['raptor', 'GALE RAPTOR', 'wind'], ['rhino', 'SEISMIC RHINO', 'earth'], ['manta', 'TIDAL MANTA', 'water'], ['hornet', 'VERDANT HORNET', 'nature'], ['beetle', 'GRAVITON BEETLE', 'gravity']]) {
   registerBoss(key, { name, theme, sprite: () => masterPortrait(key), reveal: true, portraitY: 44, introY: 76 });
 }
 // Gale Raptor has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
-registerBoss('raptor', { ctor: Raptor, sprite: () => raptorPortrait() });
+registerBoss('raptor', { ctor: Raptor, sprite: () => raptorPortrait(), introSprite: () => raptorSprites().hover0 });
 // Seismic Rhino has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
-registerBoss('rhino', { ctor: Rhino, sprite: () => rhinoPortrait() });
+registerBoss('rhino', { ctor: Rhino, sprite: () => rhinoPortrait(), introSprite: () => rhinoSprites().idle0 });
 // Tidal Manta has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
-registerBoss('manta', { ctor: Manta, sprite: () => mantaPortrait() });
+registerBoss('manta', { ctor: Manta, sprite: () => mantaPortrait(), introSprite: () => mantaSprites().hover0 });
 // Verdant Hornet uses a 40x40 close-up of its approved generated front anchor.
-registerBoss('hornet', { ctor: Hornet, sprite: () => hornetPortrait() });
+registerBoss('hornet', { ctor: Hornet, sprite: () => hornetPortrait(), introSprite: () => hornetSprites().hover0 });
 // Graviton Beetle has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
-registerBoss('beetle', { ctor: Beetle, sprite: () => beetlePortrait() });
-registerBoss('warden', { ctor: Warden, name: 'AEGIS WARDEN', theme: 'fortress', sprite: () => wardenSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+registerBoss('beetle', { ctor: Beetle, sprite: () => beetlePortrait(), introSprite: () => beetleSprites().idle0 });
+registerBoss('warden', { ctor: Warden, name: 'AEGIS WARDEN', theme: 'fortress', sprite: () => wardenPortrait(), introSprite: () => wardenSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 // Aegis Warden has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).
-registerBoss('warden', { ctor: Warden, sprite: () => wardenPortrait() });
-registerBoss('architect', { ctor: Architect, name: 'NULL ARCHITECT', theme: 'fortress', sprite: () => architectSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+registerBoss('architect', { ctor: Architect, name: 'NULL ARCHITECT', theme: 'fortress', sprite: () => architectPortrait(), introSprite: () => architectSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 // Null Architect has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).
-registerBoss('architect', { ctor: Architect, sprite: () => architectPortrait() });

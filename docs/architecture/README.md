@@ -34,15 +34,19 @@ Nova Vanguard is static HTML with ordered classic JavaScript, Canvas 2D, Web Aud
 | `world.js` | Loaded-map metadata, gates/controls, traversal clocks, forces/hazards and deterministic platforms |
 | `world-art.js` | Cached gate/control/mechanic art, warning regions and platform direction cues |
 | `bosses.js` | Boss base, Goliath, Mantis, Tortoise and art |
+| `mantis-art-data.js`, `mantis-art.js` | Checkerboard-guided Cinder Mantis native pose maps and front-anchor portrait, synchronous cached factories; after the retained draft in `bosses.js`, before the registry |
+| `tortoise-art-data.js`, `tortoise-art.js` | Checkerboard-guided Tortoise native pose/portrait maps and synchronous cached factories; after the retained draft in `bosses.js`, before the boss registry |
 | `bosses2.js` | Serpent/segments, Zenith, Raptor, Rhino, Manta and encounter effects; preserved Manta procedural draft |
 | `zenith-first-art-data.js`, `zenith-first-art.js`, `zenith-second-art-data.js`, `zenith-second-art.js` | Checkerboard-guided native Zenith pose maps and synchronous factories for both forms; transformation uses the procedural set in `bosses2.js` |
 | `manta-art-data.js`, `manta-art.js` | Recovered Manta pixel maps and lazy pose/portrait factories |
+| `rhino-art-data.js`, `rhino-art.js` | Checkerboard-guided Seismic Rhino native pose maps and front-anchor portrait, synchronous cached factories; after `bosses2.js`, before the registry |
 | `beetle-art-data.js`, `beetle-art.js`, `beetle.js` | Native Graviton Beetle pose/portrait maps, synchronous sprite construction and Jackpot Orbit encounter; art precedes actor and registry |
 | `warden-art-data.js`, `warden-art.js`, `warden.js` | Native Aegis Warden pose/portrait maps, synchronous sprite construction and Citadel Ramparts encounter; art precedes actor and registry |
 | `architect-art-data.js`, `architect-art.js`, `architect.js` | Null Architect recovered native pose/bust maps, cached sprite factories, retained procedural draft, orb and telegraph art, then the class and its boss-owned floor-wipe slabs (after `warden.js`) |
 | `boss-registry.js` | Authoritative constructors, display names, sprites/themes and portrait/reveal offsets |
 | `hub-npc-art-data.js`, `hub-art.js`, `hub-achievements.js`, `hub-rematch.js`, `hub.js` | Native resident pixel maps and palette-based live art; achievement registry and trophy list; EX rematch, pad and gauntlet rules; the walkable base state (`startHub`, `updateHub`, `drawHub`) |
-| `teleport-menu.js` | Trans Server teleport menu overlay (`MENU_STAGES`, portraits, input) and the shared `drawBossBust()`; loaded after `hub.js` |
+| `menu-portrait-data.js`, `menu-portraits.js` | Dedicated 56×42 selection mugshot row maps and synchronous normal/cleared canvas cache; before `teleport-menu.js` |
+| `teleport-menu.js` | Trans Server teleport menu overlay (`MENU_STAGES`, portraits, input) and the shared Simulator Bay `drawBossBust()`; loaded after `hub.js` and menu art |
 | `hud.js` | Play HUD: bevelled steel gauges for health, weapon energy, boss health and lives, with icon sockets (`drawHUD`); read-only ([graphics](graphics.md#hud-gauges)) |
 | `save-slots.js` | Three-slot New Game/Continue picker, progress summaries and replacement confirmation; uses storage helpers in `core.js` |
 | `game.js` | Screen/phase transitions, actor orchestration, UI, boot/frame loop |

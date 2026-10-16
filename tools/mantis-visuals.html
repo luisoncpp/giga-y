@@ -1,49 +1,55 @@
-<!doctype html><meta charset="utf-8"><title>Cinder Mantis pixel art inspection</title>
+<!doctype html><meta charset="utf-8"><title>Mantis pixel art inspection</title>
 <style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
-<h1>Cinder Mantis</h1><p>All nine poses at 3x with the 20x34 hitbox (red) and the feet anchor (cyan) outlined, a 6x detail sheet, and the production Magma Foundry arena at 2x. Isolated memory saves; no animation loop.</p>
-<button id="build" disabled>Rebuild and check</button><input id="tag" value="mantis" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
-<canvas id="atlas" width="750" height="320"></canvas><canvas id="zoom" width="1400" height="580"></canvas><canvas id="arena" width="1024" height="1792"></canvas><iframe id="game" title="Isolated game"></iframe>
+<h1>Cinder Mantis</h1><p>Nine checkerboard-guided native poses and mirrors at 2×. 96×72 cells, foot anchor (48,62). Arena: original left, rework right; unchanged 20×34 collision. Memory saves; no animation loop.</p>
+<button id="build" disabled>Rebuild and check</button><input id="tag" value="after" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
+<label>Arena pose <select id="pose" disabled><option>idle</option><option>hop</option><option>slash</option><option>throw</option><option>hurt</option><option>warnHop</option><option>warnSlash</option><option>warnCrescent</option><option>warnLeap</option></select></label> <label><input type="checkbox" id="facing">Face right</label>
+<canvas id="arena" width="1024" height="448"></canvas><canvas id="portrait" width="160" height="160"></canvas><canvas id="atlas" width="896" height="800"></canvas><iframe id="game" title="Isolated game"></iframe>
 <script>
-const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),zoom=document.querySelector('#zoom'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
-const keys=['idle','hop','slash','throw','hurt','warnHop','warnSlash','warnCrescent','warnLeap'];
+const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
 function build(){try{
-  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#2b1620';g.fillRect(0,0,750,320);g.font='12px monospace';
-  const z=zoom.getContext('2d');z.imageSmoothingEnabled=false;z.fillStyle='#2b1620';z.fillRect(0,0,1400,580);z.font='12px monospace';
-  const hashes=[];
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#182233';g.fillRect(0,0,896,800);g.font='12px monospace';
+  const keys=['idle','hop','slash','throw','hurt','warnHop','warnSlash','warnCrescent','warnLeap'],hashes=[];
   keys.forEach((key,i)=>{
-    const s=run(`mantisSprites().${key}`),x=(i%5)*150+6,y=Math.floor(i/5)*158+6;
-    if(s.w!==46||s.h!==46||s.ax!==22||s.ay!==46)throw Error('anchor '+key);
-    const normal=s.c.getContext('2d').getImageData(0,0,46,46).data;
+    const s=run(`mantisSprites().${key}`),x=(i%2)*448+12,y=Math.floor(i/2)*160+6;
+    if(s.w!==96||s.h!==72||s.ax!==48||s.ay!==62)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,96,72).data,mirror=s.f.getContext('2d').getImageData(0,0,96,72).data;
+    for(let y=0;y<72;y++)for(let x=0;x<96;x++)for(let c=0;c<4;c++)if(normal[(y*96+x)*4+c]!==mirror[(y*96+95-x)*4+c])throw Error('mirror '+key);
     if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
-    hashes.push(Array.from(normal).join(','));
-    g.drawImage(s.c,x,y,138,138);
-    // hitbox: centred on anchor x (22), bottom one pixel above the anchor row (feet at hitbox bottom + 1)
-    g.strokeStyle='#ff4060';g.lineWidth=1;g.strokeRect(x+12*3+.5,y+11*3+.5,20*3-1,34*3-1);
-    g.fillStyle='#40e0ff';g.fillRect(x+22*3-3,y+46*3-2,6,2);
-    g.fillStyle='#f6dfb0';g.fillText(key,x+2,y+150-12);
-    z.drawImage(s.c,(i%5)*280+2,Math.floor(i/5)*290+2,276,276);z.fillStyle='#f6dfb0';z.fillText(key,(i%5)*280+6,Math.floor(i/5)*290+14);
+    if(!normal.some((v,i)=>i%4===3&&v===255))throw Error('empty '+key);
+    hashes.push(Array.from(normal).join(','));g.drawImage(s.c,x,y,192,144);g.drawImage(s.f,x+208,y,192,144);g.fillStyle='#f6dfb0';g.fillText(key,x,y+148);
   });
-  if(new Set(hashes).size!==keys.length)throw Error('poses indistinct');
-  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
-  const scenes={
-    idle:'',
-    warnSlash:"f.ai='slash';f.aiT=10;",
-    slash:"f.ai='slash';f.aiT=30;f.vx=-4.4;",
-    warnCrescent:"f.ai='crescent';f.aiT=10;",
-    throw:"f.ai='crescent';f.aiT=26;",
-    warnLeap:"f.ai='warning';f.warningAttack='leap';f.warningT=10;",
-    hop:"f.ai='hop';f.onGround=false;f.y-=22;",
-    hurt:"f.stun=20;f.flash=0;",
-  };
-  Object.keys(scenes).forEach((name,i)=>{
-    run(`startStage('fire');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;G.t=30;const f=new Mantis(ROOM().r-65);f.y=ROOM().floor-f.h;f.onGround=true;f.hp=28;f.start();f.face=-1;G.boss=f;G.ents=[f];G.pshots=[];G.eshots=[];G.fx=[];${scenes[name]}drawPlay();`);
-    a.drawImage(run('buf'),(i%2)*512,Math.floor(i/2)*448,512,448);
-    a.fillStyle='#f6dfb0';a.font='12px monospace';a.fillText(name,(i%2)*512+6,Math.floor(i/2)*448+14);
-  });
-  result.textContent='PASS: nine distinct poses at one 46x46 / (22,46) anchor, opaque pixels. Browser errors: '+run('JSON.stringify(validationErrors)');
+  const distinct=new Set(hashes).size;if(distinct!==keys.length)throw Error('poses indistinct');
+  const readOnly=run(`(()=>{startStage('fire');const b=new Mantis(ROOM().mid);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.setAI('crescent');const before=JSON.stringify(b,(k,v)=>k==='S'?undefined:v);let calls=0,old=SFX;try{SFX=()=>calls++;for(let i=0;i<8;i++)b.draw();}finally{SFX=old;}return before===JSON.stringify(b,(k,v)=>k==='S'?undefined:v)&&calls===0;})()`);
+  if(!readOnly)throw Error('draw mutated actor/audio');
+  drawArena();
+  const portrait=run('mantisPortrait()'),pg=document.querySelector('#portrait').getContext('2d');pg.imageSmoothingEnabled=false;pg.fillStyle='#182233';pg.fillRect(0,0,160,160);pg.drawImage(portrait.c,0,0,160,160);
+  if(portrait.w!==40||portrait.h!==40||portrait.ax!==20||portrait.ay!==40)throw Error('portrait anchor');
+  const errors=JSON.parse(run('JSON.stringify(validationErrors)'));if(errors.length)throw Error('browser errors '+JSON.stringify(errors));
+  result.textContent='PASS: '+distinct+' distinct poses, exact mirrors, 96×72 / (48,62), binary alpha, front-anchor portrait, and read-only drawing without audio. Browser errors: 0.';
 }catch(e){result.textContent='FAIL '+e.stack;}}
+function drawArena(pose=document.querySelector('#pose').value){
+  const face=document.querySelector('#facing').checked?1:-1;
+  const setups={idle:'',hop:"b.ai='hop';b.onGround=false;b.y-=22;",slash:"b.ai='slash';b.aiT=30;",throw:"b.ai='crescent';b.aiT=26;",hurt:'b.stun=20;',warnHop:"b.ai='warning';b.warningAttack='hop';b.warningT=10;",warnSlash:"b.ai='slash';b.aiT=10;",warnCrescent:"b.ai='crescent';b.aiT=10;",warnLeap:"b.ai='warning';b.warningAttack='leap';b.warningT=10;"};
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [true,false].forEach((draft,i)=>{
+    run(`(()=>{Math.random=srng(2026);startStage('fire');G.t=120;G.shake=0;G.flash=0;G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;const b=new Mantis(ROOM().r-65);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.face=${face};${setups[pose]}${draft?'b.S=mantisDraftSprites();':''}G.boss=b;G.ents=[b];G.pshots=[];G.eshots=[];G.fx=[];drawPlay();})()`);
+    a.drawImage(run('buf'),i*512,0,512,448);
+  });
+}
+document.querySelector('#pose').onchange=()=>drawArena();
+document.querySelector('#facing').onchange=()=>drawArena();
 document.querySelector('#build').onclick=build;
-document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['mantis',atlas],['mantis-zoom',zoom],['mantis-arena',arena]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/mantis-'+tag+'.png, -zoom and arena captures.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+document.querySelector('#save').onclick=async()=>{try{
+  if(!result.textContent.startsWith('PASS:'))throw Error('validation must pass first');
+  const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');
+  const save=async(name,c)=>{const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);};
+  await save('mantis',atlas);await save('mantis-portrait',document.querySelector('#portrait'));
+  for(const pose of [...document.querySelector('#pose').options].map(o=>o.value)){drawArena(pose);await save('mantis-'+pose,arena);}
+  drawArena();
+  const report={result:result.textContent,browserErrors:JSON.parse(run('JSON.stringify(validationErrors)')),scenes:9};
+  const r=await fetch('/__report?name=mantis-validation-'+tag,{method:'POST',body:JSON.stringify(report,null,2)});if(!r.ok)throw Error(r.status);
+  result.textContent+='\nSaved atlas, portrait, nine arena pairs and validation report to .captures/.';
+}catch(e){result.textContent+='\nSave failed: '+e.message;}};
 (async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
-frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&mantis=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button').forEach(b=>b.disabled=false);build();};})();
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}mantis=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button,select,input').forEach(b=>b.disabled=false);build();};})();
 </script>

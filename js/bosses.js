@@ -453,9 +453,10 @@ function mantisPlate(p, cx, cy, rx, ry, tone) {
                 p.px(x, y, MANTIS_PAL[tone(dx, dy)]);
         }
 }
-function mantisSprites() {
-    if (SPR.boss.mantis)
-        return SPR.boss.mantis;
+let MANTIS_DRAFT_SPRITES = null;
+function mantisDraftSprites() {
+    if (MANTIS_DRAFT_SPRITES)
+        return MANTIS_DRAFT_SPRITES;
     const art = (pose) => mkSpr(selout(paint(46, 46, p => {
         const air = pose === 'hop' || pose === 'warnHop' || pose === 'warnLeap';
         const slash = pose === 'slash' || pose === 'warnSlash', raise = pose === 'throw' || pose === 'warnCrescent', hurt = pose === 'hurt';
@@ -518,7 +519,7 @@ function mantisSprites() {
             p.hl(36, 38, 7, '#ffaf65');
         }
     }, OL), OL), 22, 46);
-    return SPR.boss.mantis = { idle: art('idle'), hop: art('hop'), slash: art('slash'), throw: art('throw'), hurt: art('hurt'), warnHop: art('warnHop'), warnSlash: art('warnSlash'), warnCrescent: art('warnCrescent'), warnLeap: art('warnLeap') };
+    return MANTIS_DRAFT_SPRITES = { idle: art('idle'), hop: art('hop'), slash: art('slash'), throw: art('throw'), hurt: art('hurt'), warnHop: art('warnHop'), warnSlash: art('warnSlash'), warnCrescent: art('warnCrescent'), warnLeap: art('warnLeap') };
 }
 class Mantis extends Boss {
     constructor(x) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; this.initialIdle = true; this.warningT = 0; this.warningAttack = null; }
@@ -750,9 +751,10 @@ const TORTOISE_ART = {
         '......XXXXXXXXXXXXXXXXXXXXXX........',
     ],
 };
-function tortoiseSprites() {
-    if (SPR.boss.tortoise)
-        return SPR.boss.tortoise;
+let TORTOISE_DRAFT_SPRITES = null;
+function tortoiseDraftSprites() {
+    if (TORTOISE_DRAFT_SPRITES)
+        return TORTOISE_DRAFT_SPRITES;
     const P = TORTOISE_PAL;
     const far = { ...P, w: P.c, l: P.m, c: P.b, m: P.b, h: P.o, o: P.a };
     const art = (pose) => mkSpr(paint(54, 44, p => {
@@ -805,7 +807,7 @@ function tortoiseSprites() {
             p.hl(31, 41, 7, P.w);
         }
     }, null), 26, 43);
-    return SPR.boss.tortoise = { idle: art('idle'), walk: art('walk'), shoot: art('shoot'), stomp: art('stomp'), shell0: art('shell0'), shell1: art('shell1'), warnSpikes: art('warnSpikes'), warnSpinOpen: art('warnSpinOpen'), warnSpin: art('warnSpin'), warnStomp: art('warnStomp') };
+    return TORTOISE_DRAFT_SPRITES = { idle: art('idle'), walk: art('walk'), shoot: art('shoot'), stomp: art('stomp'), shell0: art('shell0'), shell1: art('shell1'), warnSpikes: art('warnSpikes'), warnSpinOpen: art('warnSpinOpen'), warnSpin: art('warnSpin'), warnStomp: art('warnStomp') };
 }
 class Tortoise extends Boss {
     constructor(x) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S = tortoiseSprites(); this.bounces = 0; this.shell = false; this.landed = false; this.initialIdle = true; this.warningT = 0; this.stompLane = null; }

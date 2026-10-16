@@ -8,8 +8,6 @@ const MENU_SHORT: Record<string, string> = {
   fire: 'FOUNDRY', ice: 'GLACIER', elec: 'REACTOR', wind: 'TURBINE',
   earth: 'QUARRY', water: 'AQUEDUCT', nature: 'BIOFORGE', gravity: 'ORBIT',
 };
-// Backdrop crop overrides per stage ([x, y] in the theme layers), for a stage whose default crop shows only empty sky.
-const MENU_VIEW: Record<string, [number, number]> = {};
 let menuRamp = BASE.trim;
 const MENU_CUE = '#d8f060';
 const menuThemeOf = (stage: string): string => BOSS_DISPLAY[LEVEL_DATA[stage].boss].theme;
@@ -23,8 +21,8 @@ function drawBossBust(boss: string, cxScreen: number, top: number, w: number, h:
   ctx.restore();
 }
 
-// The menu's lazy art: each stage's backdrop theme, then its boss bust. updateTitle() runs one a tick, so the first opening of
-// the Trans Server after a reload does not pay for all eight in its opening frames.
+// Warm the stage themes and legacy intro/Simulator busts one at a time from updateTitle().
+// Selection mugshots have their own inexpensive synchronous cache in menu-portraits.ts.
 const menuWarmSteps: Array<() => void> = MENU_STAGES.flatMap(stage => [() => buildTheme(menuThemeOf(stage)), () => bossSprite(LEVEL_DATA[stage].boss)]);
 let menuWarmIdx = 0;
 function menuWarmStep(): void { if (menuWarmIdx < menuWarmSteps.length) menuWarmSteps[menuWarmIdx++](); }
@@ -68,28 +66,19 @@ function drawMenuPlate(): void {
   text(BOSS_DISPLAY[LEVEL_DATA[stage].boss].name, 128, 56, '#ffffff', 'center');
   text(G.selectMessage || MENU_SHORT[stage] + (menuCleared(stage) ? ' / CLEAR' : ''), 128, 66, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
-// One 60x46 portrait: bevelled frame, backdrop crop (or a plain fill until its theme is built), bust and CLEAR stamp.
+// One 60x46 portrait: bevelled frame, dedicated 56x42 native mugshot and CLEAR stamp.
 function drawMenuPortrait(i: number, x: number, y: number): void {
   const stage = MENU_STAGES[i], cleared = menuCleared(stage);
   ctx.fillStyle = menuRamp.k; ctx.fillRect(x, y, 60, 46);
   ctx.fillStyle = menuRamp.l; ctx.fillRect(x + 1, y + 1, 58, 1); ctx.fillRect(x + 1, y + 1, 1, 44);
   ctx.fillStyle = menuRamp.d; ctx.fillRect(x + 1, y + 44, 58, 1); ctx.fillRect(x + 58, y + 1, 1, 44);
   ctx.fillStyle = menuRamp.b; ctx.fillRect(x + 2, y + 2, 56, 42);
-  const theme = THEMES[menuThemeOf(stage)];
-  if (theme.built) drawMenuBackdrop(theme as BuiltTheme, stage, i, x + 2, y + 2);
-  drawBossBust(LEVEL_DATA[stage].boss, x + 30, y + 2, 56, 42, true, cleared ? '#5a5a70' : null);
+  ctx.drawImage(menuPortrait(LEVEL_DATA[stage].boss, cleared), x + 2, y + 2);
   if (cleared) {
     ctx.fillStyle = menuRamp.k; ctx.fillRect(x + 14, y + 33, 32, 7);
     text('CLEAR', x + 30, y + 34, '#ffffff', 'center');
   }
   if (G.selCur === i) drawMenuBrackets(x, y);
-}
-// The sky, far and mid layers of the stage's theme, cropped at the same place in each (the crop walks across by slot).
-function drawMenuBackdrop(th: BuiltTheme, stage: string, i: number, x: number, y: number): void {
-  for (const layer of [th.skyC, th.farC, th.midC]) {
-    const [sx, sy] = MENU_VIEW[stage] || [(i * 61) % (layer.width - 56), Math.round((layer.height - 42) * 0.55)];
-    ctx.drawImage(layer, sx, sy, 56, 42, x, y, 56, 42);
-  }
 }
 // Four L brackets, 10 px arms and 2 px thick at the frame corners; the frame pulses one pixel outward.
 function drawMenuBrackets(x: number, y: number): void {

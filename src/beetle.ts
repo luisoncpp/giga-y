@@ -13,6 +13,24 @@ function beetleShotUpdate(s: EShot) {
   if (cx(s) < R.l || cx(s) > R.r || cy(s) < R.top || cy(s) > R.floor) { s.dead = true; spawnFx('hit', clamp(cx(s), R.l, R.r), clamp(cy(s), R.top, R.floor)); }
 }
 function drawBeetleShot(s: EShot) { const B = beetleSprites(); drawW((s.kind === 'coin' ? B.coin : B.chip)[(s.t >> 2) & 3], cx(s), cy(s)); }
+// Telegraph glyphs, drawn in screen pixels. A hollow 8x8 casino-chip outline with a 2x2 inlay, top-left at (px, py): the exact size of
+// the chip shot, so a stream of them covers the 8 px strip it flies.
+function beetleChipRing(px: number, py: number, rim: string, pip: string) {
+  ctx.fillStyle = rim;
+  ctx.fillRect(px + 2, py, 4, 1); ctx.fillRect(px + 2, py + 7, 4, 1); ctx.fillRect(px, py + 2, 1, 4); ctx.fillRect(px + 7, py + 2, 1, 4);
+  ctx.fillRect(px + 1, py + 1, 1, 1); ctx.fillRect(px + 6, py + 1, 1, 1); ctx.fillRect(px + 1, py + 6, 1, 1); ctx.fillRect(px + 6, py + 6, 1, 1);
+  ctx.fillStyle = pip; ctx.fillRect(px + 3, py + 3, 2, 2);
+}
+// A spinning coin outline 8 px tall on rows top..top+7 around column mx: face-on (half 4, with an inlay), tilted (half 3) or edge-on
+// (half 1, a solid 2 px bar).
+const BEETLE_COIN_SPIN = [4, 3, 1, 3];
+function beetleCoinRing(mx: number, top: number, half: number, rim: string, pip: string) {
+  ctx.fillStyle = rim;
+  if (half < 2) { ctx.fillRect(mx - 1, top, 2, 8); return; }
+  const l = mx - half, w = half * 2;
+  ctx.fillRect(l + 1, top, w - 2, 1); ctx.fillRect(l + 1, top + 7, w - 2, 1); ctx.fillRect(l, top + 1, 1, 6); ctx.fillRect(l + w - 1, top + 1, 1, 6);
+  if (half > 3) { ctx.fillStyle = pip; ctx.fillRect(mx - 1, top + 3, 2, 2); }
+}
 
 class Beetle extends Boss {
   declare S: BeetleSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string; declare dir: number;
@@ -136,35 +154,63 @@ class Beetle extends Boss {
     if (live && this.attack === 'bolts' && ((warn && this.warningT > 6) || this.pulsing())) this.drawBoltLane(blink);
     drawW(this.currentSprite(), cx(this), this.y + this.h + 1, this.face < 0, this.fl());
   }
-  // The roll lane is the body's swept rectangle from the Beetle to where 70 ticks of rolling (or the wall) end.
+  // Shell-roll tell over the swept rectangle from the body to where 70 ticks of rolling (or the wall) end, body-high on the floor:
+  // a marquee light chaser on the lane floor runs toward the roll, phantom wheels (the roll sprite and two afterimages) race the route
+  // twice, and a body-high bulb post with a magenta cap lamp stands where the roll stops.
   drawRollLane(blink: number) {
-    const R = ROOM(), top = Math.round(R.floor - this.h - G.camy), bot = top + this.h - 1;
-    const a = this.dir > 0 ? this.x + this.w : Math.max(R.l, this.x - 210), b = this.dir > 0 ? Math.min(R.r, this.x + this.w + 210) : this.x;
-    ctx.fillStyle = blink ? '#ffffff' : '#ffd25a';
-    for (let x = Math.round(a); x < b; x += 6) { ctx.fillRect(Math.round(x - G.camx), top, 3, 1); ctx.fillRect(Math.round(x - G.camx), bot, 3, 1); }
-    ctx.fillStyle = blink ? '#ffd25a' : '#ffffff';
-    const mid = Math.round((top + bot) / 2);
-    for (let x = Math.round(a) + 12; x < b - 6; x += 24) {
-      const px = Math.round(x - G.camx);
-      for (let k = 0; k < 3; k++) { ctx.fillRect(px - this.dir * k, mid - 2 + k, 1, 1); ctx.fillRect(px - this.dir * k, mid + 2 - k, 1, 1); }
+    const R = ROOM(), { Au, Mg } = BEETLE_RAMPS, d = this.dir, fy = Math.round(R.floor - G.camy), top = fy - this.h;
+    const a = d > 0 ? this.x + this.w : Math.max(R.l, this.x - 210), b = d > 0 ? Math.min(R.r, this.x + this.w + 210) : this.x;
+    // marquee light chaser: a 2x2 bulb every 6 px on the lane floor. One bulb in four is white-hot with a gold bulb trailing it and the
+    // rest sit dark magenta; the lit pair steps one bulb toward the roll every 3 ticks.
+    const step = Math.floor(G.t / 3), tail = d > 0 ? 3 : 1;
+    for (let i = 0, x = Math.round(a) + 2; x + 2 <= b; i++, x += 6) {
+      const sx = Math.round(x - G.camx), m = ((i - d * step) % 4 + 4) % 4;
+      ctx.fillStyle = m === 0 ? Au[4] : m === tail ? Au[3] : Mg[1]; ctx.fillRect(sx, fy - 2, 2, 2);
+      ctx.fillStyle = m === 0 ? '#ffffff' : m === tail ? Au[4] : Mg[2]; ctx.fillRect(sx, fy - 2, 1, 1);
+      if (m === 0) { ctx.fillStyle = Au[2]; ctx.fillRect(sx - 1, fy - 3, 4, 1); ctx.fillRect(sx - 1, fy - 2, 1, 2); ctx.fillRect(sx + 2, fy - 2, 1, 2); }
     }
+    // phantom wheels from the body to the stop, 15 ticks a pass: the roll sprite at 55% with two afterimages at 30% and 15%
+    const c0 = cx(this), c1 = d > 0 ? b - this.w / 2 : a + this.w / 2, p = (this.warningT % 15 + 1) / 15;
+    for (let k = 2; k >= 0; k--) {
+      const q = p - k * 0.12;
+      if (q <= 0) continue;
+      ctx.globalAlpha = k === 0 ? 0.55 : k === 1 ? 0.3 : 0.15;
+      drawW(((this.warningT + k) >> 1) & 1 ? this.S.roll1 : this.S.roll0, Math.round(c0 + (c1 - c0) * q), R.floor + 1, d < 0);
+    }
+    ctx.globalAlpha = 1;
+    // stop post: a 2 px brass rail as tall as the body with five bulbs lit alternately and a cap lamp on the lane's top row
+    const px = Math.round((d > 0 ? b - 2 : a) - G.camx), alt = (G.t >> 2) & 1;
+    ctx.fillStyle = Au[1]; ctx.fillRect(px, top, 2, this.h);
+    for (let j = 0; j < 5; j++) { ctx.fillStyle = (j + alt) & 1 ? Au[4] : Au[0]; ctx.fillRect(px, top + 4 + j * 5, 2, 2); }
+    ctx.fillStyle = blink ? '#ffffff' : Mg[2]; ctx.fillRect(px - 1, top, 4, 2);
   }
-  // Dotted lane of the chip about to launch (the 8 px strip it flies); it follows Nova until the launch captures the aim.
+  // Orbit-bolt tell along the aim (the 8 px strip the chip flies, 174 px or to the arena bound): hollow chip outlines the size of the
+  // shot stream out of the Beetle at 2 px/tick (the chip flies 2.3) and a corner bracket marks where the strip ends. It follows Nova
+  // until a launch captures the aim; in the 8 ticks before a launch the outlines flash white.
   drawBoltLane(blink: number) {
-    const R = ROOM(), a = this.aimA;
-    ctx.fillStyle = blink ? '#ffffff' : '#ff8ad8';
-    for (let d = 14; d < 174; d += 4) {
-      const x = cx(this) + Math.cos(a) * d, y = cy(this) + Math.sin(a) * d;
-      if (x < R.l || x > R.r || y < R.top || y > R.floor) break;
-      for (const e of [-4, 4]) ctx.fillRect(Math.round(x - Math.sin(a) * e - G.camx), Math.round(y + Math.cos(a) * e - G.camy), 1, 1);
-    }
+    const R = ROOM(), { Mg } = BEETLE_RAMPS, a = this.aimA, ca = Math.cos(a), sa = Math.sin(a), x0 = cx(this), y0 = cy(this);
+    let end = 174;
+    if (ca > 0) end = Math.min(end, (R.r - x0) / ca); else if (ca < 0) end = Math.min(end, (R.l - x0) / ca);
+    if (sa > 0) end = Math.min(end, (R.floor - y0) / sa); else if (sa < 0) end = Math.min(end, (R.top - y0) / sa);
+    const hot = this.ai === 'bolts' || this.warningT >= 22, rim = hot ? (blink ? '#ffffff' : Mg[3]) : Mg[2], pip = hot ? '#ffffff' : Mg[4];
+    for (let s = 14 + (G.t * 2) % 16; s < end - 2; s += 16) beetleChipRing(Math.round(x0 + ca * s - G.camx) - 4, Math.round(y0 + sa * s - G.camy) - 4, rim, pip);
+    const ex = Math.round(x0 + ca * end - G.camx), ey = Math.round(y0 + sa * end - G.camy), l = ex - 6, r = ex + 5, t = ey - 6, bt = ey + 5;
+    ctx.fillStyle = blink ? '#ffffff' : Mg[3];
+    ctx.fillRect(l, t, 3, 1); ctx.fillRect(l, t, 1, 3); ctx.fillRect(r - 2, t, 3, 1); ctx.fillRect(r, t, 1, 3);
+    ctx.fillRect(l, bt, 3, 1); ctx.fillRect(l, bt - 2, 1, 3); ctx.fillRect(r - 2, bt, 3, 1); ctx.fillRect(r, bt - 2, 1, 3);
   }
-  // The two coins of the patch fly along this 8 px strip, 120 px at most, from the body in the locked direction.
+  // Gravity-patch coin tell along the 8 px strip at body-centre height, 120 px from the centre (or to the bound) in the locked
+  // direction: spinning coin outlines roll out at the coins' own 2 px/tick and a coin-slot glyph marks where the strip ends. The
+  // outlines flash white in the last 8 warning ticks.
   drawShotLane(blink: number) {
-    const R = ROOM(), y = Math.round(cy(this) - G.camy);
-    const a = this.dir > 0 ? this.x + this.w : Math.max(R.l, cx(this) - 120), b = this.dir > 0 ? Math.min(R.r, cx(this) + 120) : this.x;
-    ctx.fillStyle = blink ? '#ffffff' : '#62e6f4';
-    for (let x = Math.round(a); x < b; x += 4) { ctx.fillRect(Math.round(x - G.camx), y - 4, 1, 1); ctx.fillRect(Math.round(x - G.camx), y + 3, 1, 1); }
+    const R = ROOM(), { Au, Cy, Nv } = BEETLE_RAMPS, d = this.dir, top = Math.round(cy(this) - G.camy) - 4;
+    const a = d > 0 ? this.x + this.w : Math.max(R.l, cx(this) - 120), b = d > 0 ? Math.min(R.r, cx(this) + 120) : this.x;
+    const hot = this.warningT >= 22, rim = hot ? (blink ? '#ffffff' : Cy[3]) : Cy[2], pip = hot ? '#ffffff' : Cy[4];
+    for (let s = 4 + (G.t * 2) % 20; s < b - a - 4; s += 20) beetleCoinRing(Math.round((d > 0 ? a + s : b - s) - G.camx), top, BEETLE_COIN_SPIN[(s >> 3) & 3], rim, pip);
+    const ex = Math.round((d > 0 ? b - 3 : a) - G.camx);
+    ctx.fillStyle = Au[1]; ctx.fillRect(ex, top - 2, 3, 12);
+    ctx.fillStyle = Au[3]; ctx.fillRect(ex, top - 2, 3, 1);
+    ctx.fillStyle = hot && blink ? '#ffffff' : Nv[0]; ctx.fillRect(ex + 1, top, 1, 8);
   }
   // The roulette-wheel circle on the floor (radius 40, centre locked at the warning start): a rim with a ball rattling round it while it
   // warns; while it is active the pockets spin and the hub glows.

@@ -36,6 +36,8 @@ interface BossDisplay {
   ctor?: BossCtor; name: string; theme: string;
   // sprite/portraitY are absent on the warden/architect stubs; the roster UI only reads them for launchable bosses.
   sprite: () => Sprite;
+  // Stage reveals use a native-scale gameplay pose; `sprite` remains the compact menu bust.
+  introSprite?: () => Sprite;
   reveal: boolean; portraitY: number; introY: number;
 }
 /** registerBoss() argument: definitions merge into the existing entry, so any field may be partial. */

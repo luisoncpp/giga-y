@@ -1,40 +1,57 @@
 <!doctype html><meta charset="utf-8"><title>Tortoise pixel art inspection</title>
 <style>body{background:#111827;color:#eee;font:14px system-ui;margin:20px}canvas{image-rendering:pixelated;display:block;margin:16px 0}iframe{display:none}button,input{padding:8px;margin-right:8px}pre{white-space:pre-wrap}</style>
-<h1>Glacier Tortoise</h1><p>All ten real sprite poses and their mirrors at 2x, plus the Glacier arena. Isolated memory saves; no animation loop.</p>
+<h1>Glacier Tortoise</h1><p>Ten checkerboard-guided native poses and mirrors at 2×. 64×64 cells, foot anchor (32,54). Arena: original left, rework right; unchanged 32×28 / closed 32×20 collision. Memory saves; no animation loop.</p>
 <button id="build" disabled>Rebuild and check</button><input id="tag" value="after" aria-label="Capture tag"><button id="save" disabled>Save PNGs</button><pre id="result">Loading...</pre>
 <label>Arena pose <select id="pose" disabled><option value="idle">Idle</option><option value="warnSpikes">Spike warning</option><option value="shoot">Firing</option><option value="warnSpinOpen">Spin brace</option><option value="warnSpin">Closed shell warning</option><option value="shell0">Spin frame 1</option><option value="shell1">Spin frame 2</option><option value="warnStomp">Stomp brace</option><option value="stomp">Stomp jump</option></select></label> <label><input type="checkbox" id="facing" disabled>Face right</label>
-<canvas id="atlas" width="540" height="640"></canvas><canvas id="arena" width="512" height="448"></canvas><iframe id="game" title="Isolated game"></iframe>
+<canvas id="arena" width="1024" height="448"></canvas><canvas id="portrait" width="160" height="160"></canvas><canvas id="atlas" width="640" height="800"></canvas><iframe id="game" title="Isolated game"></iframe>
 <script>
 const frame=document.querySelector('#game'),result=document.querySelector('#result'),atlas=document.querySelector('#atlas'),arena=document.querySelector('#arena'),run=code=>frame.contentWindow.eval(code);
 function build(){try{
-  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#182233';g.fillRect(0,0,540,640);g.font='12px monospace';
+  const g=atlas.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#182233';g.fillRect(0,0,640,800);g.font='12px monospace';
   const keys=['idle','walk','shoot','stomp','shell0','shell1','warnSpikes','warnSpinOpen','warnSpin','warnStomp'],hashes=[];
   keys.forEach((key,i)=>{
-    const s=run(`tortoiseSprites().${key}`),x=(i%2)*270+16,y=Math.floor(i/2)*128+12;
-    if(s.w!==54||s.h!==44||s.ax!==26||s.ay!==43)throw Error('anchor '+key);
-    const normal=s.c.getContext('2d').getImageData(0,0,54,44).data,mirror=s.f.getContext('2d').getImageData(0,0,54,44).data;
-    for(let y=0;y<44;y++)for(let x=0;x<54;x++)for(let c=0;c<4;c++)if(normal[(y*54+x)*4+c]!==mirror[(y*54+53-x)*4+c])throw Error('mirror '+key);
+    const s=run(`tortoiseSprites().${key}`),x=(i%2)*320+16,y=Math.floor(i/2)*160+6;
+    if(s.w!==64||s.h!==64||s.ax!==32||s.ay!==54)throw Error('anchor '+key);
+    const normal=s.c.getContext('2d').getImageData(0,0,64,64).data,mirror=s.f.getContext('2d').getImageData(0,0,64,64).data;
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++)for(let c=0;c<4;c++)if(normal[(y*64+x)*4+c]!==mirror[(y*64+63-x)*4+c])throw Error('mirror '+key);
     if(normal.some((v,i)=>i%4===3&&v!==0&&v!==255))throw Error('partial alpha '+key);
-    hashes.push(Array.from(normal).join(','));g.drawImage(s.c,x,y,108,88);g.drawImage(s.f,x+124,y,108,88);g.fillStyle='#f6dfb0';g.fillText(key,x,y+116);
+    if(!normal.some((v,i)=>i%4===3&&v===255))throw Error('empty '+key);
+    hashes.push(Array.from(normal).join(','));g.drawImage(s.c,x,y,128,128);g.drawImage(s.f,x+144,y,128,128);g.fillStyle='#f6dfb0';g.fillText(key,x,y+148);
   });
   const distinct=new Set(hashes).size;if(distinct!==keys.length)throw Error('poses indistinct');
   const readOnly=run(`(()=>{startStage('ice');const b=new Tortoise(ROOM().mid);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.setAI('spikes');const before=JSON.stringify(b,(k,v)=>k==='S'?undefined:v);let calls=0,old=SFX;try{SFX=()=>calls++;for(let i=0;i<8;i++)b.draw();}finally{SFX=old;}return before===JSON.stringify(b,(k,v)=>k==='S'?undefined:v)&&calls===0;})()`);
   if(!readOnly)throw Error('draw mutated actor/audio');
   drawArena();
-  result.textContent='PASS: '+distinct+' distinct poses, exact mirrors, unchanged 54x44 / (26,43) anchors, opaque pixels, and read-only drawing without audio. Browser errors: '+run('JSON.stringify(validationErrors)');
+  const portrait=run('tortoisePortrait()'),pg=document.querySelector('#portrait').getContext('2d');pg.imageSmoothingEnabled=false;pg.fillStyle='#182233';pg.fillRect(0,0,160,160);pg.drawImage(portrait.c,0,0,160,160);
+  if(portrait.w!==40||portrait.h!==40||portrait.ax!==20||portrait.ay!==40)throw Error('portrait anchor');
+  const errors=JSON.parse(run('JSON.stringify(validationErrors)'));if(errors.length)throw Error('browser errors '+JSON.stringify(errors));
+  result.textContent='PASS: '+distinct+' distinct poses, exact mirrors, 64×64 / (32,54), binary alpha, front-anchor portrait, and read-only drawing without audio. Browser errors: 0.';
 }catch(e){result.textContent='FAIL '+e.stack;}}
-function drawArena(){
-  const pose=document.querySelector('#pose').value,face=document.querySelector('#facing').checked?1:-1;
+function drawArena(pose=document.querySelector('#pose').value){
+  const face=document.querySelector('#facing').checked?1:-1;
   const setups={idle:'',warnSpikes:"b.setAI('spikes');",shoot:"b.setAI('spikes');b.aiT=24;",warnSpinOpen:"b.setAI('spin');",warnSpin:"b.setAI('spin');b.setShell(true);b.aiT=6;",shell0:"b.setAI('spin');b.setShell(true);b.aiT=30;b.t=4;",shell1:"b.setAI('spin');b.setShell(true);b.aiT=30;b.t=0;",warnStomp:"b.setAI('warning');",stomp:"b.setAI('stomp');b.onGround=false;b.y-=24;"};
-  run(`(()=>{startStage('ice');G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;const b=new Tortoise(ROOM().r-65);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.face=${face};${setups[pose]}G.boss=b;G.ents=[b];G.pshots=[];G.eshots=[];G.fx=[];drawPlay();})()`);
-  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;a.drawImage(run('buf'),0,0,512,448);
+  const a=arena.getContext('2d');a.imageSmoothingEnabled=false;
+  [true,false].forEach((draft,i)=>{
+    run(`(()=>{Math.random=srng(2026);startStage('ice');G.t=120;G.shake=0;G.flash=0;G.camx=G.level.bossRoomX;G.camy=G.level.bossRoomY||0;G.phase='boss';G.player.state='normal';G.player.x=ROOM().l+30;G.player.y=ROOM().floor-G.player.h;G.player.face=1;const b=new Tortoise(ROOM().r-65);b.y=ROOM().floor-b.h;b.onGround=true;b.hp=28;b.start();b.face=${face};${setups[pose]}${draft?'b.S=tortoiseDraftSprites();':''}G.boss=b;G.ents=[b];G.pshots=[];G.eshots=[];G.fx=[];drawPlay();})()`);
+    a.drawImage(run('buf'),i*512,0,512,448);
+  });
 }
-document.querySelector('#pose').onchange=drawArena;
-document.querySelector('#facing').onchange=drawArena;
+document.querySelector('#pose').onchange=()=>drawArena();
+document.querySelector('#facing').onchange=()=>drawArena();
 document.querySelector('#build').onclick=build;
-document.querySelector('#save').onclick=async()=>{try{const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');for(const [name,c] of [['tortoise',atlas],['tortoise-arena',arena]]){const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);}result.textContent+='\nSaved .captures/tortoise-'+tag+'.png and arena capture.';}catch(e){result.textContent+='\nSave failed: '+e.message;}};
+document.querySelector('#save').onclick=async()=>{try{
+  if(!result.textContent.startsWith('PASS:'))throw Error('validation must pass first');
+  const tag=document.querySelector('#tag').value.replace(/[^\w.-]/g,'');
+  const save=async(name,c)=>{const r=await fetch('/__capture?name='+name+'-'+tag,{method:'POST',body:c.toDataURL('image/png')});if(!r.ok)throw Error(r.status);};
+  await save('tortoise',atlas);await save('tortoise-portrait',document.querySelector('#portrait'));
+  for(const pose of [...document.querySelector('#pose').options].map(o=>o.value)){drawArena(pose);await save('tortoise-'+pose,arena);}
+  drawArena();
+  const report={result:result.textContent,browserErrors:JSON.parse(run('JSON.stringify(validationErrors)')),scenes:9};
+  const r=await fetch('/__report?name=tortoise-validation-'+tag,{method:'POST',body:JSON.stringify(report,null,2)});if(!r.ok)throw Error(r.status);
+  result.textContent+='\nSaved atlas, portrait, nine arena pairs and validation report to .captures/.';
+}catch(e){result.textContent+='\nSave failed: '+e.message;}};
 (async()=>{const html=await(await fetch('../index.html')).text(),bootstrap=`<base href="../"><script>window.validationErrors=[];addEventListener('error',e=>validationErrors.push(e.message));window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
-frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}&tortoise=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button,select,input').forEach(b=>b.disabled=false);build();};})();
+frame.srcdoc=html.replace(/src="(js\/[^\"]+)"/g,(_,src)=>`src="${src}${src.includes('?')?'&':'?'}tortoise=${Date.now()}"`).replace('<head>','<head>'+bootstrap);frame.onload=()=>{document.querySelectorAll('button,select,input').forEach(b=>b.disabled=false);build();};})();
 </script>
 
 

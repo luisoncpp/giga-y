@@ -334,7 +334,7 @@ inVM(() => {
     a(sounds === 0, 'draw is silent in every state');
   } finally { SFX = old; }
   const S = rhinoSprites();
-  for (const k of ['entry', 'idle0', 'idle1', 'warnCharge', 'charge', 'crouch', 'air', 'command', 'stun', 'death']) a(S[k].w === 64 && S[k].h === 52 && S[k].ax === 32 && S[k].ay === 48 && rhinoSprites()[k] === S[k], 'shared anchor and cached pose ' + k);
+  for (const k of ['entry', 'idle0', 'idle1', 'warnCharge', 'charge', 'crouch', 'air', 'command', 'stun', 'death']) a(S[k].w === 80 && S[k].h === 64 && S[k].ax === 40 && S[k].ay === 60 && rhinoSprites()[k] === S[k], 'shared anchor and cached pose ' + k);
 });
 console.log('PASS rhino: draw() is pure and silent in every pose; ten poses share one cached anchor');
 

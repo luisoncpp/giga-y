@@ -29,12 +29,10 @@ const isStageUnlocked = (id) => {
 const FORTRESS_STAGES = ['fortress1', 'fortress2', 'final'];
 const canLaunchStage = (id) => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
 const STORY = [
-    'YEAR 2247.', '', 'THE ORBITAL AI ZENITH HAS SEIZED', "CONTROL OF THE CITY'S ROBOTS.", '',
-    'EIGHT OF ITS GENERALS GUARD THE', 'ROAD TO THE CITADEL.', '', 'ONE ANDROID STILL STANDS FREE.', '', "NOVA... IT'S UP TO YOU.",
+    'BLAH BLAH BLAH.', '', 'DEFEAT THE BAD GUY.',
 ];
 const ENDING = [
-    "ZENITH'S CORE FALLS SILENT.", '', "ACROSS THE CITY, THE ROBOTS", 'WAKE UP FREE AT LAST.', '', 'NOVA WATCHES THE SUNRISE', 'FROM THE HIGHWAY RUINS...', '',
-    '...AND WONDERS WHAT COMES NEXT.', '', '', '', 'NOVA VANGUARD', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
+    'BLAH BLAH BLAH BLAH.', '', 'TLDR; YOU DEFEATED THE BAD GUY,', 'EVERYONE IS HAPPY.', '', '', '', 'NOVA VANGUARD', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
 ];
 // ---------- helpers ----------
 function textTo(g, str, x, y, col) {
@@ -1047,9 +1045,9 @@ function drawStageIntro() {
     ctx.fillRect(0, bandY, W, 1);
     ctx.fillRect(0, bandY + 91, W, 1);
     const display = BOSS_DISPLAY[def.boss], bk = display.reveal ? def.boss : null;
-    if (bk) {
+    if (bk && display.introSprite) {
         const tx = 80, x = G.st < 40 ? lerp(W + 40, tx, G.st / 40) : tx;
-        drawScaled(bossSprite(bk), x, bandY + display.introY, 2, true);
+        drawScaled(display.introSprite(), x, bandY + 80, 1, true);
         const nm = display.name;
         const shown = nm.slice(0, Math.max(0, Math.floor((G.st - 45) / 3)));
         const parts = shown.split(' ');
