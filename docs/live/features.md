@@ -15,7 +15,7 @@ Eight implemented feature areas, each with architecture and flow documentation. 
 
 ## Scope and limits
 
-The Trans Server's eight level-select portraits use dedicated native 56×42 mugshots from `src/menu-portrait-data.ts` and `src/menu-portraits.ts`, reviewed against the full current boss sprites and available design anchors, with separate normal/cleared caches; intro sprites and Simulator Bay busts retain their existing factories. [Portrait workflow and identity comparison](../../assets/select-portraits-v2/README.md).
+The Trans Server's eight level-select portraits and cleared Simulator Bay monitors use dedicated 56×42 mugshots from `src/menu-portrait-data.ts` and `src/menu-portraits.ts`, reviewed against the full current boss sprites and available design anchors, with separate normal/cleared caches for the Trans Server. [Portrait workflow and identity comparison](../../assets/select-portraits-v2/README.md).
 
 Zenith's first form uses six checkerboard-guided native poses and ground-dash afterimages; its second form now uses five checkerboard-guided native poses and dive afterimages. The transformation remains procedural, and the encounter's attack and collision rules are unchanged. [First-form workflow](../../assets/zenith-first-form-v1/README.md), [second-form workflow](../../assets/zenith-second-form-v2/README.md).
 

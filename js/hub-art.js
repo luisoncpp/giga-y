@@ -36,11 +36,11 @@ function hubPadsActor() {
         },
     };
 }
-// A pad's monitor: dark with NO DATA until its master is cleared; then the master's bust, its short name, and the EX star
-// (a rematch won) and RUN tag (beaten in the current gauntlet run).
+// A pad's monitor: dark with NO DATA until its master is cleared; then the current selection mugshot, short name, an EX plaque
+// on the support (a rematch won) and a dimmed screen with a green check (beaten in the current gauntlet run).
 function hubPadMonitor(stage, x) {
     const def = LEVEL_DATA[stage], key = def.campaign.clearField, cleared = !!G.progress[key], T = BASE.trim, S = BASE.screen;
-    baseBlit(baseMonitorCanvas(48, 52), x - 24, 300);
+    baseBlit(baseMonitorCanvas(48, 38), x - 24, 314);
     hubRect(x - 2, 352, 4, 40, T.k);
     hubRect(x - 1, 352, 1, 40, T.b);
     baseBlit(basePadCanvas(32, cleared), x - 16, 392);
@@ -48,23 +48,48 @@ function hubPadMonitor(stage, x) {
         hubLabel('NO DATA', x, 322, T.m);
         return;
     }
-    drawBossBust(def.boss, x - G.camx, 302 - G.camy, 44, 48, true);
-    hubLabel(MENU_SHORT[stage], x, 286, S.h);
-    // Gold star and green RUN are earned-state cues, retained independently of the base palette.
-    if (G.progress.rematches.includes(key)) {
-        hubRect(x + 22, 299, 1, 5, '#ffe070');
-        hubRect(x + 20, 301, 5, 1, '#ffe070');
-    }
+    const screenX = Math.round(x - G.camx), screenY = Math.round(317 - G.camy);
+    // The 42x32 mugshot sits inside a 48x38 bezel; the monitor stays bottom-aligned with its support.
+    ctx.drawImage(menuPortrait(def.boss), screenX - 21, screenY, 42, 32);
+    hubLabel(MENU_SHORT[stage], x, 304, S.h);
+    // Gold EX and green check are earned-state cues, retained independently of the base palette.
+    if (G.progress.rematches.includes(key))
+        hubExPlaque(x, 355);
     if (G.gauntlet?.beaten.includes(key)) {
-        hubRect(x - 24, 298, 20, 8, BASE_LAND.d);
-        hubLabel('RUN', x - 14, 299, BASE_LAND.l);
+        for (let y = 317; y < 349; y += 2)
+            hubRect(x - 21, y, 42, 1, S.k);
+        hubCheck(x - 7, 327);
     }
+}
+// A gold EX plate bolted across the monitor support.
+function hubExPlaque(x, y) {
+    hubRect(x - 9, y, 19, 11, '#000');
+    hubRect(x - 8, y + 1, 17, 9, '#6a4810');
+    hubRect(x - 8, y + 1, 17, 1, '#c08a28');
+    hubRect(x - 8, y + 9, 17, 1, '#3a2408');
+    hubLabel('EX', x + 1, y + 2, '#ffe070');
+}
+// A 15x12 green check with a black outline and a darker underside, top-left at (x, y).
+const HUB_CHECK = [
+    '            ###', '           ####', '          #### ', '         ####  ', '##      ####   ', '###    ####    ',
+    '####  ####     ', ' #########     ', '  #######      ', '   #####       ', '    ###        ', '     #         '
+];
+function hubCheck(x, y) {
+    const on = (cx, cy) => HUB_CHECK[cy]?.[cx] === '#';
+    for (let cy = -1; cy <= 12; cy++)
+        for (let cx = -1; cx <= 15; cx++)
+            if (!on(cx, cy) && [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]].some(([dx, dy]) => on(cx + dx, cy + dy)))
+                hubRect(x + cx, y + cy, 1, 1, '#000');
+    for (let cy = 0; cy < 12; cy++)
+        for (let cx = 0; cx < 15; cx++)
+            if (on(cx, cy))
+                hubRect(x + cx, y + cy, 1, 1, on(cx, cy + 1) ? BASE_LAND.l : BASE_LAND.m);
 }
 // The gauntlet board: GAUNTLET with the run's count and heals, or the EX wins when no run is active.
 function hubBoard() {
     const T = BASE.trim, S = BASE.screen;
-    hubRect(HUB_BOARD_X - 2, 352, 4, 40, T.k);
-    hubRect(HUB_BOARD_X - 1, 352, 1, 40, T.b);
+    hubRect(HUB_BOARD_X - 2, 352, 4, 48, T.k);
+    hubRect(HUB_BOARD_X - 1, 352, 1, 48, T.b);
     baseBlit(baseMonitorCanvas(64, 56), HUB_BOARD_X - 32, 296);
     gauntletBoardLines().forEach((line, i) => hubLabel(line, HUB_BOARD_X, 308 + i * 12, i === 0 ? S.h : S.l));
 }

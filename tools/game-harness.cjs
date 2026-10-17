@@ -50,8 +50,9 @@ function createGame(options = {}) {
   const scripts = [...html.matchAll(/<script src="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1]);
   for (const script of scripts) vm.runInContext(fs.readFileSync(path.join(root, script), 'utf8'), context, { filename: script, timeout: 30000 });
   // Scripted route bots facetank fights, so route checks use the pre-retune combat tuning (authored damage, 80-tick
-  // invulnerability) and prove reachability and clears, not difficulty. Rule checks keep the game's tuning (player.ts).
-  if (options.botTuning) run('gigaDamageScale=1;gigaHurtInv=80');
+  // invulnerability) and prove reachability and clears, not difficulty. Their alternating left/right taps would also start
+  // accidental double-tap dashes, so the botTuning run turns that off too. Rule checks keep the game's tuning (player.ts).
+  if (options.botTuning) run('gigaDamageScale=1;gigaHurtInv=80;dashTapEnabled=false');
   return { context, run, store, options, listeners, get writes() { return writes; } };
 }
 module.exports = { createGame };

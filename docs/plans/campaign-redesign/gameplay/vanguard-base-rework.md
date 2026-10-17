@@ -8,7 +8,7 @@ R6 results: `npm run typecheck`, `npm run build` and `node tools/check-all.cjs` 
 
 **Owner decision (2026-10-14): A — Hunter Command approved for integration**, chosen from [the comparison](../../../references/base-palette-candidates.png). Production contains only A; the inspector retains B/C as isolated review overrides. Native source, prompts, recovery and captures are preserved in [the asset package](../../../../assets/vanguard-base-v1/README.md). Final production art is awaiting owner review, separate from the approved palette.
 
-R4/R5 implementation adjustments: pad monitors are 48 px wide (44×48 native bust aperture), because the specified 52 px bezels overlapped at 48 px centres. Door name plaques expand to fit the bitmap font; the 32×48 door apertures and interaction zones remain fixed. Spire insignia and grip rails paint over the solid terrain after rear-wall compositing. Music changes already present in the working tree (`base`) were preserved.
+R4/R5 implementation adjustments: pad monitors are 48 px wide, because the specified 52 px bezels overlapped at 48 px centres. They now use a 48×38 bezel around the shared 42×32 selection mugshot, bottom-aligned with the support. Door name plaques expand to fit the bitmap font; the 32×48 door apertures and interaction zones remain fixed. Spire insignia and grip rails paint over the solid terrain after rear-wall compositing. Music changes already present in the working tree (`base`) were preserved.
 
 The remaining tables describe the design specification; live contracts are in the linked architecture pages.
 
@@ -187,8 +187,9 @@ Pad order matches the teleport menu (top row, then bottom row) and the `MASTER_K
 - **Monitor display** (drawn by one `hubPadsActor()` entity, after the room scenery):
   - The master's clear field is not set: a dark screen with `NO DATA` centred in the monitor (`#3a4060`), and the pad drawn dark.
   - Cleared: the boss bust drawn with the shared [`drawBossBust()`](#shared-bust-helper) into the monitor's 48×48 inner rect, the pad emitter lit, and the master's short name (see [menu data](#data)) as a `hubLabel` 8 px above the monitor.
-  - EX won (`G.progress.rematches` includes the key): a 5×5 gold star on the monitor's top-right corner.
-  - Beaten in the current gauntlet run: a green `RUN` tag on the top-left corner.
+  - EX won (`G.progress.rematches` includes the key): a gold `EX` plaque bolted across the monitor support, just below the bezel (`hubExPlaque()`).
+  - Beaten in the current gauntlet run: the mugshot is dimmed with alternating dark scanlines and a 15×12 outlined green check is centred on it (`hubCheck()`).
+  - Implemented with a 48×38 bezel at y314; the short name sits at y304, 3 px above the bezel.
 - **Using a pad** (`up` inside its zone):
   1. Not cleared: dialog `SYSTEM`: `NO COMBAT DATA.`, then `CLEAR <LEVEL NAME> FIRST.`
   2. Cleared but `!canLaunchStage(stage)`: dialog `SYSTEM`: `MISSION UNAVAILABLE.`
@@ -291,7 +292,7 @@ The plate sits on the back wall just above the room's row of stage monitors (scr
 
 ### Shared bust helper
 
-Add `drawBossBust(boss, cxScreen, top, w, h, flip, tint = null)` to `teleport-menu.ts`. It clips to `(cxScreen - w/2, top, w, h)` and calls `drawSpr(bossSprite(boss), cxScreen, top + BOSS_DISPLAY[boss].portraitY - (48 - h) / 2, flip, tint)`. The existing `portraitY` offsets were tuned for a 48 px tall inner rect; the `(48 - h) / 2` term keeps a shorter rect centred on the same part of the sprite. It is used by the menu (h 42) and by the Simulator Bay monitors (h 48, screen coordinates `x - G.camx`, `y - G.camy`).
+The earlier monitor implementation used `drawBossBust()` from `teleport-menu.ts` to crop `bossSprite()` by its `portraitY` offset. The current Simulator Bay instead uses the shared 56×42 selection mugshots, fitted to a 42×32 screen aperture; `drawMenuPortrait()` still draws the larger Trans Server menu cards.
 
 ### Menu ramps
 

@@ -2,7 +2,7 @@
 // ---------- Trans Server teleport menu: an MMZ-style overlay drawn over the live base ----------
 // The operator opens this screen with G.state 'select'. The base stays loaded and drawn behind it (drawSelect() calls
 // drawWorld()), so the menu is a HUD of eight portraits: four along the top and four along the bottom, framing the room.
-// Frames share the approved base trim. drawBossBust() is shared with the Simulator Bay monitors.
+// Frames share the approved base trim; Simulator Bay monitors use the same mugshot art at their narrower aperture.
 const MENU_STAGES = ['fire', 'ice', 'elec', 'wind', 'earth', 'water', 'nature', 'gravity'];
 const MENU_SHORT: Record<string, string> = {
   fire: 'FOUNDRY', ice: 'GLACIER', elec: 'REACTOR', wind: 'TURBINE',
@@ -13,17 +13,8 @@ const MENU_CUE = '#d8f060';
 const menuThemeOf = (stage: string): string => BOSS_DISPLAY[LEVEL_DATA[stage].boss].theme;
 const menuCleared = (stage: string): boolean => !!G.progress[LEVEL_DATA[stage].campaign.clearField!];
 
-// A boss bust clipped to a w x h window centred on screen x `cxScreen`. The portrait offsets were tuned for 48 px, so a
-// shorter window stays centred on the same part of the sprite.
-function drawBossBust(boss: string, cxScreen: number, top: number, w: number, h: number, flip: boolean, tint: string | null = null): void {
-  ctx.save(); ctx.beginPath(); ctx.rect(cxScreen - w / 2, top, w, h); ctx.clip();
-  drawSpr(bossSprite(boss), cxScreen, top + BOSS_DISPLAY[boss].portraitY - (48 - h) / 2, flip, tint);
-  ctx.restore();
-}
-
-// Warm the stage themes and legacy intro/Simulator busts one at a time from updateTitle().
-// Selection mugshots have their own inexpensive synchronous cache in menu-portraits.ts.
-const menuWarmSteps: Array<() => void> = MENU_STAGES.flatMap(stage => [() => buildTheme(menuThemeOf(stage)), () => bossSprite(LEVEL_DATA[stage].boss)]);
+// Warm the stage themes and shared mugshots one at a time from updateTitle().
+const menuWarmSteps: Array<() => void> = MENU_STAGES.flatMap(stage => [() => buildTheme(menuThemeOf(stage)), () => menuPortrait(LEVEL_DATA[stage].boss)]);
 let menuWarmIdx = 0;
 function menuWarmStep(): void { if (menuWarmIdx < menuWarmSteps.length) menuWarmSteps[menuWarmIdx++](); }
 

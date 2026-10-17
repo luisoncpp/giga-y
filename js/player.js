@@ -2,12 +2,16 @@
 // ---------- Player: Giga (run, dash, dash-jump, wall slide/kick, charge buster, special weapons) ----------
 const WALK = 1.5, DASH = 3.5, JUMPV = -5.2, GRAV = 0.25, MAXFALL = 5.5, WALLSLIDE = 1.1, KICKV = -5.0;
 const CH1 = 32, CH2 = 88, CH3 = 120;
+const DASH_TICKS = 32;
+const DASH_TAP_WINDOW = 14; // ticks after one tap of left or right in which a second tap of the same direction starts a dash
 // Difficulty: every hit on Giga is doubled from the authored values (2 ordinary enemy, 3 boss shot, 4 boss contact), so a
 // baseline 28 HP Giga survives seven enemy hits. Hearts (+16 HP), Body (a quarter off, at least 1) and tanks bring it back down.
 const GIGA_DAMAGE_SCALE = 2;
 const GIGA_HURT_INV = 60; // invulnerability ticks after an accepted hit
 // Scripted route checks restore the pre-retune tuning (scale 1, 80 ticks) because their bots facetank; the game never changes these.
 let gigaDamageScale = GIGA_DAMAGE_SCALE, gigaHurtInv = GIGA_HURT_INV;
+// Scripted route bots alternate left/right taps while holding position, so they turn this off; the game never does.
+let dashTapEnabled = true;
 function gigaHitDamage(n, body) {
     const d = n * gigaDamageScale;
     return body ? d - Math.max(1, Math.floor(d / 4)) : d;
@@ -62,6 +66,9 @@ class Player {
         this.dashT = 0;
         this.dashDir = 1;
         this.dashJump = false;
+        this.dashTap = false;
+        this.tapDir = 0;
+        this.tapT = 0;
         this.airDashT = 0;
         this.airDashDir = 1;
         this.airDashUsed = false;
@@ -141,6 +148,22 @@ class Player {
         let dir = ctl ? (btn('right') ? 1 : 0) - (btn('left') ? 1 : 0) : auto ? 1 : 0;
         const iceFloor = this.onGround && groundType(this) === T_ICE;
         let airDashing = this.airDashT > 0;
+        // double-tap left or right: the second press of the same direction within the window asks for a ground dash
+        if (this.tapT > 0)
+            this.tapT--;
+        const tapPress = ctl && dashTapEnabled ? (btnp('right') ? 1 : 0) - (btnp('left') ? 1 : 0) : 0;
+        let tapDash = 0;
+        if (tapPress) {
+            if (tapPress === this.tapDir && this.tapT > 0) {
+                tapDash = tapPress;
+                this.tapDir = 0;
+                this.tapT = 0;
+            }
+            else {
+                this.tapDir = tapPress;
+                this.tapT = DASH_TAP_WINDOW;
+            }
+        }
         if (this.state === 'hurt') {
             this.hurtT--;
             this.vx = -this.face * 0.6;
@@ -154,15 +177,18 @@ class Player {
             if (dir)
                 this.face = dir;
             if (this.onGround) {
-                if (ctl && btnp('dash') && this.dashT === 0) {
-                    this.dashT = 32;
-                    this.dashDir = this.face;
+                const dashPress = btnp('dash');
+                if (ctl && (dashPress || tapDash) && this.dashT === 0) {
+                    this.dashTap = !dashPress;
+                    this.dashDir = tapDash || this.face;
+                    this.face = this.dashDir;
+                    this.dashT = DASH_TICKS;
                     SFX('dash');
                     spawnFx('dust', cx(this) - this.face * 8, this.y + this.h - 3);
                 }
                 if (this.dashT > 0) {
                     this.dashT--;
-                    if (!btn('dash') || (dir && dir !== this.dashDir))
+                    if ((!this.dashTap && !btn('dash')) || (dir && dir !== this.dashDir))
                         this.dashT = 0;
                 }
                 const target = this.dashT > 0 ? this.dashDir * DASH : dir * WALK;

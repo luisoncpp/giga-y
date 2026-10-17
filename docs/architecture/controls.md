@@ -18,6 +18,8 @@ Each supported action has three slots per device. Keyboard tokens are `KeyboardE
 | Mute | M | none |
 | Fullscreen | F | unavailable |
 
+Double-tapping Left or Right also starts a ground dash without the dash button; see [player combat](player-combat.md#movement-and-collision).
+
 The gamepad indices match the standard mapping for familiar controller names; generic pads still use raw button/axis indices. `FULLSCRN` is keyboard-only by design in `ACTIONS`.
 
 Each simulation tick calls `inputUpdate()`. It combines currently held keyboard codes and polled connected gamepad tokens, then derives newly pressed (`btnp`) and released (`btnr`) edges against the prior tick. Keyboard `keydown` separately records a one-tick hit so quick taps are not lost between polls; held keys are cleared on window blur. Pad input comes from `navigator.getGamepads()` when available.

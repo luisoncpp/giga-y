@@ -3,7 +3,8 @@
 // `Player.update` (tile collision, both wall probes, kicks, dash, wind zones, spring vents, spikes).
 // Each tick tries left/right/none x jump x dash (jump needs a released tick before each press, which the
 // state tracks). Mechanisms are held permanently on or off. Enemies, moving decks and the Boots air dash are
-// not modelled. States merge on 1 px position, 0.25 px/tick vertical speed and the flags that change motion.
+// not modelled; the double-tap dash is also off, since the state tracks edges for jump and dash only and would
+// read every consecutive left/right tick as a fresh tap. States merge on 1 px position, 0.25 px/tick vertical speed and the flags that change motion.
 // A search that finishes without the target is a proof for those mechanism settings; hitting `maxStates`
 // is reported as inconclusive. Used by tools/check-wind.cjs for the sealing and skip claims.
 const { createGame } = require('./game-harness.cjs');
@@ -67,7 +68,7 @@ const SEARCH = `(function (o) {
 function search({ start, region, zones = {}, vents = [], dash = true, target, maxStates = 2500000, only, bias }) {
   const game = createGame();
   game.run("G.progress=defaultProgress();G.lives=3;startStage('wind');for(const sp of G.level.spawns)sp.gone=true;");
-  game.run('SFX=()=>{};spawnFx=()=>{};');
+  game.run('SFX=()=>{};spawnFx=()=>{};'); game.run('dashTapEnabled=false');
   const fn = game.run(SEARCH);
   const t0 = Date.now();
   const result = fn({ start, region, zones, vents, dash, target, maxStates, only, bias });
