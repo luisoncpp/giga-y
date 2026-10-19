@@ -2,6 +2,7 @@
 // ---------- Display: fixed logical resolution, integer-scaled blit ----------
 const W = 256, H = 224, TS = 16;
 const screenCv = document.getElementById('screen') as HTMLCanvasElement;
+document.title = SCREEN_TEXT.browserTitle;
 const sctx = screenCv.getContext('2d')!;
 const buf = document.createElement('canvas');
 buf.width = W; buf.height = H;
@@ -149,10 +150,10 @@ G.progress = defaultProgress();
 // Each action has SLOTS bindings per device. Keyboard bindings are KeyboardEvent.code values;
 // gamepad bindings are tokens: 'b<i>' button, 'a<i>+'/'a<i>-' axis direction, 'h<i>u|r|d|l' hat-switch axis.
 const ACTIONS: ActionDef[] = [
-  { id: 'up', name: 'UP' }, { id: 'down', name: 'DOWN' }, { id: 'left', name: 'LEFT' }, { id: 'right', name: 'RIGHT' },
-  { id: 'jump', name: 'JUMP' }, { id: 'shoot', name: 'SHOOT' }, { id: 'dash', name: 'DASH' },
-  { id: 'prev', name: 'WEAPON -' }, { id: 'next', name: 'WEAPON +' }, { id: 'start', name: 'PAUSE' },
-  { id: 'mute', name: 'MUTE' }, { id: 'full', name: 'FULLSCRN', keysOnly: true },
+  { id: 'up', name: SCREEN_TEXT.actions.up }, { id: 'down', name: SCREEN_TEXT.actions.down }, { id: 'left', name: SCREEN_TEXT.actions.left }, { id: 'right', name: SCREEN_TEXT.actions.right },
+  { id: 'jump', name: SCREEN_TEXT.actions.jump }, { id: 'shoot', name: SCREEN_TEXT.actions.shoot }, { id: 'dash', name: SCREEN_TEXT.actions.dash },
+  { id: 'prev', name: SCREEN_TEXT.actions.prev }, { id: 'next', name: SCREEN_TEXT.actions.next }, { id: 'start', name: SCREEN_TEXT.actions.start },
+  { id: 'mute', name: SCREEN_TEXT.actions.mute }, { id: 'full', name: SCREEN_TEXT.actions.full, keysOnly: true },
 ];
 const SLOTS = 3;
 const DEFAULT_BINDS: Binds = {
@@ -316,22 +317,14 @@ const btnr = (a: string) => !inCur[a] && !!inPrev[a];
 const anyHeld = (): boolean => Object.keys(inCur).some(k => inCur[k]);
 
 // ---------- binding names (5x7 font charset, <= 9 chars) ----------
-const KEY_NAMES: Record<string, string> = {
-  ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT', Space: 'SPACE', Enter: 'ENTER', NumpadEnter: 'NUM ENTER',
-  ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'L-CTRL', ControlRight: 'R-CTRL', AltLeft: 'L-ALT', AltRight: 'R-ALT',
-  MetaLeft: 'L-META', MetaRight: 'R-META', Tab: 'TAB', CapsLock: 'CAPS', Escape: 'ESC', Backspace: 'BACKSPACE', Delete: 'DELETE',
-  Insert: 'INSERT', Home: 'HOME', End: 'END', PageUp: 'PAGE UP', PageDown: 'PAGE DOWN', ContextMenu: 'MENU',
-  Comma: ',', Period: '.', Slash: '/', Minus: '-', Equal: '=', Quote: "'", Semicolon: 'SEMICOLON', Backquote: 'BACKQUOTE',
-  BracketLeft: 'L-BRACKET', BracketRight: 'R-BRACKET', Backslash: 'BACKSLASH', IntlBackslash: '<>',
-  NumpadAdd: 'NUM +', NumpadSubtract: 'NUM -', NumpadMultiply: 'NUM *', NumpadDivide: 'NUM /', NumpadDecimal: 'NUM .',
-};
+const KEY_NAMES: Record<string, string> = SCREEN_TEXT.keyNames;
 function keyName(c: string | null): string {
-  if (!c) return '---';
+  if (!c) return SCREEN_TEXT.format.missingBinding;
   if (KEY_NAMES[c]) return KEY_NAMES[c];
   if (c.startsWith('Key')) return c.slice(3);
   if (c.startsWith('Digit')) return c.slice(5);
-  if (c.startsWith('Numpad')) return 'NUM ' + c.slice(6).toUpperCase();
-  return c.toUpperCase().slice(0, 9);
+  if (c.startsWith('Numpad')) return SCREEN_TEXT.format.numpad(c.slice(6).toUpperCase());
+  return SCREEN_TEXT.format.keyLabel(c);
 }
 function padStyle(p: Gamepad | null): 'xbox' | 'ps' | 'nin' | 'generic' {
   if (!p || p.mapping !== 'standard') return p ? 'generic' : 'xbox';
@@ -341,22 +334,18 @@ function padStyle(p: Gamepad | null): 'xbox' | 'ps' | 'nin' | 'generic' {
   if (/057e|nintendo|pro controller|joy-con/.test(id)) return 'nin';
   return 'xbox';
 }
-const PAD_NAMES: Record<string, string[]> = {
-  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'VIEW', 'MENU', 'L-STICK', 'R-STICK', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'GUIDE'],
-  ps: ['CROSS', 'CIRCLE', 'SQUARE', 'TRIANGLE', 'L1', 'R1', 'L2', 'R2', 'SHARE', 'OPTIONS', 'L3', 'R3', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'PS'],
-  nin: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '-', '+', 'L-STICK', 'R-STICK', 'D-UP', 'D-DOWN', 'D-LEFT', 'D-RIGHT', 'HOME'],
-};
+const PAD_NAMES: Record<string, string[]> = SCREEN_TEXT.pads;
 function padName(t: string | null): string {
-  if (!t) return '---';
+  if (!t) return SCREEN_TEXT.format.missingBinding;
   const st = padStyle(Input.pad), std = st !== 'generic';
   let m;
-  if ((m = /^b(\d+)$/.exec(t))) return std && PAD_NAMES[st][+m[1]] || 'BUTTON ' + m[1];
+  if ((m = /^b(\d+)$/.exec(t))) return std && PAD_NAMES[st][+m[1]] || SCREEN_TEXT.format.button(m[1]);
   if ((m = /^a(\d+)([+-])$/.exec(t))) {
-    if (std && +m[1] < 4) return (+m[1] < 2 ? 'LS ' : 'RS ') + (+m[1] % 2 ? (m[2] === '-' ? 'UP' : 'DOWN') : (m[2] === '-' ? 'LEFT' : 'RIGHT'));
-    return 'AXIS ' + m[1] + m[2];
+    if (std && +m[1] < 4) return (+m[1] < 2 ? SCREEN_TEXT.format.leftStick : SCREEN_TEXT.format.rightStick)((+m[1] % 2 ? (m[2] === '-' ? SCREEN_TEXT.actions.up : SCREEN_TEXT.actions.down) : (m[2] === '-' ? SCREEN_TEXT.actions.left : SCREEN_TEXT.actions.right)));
+    return SCREEN_TEXT.format.axis(m[1], m[2]);
   }
-  if ((m = /^h(\d+)([urdl])$/.exec(t))) return 'HAT ' + ({ u: 'UP', r: 'RIGHT', d: 'DOWN', l: 'LEFT' } as Record<string, string>)[m[2]];
-  return t.toUpperCase().slice(0, 9);
+  if ((m = /^h(\d+)([urdl])$/.exec(t))) return SCREEN_TEXT.format.hat(({ u: SCREEN_TEXT.actions.up, r: SCREEN_TEXT.actions.right, d: SCREEN_TEXT.actions.down, l: SCREEN_TEXT.actions.left } as Record<string, string>)[m[2]]);
+  return SCREEN_TEXT.format.padLabel(t);
 }
 // short label for an action's first binding on the device the player is using
 const usingPad = (): boolean => !!Input.pad;

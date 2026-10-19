@@ -41,7 +41,7 @@ class Hornet extends Boss {
   declare S: HornetSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string; declare aimA: number;
   declare stance: 'hover' | 'ground'; declare pods: HornetPod[]; declare second: boolean; declare tx: number; declare arrived: boolean;
   constructor(x: number) {
-    super(x, 24, 28, 'VERDANT HORNET'); setBossWeaknesses(this, 'hornet'); this.S = hornetSprites();
+    super(x, 24, 28, SCREEN_TEXT.bosses.hornet); setBossWeaknesses(this, 'hornet'); this.S = hornetSprites();
     this.initialIdle = true; this.warningT = 0; this.attack = ''; this.aimA = 0; this.stance = 'hover'; this.pods = [];
     this.second = false; this.tx = 0; this.arrived = false;
   }

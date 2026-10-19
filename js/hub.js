@@ -47,7 +47,7 @@ function startHub(spawn, entry = {}) {
         G.progress.gateOnline = true;
         saveGame();
         HB.gateT = 240;
-        HB.card = { lines: ['ZENITH GATE ONLINE'], t: 200 };
+        HB.card = { lines: [SCREEN_TEXT.hub.dialog.gateOnline], t: 200 };
     }
     Music.play(G.level.def.music);
 }
@@ -164,17 +164,17 @@ function hubInteract() {
     if (p.kind === 'door')
         return useHubDoor(p.ref);
     if (p.kind === 'lift') {
-        G.hub.choice = { prompt: 'RETURN TO HIGHWAY RUINS?', yes: () => { SFX('select'); goStageIntro('intro'); }, sel: 1 };
+        G.hub.choice = { prompt: SCREEN_TEXT.hub.dialog.returnToHighway, yes: () => { SFX('select'); goStageIntro('intro'); }, sel: 1 };
         return;
     }
     if (p.kind === 'npc')
         return talkResident(p.ref);
     if (p.kind === 'operator')
-        return openDialog([['OPERATOR', 'SELECT A DESTINATION.']], () => goSelect());
+        return openDialog([[SCREEN_TEXT.hub.dialog.operator, SCREEN_TEXT.hub.dialog.selectDestination]], () => goSelect());
     if (p.kind === 'pad')
         return useSimPad(p.ref);
     if (p.kind === 'board')
-        return openDialog([['SYSTEM', 'DEFEAT ALL 8 EX MASTERS ON ONE LIFE.'], ['SYSTEM', 'EVERY HEAL IS COUNTED.']]);
+        return openDialog([[SCREEN_TEXT.hub.dialog.system, SCREEN_TEXT.hub.dialog.boardGoal], [SCREEN_TEXT.hub.dialog.system, SCREEN_TEXT.hub.dialog.boardHeals]]);
     if (p.kind === 'gate')
         return useZenithGate();
     if (p.kind === 'nurse')
@@ -204,17 +204,17 @@ function talkResident(id) {
     const HB = G.hub, r = HUB_RESIDENTS.find(x => x.id === id);
     HB.talkN = HB.talkId === id ? HB.talkN + 1 : 1;
     HB.talkId = id;
-    openDialog([[r.name, HB.talkN % 5 === 0 ? '...BLAH.' : 'BLAH, BLAH, BLAH.']]);
+    openDialog([[r.name, HB.talkN % 5 === 0 ? SCREEN_TEXT.hub.dialog.residentRepeat : SCREEN_TEXT.hub.dialog.residentTalk]]);
 }
 function showTrophy(i) {
     const t = trophyList()[i], P = G.progress;
     const got = t.earned(P);
-    openDialog([['GALLERY', got ? t.name : '???'], ['GALLERY', (t.count ? t.count(P) + '  ' : '') + t.how]]);
+    openDialog([[SCREEN_TEXT.hub.dialog.gallery, got ? t.name : SCREEN_TEXT.hub.dialog.trophyUnknown], [SCREEN_TEXT.hub.dialog.gallery, t.count ? SCREEN_TEXT.format.trophyCount(t.count(P), t.how) : t.how]]);
 }
 // The Zenith Gate is a dead frame until the eighth clear; after that it opens the fortress submenu.
 function useZenithGate() {
     if (!G.progress.gateOnline) {
-        openDialog([['SYSTEM', 'NO SIGNAL. ' + (8 - masterClearCount()) + '/8 GENERALS REMAIN.']]);
+        openDialog([[SCREEN_TEXT.hub.dialog.system, SCREEN_TEXT.hub.dialog.noSignal(8 - masterClearCount())]]);
         return;
     }
     openFortressMenu();
@@ -223,10 +223,10 @@ function useZenithGate() {
 function talkNurse() {
     const HB = G.hub;
     if (isGigaFull()) {
-        openDialog([['LADY', 'YOU LOOK FINE TO ME.']]);
+        openDialog([[SCREEN_TEXT.hub.dialog.nurse, SCREEN_TEXT.hub.dialog.fullHealth]]);
         return;
     }
-    openDialog([['LADY', 'PLEASE LET ME HELP YOU. COME INSIDE.']], () => { HB.nurse = 'walk'; HB.nurseT = HUB_NURSE_WALK; });
+    openDialog([[SCREEN_TEXT.hub.dialog.nurse, SCREEN_TEXT.hub.dialog.help]], () => { HB.nurse = 'walk'; HB.nurseT = HUB_NURSE_WALK; });
 }
 // How far a base door's leaves have slid open (0 shut, 16 open). Giga's doors slide during her fade-out; the Nurse's door
 // opens as she walks through it, so it is open before she reaches the frame.
@@ -252,7 +252,7 @@ function healAtNurse() {
         SFX('heal');
         if (restored && G.gauntlet)
             G.gauntlet.heals++;
-    }, HUB_NURSE_HEAL, () => { HB.card = { lines: ['HEALTH RESTORED'], t: HUB_NURSE_NOTICE }; });
+    }, HUB_NURSE_HEAL, () => { HB.card = { lines: [SCREEN_TEXT.hub.dialog.healthRestored], t: HUB_NURSE_NOTICE }; });
 }
 // ---------- Surface Lift confirm ----------
 function updateHubChoice() {
@@ -365,8 +365,8 @@ function drawHubChoice(c) {
     const w = Math.max(176, textWidth(c.prompt) + 16);
     panel((W - w) >> 1, 100, w, 52);
     text(c.prompt, 128, 108, '#ffffff', 'center');
-    text((c.sel === 0 ? '> ' : '  ') + 'YES', 96, 126, c.sel === 0 ? '#ffe070' : '#9890c0');
-    text((c.sel === 1 ? '> ' : '  ') + 'NO', 96, 138, c.sel === 1 ? '#ffe070' : '#9890c0');
+    text((c.sel === 0 ? SCREEN_TEXT.symbols.cursor : SCREEN_TEXT.symbols.blankChoice) + SCREEN_TEXT.hub.dialog.yes, 96, 126, c.sel === 0 ? '#ffe070' : '#9890c0');
+    text((c.sel === 1 ? SCREEN_TEXT.symbols.cursor : SCREEN_TEXT.symbols.blankChoice) + SCREEN_TEXT.hub.dialog.no, 96, 138, c.sel === 1 ? '#ffe070' : '#9890c0');
 }
 function drawHubCard(card) {
     panel(40, 84, 176, 12 + card.lines.length * 12);

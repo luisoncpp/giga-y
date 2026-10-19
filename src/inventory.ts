@@ -28,13 +28,13 @@ const HEART_IDS = COLLECTIBLE_IDS.filter(id => id.startsWith('heart-'));
 const ARMOR_IDS: CollectibleId[] = ['armor-boots', 'armor-arms', 'armor-body', 'armor-helmet'];
 // Armor capsules describe themselves in the in-reach panel (name, effect, how to use it); the panel is drawn by drawArmorPrompt().
 const ARMOR_TEXT: Partial<Record<CollectibleId, { name: string; effect: string; how: () => string }>> = {
-  'armor-boots': { name: 'LEAP BOOTS', effect: 'DASH IN MIDAIR, ONCE PER JUMP', how: () => 'JUMP, THEN ' + bindLabel('dash') },
-  'armor-arms': { name: 'BREAKER ARMS', effect: 'THIRD CHARGE: BOUNCING SHOT', how: () => 'HOLD ' + bindLabel('shoot') + ' LONGER' },
-  'armor-body': { name: 'ANCHOR PLATING', effect: 'LESS DAMAGE, NO LIGHT KNOCKBACK', how: () => 'ALWAYS ACTIVE' },
-  'armor-helmet': { name: 'RAM CREST', effect: 'JUMP UP THROUGH BRITTLE BLOCKS', how: () => 'JUMP INTO CRACKED CEILINGS' },
+  'armor-boots': { name: SCREEN_TEXT.armor.boots.name, effect: SCREEN_TEXT.armor.boots.effect, how: () => SCREEN_TEXT.armor.boots.how(bindLabel('dash')) },
+  'armor-arms': { name: SCREEN_TEXT.armor.arms.name, effect: SCREEN_TEXT.armor.arms.effect, how: () => SCREEN_TEXT.armor.arms.how(bindLabel('shoot')) },
+  'armor-body': { name: SCREEN_TEXT.armor.body.name, effect: SCREEN_TEXT.armor.body.effect, how: () => SCREEN_TEXT.armor.body.how },
+  'armor-helmet': { name: SCREEN_TEXT.armor.helmet.name, effect: SCREEN_TEXT.armor.helmet.effect, how: () => SCREEN_TEXT.armor.helmet.how },
 };
 // Dr. Simi's capsule message, shown above every part's description (pre-wrapped to the panel's text column).
-const ARMOR_CAPSULE_QUOTE = ['I CREATED YOU TO BE THE', 'SAME BUT CHEAPER, AND THAT', 'INCLUDES ARMOR PARTS'];
+const ARMOR_CAPSULE_QUOTE = SCREEN_TEXT.armor.capsuleQuote;
 // Armor is equipped with UP, not by touch: Giga must stand on the capsule's floor, within its reach, in normal control.
 const ARMOR_REACH_X = 20;
 function armorInReach(P: Player | null): PermanentPickup | null {
@@ -93,34 +93,34 @@ function allocateAmmoPickup(quantity: number): AmmoPickupResult {
   return { weapon: weaponAmount, ammoTank: tankAmount, discarded: spare };
 }
 function useTank(kind: TankKind): TankUseResult {
-  if (!tankId(kind)) return { amount: 0, message: 'NOT FOUND' };
-  if (!G.player) return { amount: 0, message: 'NOT FOUND' };
-  if (!tankOwned(kind)) return { amount: 0, message: 'NOT FOUND' };
+  if (!tankId(kind)) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.notFound };
+  if (!G.player) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.notFound };
+  if (!tankOwned(kind)) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.notFound };
   const tanks = G.progress.tanks;
   if (kind === 'health1' || kind === 'health2') {
     const deficit = Math.max(0, G.player.maxhp - G.player.hp - (G.healQueue || 0));
-    if (!deficit) return { amount: 0, message: 'HEALTH FULL' };
-    if (!tanks[kind]) return { amount: 0, message: 'TANK EMPTY' };
+    if (!deficit) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.healthFull };
+    if (!tanks[kind]) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.empty };
     const amount = Math.min(tanks[kind], deficit);
     tanks[kind] -= amount; G.player.hp += amount; saveGame();
     if (G.gauntlet) G.gauntlet.heals++; // each health-tank transfer is a heal for the active gauntlet run
-    return { amount, message: 'HEAL +' + amount };
+    return { amount, message: SCREEN_TEXT.format.heal(amount) };
   }
   const weapon = G.player.weapon;
-  if (!weapon || !hasWeapon(weapon)) return { amount: 0, message: 'SELECT SPECIAL' };
+  if (!weapon || !hasWeapon(weapon)) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.selectSpecial };
   const deficit = Math.max(0, 28 - G.energy[weapon]);
-  if (!deficit) return { amount: 0, message: 'AMMO FULL' };
-  if (!tanks.ammo) return { amount: 0, message: 'TANK EMPTY' };
+  if (!deficit) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.ammoFull };
+  if (!tanks.ammo) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.empty };
   const amount = Math.min(tanks.ammo, deficit);
   tanks.ammo -= amount; G.energy[weapon] += amount; saveGame();
-  return { amount, message: 'AMMO +' + amount };
+  return { amount, message: SCREEN_TEXT.format.ammo(amount) };
 }
 // Subtanks freeze the world for a short acquisition beat (upgrade-feedback §1). Hearts and armor do not hold yet.
 const PERMANENT_HOLD_TICKS = 45;
 const TANK_TEXT: Record<string, { name: string; effect: string }> = {
-  'tank-health-1': { name: 'HEALTH TANK', effect: 'STORES SPARE HEALTH PICKUPS' },
-  'tank-health-2': { name: 'HEALTH TANK', effect: 'STORES SPARE HEALTH PICKUPS' },
-  'tank-ammo': { name: 'AMMO TANK', effect: 'STORES SPARE WEAPON ENERGY' },
+  'tank-health-1': SCREEN_TEXT.tanks.health,
+  'tank-health-2': SCREEN_TEXT.tanks.health,
+  'tank-ammo': SCREEN_TEXT.tanks.ammo,
 };
 function collectPermanent(id: CollectibleId) {
   const P = G.player;

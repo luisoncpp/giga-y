@@ -4,10 +4,7 @@
 // drawWorld()), so the menu is a HUD of eight portraits: four along the top and four along the bottom, framing the room.
 // Frames share the approved base trim; Simulator Bay monitors use the same mugshot art at their narrower aperture.
 const MENU_STAGES = ['fire', 'ice', 'elec', 'wind', 'earth', 'water', 'nature', 'gravity'];
-const MENU_SHORT = {
-    fire: 'FOUNDRY', ice: 'GLACIER', elec: 'REACTOR', wind: 'TURBINE',
-    earth: 'QUARRY', water: 'AQUEDUCT', nature: 'BIOFORGE', gravity: 'ORBIT',
-};
+const MENU_SHORT = SCREEN_TEXT.select.menuShort;
 let menuRamp = BASE.trim;
 const MENU_CUE = '#d8f060';
 const menuThemeOf = (stage) => BOSS_DISPLAY[LEVEL_DATA[stage].boss].theme;
@@ -49,11 +46,11 @@ function updateTeleportMenu() {
         return;
     const id = MENU_STAGES[c];
     if (!isStageUnlocked(id)) {
-        selectFeedback('CLEAR INTRO FIRST');
+        selectFeedback(SCREEN_TEXT.select.clearIntro);
         return;
     }
     if (!canLaunchStage(id)) {
-        selectFeedback('MISSION UNAVAILABLE');
+        selectFeedback(SCREEN_TEXT.select.missionUnavailable);
         return;
     }
     goStageIntro(id);
@@ -72,7 +69,7 @@ function drawMenuPlate() {
     const stage = MENU_STAGES[G.selCur];
     panel(64, 52, 128, 24);
     text(BOSS_DISPLAY[LEVEL_DATA[stage].boss].name, 128, 56, '#ffffff', 'center');
-    text(G.selectMessage || MENU_SHORT[stage] + (menuCleared(stage) ? ' / CLEAR' : ''), 128, 66, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
+    text(G.selectMessage || MENU_SHORT[stage] + (menuCleared(stage) ? SCREEN_TEXT.format.selectionClear : ''), 128, 66, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
 // One 60x46 portrait: bevelled frame, dedicated 56x42 native mugshot and CLEAR stamp.
 function drawMenuPortrait(i, x, y) {
@@ -91,7 +88,7 @@ function drawMenuPortrait(i, x, y) {
     if (cleared) {
         ctx.fillStyle = menuRamp.k;
         ctx.fillRect(x + 14, y + 33, 32, 7);
-        text('CLEAR', x + 30, y + 34, '#ffffff', 'center');
+        text(SCREEN_TEXT.ui.fortress.clear, x + 30, y + 34, '#ffffff', 'center');
     }
     if (G.selCur === i)
         drawMenuBrackets(x, y);

@@ -43,12 +43,12 @@ const HUB_SPAWNS = {
 };
 // Residents: six base people on the concourse. Each talks with the same line; every fifth consecutive talk says ...BLAH.
 const HUB_RESIDENTS = [
-    { id: 'mechanic', name: 'MECHANIC', x: 152, floorY: HUB_LOWER_Y, look: 'mechanic' },
-    { id: 'soldier-a', name: 'SOLDIER', x: 360, floorY: HUB_LOWER_Y, look: 'soldier' },
-    { id: 'soldier-b', name: 'SOLDIER', x: 960, floorY: HUB_LOWER_Y, look: 'soldier' },
-    { id: 'engineer', name: 'ENGINEER', x: 120, floorY: HUB_UPPER_Y, look: 'engineer' },
-    { id: 'child', name: 'CHILD', x: 1200, floorY: HUB_LOWER_Y, look: 'child' },
-    { id: 'guard', name: 'GUARD', x: 1176, floorY: HUB_UPPER_Y, look: 'guard' },
+    { id: 'mechanic', name: SCREEN_TEXT.hub.residents.mechanic, x: 152, floorY: HUB_LOWER_Y, look: 'mechanic' },
+    { id: 'soldier-a', name: SCREEN_TEXT.hub.residents.soldier, x: 360, floorY: HUB_LOWER_Y, look: 'soldier' },
+    { id: 'soldier-b', name: SCREEN_TEXT.hub.residents.soldier, x: 960, floorY: HUB_LOWER_Y, look: 'soldier' },
+    { id: 'engineer', name: SCREEN_TEXT.hub.residents.engineer, x: 120, floorY: HUB_UPPER_Y, look: 'engineer' },
+    { id: 'child', name: SCREEN_TEXT.hub.residents.child, x: 1200, floorY: HUB_LOWER_Y, look: 'child' },
+    { id: 'guard', name: SCREEN_TEXT.hub.residents.guard, x: 1176, floorY: HUB_UPPER_Y, look: 'guard' },
 ];
 // Trophy pedestals: fifteen on the upper floor, fourteen on the raised gallery tier (solid at y144 from x1888).
 const HUB_PEDESTAL_COUNT = 29;
@@ -73,10 +73,7 @@ const HUB_POINTS = [
         return { id: 'trophy-' + i, room: 'trophy', kind: 'pedestal', x0: x - 10, x1: x + 10, floorY: hubPedestalFloorY(i), ref: String(i) };
     }),
 ];
-const HUB_WELCOME = [
-    ['OPERATOR', 'WELCOME TO VANGUARD BASE, GIGA.'],
-    ['OPERATOR', 'SELECT A DESTINATION.'],
-];
+const HUB_WELCOME = SCREEN_TEXT.hub.welcome;
 // The map rows: the rectangles above stamped over a solid grid, joined into strings.
 function hubChunkRows() {
     const grid = authoredGrid(HUB_TILES_W, HUB_TILES_H);
@@ -85,7 +82,7 @@ function hubChunkRows() {
 }
 Object.assign(LEVEL_DATA, {
     hub: {
-        name: 'VANGUARD BASE', theme: 'base', music: 'base', boss: '',
+        name: SCREEN_TEXT.stages.hub, theme: 'base', music: 'base', boss: '',
         campaign: { category: 'hub', clearField: null, rewardWeapon: null, nextStage: null },
         chunks: [hubChunkRows()],
     },

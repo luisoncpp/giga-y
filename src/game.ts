@@ -24,12 +24,8 @@ const isStageUnlocked = (id: string) => {
 // The Trans Server menu lists MENU_STAGES (teleport-menu.ts); the fortress missions are opened from the Zenith Gate in the hub.
 const FORTRESS_STAGES = ['fortress1', 'fortress2', 'final'];
 const canLaunchStage = (id: string) => stageHasMap(id) && typeof BOSS_TYPES[LEVEL_DATA[id].boss] === 'function';
-const STORY = [
-  'BLAH BLAH BLAH.', '', 'DEFEAT THE BAD GUY.',
-];
-const ENDING = [
-  'BLAH BLAH BLAH BLAH.', '', 'TLDR; YOU DEFEATED THE BAD GUY,', 'EVERYONE IS HAPPY.', '', '', '', 'GIGA Y', '', 'ALL GRAPHICS, MUSIC AND SOUND', 'GENERATED PROCEDURALLY', '', '', 'THANKS FOR PLAYING!', '', '', '', 'THE END',
-];
+const STORY = SCREEN_TEXT.ui.story.lines;
+const ENDING = SCREEN_TEXT.ui.ending.lines;
 // ---------- helpers ----------
 function textTo(g: CanvasRenderingContext2D, str: string, x: number, y: number, col: string) {
   const a = fontAtlas(col);
@@ -72,8 +68,8 @@ function weaponIcon(i: number) { return SPR.wicon[i] || SPR.wicon[0]; }
 let LOGO1: HTMLCanvasElement;
 function buildLogo() {
   // GIGA keeps the teal chrome; the Y takes the gold, joined on one canvas at the space's advance.
-  const giga = bigText('GIGA ', 5, ['#ffffff', '#c8fff0', '#70f0d0', '#30c8a8', '#18a088', '#0c7060', '#084840']);
-  const y = bigText('Y', 5, ['#fff8c0', '#ffd060', '#ff9030', '#e05818']);
+  const giga = bigText(SCREEN_TEXT.logo.giga, 5, ['#ffffff', '#c8fff0', '#70f0d0', '#30c8a8', '#18a088', '#0c7060', '#084840']);
+  const y = bigText(SCREEN_TEXT.logo.y, 5, ['#fff8c0', '#ffd060', '#ff9030', '#e05818']);
   LOGO1 = makeCanvas(giga.width - 4 + y.width, giga.height);
   const lg = LOGO1.getContext('2d')!;
   lg.drawImage(giga, 0, 0); lg.drawImage(y, giga.width - 4, 0);
@@ -338,7 +334,7 @@ function drawHoldCard(id: CollectibleId) {
   drawSprCentred(pickupFrame(SPR.permanent[UPGRADE_DATA[id].kind], G.t), 128, 80);
   text(tank.name, 128, 92, '#ffe070', 'center');
   text(tank.effect, 128, 102, '#ffffff', 'center');
-  text('USE IT IN PAUSE (' + bindLabel('start') + ')', 128, 112, '#c8c0e8', 'center');
+  text(SCREEN_TEXT.tanks.use(bindLabel('start')), 128, 112, '#c8c0e8', 'center');
 }
 // Armor in reach: a ▲ over Giga, Dr. Simi's hologram message at the top of the screen and the part's panel below it.
 // It waits for UP and never stops the world.
@@ -352,7 +348,7 @@ function drawArmorPrompt(id: CollectibleId) {
   text(info.name, W / 2, 56, '#ffe070', 'center');
   text(info.effect, W / 2, 66, '#ffffff', 'center');
   text(info.how(), W / 2, 76, '#c8c0e8', 'center');
-  text('PRESS ' + bindLabel('up') + ' TO EQUIP', W / 2, 86, '#ffe070', 'center');
+  text(SCREEN_TEXT.format.equip(bindLabel('up')), W / 2, 86, '#ffe070', 'center');
   drawInteractMarker();
 }
 function drawPlay() {
@@ -362,16 +358,16 @@ function drawPlay() {
   else if (G.upgradeBanner && G.upgradeBanner.t > 0) {
     const info = UPGRADE_DATA[G.upgradeBanner.id];
     const tank = TANK_TEXT[G.upgradeBanner.id];
-    const label = tank ? tank.effect : info.kind === 'heart' ? 'MAX HP +2' : info.kind === 'boots' ? 'AIR DASH' : info.kind === 'arms' ? 'RICOCHET BREAKER' : info.kind === 'body' ? 'ANCHOR PLATING' : 'RAM CREST';
-    const name = tank ? tank.name : G.upgradeBanner.id.toUpperCase().replace(/-/g, ' ');
+    const label = tank ? tank.effect : info.kind === 'heart' ? SCREEN_TEXT.ui.play.maxHp : info.kind === 'boots' ? SCREEN_TEXT.ui.play.airDash : info.kind === 'arms' ? SCREEN_TEXT.ui.play.ricochet : info.kind === 'body' ? SCREEN_TEXT.ui.play.anchor : SCREEN_TEXT.ui.play.ramCrest;
+    const name = tank ? tank.name : SCREEN_TEXT.collectibles[G.upgradeBanner.id];
     panel(38, 180, 180, 28); text(name, 128, 186, '#ffe070', 'center'); text(label, 128, 196, '#ffffff', 'center');
   }
   const armor = armorInReach(G.player);
   if (armor) drawArmorPrompt(armor.id);
-  if (G.phase === 'ready' && (G.pt >> 3) & 1) text('READY', W / 2, H / 2 - 12, '#ffffff', 'center');
+  if (G.phase === 'ready' && (G.pt >> 3) & 1) text(SCREEN_TEXT.ui.play.ready, W / 2, H / 2 - 12, '#ffffff', 'center');
   if (G.phase === 'ready' && G.pt < 50) text(G.level.def.name, W / 2, 60, '#ffe070', 'center');
   if (G.phase === 'bossintro' && G.boss && G.boss.state !== 'enter') text(G.boss.name, W / 2, 48, '#ffffff', 'center');
-  if (G.phase === 'victory' && G.vt > 60 && G.vt < 260) text(G.stageId === 'final' ? 'ZENITH DEFEATED' : 'MISSION COMPLETE', W / 2, 70, '#ffe070', 'center');
+  if (G.phase === 'victory' && G.vt > 60 && G.vt < 260) text(G.stageId === 'final' ? SCREEN_TEXT.ui.play.zenithDefeated : SCREEN_TEXT.ui.play.missionComplete, W / 2, 70, '#ffe070', 'center');
   drawAchievementBanner();
   if (G.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(0, 0, W, H); }
 }
@@ -380,10 +376,10 @@ function drawPlay() {
 // One screen: weapons on the left; Giga wearing her armor, heart cores and tanks on the right; system buttons below.
 // Every focusable item carries its screen rect, and the D-pad moves focus to the nearest item in that direction.
 const PAUSE_ARMOR: { id: CollectibleId; label: string; help: string; x: number; y: number }[] = [
-  { id: 'armor-helmet', label: 'HELMET', help: 'RAM BRITTLE CEILINGS', x: 122, y: 26 },
-  { id: 'armor-arms', label: 'ARMS', help: 'RICOCHET BREAKER', x: 122, y: 60 },
-  { id: 'armor-body', label: 'BODY', help: 'LESS DAMAGE / STEADY', x: 212, y: 26 },
-  { id: 'armor-boots', label: 'BOOTS', help: 'AIR DASH', x: 212, y: 60 },
+  { id: 'armor-helmet', label: SCREEN_TEXT.armor.pause.helmet.label, help: SCREEN_TEXT.armor.pause.helmet.help, x: 122, y: 26 },
+  { id: 'armor-arms', label: SCREEN_TEXT.armor.pause.arms.label, help: SCREEN_TEXT.armor.pause.arms.help, x: 122, y: 60 },
+  { id: 'armor-body', label: SCREEN_TEXT.armor.pause.body.label, help: SCREEN_TEXT.armor.pause.body.help, x: 212, y: 26 },
+  { id: 'armor-boots', label: SCREEN_TEXT.armor.pause.boots.label, help: SCREEN_TEXT.armor.pause.boots.help, x: 212, y: 60 },
 ];
 const PAUSE_TANKS: TankKind[] = ['health1', 'health2', 'ammo'];
 const PAUSE_GIGA = { x: 181, y: 94 }; // feet of the 2x Giga portrait
@@ -398,9 +394,9 @@ function pauseItems(): PauseItem[] {
   for (const a of PAUSE_ARMOR) items.push({ key: a.id, id: a.id, label: a.label, x: a.x, y: a.y, w: 30, h: 30 });
   items.push({ key: 'hearts', hearts: true, x: 122, y: 106, w: 120, h: 18 });
   PAUSE_TANKS.forEach((tank, i) => items.push({ key: tank, tank, x: 122 + i * 41, y: 130, w: 38, h: 22 }));
-  const sys: PauseItem[] = [{ key: 'cfg', cfg: true, label: 'CONFIG', x: 0, y: 0, w: 0, h: 0 }];
-  if (G.pauseRet === 'hub') sys.push({ key: 'title', title: true, label: 'RETURN TO TITLE', x: 0, y: 0, w: 0, h: 0 });
-  else if (G.progress.intro) sys.push({ key: 'exit', exit: true, label: 'EXIT STAGE', x: 0, y: 0, w: 0, h: 0 });
+  const sys: PauseItem[] = [{ key: 'cfg', cfg: true, label: SCREEN_TEXT.ui.pause.config, x: 0, y: 0, w: 0, h: 0 }];
+  if (G.pauseRet === 'hub') sys.push({ key: 'title', title: true, label: SCREEN_TEXT.ui.pause.returnTitle, x: 0, y: 0, w: 0, h: 0 });
+  else if (G.progress.intro) sys.push({ key: 'exit', exit: true, label: SCREEN_TEXT.ui.pause.exit, x: 0, y: 0, w: 0, h: 0 });
   for (const s of sys) { s.w = textWidth(s.label!) + 14; s.h = 14; s.y = 198; }
   let x = (W - sys.reduce((n, s) => n + s.w + 6, -6)) >> 1;
   for (const s of sys) { s.x = x; x += s.w + 6; items.push(s); }
@@ -436,7 +432,7 @@ function updatePause() {
   if (btnp('ui_back')) { G.state = G.pauseRet; SFX('pause'); return; }
   if (!(btnp('ui_ok') || btnp('shoot'))) return;
   if (cur.weapon !== undefined) {
-    if (G.pauseRet === 'hub') { G.pauseMessage = 'NO FIRING IN BASE'; G.pauseMessageT = 90; SFX('ting'); return; }
+    if (G.pauseRet === 'hub') { G.pauseMessage = SCREEN_TEXT.ui.pause.noFiring; G.pauseMessageT = 90; SFX('ting'); return; }
     G.player.setWeapon(cur.weapon); G.state = 'play'; SFX('select'); return;
   }
   if (cur.cfg) { goConfig('pause'); return; }
@@ -452,20 +448,20 @@ function updatePause() {
 // Title and detail line shown in the info strip for the focused item.
 function pauseInfo(it: PauseItem): [string, string] {
   const P = G.player;
-  if (it.weapon !== undefined) return [WPN[it.weapon].name, it.weapon ? 'ENERGY ' + G.energy[it.weapon] + '/28' : 'UNLIMITED ENERGY'];
+  if (it.weapon !== undefined) return [WPN[it.weapon].name, it.weapon ? SCREEN_TEXT.format.energy(G.energy[it.weapon]) : SCREEN_TEXT.ui.pause.unlimited];
   if (it.id) {
     const a = PAUSE_ARMOR.find(r => r.id === it.id)!;
-    return hasCollectible(it.id) ? [a.label + ' ARMOR', a.help] : ['??? ARMOR', 'NOT FOUND YET'];
+    return hasCollectible(it.id) ? [SCREEN_TEXT.format.armorTitle(a.label), a.help] : [SCREEN_TEXT.armor.pause.unknown, SCREEN_TEXT.ui.pause.notFound];
   }
-  if (it.hearts) return ['HEART CORES ' + heartCount() + '/8', 'MAX HP ' + P.maxhp + '  (+2 PER CORE)'];
+  if (it.hearts) return [SCREEN_TEXT.format.heartCount(heartCount()), SCREEN_TEXT.ui.pause.maxHp(P.maxhp)];
   if (it.tank) {
-    const ammo = it.tank === 'ammo', name = ammo ? 'AMMO TANK' : 'HEALTH TANK';
-    if (!tankOwned(it.tank)) return ['??? TANK', 'NOT FOUND YET'];
-    return [name + ' ' + G.progress.tanks[it.tank] + '/' + (ammo ? 28 : P.maxhp), ammo ? 'CONFIRM: REFILL EQUIPPED SPECIAL' : 'CONFIRM: REFILL HEALTH'];
+    const ammo = it.tank === 'ammo', name = ammo ? SCREEN_TEXT.ui.pause.tankAmmo : SCREEN_TEXT.ui.pause.tankHealth;
+    if (!tankOwned(it.tank)) return [SCREEN_TEXT.ui.pause.unknownTank, SCREEN_TEXT.ui.pause.notFound];
+    return [SCREEN_TEXT.format.tankCount(name, G.progress.tanks[it.tank], ammo ? 28 : P.maxhp), ammo ? SCREEN_TEXT.ui.pause.confirmAmmo : SCREEN_TEXT.ui.pause.confirmHealth];
   }
-  if (it.cfg) return ['CONFIG', 'CONTROLS AND DISPLAY'];
-  if (it.exit) return ['EXIT STAGE', 'RETURN TO BASE - NOT A CLEAR'];
-  return ['RETURN TO TITLE', 'LEAVE THE VANGUARD BASE'];
+  if (it.cfg) return [SCREEN_TEXT.ui.pause.config, SCREEN_TEXT.ui.pause.controls];
+  if (it.exit) return [SCREEN_TEXT.ui.pause.exit, SCREEN_TEXT.ui.pause.exitHelp];
+  return [SCREEN_TEXT.ui.pause.returnTitle, SCREEN_TEXT.ui.pause.leaveBase];
 }
 // Four-point star that blinks on for 12 of every 96 ticks, offset by `phase` so owned items twinkle in turn.
 function pauseSparkle(x: number, y: number, phase: number) {
@@ -502,7 +498,7 @@ function drawPause() {
   ctx.fillStyle = '#3a3078'; ctx.fillRect(117, 12, 1, 144); ctx.fillRect(12, 159, 232, 1);
 
   // weapons
-  text('WEAPONS', 14, 14, head);
+  text(SCREEN_TEXT.ui.pause.weapons, 14, 14, head);
   for (const it of items) {
     if (it.weapon === undefined) continue;
     const w = it.weapon, sel = it === focus, pal = HERO_PALS[WPN[w].palette];
@@ -520,7 +516,7 @@ function drawPause() {
 
   // armor: Giga in her current armor and weapon colours, flanked by the four part sockets
   const armorOwned = ARMOR_IDS.filter(id => hasCollectible(id)).length;
-  text('ARMOR', 122, 14, head); text(armorOwned + '/4', 242, 14, armorOwned === 4 ? done : head, 'right');
+  text(SCREEN_TEXT.ui.pause.armor, 122, 14, head); text(SCREEN_TEXT.format.armorOwned(armorOwned), 242, 14, armorOwned === 4 ? done : head, 'right');
   pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 30, '#201a4c'); pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 24, '#262058');
   pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 17, '#2c2664');
   ctx.fillStyle = '#0c0820'; ctx.fillRect(PAUSE_GIGA.x - 18, PAUSE_GIGA.y, 37, 2); ctx.fillRect(PAUSE_GIGA.x - 13, PAUSE_GIGA.y + 2, 27, 1);
@@ -541,7 +537,7 @@ function drawPause() {
 
   // heart cores
   const hearts = heartCount();
-  text('HEARTS', 122, 98, head); text(hearts + '/8', 242, 98, hearts === 8 ? done : head, 'right');
+  text(SCREEN_TEXT.ui.pause.hearts, 122, 98, head); text(SCREEN_TEXT.format.heartsOwned(hearts), 242, 98, hearts === 8 ? done : head, 'right');
   ctx.drawImage(hudHousing(120, 18), 122, 106);
   HEART_IDS.forEach((id, i) => {
     const frame = pickupFrame(SPR.permanent.heart, G.t + i * 5), x = 133 + i * 14;
@@ -557,14 +553,14 @@ function drawPause() {
     drawSprCentred(equipmentSprite(ammo ? 'ammoTank' : 'healthTank', own, amount, cap), it.x + 8, it.y + 11);
     if (own) {
       text(String(amount), it.x + 19, it.y + 3, amount ? (ammo ? '#ffe070' : '#6ff0cc') : '#706a90');
-      text('/' + cap, it.x + 19, it.y + 12, '#706a90');
+      text(SCREEN_TEXT.format.ammoCap(cap), it.x + 19, it.y + 12, '#706a90');
       if (amount >= cap) pauseSparkle(it.x + 13, it.y + 4, 48 + i * 16);
-    } else text('---', it.x + 19, it.y + 8, '#4a4478');
+    } else text(SCREEN_TEXT.ui.pause.noTank, it.x + 19, it.y + 8, '#4a4478');
   });
 
   // info strip for the focused item
   const [title, line] = pauseInfo(focus);
-  text(title, 16, 166, '#ffe070'); text('BACK: RESUME', 240, 166, '#6a64a0', 'right'); text(G.pauseMessage || line, 16, 178, G.pauseMessage ? '#ffffff' : '#b0a8e0');
+  text(title, 16, 166, '#ffe070'); text(SCREEN_TEXT.ui.pause.back, 240, 166, '#6a64a0', 'right'); text(G.pauseMessage || line, 16, 178, G.pauseMessage ? '#ffffff' : '#b0a8e0');
 
   // system buttons
   for (const it of items) {
@@ -573,7 +569,7 @@ function drawPause() {
     text(it.label, it.x + it.w / 2, it.y + 4, it === focus ? '#ffffff' : '#9890c0', 'center', null);
   }
   if (focus.weapon === undefined) pauseBrackets(focus.x, focus.y, focus.w, focus.h);
-  text('SAVE SLOT ' + G.saveSlot, 128, 215, '#b0a8d8', 'center');
+  text(SCREEN_TEXT.format.saveSlot(G.saveSlot), 128, 215, '#b0a8d8', 'center');
 }
 
 // ---------- TITLE / STORY ----------
@@ -590,19 +586,19 @@ function updateTitle() {
   if (btnp('ui_up')) { G.titleSel = (G.titleSel - 1 + opts.length) % opts.length; SFX('move'); }
   if (G.st > 20 && btnp('ui_ok')) {
     const o = opts[G.titleSel];
-    if (o === 'CONFIG') { goConfig('title'); return; }
+    if (o === SCREEN_TEXT.ui.title.config) { goConfig('title'); return; }
     SFX('select');
-    openSaveMenu(o === 'CONTINUE' ? 'continue' : 'new');
+    openSaveMenu(o === SCREEN_TEXT.ui.title.continue ? 'continue' : 'new');
   }
 }
-const titleOpts = () => hasSave() ? ['NEW GAME', 'CONTINUE', 'CONFIG'] : ['NEW GAME', 'CONFIG'];
+const titleOpts = () => hasSave() ? [SCREEN_TEXT.ui.title.newGame, SCREEN_TEXT.ui.title.continue, SCREEN_TEXT.ui.title.config] : [SCREEN_TEXT.ui.title.newGame, SCREEN_TEXT.ui.title.config];
 // two-line controls summary built from the current bindings of the device in use
 function controlsHelp() {
   const pad = usingPad(), L = (a: string) => bindLabel(a, pad);
   const kb = Input.binds[pad ? 'pad' : 'keys'];
   const arrows = pad ? kb.left[0] === 'b14' && kb.right[0] === 'b15' : kb.left[0] === 'ArrowLeft' && kb.right[0] === 'ArrowRight';
-  const move = arrows ? (pad ? 'D-PAD' : 'ARROWS') : L('left') + '/' + L('right');
-  return [move + ' MOVE  ' + L('jump') + ' JUMP  ' + L('shoot') + ' SHOOT', L('dash') + ' DASH  ' + L('prev') + '/' + L('next') + ' WEAPON  ' + L('start') + ' PAUSE'];
+  const move = arrows ? (pad ? SCREEN_TEXT.ui.titleHelp.dpad : SCREEN_TEXT.ui.titleHelp.arrows) : L('left') + '/' + L('right');
+  return [SCREEN_TEXT.format.titleControl1(move, L('jump'), L('shoot')), SCREEN_TEXT.format.titleControl2(L('dash'), L('prev'), L('next'), L('start'))];
 }
 function drawTitle() {
   starfield(0.5);
@@ -612,10 +608,10 @@ function drawTitle() {
   const bob = Math.round(Math.sin(G.t * 0.05) * 2);
   ctx.drawImage(LOGO1, 128 - (LOGO1.width >> 1), 26 + bob);
   drawScaled(SPR.hero[0][(G.t % 200) < 8 ? 'blink' : 'idle'], 128, 167, 2);
-  if (!G.audioReady) { if ((G.st >> 4) & 1) text('PRESS ANY KEY', 128, 180, '#ffffff', 'center'); }
+  if (!G.audioReady) { if ((G.st >> 4) & 1) text(SCREEN_TEXT.ui.title.anyKey, 128, 180, '#ffffff', 'center'); }
   else {
     const opts = titleOpts();
-    opts.forEach((o, i) => text((i === G.titleSel ? '> ' : '') + o, 128, 174 + i * 10, i === G.titleSel ? '#ffffff' : '#8078a8', 'center'));
+    opts.forEach((o, i) => text((i === G.titleSel ? SCREEN_TEXT.symbols.cursor : '') + o, 128, 174 + i * 10, i === G.titleSel ? '#ffffff' : '#8078a8', 'center'));
   }
   const [l1, l2] = controlsHelp();
   text(l1, 128, 206, '#6a6090', 'center', null);
@@ -629,7 +625,7 @@ function drawStory() {
   starfield(0.3);
   const n = Math.min(STORY.length, Math.floor(G.st / 30));
   for (let i = 0; i < n; i++) text(STORY[i], 128, 40 + i * 12, i === STORY.length - 1 ? '#ffe070' : '#d8d0ff', 'center');
-  if ((G.st >> 4) & 1) text('PRESS START', 128, 200, '#8078a8', 'center');
+  if ((G.st >> 4) & 1) text(SCREEN_TEXT.ui.story.prompt, 128, 200, '#8078a8', 'center');
 }
 
 // ---------- STAGE SELECT ----------
@@ -651,21 +647,21 @@ function updateFortressSelect() {
   if (!(btnp('ui_ok') || btnp('shoot'))) return;
   const id = FORTRESS_STAGES[G.fortressSel];
   if (!isStageUnlocked(id)) {
-    selectFeedback(G.fortressSel === 0 ? 'CLEAR ALL 8 MASTERS' : G.fortressSel === 1 ? 'CLEAR RAMPARTS FIRST' : 'CLEAR CORE WORKS FIRST'); return;
+    selectFeedback(G.fortressSel === 0 ? SCREEN_TEXT.select.clearMasters : G.fortressSel === 1 ? SCREEN_TEXT.select.clearRamparts : SCREEN_TEXT.select.clearWorks); return;
   }
-  if (!canLaunchStage(id)) { selectFeedback('MISSION UNAVAILABLE'); return; }
+  if (!canLaunchStage(id)) { selectFeedback(SCREEN_TEXT.select.missionUnavailable); return; }
   goStageIntro(id);
 }
 function drawFortressSelect() {
   panel(24, 40, 208, 144);
-  text('FORTRESS MISSIONS', 128, 46, '#ffe070', 'center');
+  text(SCREEN_TEXT.ui.fortress.title, 128, 46, '#ffe070', 'center');
   FORTRESS_STAGES.forEach((id, i) => {
     const y = 64 + i * 40, unlocked = isStageUnlocked(id), cleared = id === 'final' && !fortressContentAvailable() ? G.progress.legacyFinal : G.progress[LEVEL_DATA[id].campaign.clearField!];
-    const name = ['RAMPARTS', 'CORE WORKS', 'ZENITH CITADEL'][i];
-    text((G.fortressSel === i ? '> ' : '') + name, 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
-    text(cleared ? 'CLEAR' : !unlocked ? 'LOCKED' : canLaunchStage(id) ? 'READY' : 'UNAVAILABLE', 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
+    const name = SCREEN_TEXT.select.fortressNames[i];
+    text((G.fortressSel === i ? SCREEN_TEXT.symbols.cursor : '') + name, 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
+    text(cleared ? SCREEN_TEXT.ui.fortress.clear : !unlocked ? SCREEN_TEXT.ui.fortress.locked : canLaunchStage(id) ? SCREEN_TEXT.ui.fortress.ready : SCREEN_TEXT.ui.fortress.unavailable, 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
   });
-  text(G.selectMessage || 'BACK: BASE', 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
+  text(G.selectMessage || SCREEN_TEXT.ui.fortress.back, 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
 // The menu and the fortress list draw over the live base; the starfield is only a fallback outside it.
 function drawSelect() {
@@ -696,7 +692,7 @@ function drawStageIntro() {
     parts.forEach((p: string, i: number) => text(p, 150, bandY + 30 + i * 12, '#ffffff'));
   } else {
     drawScaled(SPR.hero[0].idle, 70, bandY + 84, 2);
-    if (G.st > 40) text('MISSION START', 150, bandY + 36, '#ffffff');
+    if (G.st > 40) text(SCREEN_TEXT.ui.reveal.start, 150, bandY + 36, '#ffffff');
   }
   if (G.st > 90) text(def.name, 128, bandY + 110, '#ffe070', 'center');
 }
@@ -730,7 +726,7 @@ function updateWeaponDemo(shot: PShot) {
 function drawWeaponGet() {
   starfield(1.5, '#5a50a0');
   const w = G.wg, def = WPN[w], S = SPR.hero[G.st < 90 ? 0 : def.palette];
-  text('WEAPON ACQUIRED', 128, 30, '#ffe070', 'center');
+  text(SCREEN_TEXT.ui.weapon.acquired, 128, 30, '#ffe070', 'center');
   drawScaled(S[G.st > 90 && (G.st % 40) < 16 ? 'idleS' : 'idle'], 80, 150, 3);
   if (G.rewardDemo) drawProjectile(G.rewardDemo, cx(G.rewardDemo), cy(G.rewardDemo));
   if (G.st > 40) {
@@ -738,8 +734,8 @@ function drawWeaponGet() {
     drawScaled(weaponIcon(w), 232, 58, 2);
   }
   if (G.st > 90) {
-    text(bindLabel('prev') + '/' + bindLabel('next') + ' TO SWITCH', 128, 178, '#9890c0', 'center');
-    if ((G.st >> 4) & 1) text('PRESS START', 128, 196, '#ffffff', 'center');
+    text(SCREEN_TEXT.format.switchWeapon(bindLabel('prev'), bindLabel('next')), 128, 178, '#9890c0', 'center');
+    if ((G.st >> 4) & 1) text(SCREEN_TEXT.ui.story.prompt, 128, 196, '#ffffff', 'center');
   }
   drawAchievementBanner();
 }
@@ -758,9 +754,9 @@ function updateGameOver() {
 }
 function drawGameOver() {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  text('GAME OVER', 128, 80, '#ff4060', 'center');
-  if (G.st >= 40) ['CONTINUE', G.progress.intro ? 'RETURN TO BASE' : 'TITLE'].forEach((o, i) =>
-    text((G.goSel === i ? '> ' : '') + o, 128, 120 + i * 14, G.goSel === i ? '#ffffff' : '#8078a8', 'center'));
+  text(SCREEN_TEXT.ui.gameOver.title, 128, 80, '#ff4060', 'center');
+  if (G.st >= 40) [SCREEN_TEXT.ui.gameOver.retry, G.progress.intro ? SCREEN_TEXT.ui.gameOver.returnBase : SCREEN_TEXT.ui.gameOver.titleOption].forEach((o, i) =>
+    text((G.goSel === i ? SCREEN_TEXT.symbols.cursor : '') + o, 128, 120 + i * 14, G.goSel === i ? '#ffffff' : '#8078a8', 'center'));
 }
 
 // ---------- ENDING ----------
@@ -778,9 +774,9 @@ function drawEnding() {
   const y0 = 100 - G.st * 0.25;
   ENDING.forEach((l, i) => {
     const y = y0 + i * 12 + 40;
-    if (y > -8 && y < 100) text(l, 128, y, l === 'THE END' || l === 'GIGA Y' ? '#ffe070' : '#e0d8ff', 'center');
+    if (y > -8 && y < 100) text(l, 128, y, l === SCREEN_TEXT.ui.ending.end || l === SCREEN_TEXT.logo.giga.trim() + ' ' + SCREEN_TEXT.logo.y ? '#ffe070' : '#e0d8ff', 'center');
   });
-  if (y0 + ENDING.length * 12 + 40 < 50) text('THE END', 128, 44, '#ffe070', 'center');
+  if (y0 + ENDING.length * 12 + 40 < 50) text(SCREEN_TEXT.ui.ending.end, 128, 44, '#ffe070', 'center');
 }
 
 // ---------- CONFIG (keyboard / gamepad remapping) ----------
@@ -799,7 +795,7 @@ function updateConfig() {
   if (c.L) {
     if (Input.listen) return; // still waiting for a key / button
     const d = c.L.done, from = c.L.from && ACTIONS.find(a => a.id === c.L!.from); c.L = null; c.wait = true;
-    c.msg = d === 'bound' ? (from ? 'BOUND - REMOVED FROM ' + from.name : 'BOUND') : d === 'clear' ? 'CLEARED' : 'CANCELLED'; c.msgT = from ? 110 : 50;
+    c.msg = d === 'bound' ? (from ? SCREEN_TEXT.ui.config.bound(from.name) : SCREEN_TEXT.ui.config.boundShort) : d === 'clear' ? SCREEN_TEXT.ui.config.cleared : SCREEN_TEXT.ui.config.cancelled; c.msgT = from ? 110 : 50;
     SFX(d === 'cancel' ? 'ting' : 'select');
     return;
   }
@@ -817,17 +813,17 @@ function updateConfig() {
     if (btnp('ui_left')) { c.col = (c.col + SLOTS - 1) % SLOTS; SFX('move'); }
     if (btnp('ui_right')) { c.col = (c.col + 1) % SLOTS; SFX('move'); }
     if (btnp('ui_ok')) { c.L = Input.listen = { dev: cfgDev(), action: r.a.id, slot: c.col, t: 0, base: {} }; SFX('pause'); return; }
-    if (btnp('ui_clear')) { Input.set(cfgDev(), r.a.id, c.col, null); c.msg = 'CLEARED'; c.msgT = 50; SFX('ting'); c.wait = true; return; }
+    if (btnp('ui_clear')) { Input.set(cfgDev(), r.a.id, c.col, null); c.msg = SCREEN_TEXT.ui.config.cleared; c.msgT = 50; SFX('ting'); c.wait = true; return; }
   }
-  if (r.reset && btnp('ui_ok')) { Input.reset(cfgDev()); c.msg = (c.tab ? 'GAMEPAD' : 'KEYBOARD') + ' DEFAULTS RESTORED'; c.msgT = 90; SFX('select'); c.wait = true; return; }
+  if (r.reset && btnp('ui_ok')) { Input.reset(cfgDev()); c.msg = SCREEN_TEXT.ui.config.defaults(c.tab ? SCREEN_TEXT.ui.config.gamepad : SCREEN_TEXT.ui.config.keyboard); c.msgT = 90; SFX('select'); c.wait = true; return; }
   if ((r.back && btnp('ui_ok')) || btnp('ui_back')) { G.state = c.ret; if (c.ret === 'title') G.st = 21; SFX('pause'); }
 }
 function drawConfig() {
   const c = G.cfg, rows = cfgRows(), dev = cfgDev(), blink = (G.t >> 3) & 1;
   starfield(0.3);
   panel(4, 4, 248, 216);
-  text('CONFIG', 128, 9, '#ffe070', 'center');
-  ['KEYBOARD', 'GAMEPAD'].forEach((t, i) => {
+  text(SCREEN_TEXT.ui.config.title, 128, 9, '#ffe070', 'center');
+  [SCREEN_TEXT.ui.config.keyboard, SCREEN_TEXT.ui.config.gamepad].forEach((t, i) => {
     const x = i ? 176 : 80, on = c.tab === i;
     if (on) {
       ctx.fillStyle = '#3a2c78'; ctx.fillRect(x - 32, 19, 64, 11);
@@ -835,16 +831,16 @@ function drawConfig() {
     }
     text(t, x, 21, on ? '#ffffff' : '#6a6090', 'center');
   });
-  if (c.row === 0 && blink) { text('<', 38, 21, '#ffe070'); text('>', 213, 21, '#ffe070'); }
+  if (c.row === 0 && blink) { text(SCREEN_TEXT.symbols.left, 38, 21, '#ffe070'); text(SCREEN_TEXT.symbols.right, 213, 21, '#ffe070'); }
   if (c.tab) {
     const p = Input.pad, id = p ? p.id.replace(/\(.*?\)/g, '').replace(/[^\w .+-]/g, '').trim() : '';
-    text(p ? id.slice(0, 38) : 'NO GAMEPAD - PRESS ANY BUTTON', 128, 33, p ? '#8078a8' : '#ff8080', 'center', null);
+    text(p ? SCREEN_TEXT.format.gamepadPrompt(id) : SCREEN_TEXT.ui.config.noGamepad, 128, 33, p ? '#8078a8' : '#ff8080', 'center', null);
   }
   const y0 = 44, rh = 11;
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i], y = y0 + (i - 1) * rh, sel = c.row === i;
     if (sel) { ctx.fillStyle = '#2a2058'; ctx.fillRect(8, y - 2, 240, 11); }
-    if (!r.a) { text(r.reset ? 'RESET DEFAULTS' : 'BACK', 16, y, sel ? '#ffffff' : '#b0a8d8'); continue; }
+    if (!r.a) { text(r.reset ? SCREEN_TEXT.ui.config.reset : SCREEN_TEXT.ui.config.back, 16, y, sel ? '#ffffff' : '#b0a8d8'); continue; }
     if (!c.L && btn(r.a.id)) { ctx.fillStyle = '#50ff98'; ctx.fillRect(10, y + 2, 3, 3); }
     text(r.a.name, 16, y, sel ? '#ffffff' : '#b0a8d8');
     for (let s = 0; s < SLOTS; s++) {
@@ -853,22 +849,22 @@ function drawConfig() {
         ctx.fillStyle = lis ? (blink ? '#ffe070' : '#a08020') : '#8a7cd0';
         ctx.fillRect(x - 3, y - 2, 58, 1); ctx.fillRect(x - 3, y + 8, 58, 1); ctx.fillRect(x - 3, y - 2, 1, 11); ctx.fillRect(x + 54, y - 2, 1, 11);
       }
-      if (lis) { if (blink) text('...', x, y, '#ffe070'); continue; }
+      if (lis) { if (blink) text(SCREEN_TEXT.symbols.pending, x, y, '#ffe070'); continue; }
       text(dev === 'pad' ? padName(t) : keyName(t), x, y, !t ? '#4a4070' : cur ? '#ffe070' : '#d8d0ff');
     }
   }
   const fy = 199;
   if (c.L) {
-    text((c.tab ? 'PRESS A BUTTON FOR ' : 'PRESS A KEY FOR ') + rows[c.row].a!.name, 128, fy, '#ffe070', 'center');
-    text('ESC CANCEL   DEL CLEAR' + (c.tab ? '   ' + Math.ceil((361 - c.L.t) / 60) : ''), 128, fy + 10, '#9890c0', 'center');
+    text(SCREEN_TEXT.format.bindFor(c.tab ? SCREEN_TEXT.ui.config.listenButton : SCREEN_TEXT.ui.config.listenKey, rows[c.row].a!.name), 128, fy, '#ffe070', 'center');
+    text(c.tab ? SCREEN_TEXT.ui.config.cancelClearTimeout(Math.ceil((361 - c.L.t) / 60)) : SCREEN_TEXT.ui.config.cancelClear, 128, fy + 10, '#9890c0', 'center');
   } else if (c.msgT > 0) text(c.msg, 128, fy + 5, '#50ff98', 'center');
   else if (c.tab) {
     const n = (a: string) => padName(Input.first('pad', a));
-    text(n('jump') + ' BIND   ' + n('shoot') + ' CLEAR   ' + n('dash') + ' BACK', 128, fy, '#9890c0', 'center');
-    text(n('prev') + '/' + n('next') + ' SWITCH TAB', 128, fy + 10, '#6a6090', 'center');
+    text(SCREEN_TEXT.ui.config.remapActions(n('jump'), n('shoot'), n('dash')), 128, fy, '#9890c0', 'center');
+    text(SCREEN_TEXT.format.actionSwitch(n('prev'), n('next')), 128, fy + 10, '#6a6090', 'center');
   } else {
-    text('ENTER BIND   DEL CLEAR   ESC BACK', 128, fy, '#9890c0', 'center');
-    text('ARROWS SELECT   ' + keyName(Input.first('keys', 'prev')) + '/' + keyName(Input.first('keys', 'next')) + ' SWITCH TAB', 128, fy + 10, '#6a6090', 'center');
+    text(SCREEN_TEXT.ui.config.bindKeys, 128, fy, '#9890c0', 'center');
+    text(SCREEN_TEXT.ui.config.arrowSelect(keyName(Input.first('keys', 'prev')), keyName(Input.first('keys', 'next'))), 128, fy + 10, '#6a6090', 'center');
   }
 }
 
@@ -896,7 +892,7 @@ function frame(now: number) {
   if (n === 5) acc = 0;
   ctx.imageSmoothingEnabled = false;
   STATES[G.state][1]();
-  if (G.saveWarning > 0) text('SAVE UNAVAILABLE', 128, 4, '#ffb060', 'center');
+  if (G.saveWarning > 0) text(SCREEN_TEXT.format.saveWarning, 128, 4, '#ffb060', 'center');
   present();
   requestAnimationFrame(frame);
 }

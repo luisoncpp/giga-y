@@ -36,7 +36,7 @@ class Beetle extends Boss {
   declare S: BeetleSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string; declare dir: number;
   declare aimA: number; declare patchX: number; declare restOverride: number; declare third: boolean; declare slowX: number | null;
   constructor(x: number) {
-    super(x, 30, 26, 'GRAVITON BEETLE'); setBossWeaknesses(this, 'beetle'); this.S = beetleSprites();
+    super(x, 30, 26, SCREEN_TEXT.bosses.beetle); setBossWeaknesses(this, 'beetle'); this.S = beetleSprites();
     this.initialIdle = true; this.warningT = 0; this.attack = ''; this.dir = -1; this.aimA = 0; this.patchX = 0;
     this.restOverride = 0; this.third = false; this.slowX = null;
     const R = ROOM(); this.x = clamp(this.x, R.l, R.r - this.w);

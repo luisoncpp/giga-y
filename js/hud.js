@@ -99,7 +99,7 @@ function weaponGaugePal(weapon) {
 function drawLives() {
     const x = HUD_GAUGE_X.hp - 2, w = 20;
     ctx.drawImage(hudHousing(w, 11), x, HUD_LIVES_Y);
-    text('X' + Math.max(0, G.lives), x + w / 2, HUD_LIVES_Y + 2, '#ffe070', 'center', null);
+    text(SCREEN_TEXT.format.lives(Math.max(0, G.lives)), x + w / 2, HUD_LIVES_Y + 2, '#ffe070', 'center', null);
 }
 function drawHUD() {
     const P = G.player;

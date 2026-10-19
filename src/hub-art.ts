@@ -40,11 +40,11 @@ function hubPadMonitor(stage: string, x: number): void {
   baseBlit(baseMonitorCanvas(48,38),x-24,314);
   hubRect(x-2,352,4,40,T.k);hubRect(x-1,352,1,40,T.b);
   baseBlit(basePadCanvas(32,cleared),x-16,392);
-  if(!cleared) { hubLabel('NO DATA',x,322,T.m);return; }
+  if(!cleared) { hubLabel(SCREEN_TEXT.hub.signs.noData,x,322,T.m);return; }
   const screenX = Math.round(x - G.camx), screenY = Math.round(317 - G.camy);
   // The 42x32 mugshot sits inside a 48x38 bezel; the monitor stays bottom-aligned with its support.
   ctx.drawImage(menuPortrait(def.boss), screenX - 21, screenY, 42, 32);
-  hubLabel(MENU_SHORT[stage],x,304,S.h);
+  hubLabel(SCREEN_TEXT.select.menuShort[stage],x,304,S.h);
   // Gold EX and green check are earned-state cues, retained independently of the base palette.
   if(G.progress.rematches.includes(key)) hubExPlaque(x,355);
   if(G.gauntlet?.beaten.includes(key)) {
@@ -56,7 +56,7 @@ function hubPadMonitor(stage: string, x: number): void {
 function hubExPlaque(x: number, y: number): void {
   hubRect(x-9,y,19,11,'#000');hubRect(x-8,y+1,17,9,'#6a4810');
   hubRect(x-8,y+1,17,1,'#c08a28');hubRect(x-8,y+9,17,1,'#3a2408');
-  hubLabel('EX',x+1,y+2,'#ffe070');
+  hubLabel(SCREEN_TEXT.hub.signs.ex,x+1,y+2,'#ffe070');
 }
 // A 15x12 green check with a black outline and a darker underside, top-left at (x, y).
 const HUB_CHECK = [
@@ -97,7 +97,7 @@ function hubPedestalsActor(): Entity {
         hubRect(x - 6, y - 6, 12, 6, BASE.trim.k);
         hubRect(x - 5, y - 5, 10, 4, BASE.trim.b);hubRect(x - 5, y - 5, 10, 1, BASE.trim.l);
         hubRect(x - 4, y - 16, 8, 10, got ? pedestalColour(t.id) : BASE.trim.d);
-        if (!got) hubLabel('?', x, y - 13, BASE.trim.m);
+        if (!got) hubLabel(SCREEN_TEXT.hub.dialog.trophyUnknown, x, y - 13, BASE.trim.m);
         if (t.count) hubLabel(t.count(P), x, y + 2, got ? BASE.screen.h : BASE.trim.m);
       });
     },
@@ -113,7 +113,7 @@ function hubGateActor(): Entity {
       const lit = on ? (HB && HB.gateT > 0 ? Math.min(8, Math.floor((240 - HB.gateT) / 25) + 1) : 8) : 0;
       for (let i = 0; i < 8; i++) hubRect(x + 6 + i * 9, y + 2, 5, 3, i < lit ? BASE.screen.h : BASE.trim.d);
       if (!on && G.t % 180 < 6) hubRect(x + 36, y + 30, 4, 4, BASE.screen.l);
-      hubLabel('ZENITH GATE', x + w / 2, y - 8, BASE.screen.h);
+      hubLabel(SCREEN_TEXT.hub.signs.zenithGate, x + w / 2, y - 8, BASE.screen.h);
     },
   };
 }

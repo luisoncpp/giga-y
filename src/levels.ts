@@ -968,14 +968,14 @@ const jackpotGimmicks: NonNullable<StageDef['gimmicks']> = [
 
 const LEVEL_DATA: Record<string, StageDef> = {
   intro: {
-    name: 'HIGHWAY RUINS', theme: 'city', music: 'intro', boss: 'goliath',
+    name: SCREEN_TEXT.stages.intro, theme: 'city', music: 'intro', boss: 'goliath',
     campaign: { category: 'intro', clearField: 'intro', rewardWeapon: null, nextStage: null },
     gimmicks: highwayGimmicks,
     materials: [{ id: 'highway-cache-wall', kind: 'cracked', rect: [114, 21, 1, 2] }],
     chunks: highwayChunks(),
   },
   fire: {
-    name: 'MAGMA FOUNDRY', theme: 'fire', music: 'fire', boss: 'mantis',
+    name: SCREEN_TEXT.stages.fire, theme: 'fire', music: 'fire', boss: 'mantis',
     campaign: { category: 'master', clearField: 'mantis', rewardWeapon: 1, nextStage: null },
     permanents: [
       { id: 'heart-fire', kind: 'heart', col: 9, floorRow: 25 },
@@ -1005,7 +1005,7 @@ const LEVEL_DATA: Record<string, StageDef> = {
     chunks: foundryVerticalChunks(),
   },
   ice: {
-    name: 'GLACIER BASE', theme: 'ice', music: 'ice', boss: 'tortoise',
+    name: SCREEN_TEXT.stages.ice, theme: 'ice', music: 'ice', boss: 'tortoise',
     campaign: { category: 'master', clearField: 'tortoise', rewardWeapon: 2, nextStage: null },
     permanents: [
       { id: 'heart-ice', kind: 'heart', col: 163, floorRow: 14 },
@@ -1020,7 +1020,7 @@ const LEVEL_DATA: Record<string, StageDef> = {
     chunks: glacierChunks(),
   },
   elec: {
-    name: 'STORM REACTOR', theme: 'elec', music: 'elec', boss: 'serpent',
+    name: SCREEN_TEXT.stages.elec, theme: 'elec', music: 'elec', boss: 'serpent',
     campaign: { category: 'master', clearField: 'serpent', rewardWeapon: 3, nextStage: null },
     chunks: [
       flat(20, '..@...........w.....'),
@@ -1051,14 +1051,14 @@ Object.assign(LEVEL_DATA.elec, {
 
 // Campaign identity is available before maps arrive; only entries with chunks can launch.
 Object.assign(LEVEL_DATA, {
-  wind: { name: 'SKY TURBINE', theme: 'wind', music: 'wind', boss: 'raptor', campaign: { category: 'master', clearField: 'raptor', rewardWeapon: 4, nextStage: null } },
-  earth: { name: 'SEISMIC QUARRY', theme: 'earth', music: 'earth', boss: 'rhino', campaign: { category: 'master', clearField: 'rhino', rewardWeapon: 5, nextStage: null } },
-  water: { name: 'TIDAL AQUEDUCT', theme: 'water', music: 'water', boss: 'manta', campaign: { category: 'master', clearField: 'manta', rewardWeapon: 6, nextStage: null } },
-  nature: { name: 'OVERGROWN BIOFORGE', theme: 'nature', music: 'nature', boss: 'hornet', campaign: { category: 'master', clearField: 'hornet', rewardWeapon: 7, nextStage: null } },
-  gravity: { name: 'JACKPOT ORBIT', theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
-  fortress1: { name: 'CITADEL RAMPARTS', theme: 'fortress', music: 'fortress1', boss: 'warden', campaign: { category: 'fortress', clearField: 'fortress1', rewardWeapon: null, nextStage: 'fortress2' } },
-  fortress2: { name: 'CORE WORKS', theme: 'fortress', music: 'fortress2', boss: 'architect', campaign: { category: 'fortress', clearField: 'fortress2', rewardWeapon: null, nextStage: 'final' } },
-  final: { name: 'ZENITH CITADEL', theme: 'fortress', music: 'final', boss: 'zenith', campaign: { category: 'fortress', clearField: 'final', rewardWeapon: null, nextStage: null, compatibilityFinal: true } },
+  wind: { name: SCREEN_TEXT.stages.wind, theme: 'wind', music: 'wind', boss: 'raptor', campaign: { category: 'master', clearField: 'raptor', rewardWeapon: 4, nextStage: null } },
+  earth: { name: SCREEN_TEXT.stages.earth, theme: 'earth', music: 'earth', boss: 'rhino', campaign: { category: 'master', clearField: 'rhino', rewardWeapon: 5, nextStage: null } },
+  water: { name: SCREEN_TEXT.stages.water, theme: 'water', music: 'water', boss: 'manta', campaign: { category: 'master', clearField: 'manta', rewardWeapon: 6, nextStage: null } },
+  nature: { name: SCREEN_TEXT.stages.nature, theme: 'nature', music: 'nature', boss: 'hornet', campaign: { category: 'master', clearField: 'hornet', rewardWeapon: 7, nextStage: null } },
+  gravity: { name: SCREEN_TEXT.stages.gravity, theme: 'gravity', music: 'gravity', boss: 'beetle', campaign: { category: 'master', clearField: 'beetle', rewardWeapon: 8, nextStage: null } },
+  fortress1: { name: SCREEN_TEXT.stages.fortress1, theme: 'fortress', music: 'fortress1', boss: 'warden', campaign: { category: 'fortress', clearField: 'fortress1', rewardWeapon: null, nextStage: 'fortress2' } },
+  fortress2: { name: SCREEN_TEXT.stages.fortress2, theme: 'fortress', music: 'fortress2', boss: 'architect', campaign: { category: 'fortress', clearField: 'fortress2', rewardWeapon: null, nextStage: 'final' } },
+  final: { name: SCREEN_TEXT.stages.final, theme: 'fortress', music: 'final', boss: 'zenith', campaign: { category: 'fortress', clearField: 'final', rewardWeapon: null, nextStage: null, compatibilityFinal: true } },
 });
 
 Object.assign(LEVEL_DATA.earth, {

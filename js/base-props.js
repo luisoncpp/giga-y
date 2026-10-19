@@ -108,7 +108,7 @@ function baseSurfaceLift() {
         p.r(58, 0, 4, 8, T.m);
     });
     baseBlit(c, 32, 388);
-    hubLabel('SURFACE LIFT', 64, 368, S.h);
+    hubLabel(SCREEN_TEXT.hub.signs.surfaceLift, 64, 368, S.h);
 }
 function drawBaseRoomScenery(room) {
     const L = HUB_LOWER_Y, U = HUB_UPPER_Y, S = BASE.screen;
@@ -118,16 +118,16 @@ function drawBaseRoomScenery(room) {
         baseSurfaceLift();
         baseBlit(baseCargoCanvas(), 112, 384);
         baseBlit(baseCargoCanvas(), 128, 384);
-        drawBaseDoor(256, L, 'TRANS SERVER');
-        drawBaseDoor(256, U, 'TROPHY GALLERY');
-        drawBaseDoor(1088, L, 'SIMULATOR');
-        hubLabel('COMMAND DECK', 704, 296, S.h);
+        drawBaseDoor(256, L, SCREEN_TEXT.hub.signs.trans);
+        drawBaseDoor(256, U, SCREEN_TEXT.hub.signs.gallery);
+        drawBaseDoor(1088, L, SCREEN_TEXT.hub.signs.simulator);
+        hubLabel(SCREEN_TEXT.hub.signs.commandDeck, 704, 296, S.h);
         hubRect(702, 302, 5, 1, S.l);
         hubRect(703, 301, 3, 1, S.l);
         hubRect(704, 300, 1, 1, S.l);
     }
     if (room === 'trans') {
-        drawBaseDoor(1456, L, 'CONCOURSE');
+        drawBaseDoor(1456, L, SCREEN_TEXT.hub.signs.concourse);
         for (let i = 0; i < 8; i++) {
             const x = 1504 + (i % 4) * 40, y = 280 + Math.floor(i / 4) * 24;
             baseBlit(baseMonitorCanvas(20, 16), x, y);
@@ -141,9 +141,9 @@ function drawBaseRoomScenery(room) {
         baseConsole(1640, L, 48);
     }
     if (room === 'trophy')
-        drawBaseDoor(1456, U, 'CONCOURSE');
+        drawBaseDoor(1456, U, SCREEN_TEXT.hub.signs.concourse);
     if (room === 'sim') {
-        drawBaseDoor(1744, L, 'CONCOURSE');
+        drawBaseDoor(1744, L, SCREEN_TEXT.hub.signs.concourse);
         drawBaseDoor(1824, L, null);
     }
 }

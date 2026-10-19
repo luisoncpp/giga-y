@@ -20,7 +20,7 @@ const WARDEN_RAIL = 20; // the grille's rail, the only part that hurts
 const WARDEN_MUZZLE = { x: 27, y: 8 };
 class Warden extends Boss {
     constructor(x) {
-        super(x, 28, 40, 'AEGIS WARDEN');
+        super(x, 28, 40, SCREEN_TEXT.bosses.warden);
         setBossWeaknesses(this, 'warden');
         this.S = wardenSprites();
         this.maxhp = 32; // the spec's 32 HP; the base class defaults to 28

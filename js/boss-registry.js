@@ -52,12 +52,15 @@ function serpentRevealSprite() {
     put(S.open, 100, 29);
     return SERPENT_REVEAL = mkSpr(c, 64, 56);
 }
-registerBoss('goliath', { ctor: Goliath, name: 'GOLIATH MK-II', theme: 'city', sprite: () => goliathSprites().idle, reveal: false, portraitY: 48, introY: 86 });
-registerBoss('mantis', { ctor: Mantis, name: 'CINDER MANTIS', theme: 'fire', sprite: () => mantisPortrait(), introSprite: () => mantisSprites().idle, reveal: true, portraitY: 44, introY: 76 });
-registerBoss('tortoise', { ctor: Tortoise, name: 'GLACIER TORTOISE', theme: 'ice', sprite: () => tortoisePortrait(), introSprite: () => tortoiseSprites().idle, reveal: true, portraitY: 44, introY: 76 });
-registerBoss('serpent', { ctor: Serpent, name: 'VOLT SERPENT', theme: 'elec', sprite: () => serpentSprites().open, introSprite: () => serpentRevealSprite(), reveal: true, portraitY: 28, introY: 62 });
-registerBoss('zenith', { ctor: Zenith, name: 'OVERLORD ZENITH', theme: 'fortress', sprite: () => zenithSprites().idle, introSprite: () => zenithSprites().idle, reveal: true, portraitY: 48, introY: 86 });
-for (const [key, name, theme] of [['raptor', 'GALE RAPTOR', 'wind'], ['rhino', 'SEISMIC RHINO', 'earth'], ['manta', 'TIDAL MANTA', 'water'], ['hornet', 'VERDANT HORNET', 'nature'], ['beetle', 'GRAVITON BEETLE', 'gravity']]) {
+registerBoss('goliath', { ctor: Goliath, name: SCREEN_TEXT.bosses.goliath, theme: 'city', sprite: () => goliathSprites().idle, reveal: false, portraitY: 48, introY: 86 });
+registerBoss('mantis', { ctor: Mantis, name: SCREEN_TEXT.bosses.mantis, theme: 'fire', sprite: () => mantisPortrait(), introSprite: () => mantisSprites().idle, reveal: true, portraitY: 44, introY: 76 });
+registerBoss('tortoise', { ctor: Tortoise, name: SCREEN_TEXT.bosses.tortoise, theme: 'ice', sprite: () => tortoisePortrait(), introSprite: () => tortoiseSprites().idle, reveal: true, portraitY: 44, introY: 76 });
+registerBoss('serpent', { ctor: Serpent, name: SCREEN_TEXT.bosses.serpent, theme: 'elec', sprite: () => serpentSprites().open, introSprite: () => serpentRevealSprite(), reveal: true, portraitY: 28, introY: 62 });
+registerBoss('zenith', { ctor: Zenith, name: SCREEN_TEXT.bosses.zenith, theme: 'fortress', sprite: () => zenithSprites().idle, introSprite: () => zenithSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+for (const [key, name, theme] of [
+    ['raptor', SCREEN_TEXT.bosses.raptor, 'wind'], ['rhino', SCREEN_TEXT.bosses.rhino, 'earth'], ['manta', SCREEN_TEXT.bosses.manta, 'water'],
+    ['hornet', SCREEN_TEXT.bosses.hornet, 'nature'], ['beetle', SCREEN_TEXT.bosses.beetle, 'gravity'],
+]) {
     registerBoss(key, { name, theme, sprite: () => masterPortrait(key), reveal: true, portraitY: 44, introY: 76 });
 }
 // Gale Raptor has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
@@ -70,7 +73,7 @@ registerBoss('manta', { ctor: Manta, sprite: () => mantaPortrait(), introSprite:
 registerBoss('hornet', { ctor: Hornet, sprite: () => hornetPortrait(), introSprite: () => hornetSprites().hover0 });
 // Graviton Beetle has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the loop above).
 registerBoss('beetle', { ctor: Beetle, sprite: () => beetlePortrait(), introSprite: () => beetleSprites().idle0 });
-registerBoss('warden', { ctor: Warden, name: 'AEGIS WARDEN', theme: 'fortress', sprite: () => wardenPortrait(), introSprite: () => wardenSprites().idle, reveal: true, portraitY: 48, introY: 86 });
+registerBoss('warden', { ctor: Warden, name: SCREEN_TEXT.bosses.warden, theme: 'fortress', sprite: () => wardenPortrait(), introSprite: () => wardenSprites().idle, reveal: true, portraitY: 48, introY: 86 });
 // Aegis Warden has its encounter class and its own 40x40 bust (name, theme and portrait offsets come from the registration above).
 // The idle pose's art spans anchor-18 .. anchor+19, so anchor 45 (band top + 45) centres it in the band interior.
-registerBoss('architect', { ctor: Architect, name: 'NULL ARCHITECT', theme: 'fortress', sprite: () => architectPortrait(), introSprite: () => architectSprites().idle, introOffsetY: 45, reveal: true, portraitY: 48, introY: 86 });
+registerBoss('architect', { ctor: Architect, name: SCREEN_TEXT.bosses.architect, theme: 'fortress', sprite: () => architectPortrait(), introSprite: () => architectSprites().idle, introOffsetY: 45, reveal: true, portraitY: 48, introY: 86 });

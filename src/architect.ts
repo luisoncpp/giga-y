@@ -32,7 +32,7 @@ class Architect extends Boss {
   declare S: ArchSprites; declare attack: string; declare shots: EShot[]; declare slabs: ArchSlab[]; declare hazard: EShot | null;
   declare restLen: number; declare scans: number; declare scanLow: boolean; declare field: boolean; declare dest: number;
   constructor(x: number) {
-    super(x, 24, 34, 'NULL ARCHITECT'); setBossWeaknesses(this, 'architect'); this.S = architectSprites();
+    super(x, 24, 34, SCREEN_TEXT.bosses.architect); setBossWeaknesses(this, 'architect'); this.S = architectSprites();
     this.maxhp = 32; this.dmg = 4; this.attack = ''; this.shots = []; this.slabs = []; this.hazard = null;
     this.restLen = 0; this.scans = 0; this.scanLow = true; this.field = false; this.dest = x;
   }

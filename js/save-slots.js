@@ -12,7 +12,7 @@ function openSaveMenu(mode) {
 function enterSaveSlot() {
     const menu = G.saves;
     if (menu.mode === 'continue' && !loadGame(menu.slot)) {
-        menu.message = 'SLOT UNAVAILABLE';
+        menu.message = SCREEN_TEXT.saves.slotUnavailable;
         SFX('ting');
         return;
     }
@@ -91,14 +91,14 @@ function updateSaveReplace() {
 }
 function saveMilestone(p) {
     if (p.final)
-        return 'CAMPAIGN CLEAR';
+        return SCREEN_TEXT.saves.milestones.final;
     if (p.fortress2)
-        return 'CORE WORKS CLEAR';
+        return SCREEN_TEXT.saves.milestones.works;
     if (p.fortress1)
-        return 'RAMPARTS CLEAR';
+        return SCREEN_TEXT.saves.milestones.ramparts;
     if (p.legacyFinal)
-        return 'LEGACY CLEAR';
-    return p.intro ? 'BASE UNLOCKED' : 'HIGHWAY RUINS';
+        return SCREEN_TEXT.saves.milestones.legacy;
+    return p.intro ? SCREEN_TEXT.saves.milestones.base : SCREEN_TEXT.stages.intro;
 }
 function drawSaveSlot(slot) {
     const y = 40 + (slot - 1) * 49, selected = G.saves.slot === slot;
@@ -107,33 +107,33 @@ function drawSaveSlot(slot) {
     if (selected)
         pauseBrackets(12, y, 232, 44);
     const col = selected ? '#ffffff' : '#9890c0';
-    text((selected ? '> ' : '') + 'SLOT ' + slot, 20, y + 6, col);
+    text((selected ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.format.slot(slot), 20, y + 6, col);
     if (record.status !== 'ready') {
-        const label = record.status === 'empty' ? 'EMPTY' : record.status === 'invalid' ? 'UNREADABLE SAVE' : 'STORAGE UNAVAILABLE';
+        const label = record.status === 'empty' ? SCREEN_TEXT.saves.empty : record.status === 'invalid' ? SCREEN_TEXT.saves.unreadable : SCREEN_TEXT.saves.storageUnavailable;
         text(label, 128, y + 24, record.status === 'empty' ? '#8078a8' : '#ffb060', 'center');
         return;
     }
     const p = record.progress, count = (prefix) => p.collectibles.filter(id => id.startsWith(prefix)).length;
     text(saveMilestone(p), 236, y + 6, '#80f0d0', 'right');
-    text('MASTERS ' + MASTER_KEYS.filter(k => p[k]).length + '/8  EX ' + p.rematches.length + '/8', 24, y + 20, col);
-    text('HEARTS ' + count('heart-') + '/8  ARMOR ' + count('armor-') + '/4', 24, y + 31, '#9890c0');
+    text(SCREEN_TEXT.format.saveMasters(MASTER_KEYS.filter(k => p[k]).length, p.rematches.length), 24, y + 20, col);
+    text(SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), 24, y + 31, '#9890c0');
 }
 function drawSaveReplace() {
     panel(20, 69, 216, 90);
-    text('REPLACE SLOT ' + G.saves.slot + '?', 128, 80, '#ffe070', 'center');
-    text('ITS PROGRESS WILL BE LOST', 128, 98, '#c8c0e8', 'center');
-    text((G.saves.replace ? '' : '> ') + 'CANCEL', 86, 132, G.saves.replace ? '#8078a8' : '#ffffff', 'center');
-    text((G.saves.replace ? '> ' : '') + 'REPLACE', 174, 132, G.saves.replace ? '#ffffff' : '#8078a8', 'center');
+    text(SCREEN_TEXT.format.replaceSlot(G.saves.slot), 128, 80, '#ffe070', 'center');
+    text(SCREEN_TEXT.saves.replacementWarning, 128, 98, '#c8c0e8', 'center');
+    text((G.saves.replace ? '' : SCREEN_TEXT.symbols.cursor) + SCREEN_TEXT.saves.cancel, 86, 132, G.saves.replace ? '#8078a8' : '#ffffff', 'center');
+    text((G.saves.replace ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.saves.replace, 174, 132, G.saves.replace ? '#ffffff' : '#8078a8', 'center');
 }
 function drawSaveMenu() {
     starfield(0.3);
-    text(G.saves.mode === 'new' ? 'NEW GAME - SELECT SLOT' : 'CONTINUE - SELECT SLOT', 128, 18, '#80f0d0', 'center');
+    text(G.saves.mode === 'new' ? SCREEN_TEXT.saves.newTitle : SCREEN_TEXT.saves.continueTitle, 128, 18, '#80f0d0', 'center');
     for (const slot of SAVE_SLOTS)
         drawSaveSlot(slot);
     if (G.saves.confirm)
         drawSaveReplace();
     if (G.saves.message)
         text(G.saves.message, 128, 189, '#ffb060', 'center');
-    const help = usingPad() ? bindLabel('jump') + ' SELECT   ' + bindLabel('dash') + ' BACK' : 'ENTER SELECT   ESC BACK';
+    const help = usingPad() ? SCREEN_TEXT.saves.helpPad(bindLabel('jump'), bindLabel('dash')) : SCREEN_TEXT.saves.helpKeyboard;
     text(help, 128, 207, '#9890c0', 'center');
 }

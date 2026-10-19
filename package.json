@@ -5,6 +5,7 @@
   "description": "Giga Y browser action platformer",
   "scripts": {
     "build": "tsc && node tools/stamp-versions.cjs",
+    "itch:zip": "node tools/make-itch-zip.cjs --build",
     "watch": "tsc -w",
     "typecheck": "tsc --noEmit"
   },

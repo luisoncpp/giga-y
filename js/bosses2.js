@@ -173,7 +173,7 @@ class SerpentSeg {
 }
 class Serpent extends Boss {
     constructor(x) {
-        super(x, 22, 18, 'VOLT SERPENT');
+        super(x, 22, 18, SCREEN_TEXT.bosses.serpent);
         setBossWeaknesses(this, 'serpent');
         this.S = serpentSprites();
         const R = ROOM();
@@ -441,7 +441,7 @@ const ZENITH_LANES = [37, 112, 187]; // centres of the three 64 px rain lanes, f
 const ZENITH_SPIRAL = [24, 29, 34, 39, 60, 65, 70, 75, 96, 101, 106, 111];
 class Zenith extends Boss {
     constructor(x) {
-        super(x, 20, 42, 'OVERLORD ZENITH');
+        super(x, 20, 42, SCREEN_TEXT.bosses.zenith);
         this.S = zenithDraftSprites();
         this.firstS = zenithSprites();
         this.secondS = zenithSecondSprites();
@@ -1263,7 +1263,7 @@ function raptorTellStreak(x0, y0, c, s, d, len, e) {
 // (room-relative 112 / 144 / 162 for a 176 px floor). A shuffled fan/swoop/gust bag; every attack has a 30-tick warning.
 class Raptor extends Boss {
     constructor(x) {
-        super(x, 30, 28, 'GALE RAPTOR');
+        super(x, 30, 28, SCREEN_TEXT.bosses.raptor);
         setBossWeaknesses(this, 'raptor');
         this.S = raptorSprites();
         this.initialIdle = true;
@@ -1707,7 +1707,7 @@ function rhinoRockUpdate(s) {
 function drawRhinoRock(s) { drawW(worldStoneSprite('rock'), cx(s), cy(s)); }
 class Rhino extends Boss {
     constructor(x) {
-        super(x, 32, 34, 'SEISMIC RHINO');
+        super(x, 32, 34, SCREEN_TEXT.bosses.rhino);
         setBossWeaknesses(this, 'rhino');
         this.S = rhinoSprites();
         this.initialIdle = true;
@@ -2050,7 +2050,7 @@ function mantaJetBand(ox, oy, c, s, r0, r1, half) {
 }
 class Manta extends Boss {
     constructor(x) {
-        super(x, 28, 22, 'TIDAL MANTA');
+        super(x, 28, 22, SCREEN_TEXT.bosses.manta);
         setBossWeaknesses(this, 'manta');
         this.S = mantaSprites();
         this.initialIdle = true;

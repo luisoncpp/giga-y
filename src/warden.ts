@@ -23,7 +23,7 @@ class Warden extends Boss {
   declare S: WardenSprites; declare attack: string; declare dir: number; declare lanes: number[];
   declare shots: EShot[]; declare grilles: EShot[]; declare restLen: number; declare rebound: boolean; declare hitAt: number;
   constructor(x: number) {
-    super(x, 28, 40, 'AEGIS WARDEN'); setBossWeaknesses(this, 'warden'); this.S = wardenSprites();
+    super(x, 28, 40, SCREEN_TEXT.bosses.warden); setBossWeaknesses(this, 'warden'); this.S = wardenSprites();
     this.maxhp = 32; // the spec's 32 HP; the base class defaults to 28
     this.dmg = 4; this.attack = ''; this.dir = -1; this.lanes = []; this.shots = []; this.grilles = []; this.restLen = 0;
     this.rebound = false; this.hitAt = -999;

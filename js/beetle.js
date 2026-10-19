@@ -52,7 +52,7 @@ function beetleCoinRing(mx, top, half, rim, pip) {
 }
 class Beetle extends Boss {
     constructor(x) {
-        super(x, 30, 26, 'GRAVITON BEETLE');
+        super(x, 30, 26, SCREEN_TEXT.bosses.beetle);
         setBossWeaknesses(this, 'beetle');
         this.S = beetleSprites();
         this.initialIdle = true;

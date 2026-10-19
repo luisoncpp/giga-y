@@ -58,7 +58,7 @@ class HornetPod {
 }
 class Hornet extends Boss {
     constructor(x) {
-        super(x, 24, 28, 'VERDANT HORNET');
+        super(x, 24, 28, SCREEN_TEXT.bosses.hornet);
         setBossWeaknesses(this, 'hornet');
         this.S = hornetSprites();
         this.initialIdle = true;

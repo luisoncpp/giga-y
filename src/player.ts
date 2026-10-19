@@ -17,15 +17,15 @@ function gigaHitDamage(n: number, body: boolean): number {
   return body ? d - Math.max(1, Math.floor(d / 4)) : d;
 }
 const WPN: WeaponDef[] = [
-  { index: 0, name: 'GIGA BUSTER', boss: null, cost: 0, cap: 3, fire: 'buster', icon: 0, palette: 0, sound: 'shoot', demo: 'pellet' },
-  { index: 1, name: 'BLAZE ARC', boss: 'mantis', cost: 2, cap: 2, fire: 'fireball', icon: 1, palette: 1, sound: 'fire', demo: 'fireball' },
-  { index: 2, name: 'CRYO SHIELD', boss: 'tortoise', cost: 3, cap: 1, fire: 'cryo', icon: 2, palette: 2, sound: 'ice', demo: 'ice' },
-  { index: 3, name: 'SPARK SEEKER', boss: 'serpent', cost: 1, cap: 3, fire: 'spark', icon: 3, palette: 3, sound: 'spark', demo: 'spark' },
-  { index: 4, name: 'GALE CUTTER', boss: 'raptor', cost: 2, cap: 2, fire: 'gale', icon: 4, palette: 4, sound: 'gale', demo: 'gale' },
-  { index: 5, name: 'QUAKE DRIVER', boss: 'rhino', cost: 3, cap: 1, fire: 'quake', icon: 5, palette: 5, sound: 'quake', demo: 'quakePod' },
-  { index: 6, name: 'TIDAL BURST', boss: 'manta', cost: 2, cap: 2, fire: 'tidal', icon: 6, palette: 6, sound: 'tidal', demo: 'tidal' },
-  { index: 7, name: 'HIVE NEEDLE', boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
-  { index: 8, name: 'GRAVITY ANCHOR', boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
+  { index: 0, name: SCREEN_TEXT.weapons[0], boss: null, cost: 0, cap: 3, fire: 'buster', icon: 0, palette: 0, sound: 'shoot', demo: 'pellet' },
+  { index: 1, name: SCREEN_TEXT.weapons[1], boss: 'mantis', cost: 2, cap: 2, fire: 'fireball', icon: 1, palette: 1, sound: 'fire', demo: 'fireball' },
+  { index: 2, name: SCREEN_TEXT.weapons[2], boss: 'tortoise', cost: 3, cap: 1, fire: 'cryo', icon: 2, palette: 2, sound: 'ice', demo: 'ice' },
+  { index: 3, name: SCREEN_TEXT.weapons[3], boss: 'serpent', cost: 1, cap: 3, fire: 'spark', icon: 3, palette: 3, sound: 'spark', demo: 'spark' },
+  { index: 4, name: SCREEN_TEXT.weapons[4], boss: 'raptor', cost: 2, cap: 2, fire: 'gale', icon: 4, palette: 4, sound: 'gale', demo: 'gale' },
+  { index: 5, name: SCREEN_TEXT.weapons[5], boss: 'rhino', cost: 3, cap: 1, fire: 'quake', icon: 5, palette: 5, sound: 'quake', demo: 'quakePod' },
+  { index: 6, name: SCREEN_TEXT.weapons[6], boss: 'manta', cost: 2, cap: 2, fire: 'tidal', icon: 6, palette: 6, sound: 'tidal', demo: 'tidal' },
+  { index: 7, name: SCREEN_TEXT.weapons[7], boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
+  { index: 8, name: SCREEN_TEXT.weapons[8], boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
 ];
 const hasWeapon = (i: number): boolean => i === 0 || !!WPN[i] && !!G.progress[(WPN[i].clearField || WPN[i].boss)!];
 G.energy = Array(WPN.length).fill(28);

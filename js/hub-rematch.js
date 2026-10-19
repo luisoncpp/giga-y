@@ -32,9 +32,9 @@ function finishRematch() {
     const tiers = recordGauntletWin(r.key);
     saveGame();
     startHub('sim', { hp, pad: r.stage });
-    G.hub.card = { lines: ['EX CLEAR', BOSS_DISPLAY[r.boss].name], t: 150 };
+    G.hub.card = { lines: [SCREEN_TEXT.hub.dialog.exClear, BOSS_DISPLAY[r.boss].name], t: 150 };
     if (tiers.length)
-        G.hub.card = { lines: ['GAUNTLET COMPLETE', ...tiers.map(id => ACHIEVEMENTS.find(a => a.id === id).name)], t: 240 };
+        G.hub.card = { lines: [SCREEN_TEXT.hub.dialog.gauntletComplete, ...tiers.map(id => ACHIEVEMENTS.find(a => a.id === id).name)], t: 240 };
 }
 // Death in a rematch costs no lives: the run ends and Giga beams back in on the pad she left, with full HP and energy.
 function endRematchDeath() {
@@ -68,14 +68,14 @@ function recordGauntletWin(key) {
 function useSimPad(stage) {
     const HB = G.hub, def = LEVEL_DATA[stage];
     if (!G.progress[def.campaign.clearField]) {
-        openDialog([['SYSTEM', 'NO COMBAT DATA.'], ['SYSTEM', 'CLEAR ' + def.name + ' FIRST.']]);
+        openDialog([[SCREEN_TEXT.hub.dialog.system, SCREEN_TEXT.hub.dialog.noCombat], [SCREEN_TEXT.hub.dialog.system, SCREEN_TEXT.hub.dialog.clearFirst(def.name)]]);
         return;
     }
     if (!canLaunchStage(stage)) {
-        openDialog([['SYSTEM', 'MISSION UNAVAILABLE.']]);
+        openDialog([[SCREEN_TEXT.hub.dialog.system, SCREEN_TEXT.hub.dialog.unavailable]]);
         return;
     }
-    HB.choice = { prompt: 'EX REMATCH: ' + BOSS_DISPLAY[def.boss].name + '?', yes: () => launchRematchBeam(stage), sel: 1 };
+    HB.choice = { prompt: SCREEN_TEXT.hub.dialog.rematch(BOSS_DISPLAY[def.boss].name), yes: () => launchRematchBeam(stage), sel: 1 };
 }
 // The beam-out: Giga rises from the pad, then the master's stage intro starts the rematch.
 function launchRematchBeam(stage) {
@@ -89,5 +89,5 @@ function launchRematchBeam(stage) {
 // The gauntlet monitor's three lines: the current run, or the EX wins when no run is active.
 function gauntletBoardLines() {
     const run = G.gauntlet;
-    return run ? ['GAUNTLET', run.beaten.length + '/8', 'HEALS ' + run.heals] : ['GAUNTLET', '--', 'EX WINS ' + G.progress.rematches.length + '/8'];
+    return run ? [SCREEN_TEXT.hub.board.title, SCREEN_TEXT.format.stageCount(run.beaten.length), SCREEN_TEXT.hub.board.heals(run.heals)] : [SCREEN_TEXT.hub.board.title, SCREEN_TEXT.hub.board.none, SCREEN_TEXT.hub.board.exWins(G.progress.rematches.length)];
 }

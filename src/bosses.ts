@@ -201,7 +201,7 @@ function nextBossAttack(boss: Boss, choices: string[]): string {
 }
 class Goliath extends Boss {
   declare S: GoliathSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string;
-  constructor(x: number) { super(x, 34, 40, 'GOLIATH MK-II'); this.S = goliathSprites(); this.initialIdle = true; this.warningT = 0; }
+  constructor(x: number) { super(x, 34, 40, SCREEN_TEXT.bosses.goliath); this.S = goliathSprites(); this.initialIdle = true; this.warningT = 0; }
   warn(attack: string) { this.attack = attack; this.warningT = 0; this.vx = 0; this.setAI('warning'); }
   recover() { this.vx = 0; this.cool = this.hp < 14 ? 26 : 44; this.setAI('idle'); }
   cannonVolley() {
@@ -380,7 +380,7 @@ function mantisDraftSprites(): MantisSprites {
 
 class Mantis extends Boss {
   declare S: MantisSprites; declare hops: number; declare initialIdle: boolean; declare warningT: number; declare warningAttack: string | null;
-  constructor(x: number) { super(x, 20, 34, 'CINDER MANTIS'); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; this.initialIdle = true; this.warningT = 0; this.warningAttack = null; }
+  constructor(x: number) { super(x, 20, 34, SCREEN_TEXT.bosses.mantis); setBossWeaknesses(this, 'mantis'); this.S = mantisSprites(); this.hops = 0; this.initialIdle = true; this.warningT = 0; this.warningAttack = null; }
   recover() { this.vx = 0; this.hops = 0; this.warningAttack = null; this.warningT = 0; this.cool = this.hp < 14 ? 18 : 34; this.setAI('idle'); }
   override onWeak() { this.stun = 30; this.initialIdle = false; this.recover(); }
   chooseAttack() {
@@ -609,7 +609,7 @@ function tortoiseDraftSprites(): TortoiseSprites {
 class Tortoise extends Boss {
   declare S: TortoiseSprites; declare bounces: number; declare shell: boolean; declare landed: boolean; declare initialIdle: boolean;
   declare warningT: number; declare stompLane: Box | null;
-  constructor(x: number) { super(x, 32, 28, 'GLACIER TORTOISE'); setBossWeaknesses(this, 'tortoise'); this.S=tortoiseSprites(); this.bounces=0; this.shell=false; this.landed=false; this.initialIdle=true; this.warningT=0; this.stompLane=null; }
+  constructor(x: number) { super(x, 32, 28, SCREEN_TEXT.bosses.tortoise); setBossWeaknesses(this, 'tortoise'); this.S=tortoiseSprites(); this.bounces=0; this.shell=false; this.landed=false; this.initialIdle=true; this.warningT=0; this.stompLane=null; }
   override guard() { return this.shell; }
   setShell(on: boolean) { if(on===this.shell)return;this.shell=on;if(on){this.y+=8;this.h=20;}else{this.y-=8;this.h=28;} }
   recover() { this.vx=0;this.setShell(false);this.warningT=0;this.landed=false;this.stompLane=null;this.cool=this.hp<14?22:40;this.setAI('idle'); }

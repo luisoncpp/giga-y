@@ -117,7 +117,7 @@ class Serpent extends Boss {
   declare S: SerpentSprites; declare ph: number; declare hist: [number, number][];
   declare dvx: number; declare dvy: number;
   constructor(x: number) {
-    super(x, 22, 18, 'VOLT SERPENT'); setBossWeaknesses(this, 'serpent'); this.S = serpentSprites();
+    super(x, 22, 18, SCREEN_TEXT.bosses.serpent); setBossWeaknesses(this, 'serpent'); this.S = serpentSprites();
     const R = ROOM();
     this.x = R.r + 30; this.y = R.top - 12; this.ph = 0; this.hist = [];
     for (let i = 0; i < 90; i++) this.hist.push([cx(this) + i * 2, cy(this) - i]);
@@ -313,7 +313,7 @@ class Zenith extends Boss {
   declare S: ZenithSprites; declare firstS: ZenithFirstSprites; declare secondS: ZenithSecondSprites; declare phase: number; declare vis: boolean | number; declare side: number;
   declare restT: number; declare restDur: number; declare paired: boolean; declare next: string; declare lane: number; declare dest: number;
   constructor(x: number) {
-    super(x, 20, 42, 'OVERLORD ZENITH');
+    super(x, 20, 42, SCREEN_TEXT.bosses.zenith);
     this.S = zenithDraftSprites(); this.firstS = zenithSprites(); this.secondS = zenithSecondSprites(); this.phase = 1; this.vis = true; this.side = 1;
     this.restT = 0; this.restDur = 0; this.paired = false; this.next = ''; this.lane = -1; this.dest = 0;
   }
@@ -923,7 +923,7 @@ class Raptor extends Boss {
   declare dir: number; declare aimA: number; declare stance: 'hover' | 'swoop' | 'ground'; declare shots: EShot[];
   declare settled: boolean; declare landedFx: boolean;
   constructor(x: number) {
-    super(x, 30, 28, 'GALE RAPTOR'); setBossWeaknesses(this, 'raptor'); this.S = raptorSprites();
+    super(x, 30, 28, SCREEN_TEXT.bosses.raptor); setBossWeaknesses(this, 'raptor'); this.S = raptorSprites();
     this.initialIdle = true; this.warningT = 0; this.attack = ''; this.dir = -1; this.aimA = 0;
     this.stance = 'hover'; this.shots = []; this.settled = false; this.landedFx = false;
   }
@@ -1256,7 +1256,7 @@ class Rhino extends Boss {
   declare S: RhinoSprites; declare initialIdle: boolean; declare warningT: number; declare attack: string; declare dir: number;
   declare restOverride: number; declare landed: boolean; declare lanes: number[]; declare released: number;
   constructor(x: number) {
-    super(x, 32, 34, 'SEISMIC RHINO'); setBossWeaknesses(this, 'rhino'); this.S = rhinoSprites();
+    super(x, 32, 34, SCREEN_TEXT.bosses.rhino); setBossWeaknesses(this, 'rhino'); this.S = rhinoSprites();
     this.initialIdle = true; this.warningT = 0; this.attack = ''; this.dir = -1; this.restOverride = 0; this.landed = false; this.lanes = []; this.released = 0;
   }
   // At equal x the current facing (and therefore a locked direction) is kept.
@@ -1513,7 +1513,7 @@ class Manta extends Boss {
   declare aimA: number; declare stance: 'hover' | 'sweep' | 'ground'; declare shots: EShot[]; declare fountains: EShot[];
   declare lanes: number[]; declare second: boolean; declare settled: boolean; declare homeX: number;
   constructor(x: number) {
-    super(x, 28, 22, 'TIDAL MANTA'); setBossWeaknesses(this, 'manta'); this.S = mantaSprites();
+    super(x, 28, 22, SCREEN_TEXT.bosses.manta); setBossWeaknesses(this, 'manta'); this.S = mantaSprites();
     this.initialIdle = true; this.warningT = 0; this.attack = ''; this.dir = -1; this.aimA = 0; this.stance = 'hover';
     this.shots = []; this.fountains = []; this.lanes = []; this.second = false; this.settled = false; this.homeX = x;
   }

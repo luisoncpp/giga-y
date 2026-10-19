@@ -33,7 +33,7 @@ class ArchSlab {
 }
 class Architect extends Boss {
     constructor(x) {
-        super(x, 24, 34, 'NULL ARCHITECT');
+        super(x, 24, 34, SCREEN_TEXT.bosses.architect);
         setBossWeaknesses(this, 'architect');
         this.S = architectSprites();
         this.maxhp = 32;
