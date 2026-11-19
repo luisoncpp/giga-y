@@ -52,7 +52,7 @@ Game Over -> RETURN TO BASE -> HUB (Zenith Gate after a fortress mission, otherw
 ```
 
 - Arriving from a normal stage refills HP and weapon energy. Grid returns and rematch exits keep the HP Giga has.
-- Shooting, charging and weapon switching are off in the base. Its pause has read-only weapons, armor/hearts/tanks (health-tank transfers count as heals for an active gauntlet run) and CONFIG / RETURN TO TITLE.
+- Shooting, charging and weapon switching are off in the base. Its pause has read-only weapons, armor/hearts/tanks (subtank use does not count toward gauntlet heals) and CONFIG / RETURN TO TITLE.
 - The EX rematch launches the master's own arena at its shutter with the hub HP and weapon energy. Spawns, supply markers, permanents, checkpoint markers and enemy drops are off; Giga takes 1.5× (rounded up) and the boss takes 0.75× (minimum 1). A win records the EX clear, advances the gauntlet and restores nothing. A death returns to the Simulator pad with full HP and energy and costs no lives.
 - Gauntlet: eight EX wins on one life, in any order, complete a run and award the four cumulative medal tiers (`gauntlet`, `gauntlet-heal2`, `gauntlet-heal1`, `gauntlet-heal0`) by heal count. Death, a rematch exit, leaving through the Trans Server, Lift or Gate, or returning to title ends the run.
 - Achievements are checked when a Heart, armor part or master clear is saved. They announce through a top banner and are saved once; a v2 save that already qualifies gets them silently at load.

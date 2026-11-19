@@ -492,6 +492,18 @@ function fontAtlas(col: string): HTMLCanvasElement {
   return fontCache[col] = c;
 }
 const textWidth = (s: string): number => s.length * 6 - 1;
+// Greedy word wrap at spaces: a row holds whole words within maxPx, and one word wider than maxPx keeps its own row.
+function wrapTextPx(line: string, maxPx: number): string[] {
+  const rows: string[] = [];
+  let row = '';
+  for (const word of line.split(' ')) {
+    const joined = row ? row + ' ' + word : word;
+    if (row && textWidth(joined) > maxPx) { rows.push(row); row = word; }
+    else row = joined;
+  }
+  rows.push(row);
+  return rows;
+}
 function text(str0: string | number, x: number, y: number, col = '#fff', align = 'left', shadow: string | null | false = '#000'): void {
   let str = String(str0).toUpperCase();
   if (align === 'center') x -= textWidth(str) >> 1;

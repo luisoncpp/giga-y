@@ -42,6 +42,7 @@ interface HubState {
   card: { lines: string[]; t: number } | null;
   talkId: string | null; talkN: number;   // consecutive talks with one resident (every fifth says ...BLAH.)
   actors: HubActor[];
+  trophyInspect?: number | null;          // index of currently inspected trophy
 }
 
 /** An EX rematch of one robot master. */

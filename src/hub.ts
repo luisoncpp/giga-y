@@ -85,7 +85,8 @@ function updateHub(): void {
   if (HB.launch) { P.update(); if (--HB.launch.t <= 0) HB.launch.then(); return; } // a pad's beam-out, then the stage intro
   if (HB.fade) { stepHubFade(); return; }
   if (HB.dialog) {
-    if (btnp('ui_ok')) advanceDialog();
+    if (HB.trophyInspect != null) { if (btnp('ui_ok') || btnp('ui_back')) closeTrophyInspect(); }
+    else if (btnp('ui_ok')) advanceDialog();
     if (P.state !== 'normal') P.update(); // a beam-in still lands behind the box
     return;
   }
@@ -146,10 +147,14 @@ function talkResident(id: string): void {
   HB.talkN = HB.talkId === id ? HB.talkN + 1 : 1; HB.talkId = id;
   openDialog([[r.name, HB.talkN % 5 === 0 ? SCREEN_TEXT.hub.dialog.residentRepeat : SCREEN_TEXT.hub.dialog.residentTalk]]);
 }
+// Inspecting a trophy draws its hologram chamber (drawTrophyHoloShowcase) instead of a dialog; the open dialog only locks Giga.
 function showTrophy(i: number): void {
-  const t = trophyList()[i], P = G.progress;
-  const got = t.earned(P);
-  openDialog([[SCREEN_TEXT.hub.dialog.gallery, got ? t.name : SCREEN_TEXT.hub.dialog.trophyUnknown], [SCREEN_TEXT.hub.dialog.gallery, t.count ? SCREEN_TEXT.format.trophyCount(t.count(P), t.how) : t.how]]);
+  G.hub!.trophyInspect = i;
+  openDialog([]);
+}
+function closeTrophyInspect(): void {
+  G.hub!.dialog = null;
+  G.hub!.trophyInspect = null;
 }
 // The Zenith Gate is a dead frame until the eighth clear; after that it opens the fortress submenu.
 function useZenithGate(): void {
@@ -223,7 +228,10 @@ function drawHub(): void {
   drawWorld();
   drawHUD();
   const HB = G.hub!;
-  if (HB.dialog) drawHubDialog(HB.dialog);
+  if (HB.trophyInspect !== undefined && HB.trophyInspect !== null) {
+    const t = trophyList()[HB.trophyInspect];
+    drawTrophyHoloShowcase(t, HB.trophyInspect, t.earned(G.progress), G.progress);
+  } else if (HB.dialog) drawHubDialog(HB.dialog);
   else if (HB.choice) drawHubChoice(HB.choice);
   else if (!HB.fade && hubPointAt(G.player)) drawInteractMarker();
   if (HB.card) drawHubCard(HB.card);
@@ -238,17 +246,7 @@ function drawInteractMarker(): void {
 }
 // Dialog text starts at x16 inside the 240 px box, so each row is kept within 224 px (37 glyphs) and longer lines wrap at spaces.
 const HUB_DIALOG_ROW_PX = 224;
-function wrapDialogLine(line: string): string[] {
-  const rows: string[] = [];
-  let row = '';
-  for (const word of line.split(' ')) {
-    const joined = row ? row + ' ' + word : word;
-    if (row && textWidth(joined) > HUB_DIALOG_ROW_PX) { rows.push(row); row = word; }
-    else row = joined;
-  }
-  rows.push(row);
-  return rows;
-}
+const wrapDialogLine = (line: string): string[] => wrapTextPx(line, HUB_DIALOG_ROW_PX);
 function drawHubDialog(d: HubDialog): void {
   const [who, line] = d.lines[d.i];
   panel(8, 152, 240, 56);

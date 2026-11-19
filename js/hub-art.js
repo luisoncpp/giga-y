@@ -116,14 +116,7 @@ function hubPedestalsActor() {
             const P = G.progress;
             trophyList().forEach((t, i) => {
                 const x = hubPedestalX(i), y = hubPedestalFloorY(i), got = t.earned(P);
-                hubRect(x - 6, y - 6, 12, 6, BASE.trim.k);
-                hubRect(x - 5, y - 5, 10, 4, BASE.trim.b);
-                hubRect(x - 5, y - 5, 10, 1, BASE.trim.l);
-                hubRect(x - 4, y - 16, 8, 10, got ? pedestalColour(t.id) : BASE.trim.d);
-                if (!got)
-                    hubLabel(SCREEN_TEXT.hub.dialog.trophyUnknown, x, y - 13, BASE.trim.m);
-                if (t.count)
-                    hubLabel(t.count(P), x, y + 2, got ? BASE.screen.h : BASE.trim.m);
+                drawPedestalHolo(t, i, x, y, got, P);
             });
         },
     };

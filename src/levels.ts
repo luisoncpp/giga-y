@@ -897,8 +897,8 @@ const jackpotRects: TileRect[] = [
   [126, 14, 28, 5, '.'], // 34 Cashier gallery over the cage wall
   [154, 14, 4, 6, '.'], // 35 Gallery drop (96 px)
   [154, 20, 22, 5, '.'], // 36 Counting Room east
-  [158, 20, 9, 2, '#'], // 37 Counting-machine hood over Q2
-  [160, 25, 5, 1, '^'], // 38 Q2 spike bed, flush with the floor
+  [158, 20, 9, 1, '#'], // 37 Counting-machine hood over Q2 (64 px headroom)
+  [160, 25, 5, 1, '.'], [160, 26, 5, 1, '^'], // 38 Q2 spike bed, one tile below the floor (row 26, y416)
   [52, 7, 2, 18, '.'], // 39 Coin chute (288 px deep)
   [44, 16, 8, 3, '.'], // 40 Chute alcove (heart)
   [176, 0, 64, 25, '.'], // 41 Exterior Marquee, open to space

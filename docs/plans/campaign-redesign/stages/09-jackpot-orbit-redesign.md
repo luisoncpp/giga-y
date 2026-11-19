@@ -338,7 +338,7 @@ Global tile rectangles `[col, row, w, h, char]`, applied in order over a solid 3
 | 34 | [126,14,28,5,'.'] | Cashier gallery (cols 126–153, rows 14–18; ceiling row 13; floor row 19, y304) over the cage wall (cols 140–153, rows 20–24) |
 | 35 | [154,14,4,6,'.'] | Gallery drop (cols 154–157), 96 px |
 | 36 | [154,20,22,5,'.'] | Counting Room east (cols 154–175, rows 20–24) |
-| 37 | [158,20,9,2,'#'] | Counting-machine hood over Q2 (cols 158–166, rows 20–21): 48 px headroom |
+| 37 | [158,20,9,1,'#'] | Counting-machine hood over Q2 (cols 158–166, row 20): 64 px headroom |
 | 38 | [160,25,5,1,'^'] | Q2 spike bed, flush with the floor (cols 160–164) |
 | 39 | [52,7,2,18,'.'] | Coin chute (cols 52–53, rows 7–24; floor row 25, y400), 288 px deep |
 | 40 | [44,16,8,3,'.'] | Chute alcove (cols 44–51, rows 16–18; floor row 19, y304), opening on the chute's west wall |
@@ -540,7 +540,7 @@ Every ledge, block and wall face, assuming run, jump, dash jump and wall kicks. 
 | Cage hatch | Cage wheel only (*search*: 0 of 6,000 without it) | Main route |
 | Cage wall (col 140 face) | Kick climb to the ceiling | Nothing; the hatch is 10 tiles west |
 | Gallery drop walls | Kick climb from Counting Room east | Back into the gallery; harmless backtrack |
-| Q2 hood (y352) | Head bonks under it | Nothing |
+| Q2 hood (y336) | Head bonks under it | Nothing |
 | Exterior west wall (col 175 face) | Kick climb | Meets the sign's underside; nothing |
 | Walkway (y304) | B1 only (*search*: 0 of 4,000 without B1) | Main route; small energy at its end |
 | Crown room | Held B2 bounce; plain B2 plus kicks (*search*) | Extra Life |

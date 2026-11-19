@@ -72,7 +72,7 @@
 | Teleport menu | The Trans Server's eight-portrait overlay (`src/teleport-menu.ts`), drawn over the live base in the MMZ style. |
 | Gauntlet run | Session-only tally (`G.gauntlet`) of EX wins on one life, with the heals spent. Eight wins complete it and award the medal tiers. |
 | Achievement | A registry entry (`ACHIEVEMENTS` in `src/hub-achievements.ts`) saved once and announced by a top banner. |
-| Trophy / pedestal | An entry in the Trophy Gallery, derived from the save; locked ones show `???`. |
+| Trophy / pedestal | An entry in the Trophy Gallery, derived from the save; locked ones show `???`. An earned trophy projects a hologram (`src/trophy-art.ts`) and opens the inspection chamber. |
 | Gate online / `gateOnline` | Save flag set when the eighth master clear is first seen in the base; it opens the Zenith Gate and plays its activation event once. |
 | HUD gauge / socket | Bevelled steel housing in `src/hud.ts` with 2 px units for health, weapon energy or boss HP; its icon socket sits below. See [graphics](../architecture/graphics.md#hud-gauges). |
 | Healer / Nurse | The red-dress base resident who restores HP and weapon energy through her door in the Simulator Bay (the door is a fade). Dialog says LADY; internal IDs retain `nurse`. |

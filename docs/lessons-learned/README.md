@@ -86,6 +86,10 @@ Feature pages place specific constraints beside the owning behavior: [feature in
 
 
 
+- **An overlay that replaces a dialog must take its keys.** The trophy inspector drew its own chamber while the hidden two-line dialog still consumed OK, so the first press looked dead and a second was needed. The chamber now closes on OK or BACK at once, and its open dialog only locks movement.
+- **A mugshot is a rectangle until its backdrop is cut.** The selection mugshots are opaque, so projected as they are they read as cards. Flood-fill the edge backdrop colour to transparent. Downscaling a pixel portrait by box averaging muddies its colours; take each block's most common colour instead.
+- **A miniature must be redrawn from its full-size figure, not reduced from a different source.** The first trophies box-reduced selection mugshots into cyan busts, so the pedestal art matched neither the chamber art nor the bosses. The v2 figurines share one palette across a 40×48 and a 20×24 grid; each miniature starts from the mechanical half and is hand-cleaned (outline kept, eyes/horns exaggerated by a pixel, isolated pixels removed). Reviewing all eight side by side (`previews/set.png`) exposed speckle and crest-like wings that single-figure previews hid. [Brief](../../assets/trophies/v2/BRIEF.md).
+- **Batch art delegation in small waves with resumable drafts.** Eight trophy artists launched at once hit the usage limit together and seven stopped mid-draft. Because each draft was a valid record with its intermediate grids in `assets/trophies/v2/work/<id>/`, a later run resumed them; the next five trophies ran two at a time and each finished in one pass.
 - Portrait top and frame origin differ by two pixels. Fit the entire selection frame before reserving footer lines; otherwise a bottom-row highlight can overlap labels even when its portrait fits.
 - Mute can be toggled before the first audio graph exists. Graph creation must honor that stored in-memory flag as well as later toggles.
 

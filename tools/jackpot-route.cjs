@@ -175,7 +175,7 @@ function edgeRunner({ ahead = 8, hold = 8 } = {}) {
   };
 }
 
-// Q2 (lethal combo): a card bridge (cols 161-163, x2576-2624, top y384, 16 px over the flush spike bed) under the 48 px counting-machine hood.
+// Q2 (lethal combo): a card bridge (cols 161-163, x2576-2624, top y384, 16 px over the flush spike bed) under the 64 px counting-machine hood.
 // Measured with real input (scratch scan of take-off phase, first-hop hold, last-hop edge and hold): Giga's hit box is 2 px inside her body, so
 // she may stand at the lip up to cx 2554.9 (the bed starts at x2560) and landing on the far floor must put her whole hit box at x >= 2640 (cx >= 2645).
 // The first hop (hood-capped, 12 ticks, 18 px) lands on the bridge's west end, she walks the bridge, and hops off at cx >= 2626 (the box still

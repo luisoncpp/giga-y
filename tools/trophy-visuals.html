@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Giga Y — Trophy Visuals</title>
+<style>
+  body { background: #090d16; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 24px; }
+  h1 { margin: 0 0 8px; font-size: 20px; color: #38bdf8; letter-spacing: 1px; }
+  p { color: #94a3b8; font-size: 13px; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; margin-bottom: 24px; }
+  .card { background: #111827; border: 1px solid #1e293b; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; align-items: center; }
+  .card h2 { width: 100%; font-size: 13px; margin: 0 0 12px; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.5px; }
+  canvas { image-rendering: pixelated; display: block; background: #030712; border: 1px solid #1e293b; border-radius: 4px; max-width: 100%; }
+  .controls { display: flex; gap: 6px; margin: 0 0 16px; flex-wrap: wrap; }
+  button { background: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  button.active { background: #0284c7; border-color: #38bdf8; font-weight: bold; }
+  #status { color: #94a3b8; font-size: 12px; margin-left: 8px; align-self: center; }
+</style>
+</head>
+<body>
+
+<h1>TROPHY GALLERY // VISUAL REVIEW</h1>
+<p>Every trophy figurine in <code>TROPHY_ART_DATA</code>: the 40×48 chamber figurine beside its 20×24 pedestal miniature, the live gallery row at pedestal spacing, and the inspection chamber. Art records: <code>assets/trophies/v2/</code>.</p>
+
+<div class="controls" id="trophies"></div>
+<div class="controls">
+  <button id="btnEarned" class="active">Earned</button>
+  <button id="btnLocked">Locked</button>
+  <button id="btnSave">Save PNGs</button>
+  <span id="status"></span>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>1. Figurine 40×48 (4×) and miniature 20×24 (8×)</h2>
+    <canvas id="pairCanvas" width="368" height="208"></canvas>
+  </div>
+  <div class="card">
+    <h2>2. Gallery rows, pedestals 24 px apart (4×, live)</h2>
+    <canvas id="rowCanvas" width="1024" height="448"></canvas>
+  </div>
+  <div class="card">
+    <h2>3. Inspection chamber (2×, live)</h2>
+    <canvas id="chamberCanvas" width="400" height="272"></canvas>
+  </div>
+</div>
+
+<!-- Dummy canvas for core.js initialization -->
+<canvas id="screen" width="256" height="224" style="display:none"></canvas>
+
+<script src="../js/screen-text.js?v=1792462"></script>
+<script src="../js/core.js?v=1792462"></script>
+<script src="../js/trophy-art-data.js?v=1792462"></script>
+<script src="../js/trophy-art.js?v=1792462"></script>
+
+<script>
+// Every trophy with art, in record order (the eight masters, then the other gallery awards).
+const IDS = Object.keys(TROPHY_ART_DATA), PER_ROW = 10;
+const NAME_KEY = { 'fortress-1': 'warden', 'fortress-2': 'architect', 'fortress-3': 'zenith' };
+const nameOf = id => SCREEN_TEXT.bosses[NAME_KEY[id] || id] || (SCREEN_TEXT.trophies[id] && SCREEN_TEXT.trophies[id].name) || id;
+let selected = IDS[0], earned = true;
+
+// Stand-in for the dialog-box frame the chamber borrows from game.js; this page does not load the whole game.
+function panel(x, y, w, h) {
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+  ctx.fillStyle = '#1a1438'; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#5a4ca0'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
+  ctx.fillStyle = '#0c0820'; ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
+}
+window.G = { t: 0, camx: 0, camy: 0, progress: {} };
+window.BASE = { trim: { k: '#0f172a', b: '#1e293b', l: '#475569', d: '#1e293b', m: '#64748b' }, screen: { h: '#38bdf8', l: '#0284c7', k: '#030712' } };
+const trophyOf = id => ({ id, name: nameOf(id), how: 'CLEAR THE STAGE', earned: () => earned });
+
+const bar = document.getElementById('trophies');
+IDS.forEach(id => {
+  const b = document.createElement('button');
+  b.textContent = nameOf(id);
+  b.onclick = () => { selected = id; [...bar.children].forEach(c => c.classList.toggle('active', c === b)); drawPair(); };
+  if (id === selected) b.classList.add('active');
+  bar.appendChild(b);
+});
+const toggle = (on, off, v) => { document.getElementById(on).onclick = () => { earned = v; document.getElementById(on).classList.add('active'); document.getElementById(off).classList.remove('active'); }; };
+toggle('btnEarned', 'btnLocked', true);
+toggle('btnLocked', 'btnEarned', false);
+
+const ctxOf = id => { const c = document.getElementById(id), g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; };
+const [pairC, pairG] = ctxOf('pairCanvas'), [rowC, rowG] = ctxOf('rowCanvas'), [chC, chG] = ctxOf('chamberCanvas');
+
+// Native 1x scenes in the engine buffer, scaled up into the page canvases.
+function drawPair() {
+  const show = trophySprite(selected, false), mini = trophySprite(selected, true);
+  pairG.fillStyle = '#030712'; pairG.fillRect(0, 0, pairC.width, pairC.height);
+  if (show) pairG.drawImage(show.c, 8, 8, 160, 192);
+  if (mini) pairG.drawImage(mini.c, 200, 8, 160, 192);
+}
+// The gallery rows: PER_ROW pedestals per 256 px buffer pass, stacked into one native image (ROW_W x 56 per row).
+const ROW_W = PER_ROW * 24 + 16, ROWS = Math.ceil(IDS.length / PER_ROW);
+rowC.width = ROW_W * 4; rowC.height = ROWS * 56 * 4;
+function drawRow(g = rowG, s = 4) {
+  for (let r = 0; r < ROWS; r++) {
+    ctx.fillStyle = '#0b1222'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 44, ROW_W, 12);
+    ctx.fillStyle = '#334155'; ctx.fillRect(0, 44, ROW_W, 1);
+    IDS.slice(r * PER_ROW, (r + 1) * PER_ROW).forEach((id, i) => drawPedestalHolo(trophyOf(id), r * PER_ROW + i, 20 + i * 24, 44, earned, G.progress));
+    g.drawImage(buf, 0, 0, ROW_W, 56, 0, r * 56 * s, ROW_W * s, 56 * s);
+  }
+}
+function drawChamber() {
+  ctx.fillStyle = '#080d1a'; ctx.fillRect(0, 0, W, H);
+  drawTrophyHoloShowcase(trophyOf(selected), IDS.indexOf(selected), earned, G.progress);
+  chG.drawImage(buf, 28, 12, 200, 136, 0, 0, 400, 272);
+}
+function loop() {
+  G.t++;
+  drawRow();
+  drawChamber();
+  requestAnimationFrame(loop);
+}
+
+// Saves native-resolution frames to .captures/ through tools/capture-server.py (art-capture launch configuration).
+document.getElementById('btnSave').onclick = async () => {
+  const status = document.getElementById('status'), tag = 'trophies-' + Date.now().toString(36), save = (name, c) =>
+    fetch('/__capture?name=' + tag + '-' + name, { method: 'POST', body: c.toDataURL('image/png') });
+  const native = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d')); return c; };
+  const prev = selected;
+  try {
+    await save('row', native(ROW_W, ROWS * 56, g => drawRow(g, 1)));
+    for (const id of IDS) {
+      selected = id;
+      await save('chamber-' + id, native(200, 136, g => { drawChamber(); g.drawImage(buf, 28, 12, 200, 136, 0, 0, 200, 136); }));
+    }
+    status.textContent = 'Saved ' + tag + '-*.png';
+  } catch (e) { status.textContent = 'Save failed (serve with tools/capture-server.py): ' + e.message; }
+  selected = prev;
+};
+
+drawPair();
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>

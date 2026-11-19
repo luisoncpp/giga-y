@@ -628,6 +628,22 @@ function fontAtlas(col) {
     return fontCache[col] = c;
 }
 const textWidth = (s) => s.length * 6 - 1;
+// Greedy word wrap at spaces: a row holds whole words within maxPx, and one word wider than maxPx keeps its own row.
+function wrapTextPx(line, maxPx) {
+    const rows = [];
+    let row = '';
+    for (const word of line.split(' ')) {
+        const joined = row ? row + ' ' + word : word;
+        if (row && textWidth(joined) > maxPx) {
+            rows.push(row);
+            row = word;
+        }
+        else
+            row = joined;
+    }
+    rows.push(row);
+    return rows;
+}
 function text(str0, x, y, col = '#fff', align = 'left', shadow = '#000') {
     let str = String(str0).toUpperCase();
     if (align === 'center')

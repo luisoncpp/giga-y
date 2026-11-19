@@ -103,7 +103,6 @@ function useTank(kind: TankKind): TankUseResult {
     if (!tanks[kind]) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.empty };
     const amount = Math.min(tanks[kind], deficit);
     tanks[kind] -= amount; G.player.hp += amount; saveGame();
-    if (G.gauntlet) G.gauntlet.heals++; // each health-tank transfer is a heal for the active gauntlet run
     return { amount, message: SCREEN_TEXT.format.heal(amount) };
   }
   const weapon = G.player.weapon;

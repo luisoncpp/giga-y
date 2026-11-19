@@ -101,7 +101,7 @@ assert.equal(gimmicks.length, 27, 'fourteen wheels, one bay, nine pulse records 
 assert.equal(gimmicks.filter(g => ['platform', 'conveyor', 'crusher', 'force', 'strike', 'collapse', 'tremor', 'thorn', 'fan'].includes(g.kind)).length, 0, 'no unrelated hazard kinds');
 
 // Lethal beds (spikes are the only lethal surface besides the open void) and the sealed rooms.
-const beds = [[76, 8, 3], [86, 8, 3], [96, 8, 3], [64, 18, 5], [68, 26, 3], [84, 26, 10], [160, 25, 5], [228, 26, 3], [248, 26, 2], [256, 26, 2], [264, 26, 2]];
+const beds = [[76, 8, 3], [86, 8, 3], [96, 8, 3], [64, 18, 5], [68, 26, 3], [84, 26, 10], [160, 26, 5], [228, 26, 3], [248, 26, 2], [256, 26, 2], [264, 26, 2]];
 for (const [col, row, w] of beds) for (let x = col; x < col + w; x++) assert.equal(tileOf(x, row), T.spike, `spike bed at ${x},${row}`);
 for (let y = 7; y <= 24; y++) for (const x of [52, 53]) assert.equal(tileOf(x, y), T.empty, `coin chute cell ${x},${y} is open and has no spikes`);
 for (let y = 16; y <= 18; y++) for (let x = 44; x <= 51; x++) assert.equal(tileOf(x, y), T.empty, `chute alcove cell ${x},${y}`);

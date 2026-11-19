@@ -185,7 +185,7 @@ const SCREEN_TEXT = {
       commandDeck: 'CENTRAL COMMAND', surfaceLift: 'EXIT', noData: 'EMPTY', ex: 'X',
       zenithGate: 'BAD GUY\'S GATE',
     }, // Appears on Vanguard Base room fittings and pad monitors.
-    board: { title: 'GAUNTLET', none: '--', exWins: (n: number) => 'X WINS ' + n + '/8', heals: (n: number) => 'HEALS ' + n }, // Simulator Bay gauntlet board.
+    board: { title: 'BOARD', none: '--', exWins: (n: number) => 'X WINS ' + n + '/8', heals: (n: number) => 'HEALS ' + n }, // Simulator Bay gauntlet board.
   },
   achievements: {
     allHearts: 'HEARTHWARMING', fullArmor: 'GEAR UP', allMasters: "WHO IS YOUR DADDY?", gauntlet: 'UNBEATEN',
