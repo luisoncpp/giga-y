@@ -58,7 +58,7 @@ function updateTeleportMenu() {
 function drawTeleportMenu() {
     const slide = G.st < 10 ? (10 - G.st) * 5 : 0; // the rows slide in from the screen edges on entry
     for (let i = 0; i < MENU_STAGES.length; i++) {
-        const x = 4 + (i % 4) * 63;
+        const x = UI_OX + 4 + (i % 4) * 63;
         drawMenuPortrait(i, x, i < 4 ? 2 - slide : 177 + slide);
     }
     if (G.st >= 10)
@@ -66,10 +66,10 @@ function drawTeleportMenu() {
 }
 // The stage name and status, on an opaque plate between the rows (above the room's stage monitors).
 function drawMenuPlate() {
-    const stage = MENU_STAGES[G.selCur];
-    panel(64, 52, 128, 24);
-    text(BOSS_DISPLAY[LEVEL_DATA[stage].boss].name, 128, 56, '#ffffff', 'center');
-    text(G.selectMessage || MENU_SHORT[stage] + (menuCleared(stage) ? SCREEN_TEXT.format.selectionClear : ''), 128, 66, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
+    const stage = MENU_STAGES[G.selCur], mid = W >> 1;
+    panel(mid - 64, 52, 128, 24);
+    text(BOSS_DISPLAY[LEVEL_DATA[stage].boss].name, mid, 56, '#ffffff', 'center');
+    text(G.selectMessage || MENU_SHORT[stage] + (menuCleared(stage) ? SCREEN_TEXT.format.selectionClear : ''), mid, 66, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
 // One 60x46 portrait: bevelled frame, dedicated 56x42 native mugshot and CLEAR stamp.
 function drawMenuPortrait(i, x, y) {

@@ -158,7 +158,7 @@ function driver(s, combat = false) {
       } else {
         const spacing = t.k === 'Juggernaut' ? 72 : t.k === 'Lancer' ? 60 : 0;
         if (t.shell || dist < spacing) buttons.push(away);
-        else if (t.face !== Math.sign(t.dx)) buttons.push(toward);
+        else if (t.face !== Math.sign(t.dx) || (t.k === 'Shellguard' && dist > 130)) buttons.push(toward);
         if (i % 6 === 0) buttons.push('shoot');
       }
       const x = state().x;

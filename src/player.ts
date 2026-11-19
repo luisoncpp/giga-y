@@ -508,7 +508,7 @@ class PShot {
     this.cull();
   }
   cull() {
-    if (this.x < G.camx - 32 || this.x > G.camx + W + 32 || this.y > G.camy + H + 32 || this.y < G.camy - 64) this.dead = true;
+    if (this.x < G.camx - 32 || this.x > G.camx + activeViewW() + 32 || this.y > G.camy + H + 32 || this.y < G.camy - 64) this.dead = true;
   }
   interact(nx: number, ny: number): WeaponImpactResult {
     const rect = (x: number, y: number): ShotRect => this.kind === 'gravityField'

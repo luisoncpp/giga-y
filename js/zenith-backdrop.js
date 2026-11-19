@@ -21,12 +21,12 @@ function zenithBackdropStamp(p, id, pos) {
 function zenithSkyCanvas() {
     return paint(W, H, p => {
         bandFill(p.g, ZENITH_SKY, 0, H, W);
-        for (let i = 0; i < 28; i++) {
+        for (let i = 0; i < 44; i++) {
             const x = Math.floor(hash2(i, 17) * W), y = Math.floor(hash2(i, 29) * 126);
             p.px(x, y, ZENITH_PLANET[i % 3]);
         }
-        p.g.drawImage(zenithBackgroundModule(0), 66, 12);
-        for (const [x, y] of [[-12, 60], [132, 20], [212, 92]])
+        p.g.drawImage(zenithBackgroundModule(0), UI_OX + 66, 12);
+        for (const [x, y] of [[-12, 60], [132, 20], [212, 92], [328, 44]])
             p.g.drawImage(zenithBackgroundModule(3), x, y);
     }, null);
 }

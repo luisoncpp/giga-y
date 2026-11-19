@@ -21,7 +21,7 @@ const HUD_BOSS_ROWS = [
 ];
 const HUD_ICONS = {};
 const HUD_HOUSINGS = {};
-const HUD_GAUGE_X = { hp: 4, weapon: 20, boss: W - 16 };
+const HUD_GAUGE_X = { hp: 4, weapon: 20, boss: BOSS_W - 16 };
 const HUD_TOP = 12;
 const HUD_LIVES_Y = 130;
 // Gauge height for a value of `max` units: two rows per unit plus the housing margins.
@@ -113,7 +113,8 @@ function drawHUD() {
     }
     const B = G.boss;
     if (B && (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')) {
-        drawGauge(HUD_GAUGE_X.boss, HUD_TOP, B.hp, B.maxhp, HUD_BOSS);
-        drawSocket(HUD_GAUGE_X.boss - 2, HUD_TOP + gaugeHeight(B.maxhp) + 2, hudBossIcon());
+        const bossX = activeViewW() - 16;
+        drawGauge(bossX, HUD_TOP, B.hp, B.maxhp, HUD_BOSS);
+        drawSocket(bossX - 2, HUD_TOP + gaugeHeight(B.maxhp) + 2, hudBossIcon());
     }
 }

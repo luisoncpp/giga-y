@@ -237,7 +237,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
 {
   const game = startAt('trans');
   walkTo(game, 1464); runPresses(game, ['up']); finishFade(game);
-  assert.equal(game.run('G.camx'), 168, 'camera follows into the concourse');
+  assert.equal(game.run('G.camx'), 96, 'camera follows into the concourse');
   pass('framed doors fade between rooms and place Giga at the paired door');
 }
 

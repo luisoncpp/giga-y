@@ -213,7 +213,7 @@ interface GameState {
   progress: Progress; saveWarning: number; saveSlot: SaveSlot; saves: SaveMenuState;
 
   st: number;                       // frames in current state
-  phase: StagePhase; pt: number; vt: number; doorStage: number;
+  phase: StagePhase; pt: number; vt: number; doorStage: number; doorCamX0: number;
   stageId: string; nextStage: string; checkpoint: Checkpoint | null;
   bossDefeated: boolean; healQueue: number; flash: number;
   energy: number[];                 // per-weapon ammo, indexed like WPN

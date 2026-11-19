@@ -67,7 +67,7 @@ class EShot {
         }
         if (--this.life <= 0)
             this.dead = true;
-        if (this.x < G.camx - 64 || this.x > G.camx + W + 64 || this.y > G.camy + H + 48 || this.y < G.camy - 120)
+        if (this.x < G.camx - 64 || this.x > G.camx + activeViewW() + 64 || this.y > G.camy + H + 48 || this.y < G.camy - 120)
             this.dead = true;
     }
     draw() {

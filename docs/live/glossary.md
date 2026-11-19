@@ -8,7 +8,7 @@
 | State | Screen mode in `G.state`, dispatched through `STATES`. |
 | Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
 | Tick | Fixed simulation step at 60 Hz; timers/velocities generally use ticks/pixels per tick. |
-| Logical screen | 256 × 224 pixel buffer, integer-scaled to the display. |
+| Logical screen | 400 × 224 widescreen pixel buffer (4:3 / 256 × 224 pillarboxed during boss encounters), integer-scaled to the display. |
 | Tile / `TS` | 16-pixel cell; maps have at least 14 rows. Foundry, Highway, Glacier, Storm Reactor, Seismic Quarry and Tidal Aqueduct use 28. |
 | World coordinates | Level positions; drawing subtracts `G.camx`/`G.camy`. |
 | Chunk | Text-map segment concatenated horizontally by `loadLevel`; the tallest chunk sets map height, with a 14-row minimum. |

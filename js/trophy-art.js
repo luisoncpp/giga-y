@@ -162,7 +162,7 @@ function drawPlaceholderShowcase(id, x, y) {
 // ---------- Holographic Inspection Showcase ----------
 // Renders the high-tech holographic archive chamber when inspecting a trophy
 function drawTrophyHoloShowcase(t, i, got, P) {
-    const px = 28, py = 12, pw = 200, ph = 136;
+    const pw = 200, ph = 136, px = (W - pw) >> 1, py = 12;
     // Semi-transparent backdrop shade
     ctx.fillStyle = 'rgba(4, 8, 20, 0.75)';
     ctx.fillRect(0, 0, W, H);

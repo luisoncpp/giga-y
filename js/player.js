@@ -790,7 +790,7 @@ class PShot {
         this.cull();
     }
     cull() {
-        if (this.x < G.camx - 32 || this.x > G.camx + W + 32 || this.y > G.camy + H + 32 || this.y < G.camy - 64)
+        if (this.x < G.camx - 32 || this.x > G.camx + activeViewW() + 32 || this.y > G.camy + H + 32 || this.y < G.camy - 64)
             this.dead = true;
     }
     interact(nx, ny) {

@@ -74,7 +74,7 @@ function panel(x, y, w, h) {
     ctx.fillRect(x, y + h - 1, w, 1);
     ctx.fillRect(x + w - 1, y, 1, h);
 }
-const STARS = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.2, 1.4) }));
+const STARS = Array.from({ length: 110 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.2, 1.4) }));
 function starfield(speed = 1, col = '#8078c0') {
     ctx.fillStyle = '#06040e';
     ctx.fillRect(0, 0, W, H);
@@ -167,6 +167,7 @@ function spawnPlayer(fresh) {
     G.phase = 'ready';
     G.pt = 0;
     G.doorStage = 0;
+    G.doorCamX0 = 0;
     G.camx = clamp(Math.round(sp.x - W / 2), 0, camMaxX());
     G.camy = clamp(Math.round(sp.y - 176), 0, camMaxY());
     G.player = new Player(sp.x, sp.y);
@@ -177,8 +178,8 @@ function spawnPlayer(fresh) {
 function camMaxX() {
     const L = G.level;
     if (L.door && G.doorStage < 1)
-        return L.door.col * 16 + 16 - W;
-    return L.w * 16 - W;
+        return Math.max(0, L.door.col * 16 + 16 - W);
+    return Math.max(0, L.w * 16 - activeViewW());
 }
 function camMaxY() { return Math.max(0, G.level.h * 16 - H); }
 function finishStage() {
@@ -221,7 +222,7 @@ function finishStage() {
     startHub('trans', { refill: true });
 }
 // ---------- weather / ambience ----------
-const WX = Array.from({ length: 48 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.4, 1.4), p: rnd(0, 6.28) }));
+const WX = Array.from({ length: 75 }, () => ({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.4, 1.4), p: rnd(0, 6.28) }));
 function drawWeather() {
     const th = G.level.theme;
     for (const p of WX) {
@@ -381,6 +382,7 @@ function updatePlay() {
             P.state = 'frozen';
             P.stopCharge();
             P.vx = 0;
+            G.doorCamX0 = G.camx;
             G.checkpoint = { x: d.col * 16 - 40, y: doorFloor };
             for (const s of G.pshots)
                 s.dead = true;
@@ -390,9 +392,10 @@ function updatePlay() {
         if (G.doorStage === 0 && d.state === 'open') {
             G.doorStage = 1;
             P.state = 'auto';
+            G.doorCamX0 = G.camx;
         }
         if (G.doorStage >= 1) {
-            G.camx = Math.round(approach(G.camx, L.bossRoomX, 2.5));
+            G.camx = Math.round(approach(G.camx, L.bossRoomX, 4));
             G.camy = Math.round(approach(G.camy, L.bossRoomY, 2.5));
         }
         if (G.doorStage === 1 && P.x > d.col * 16 + 22) {
@@ -482,10 +485,21 @@ function updatePlay() {
 function drawWorld() {
     const P = G.player, L = G.level;
     const sx = G.shake > 0 ? rndi(-2, 2) : 0, sy = G.shake > 0 ? rndi(-1, 1) : 0;
+    const hr = L.id === 'hub' ? hubRoomView() : null;
+    if (hr) {
+        const wallX = (L.w - 1) * 16;
+        for (let x = 0; x < W; x += 16)
+            ctx.drawImage(L.canvas, wallX, G.camy, 16, H, x, 0, 16, H);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(hr.ox - hr.pad, 0, W - (hr.ox - hr.pad) * 2, H);
+        ctx.clip();
+        ctx.translate(hr.ox, 0);
+    }
     drawBackground();
     if (L.theme === 'elec' && (G.t % 317 < 5 || (G.t % 317 > 9 && G.t % 317 < 12))) {
         ctx.fillStyle = 'rgba(200,220,255,0.35)';
-        ctx.fillRect(0, 0, W, H);
+        ctx.fillRect(0, 0, activeViewW(), H);
     }
     ctx.save();
     ctx.translate(sx, sy);
@@ -512,6 +526,8 @@ function drawWorld() {
     drawWorldWater();
     ctx.restore();
     drawWeather();
+    if (hr)
+        ctx.restore();
 }
 function drawFakeWalls() {
     const L = G.level;
@@ -522,73 +538,76 @@ function drawFakeWalls() {
     }
 }
 // Centred card for a subtank's acquisition beat: icon, name, effect, and where to use it.
-function drawHoldCard(id) {
+function drawHoldCard(id, mid = W >> 1) {
     const tank = TANK_TEXT[id];
     if (!tank)
         return;
-    panel(40, 66, 176, 62);
-    drawSprCentred(pickupFrame(SPR.permanent[UPGRADE_DATA[id].kind], G.t), 128, 80);
-    text(tank.name, 128, 92, '#ffe070', 'center');
-    text(tank.effect, 128, 102, '#ffffff', 'center');
-    text(SCREEN_TEXT.tanks.use(bindLabel('start')), 128, 112, '#c8c0e8', 'center');
+    panel(mid - 88, 66, 176, 62);
+    drawSprCentred(pickupFrame(SPR.permanent[UPGRADE_DATA[id].kind], G.t), mid, 80);
+    text(tank.name, mid, 92, '#ffe070', 'center');
+    text(tank.effect, mid, 102, '#ffffff', 'center');
+    text(SCREEN_TEXT.tanks.use(bindLabel('start')), mid, 112, '#c8c0e8', 'center');
 }
 // Armor in reach: a ▲ over Giga, Dr. Simi's hologram message at the top of the screen and the part's panel below it.
 // It waits for UP and never stops the world.
-function drawArmorPrompt(id) {
+function drawArmorPrompt(id, vw = W) {
     const info = ARMOR_TEXT[id];
-    const w = Math.max(204, textWidth(info.effect) + 16), x = (W - w) >> 1;
+    const w = Math.max(204, textWidth(info.effect) + 16), x = (vw - w) >> 1;
     panel(x, 4, w, 40);
     drawSimiHologram(x + 4, 8);
     ARMOR_CAPSULE_QUOTE.forEach((line, i) => text(line, x + 42, 11 + i * 10, '#d4ecff'));
     panel(x, 50, w, 46);
-    text(info.name, W / 2, 56, '#ffe070', 'center');
-    text(info.effect, W / 2, 66, '#ffffff', 'center');
-    text(info.how(), W / 2, 76, '#c8c0e8', 'center');
-    text(SCREEN_TEXT.format.equip(bindLabel('up')), W / 2, 86, '#ffe070', 'center');
+    text(info.name, vw / 2, 56, '#ffe070', 'center');
+    text(info.effect, vw / 2, 66, '#ffffff', 'center');
+    text(info.how(), vw / 2, 76, '#c8c0e8', 'center');
+    text(SCREEN_TEXT.format.equip(bindLabel('up')), vw / 2, 86, '#ffe070', 'center');
     drawInteractMarker();
 }
 function drawPlay() {
-    drawWorld();
-    drawHUD();
-    if (G.hold)
-        drawHoldCard(G.hold.id);
-    else if (G.upgradeBanner && G.upgradeBanner.t > 0) {
-        const info = UPGRADE_DATA[G.upgradeBanner.id];
-        const tank = TANK_TEXT[G.upgradeBanner.id];
-        const label = tank ? tank.effect : info.kind === 'heart' ? SCREEN_TEXT.ui.play.maxHp : info.kind === 'boots' ? SCREEN_TEXT.ui.play.airDash : info.kind === 'arms' ? SCREEN_TEXT.ui.play.ricochet : info.kind === 'body' ? SCREEN_TEXT.ui.play.anchor : SCREEN_TEXT.ui.play.ramCrest;
-        const name = tank ? tank.name : SCREEN_TEXT.collectibles[G.upgradeBanner.id];
-        panel(38, 180, 180, 28);
-        text(name, 128, 186, '#ffe070', 'center');
-        text(label, 128, 196, '#ffffff', 'center');
-    }
-    const armor = armorInReach(G.player);
-    if (armor)
-        drawArmorPrompt(armor.id);
-    if (G.phase === 'ready' && (G.pt >> 3) & 1)
-        text(SCREEN_TEXT.ui.play.ready, W / 2, H / 2 - 12, '#ffffff', 'center');
-    if (G.phase === 'ready' && G.pt < 50)
-        text(G.level.def.name, W / 2, 60, '#ffe070', 'center');
-    if (G.phase === 'bossintro' && G.boss && G.boss.state !== 'enter')
-        text(G.boss.name, W / 2, 48, '#ffffff', 'center');
-    if (G.phase === 'victory' && G.vt > 60 && G.vt < 260)
-        text(G.stageId === 'final' ? SCREEN_TEXT.ui.play.zenithDefeated : SCREEN_TEXT.ui.play.missionComplete, W / 2, 70, '#ffe070', 'center');
-    drawAchievementBanner();
-    if (G.flash > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.7)';
-        ctx.fillRect(0, 0, W, H);
-    }
+    withPlayView(vw => {
+        const mid = vw >> 1;
+        drawWorld();
+        drawHUD();
+        if (G.hold)
+            drawHoldCard(G.hold.id, mid);
+        else if (G.upgradeBanner && G.upgradeBanner.t > 0) {
+            const info = UPGRADE_DATA[G.upgradeBanner.id];
+            const tank = TANK_TEXT[G.upgradeBanner.id];
+            const label = tank ? tank.effect : info.kind === 'heart' ? SCREEN_TEXT.ui.play.maxHp : info.kind === 'boots' ? SCREEN_TEXT.ui.play.airDash : info.kind === 'arms' ? SCREEN_TEXT.ui.play.ricochet : info.kind === 'body' ? SCREEN_TEXT.ui.play.anchor : SCREEN_TEXT.ui.play.ramCrest;
+            const name = tank ? tank.name : SCREEN_TEXT.collectibles[G.upgradeBanner.id];
+            panel(mid - 90, 180, 180, 28);
+            text(name, mid, 186, '#ffe070', 'center');
+            text(label, mid, 196, '#ffffff', 'center');
+        }
+        const armor = armorInReach(G.player);
+        if (armor)
+            drawArmorPrompt(armor.id, vw);
+        if (G.phase === 'ready' && (G.pt >> 3) & 1)
+            text(SCREEN_TEXT.ui.play.ready, mid, H / 2 - 12, '#ffffff', 'center');
+        if (G.phase === 'ready' && G.pt < 50)
+            text(G.level.def.name, mid, 60, '#ffe070', 'center');
+        if (G.phase === 'bossintro' && G.boss && G.boss.state !== 'enter')
+            text(G.boss.name, mid, 48, '#ffffff', 'center');
+        if (G.phase === 'victory' && G.vt > 60 && G.vt < 260)
+            text(G.stageId === 'final' ? SCREEN_TEXT.ui.play.zenithDefeated : SCREEN_TEXT.ui.play.missionComplete, mid, 70, '#ffe070', 'center');
+        drawAchievementBanner(mid);
+        if (G.flash > 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.fillRect(0, 0, vw, H);
+        }
+    });
 }
 // ---------- PAUSE ----------
 // One screen: weapons on the left; Giga wearing her armor, heart cores and tanks on the right; system buttons below.
 // Every focusable item carries its screen rect, and the D-pad moves focus to the nearest item in that direction.
 const PAUSE_ARMOR = [
-    { id: 'armor-helmet', label: SCREEN_TEXT.armor.pause.helmet.label, help: SCREEN_TEXT.armor.pause.helmet.help, x: 122, y: 26 },
-    { id: 'armor-arms', label: SCREEN_TEXT.armor.pause.arms.label, help: SCREEN_TEXT.armor.pause.arms.help, x: 122, y: 60 },
-    { id: 'armor-body', label: SCREEN_TEXT.armor.pause.body.label, help: SCREEN_TEXT.armor.pause.body.help, x: 212, y: 26 },
-    { id: 'armor-boots', label: SCREEN_TEXT.armor.pause.boots.label, help: SCREEN_TEXT.armor.pause.boots.help, x: 212, y: 60 },
+    { id: 'armor-helmet', label: SCREEN_TEXT.armor.pause.helmet.label, help: SCREEN_TEXT.armor.pause.helmet.help, x: UI_OX + 122, y: 26 },
+    { id: 'armor-arms', label: SCREEN_TEXT.armor.pause.arms.label, help: SCREEN_TEXT.armor.pause.arms.help, x: UI_OX + 122, y: 60 },
+    { id: 'armor-body', label: SCREEN_TEXT.armor.pause.body.label, help: SCREEN_TEXT.armor.pause.body.help, x: UI_OX + 212, y: 26 },
+    { id: 'armor-boots', label: SCREEN_TEXT.armor.pause.boots.label, help: SCREEN_TEXT.armor.pause.boots.help, x: UI_OX + 212, y: 60 },
 ];
 const PAUSE_TANKS = ['health1', 'health2', 'ammo'];
-const PAUSE_GIGA = { x: 181, y: 94 }; // feet of the 2x Giga portrait
+const PAUSE_GIGA = { x: UI_OX + 181, y: 94 }; // feet of the 2x Giga portrait
 // Opens the pause menu over a stage ('play') or the Vanguard Base ('hub'); closing it returns to the same screen.
 function openPause(ret) {
     G.state = 'pause';
@@ -602,11 +621,11 @@ function openPause(ret) {
 function pauseItems() {
     const items = [];
     WPN.forEach((_, i) => { if (hasWeapon(i))
-        items.push({ key: 'w' + i, weapon: i, x: 12, y: 25 + items.length * 13, w: 102, h: 13 }); });
+        items.push({ key: 'w' + i, weapon: i, x: UI_OX + 12, y: 25 + items.length * 13, w: 102, h: 13 }); });
     for (const a of PAUSE_ARMOR)
         items.push({ key: a.id, id: a.id, label: a.label, x: a.x, y: a.y, w: 30, h: 30 });
-    items.push({ key: 'hearts', hearts: true, x: 122, y: 106, w: 120, h: 18 });
-    PAUSE_TANKS.forEach((tank, i) => items.push({ key: tank, tank, x: 122 + i * 41, y: 130, w: 38, h: 22 }));
+    items.push({ key: 'hearts', hearts: true, x: UI_OX + 122, y: 106, w: 120, h: 18 });
+    PAUSE_TANKS.forEach((tank, i) => items.push({ key: tank, tank, x: UI_OX + 122 + i * 41, y: 130, w: 38, h: 22 }));
     const sys = [{ key: 'cfg', cfg: true, label: SCREEN_TEXT.ui.pause.config, x: 0, y: 0, w: 0, h: 0 }];
     if (G.pauseRet === 'hub')
         sys.push({ key: 'title', title: true, label: SCREEN_TEXT.ui.pause.returnTitle, x: 0, y: 0, w: 0, h: 0 });
@@ -760,25 +779,24 @@ function pixelDisc(cx, cy, r, col) {
     }
 }
 function drawPause() {
-    drawWorld();
-    drawHUD();
+    withPlayView(() => { drawWorld(); drawHUD(); });
     ctx.fillStyle = 'rgba(6,4,20,0.6)';
     ctx.fillRect(0, 0, W, H);
     const open = Math.min(1, (G.pauseT + 1) / 6), ph = Math.max(4, Math.round(184 * open));
-    panel(8, 8 + ((184 - ph) >> 1), 240, ph);
+    panel(UI_OX + 8, 8 + ((184 - ph) >> 1), 240, ph);
     if (open < 1)
         return;
     const P = G.player, items = pauseItems(), focus = items.find(it => it.key === G.pauseFocus) || items[0];
     const head = '#7f78c0', done = '#80f0d0';
     // dividers
     ctx.fillStyle = '#0c0820';
-    ctx.fillRect(116, 12, 1, 144);
-    ctx.fillRect(12, 158, 232, 1);
+    ctx.fillRect(UI_OX + 116, 12, 1, 144);
+    ctx.fillRect(UI_OX + 12, 158, 232, 1);
     ctx.fillStyle = '#3a3078';
-    ctx.fillRect(117, 12, 1, 144);
-    ctx.fillRect(12, 159, 232, 1);
+    ctx.fillRect(UI_OX + 117, 12, 1, 144);
+    ctx.fillRect(UI_OX + 12, 159, 232, 1);
     // weapons
-    text(SCREEN_TEXT.ui.pause.weapons, 14, 14, head);
+    text(SCREEN_TEXT.ui.pause.weapons, UI_OX + 14, 14, head);
     for (const it of items) {
         if (it.weapon === undefined)
             continue;
@@ -804,8 +822,8 @@ function drawPause() {
     }
     // armor: Giga in her current armor and weapon colours, flanked by the four part sockets
     const armorOwned = ARMOR_IDS.filter(id => hasCollectible(id)).length;
-    text(SCREEN_TEXT.ui.pause.armor, 122, 14, head);
-    text(SCREEN_TEXT.format.armorOwned(armorOwned), 242, 14, armorOwned === 4 ? done : head, 'right');
+    text(SCREEN_TEXT.ui.pause.armor, UI_OX + 122, 14, head);
+    text(SCREEN_TEXT.format.armorOwned(armorOwned), UI_OX + 242, 14, armorOwned === 4 ? done : head, 'right');
     pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 30, '#201a4c');
     pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 24, '#262058');
     pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 17, '#2c2664');
@@ -836,11 +854,11 @@ function drawPause() {
     });
     // heart cores
     const hearts = heartCount();
-    text(SCREEN_TEXT.ui.pause.hearts, 122, 98, head);
-    text(SCREEN_TEXT.format.heartsOwned(hearts), 242, 98, hearts === 8 ? done : head, 'right');
-    ctx.drawImage(hudHousing(120, 18), 122, 106);
+    text(SCREEN_TEXT.ui.pause.hearts, UI_OX + 122, 98, head);
+    text(SCREEN_TEXT.format.heartsOwned(hearts), UI_OX + 242, 98, hearts === 8 ? done : head, 'right');
+    ctx.drawImage(hudHousing(120, 18), UI_OX + 122, 106);
     HEART_IDS.forEach((id, i) => {
-        const frame = pickupFrame(SPR.permanent.heart, G.t + i * 5), x = 133 + i * 14;
+        const frame = pickupFrame(SPR.permanent.heart, G.t + i * 5), x = UI_OX + 133 + i * 14;
         if (hasCollectible(id))
             drawSpr(frame, x, 121);
         else
@@ -867,9 +885,9 @@ function drawPause() {
     });
     // info strip for the focused item
     const [title, line] = pauseInfo(focus);
-    text(title, 16, 166, '#ffe070');
-    text(SCREEN_TEXT.ui.pause.back, 240, 166, '#6a64a0', 'right');
-    text(G.pauseMessage || line, 16, 178, G.pauseMessage ? '#ffffff' : '#b0a8e0');
+    text(title, UI_OX + 16, 166, '#ffe070');
+    text(SCREEN_TEXT.ui.pause.back, UI_OX + 240, 166, '#6a64a0', 'right');
+    text(G.pauseMessage || line, UI_OX + 16, 178, G.pauseMessage ? '#ffffff' : '#b0a8e0');
     // system buttons
     for (const it of items) {
         if (!it.label || it.id)
@@ -879,7 +897,7 @@ function drawPause() {
     }
     if (focus.weapon === undefined)
         pauseBrackets(focus.x, focus.y, focus.w, focus.h);
-    text(SCREEN_TEXT.format.saveSlot(G.saveSlot), 128, 215, '#b0a8d8', 'center');
+    text(SCREEN_TEXT.format.saveSlot(G.saveSlot), W / 2, 215, '#b0a8d8', 'center');
 }
 // ---------- TITLE / STORY ----------
 function updateTitle() {
@@ -926,25 +944,25 @@ function controlsHelp() {
 }
 function drawTitle() {
     starfield(0.5);
-    const th = buildTheme('city');
+    const th = buildTheme('city'), mid = W >> 1;
     ctx.drawImage(th.midC, -((G.t * 0.3) % 512), 0);
     ctx.drawImage(th.midC, 512 - ((G.t * 0.3) % 512), 0);
     ctx.fillStyle = '#0c0818';
     ctx.fillRect(0, 196, W, 28);
     const bob = Math.round(Math.sin(G.t * 0.05) * 2);
-    ctx.drawImage(LOGO1, 128 - (LOGO1.width >> 1), 26 + bob);
-    drawScaled(SPR.hero[0][(G.t % 200) < 8 ? 'blink' : 'idle'], 128, 167, 2);
+    ctx.drawImage(LOGO1, mid - (LOGO1.width >> 1), 26 + bob);
+    drawScaled(SPR.hero[0][(G.t % 200) < 8 ? 'blink' : 'idle'], mid, 167, 2);
     if (!G.audioReady) {
         if ((G.st >> 4) & 1)
-            text(SCREEN_TEXT.ui.title.anyKey, 128, 180, '#ffffff', 'center');
+            text(SCREEN_TEXT.ui.title.anyKey, mid, 180, '#ffffff', 'center');
     }
     else {
         const opts = titleOpts();
-        opts.forEach((o, i) => text((i === G.titleSel ? SCREEN_TEXT.symbols.cursor : '') + o, 128, 174 + i * 10, i === G.titleSel ? '#ffffff' : '#8078a8', 'center'));
+        opts.forEach((o, i) => text((i === G.titleSel ? SCREEN_TEXT.symbols.cursor : '') + o, mid, 174 + i * 10, i === G.titleSel ? '#ffffff' : '#8078a8', 'center'));
     }
     const [l1, l2] = controlsHelp();
-    text(l1, 128, 206, '#6a6090', 'center', null);
-    text(l2, 128, 215, '#6a6090', 'center', null);
+    text(l1, mid, 206, '#6a6090', 'center', null);
+    text(l2, mid, 215, '#6a6090', 'center', null);
 }
 function updateStory() {
     G.st++;
@@ -953,11 +971,11 @@ function updateStory() {
 }
 function drawStory() {
     starfield(0.3);
-    const n = Math.min(STORY.length, Math.floor(G.st / 30));
+    const n = Math.min(STORY.length, Math.floor(G.st / 30)), mid = W >> 1;
     for (let i = 0; i < n; i++)
-        text(STORY[i], 128, 40 + i * 12, i === STORY.length - 1 ? '#ffe070' : '#d8d0ff', 'center');
+        text(STORY[i], mid, 40 + i * 12, i === STORY.length - 1 ? '#ffe070' : '#d8d0ff', 'center');
     if ((G.st >> 4) & 1)
-        text(SCREEN_TEXT.ui.story.prompt, 128, 200, '#8078a8', 'center');
+        text(SCREEN_TEXT.ui.story.prompt, mid, 200, '#8078a8', 'center');
 }
 // ---------- STAGE SELECT ----------
 function selectFeedback(message) { G.selectMessage = message; G.selectMessageT = 60; SFX('ting'); }
@@ -1002,15 +1020,16 @@ function updateFortressSelect() {
     goStageIntro(id);
 }
 function drawFortressSelect() {
-    panel(24, 40, 208, 144);
-    text(SCREEN_TEXT.ui.fortress.title, 128, 46, '#ffe070', 'center');
+    const mid = W >> 1;
+    panel(UI_OX + 24, 40, 208, 144);
+    text(SCREEN_TEXT.ui.fortress.title, mid, 46, '#ffe070', 'center');
     FORTRESS_STAGES.forEach((id, i) => {
         const y = 64 + i * 40, unlocked = isStageUnlocked(id), cleared = id === 'final' && !fortressContentAvailable() ? G.progress.legacyFinal : G.progress[LEVEL_DATA[id].campaign.clearField];
         const name = SCREEN_TEXT.select.fortressNames[i];
-        text((G.fortressSel === i ? SCREEN_TEXT.symbols.cursor : '') + name, 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
-        text(cleared ? SCREEN_TEXT.ui.fortress.clear : !unlocked ? SCREEN_TEXT.ui.fortress.locked : canLaunchStage(id) ? SCREEN_TEXT.ui.fortress.ready : SCREEN_TEXT.ui.fortress.unavailable, 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
+        text((G.fortressSel === i ? SCREEN_TEXT.symbols.cursor : '') + name, UI_OX + 30, y, G.fortressSel === i ? '#ffffff' : '#9890c0');
+        text(cleared ? SCREEN_TEXT.ui.fortress.clear : !unlocked ? SCREEN_TEXT.ui.fortress.locked : canLaunchStage(id) ? SCREEN_TEXT.ui.fortress.ready : SCREEN_TEXT.ui.fortress.unavailable, UI_OX + 30, y + 12, cleared ? '#80f0d0' : '#bca9ce');
     });
-    text(G.selectMessage || SCREEN_TEXT.ui.fortress.back, 128, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
+    text(G.selectMessage || SCREEN_TEXT.ui.fortress.back, mid, 200, G.selectMessage ? '#ffe070' : '#9890c0', 'center');
 }
 // The menu and the fortress list draw over the live base; the starfield is only a fallback outside it.
 function drawSelect() {
@@ -1034,14 +1053,14 @@ function updateStageIntro() {
     }
 }
 function drawStageIntro() {
-    const id = G.nextStage, def = LEVEL_DATA[id];
+    const id = G.nextStage, def = LEVEL_DATA[id], mid = W >> 1;
     ctx.fillStyle = '#04030a';
     ctx.fillRect(0, 0, W, H);
     const bandY = 66;
     ctx.fillStyle = '#1a1438';
     ctx.fillRect(0, bandY, W, 92);
     ctx.fillStyle = '#3a2c78';
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
         const x = ((i * 53 - G.st * 6) % (W + 60) + W + 60) % (W + 60) - 30;
         ctx.fillRect(x, bandY + 6 + (i * 29) % 80, 24, 1);
     }
@@ -1050,27 +1069,27 @@ function drawStageIntro() {
     ctx.fillRect(0, bandY + 91, W, 1);
     const display = BOSS_DISPLAY[def.boss], bk = display.reveal ? def.boss : null;
     if (bk && display.introSprite) {
-        const tx = 80, x = G.st < 40 ? lerp(W + 40, tx, G.st / 40) : tx;
+        const tx = UI_OX + 80, x = G.st < 40 ? lerp(W + 40, tx, G.st / 40) : tx;
         drawScaled(display.introSprite(), x, bandY + (display.introOffsetY ?? 80), 1, true);
         const nm = display.name;
         const shown = nm.slice(0, Math.max(0, Math.floor((G.st - 45) / 3)));
         const parts = shown.split(' ');
-        parts.forEach((p, i) => text(p, 150, bandY + 30 + i * 12, '#ffffff'));
+        parts.forEach((p, i) => text(p, UI_OX + 150, bandY + 30 + i * 12, '#ffffff'));
     }
     else {
-        drawScaled(SPR.hero[0].idle, 70, bandY + 84, 2);
+        drawScaled(SPR.hero[0].idle, UI_OX + 70, bandY + 84, 2);
         if (G.st > 40)
-            text(SCREEN_TEXT.ui.reveal.start, 150, bandY + 36, '#ffffff');
+            text(SCREEN_TEXT.ui.reveal.start, UI_OX + 150, bandY + 36, '#ffffff');
     }
     if (G.st > 90)
-        text(def.name, 128, bandY + 110, '#ffe070', 'center');
+        text(def.name, mid, bandY + 110, '#ffe070', 'center');
 }
 // ---------- WEAPON GET ----------
 function updateWeaponGet() {
     G.st++;
     const def = WPN[G.wg];
     if (def && G.st > 90 && (G.st - 91) % 40 === 0) {
-        G.rewardDemo = new PShot(def.demo, 116, 108, 1, { id: -1, weapon: def.index, hitSet: new Set() });
+        G.rewardDemo = new PShot(def.demo, UI_OX + 116, 108, 1, { id: -1, weapon: def.index, hitSet: new Set() });
         G.rewardDemo.demoAge = 0;
         G.rewardDemo.until = G.st + 38;
         SFX(def.sound);
@@ -1103,7 +1122,7 @@ function updateWeaponDemo(shot) {
         shot.kind = 'gravityField';
         shot.w = 80;
         shot.h = 80;
-        shot.x = 176 - 40;
+        shot.x = UI_OX + 176 - 40;
         shot.y = 114 - 40;
         shot.t = 0;
     }
@@ -1114,19 +1133,19 @@ function updateWeaponDemo(shot) {
 }
 function drawWeaponGet() {
     starfield(1.5, '#5a50a0');
-    const w = G.wg, def = WPN[w], S = SPR.hero[G.st < 90 ? 0 : def.palette];
-    text(SCREEN_TEXT.ui.weapon.acquired, 128, 30, '#ffe070', 'center');
-    drawScaled(S[G.st > 90 && (G.st % 40) < 16 ? 'idleS' : 'idle'], 80, 150, 3);
+    const w = G.wg, def = WPN[w], S = SPR.hero[G.st < 90 ? 0 : def.palette], mid = W >> 1;
+    text(SCREEN_TEXT.ui.weapon.acquired, mid, 30, '#ffe070', 'center');
+    drawScaled(S[G.st > 90 && (G.st % 40) < 16 ? 'idleS' : 'idle'], UI_OX + 80, 150, 3);
     if (G.rewardDemo)
         drawProjectile(G.rewardDemo, cx(G.rewardDemo), cy(G.rewardDemo));
     if (G.st > 40) {
-        text(WPN[w].name, 176, 58, '#ffffff', 'center');
-        drawScaled(weaponIcon(w), 232, 58, 2);
+        text(WPN[w].name, UI_OX + 176, 58, '#ffffff', 'center');
+        drawScaled(weaponIcon(w), UI_OX + 232, 58, 2);
     }
     if (G.st > 90) {
-        text(SCREEN_TEXT.format.switchWeapon(bindLabel('prev'), bindLabel('next')), 128, 178, '#9890c0', 'center');
+        text(SCREEN_TEXT.format.switchWeapon(bindLabel('prev'), bindLabel('next')), mid, 178, '#9890c0', 'center');
         if ((G.st >> 4) & 1)
-            text(SCREEN_TEXT.ui.story.prompt, 128, 196, '#ffffff', 'center');
+            text(SCREEN_TEXT.ui.story.prompt, mid, 196, '#ffffff', 'center');
     }
     drawAchievementBanner();
 }
@@ -1151,40 +1170,43 @@ function updateGameOver() {
     }
 }
 function drawGameOver() {
+    const mid = W >> 1;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
-    text(SCREEN_TEXT.ui.gameOver.title, 128, 80, '#ff4060', 'center');
+    text(SCREEN_TEXT.ui.gameOver.title, mid, 80, '#ff4060', 'center');
     if (G.st >= 40)
-        [SCREEN_TEXT.ui.gameOver.retry, G.progress.intro ? SCREEN_TEXT.ui.gameOver.returnBase : SCREEN_TEXT.ui.gameOver.titleOption].forEach((o, i) => text((G.goSel === i ? SCREEN_TEXT.symbols.cursor : '') + o, 128, 120 + i * 14, G.goSel === i ? '#ffffff' : '#8078a8', 'center'));
+        [SCREEN_TEXT.ui.gameOver.retry, G.progress.intro ? SCREEN_TEXT.ui.gameOver.returnBase : SCREEN_TEXT.ui.gameOver.titleOption].forEach((o, i) => text((G.goSel === i ? SCREEN_TEXT.symbols.cursor : '') + o, mid, 120 + i * 14, G.goSel === i ? '#ffffff' : '#8078a8', 'center'));
 }
 // ---------- ENDING ----------
 function updateEnding() { G.st++; if (G.st > 300 && btnp('ui_ok'))
     goTitle(); }
 function drawEnding() {
-    const th = buildTheme('city');
+    const th = buildTheme('city'), mid = W >> 1;
     ctx.drawImage(th.skyC, 0, 0);
     const sunY = Math.max(110, 190 - G.st * 0.05);
     ctx.fillStyle = '#fff0c0';
     ctx.beginPath();
-    ctx.arc(190, sunY, 18, 0, 7);
+    ctx.arc(UI_OX + 190, sunY, 18, 0, 7);
     ctx.fill();
     ctx.drawImage(th.farC, -40, 0);
+    ctx.drawImage(th.farC, 512 - 40, 0);
     ctx.drawImage(th.midC, -120, 0);
+    ctx.drawImage(th.midC, 512 - 120, 0);
     ctx.fillStyle = '#0c0818';
     ctx.fillRect(0, 180, W, 44);
     ctx.fillStyle = '#1c1430';
-    ctx.fillRect(20, 176, 90, 4);
-    drawScaled(SPR.hero[0][(G.st % 240) < 8 ? 'blink' : 'idle'], 60, 176, 1);
+    ctx.fillRect(UI_OX + 20, 176, 90, 4);
+    drawScaled(SPR.hero[0][(G.st % 240) < 8 ? 'blink' : 'idle'], UI_OX + 60, 176, 1);
     ctx.fillStyle = 'rgba(4,2,12,0.55)';
     ctx.fillRect(0, 0, W, 100);
     const y0 = 100 - G.st * 0.25;
     ENDING.forEach((l, i) => {
         const y = y0 + i * 12 + 40;
         if (y > -8 && y < 100)
-            text(l, 128, y, l === SCREEN_TEXT.ui.ending.end || l === SCREEN_TEXT.logo.giga.trim() + ' ' + SCREEN_TEXT.logo.y ? '#ffe070' : '#e0d8ff', 'center');
+            text(l, mid, y, l === SCREEN_TEXT.ui.ending.end || l === SCREEN_TEXT.logo.giga.trim() + ' ' + SCREEN_TEXT.logo.y ? '#ffe070' : '#e0d8ff', 'center');
     });
     if (y0 + ENDING.length * 12 + 40 < 50)
-        text(SCREEN_TEXT.ui.ending.end, 128, 44, '#ffe070', 'center');
+        text(SCREEN_TEXT.ui.ending.end, mid, 44, '#ffe070', 'center');
 }
 // ---------- CONFIG (keyboard / gamepad remapping) ----------
 function goConfig(ret) {
@@ -1279,12 +1301,12 @@ function updateConfig() {
     }
 }
 function drawConfig() {
-    const c = G.cfg, rows = cfgRows(), dev = cfgDev(), blink = (G.t >> 3) & 1;
+    const c = G.cfg, rows = cfgRows(), dev = cfgDev(), blink = (G.t >> 3) & 1, mid = W >> 1;
     starfield(0.3);
-    panel(4, 4, 248, 216);
-    text(SCREEN_TEXT.ui.config.title, 128, 9, '#ffe070', 'center');
+    panel(UI_OX + 4, 4, 248, 216);
+    text(SCREEN_TEXT.ui.config.title, mid, 9, '#ffe070', 'center');
     [SCREEN_TEXT.ui.config.keyboard, SCREEN_TEXT.ui.config.gamepad].forEach((t, i) => {
-        const x = i ? 176 : 80, on = c.tab === i;
+        const x = UI_OX + (i ? 176 : 80), on = c.tab === i;
         if (on) {
             ctx.fillStyle = '#3a2c78';
             ctx.fillRect(x - 32, 19, 64, 11);
@@ -1294,31 +1316,31 @@ function drawConfig() {
         text(t, x, 21, on ? '#ffffff' : '#6a6090', 'center');
     });
     if (c.row === 0 && blink) {
-        text(SCREEN_TEXT.symbols.left, 38, 21, '#ffe070');
-        text(SCREEN_TEXT.symbols.right, 213, 21, '#ffe070');
+        text(SCREEN_TEXT.symbols.left, UI_OX + 38, 21, '#ffe070');
+        text(SCREEN_TEXT.symbols.right, UI_OX + 213, 21, '#ffe070');
     }
     if (c.tab) {
         const p = Input.pad, id = p ? p.id.replace(/\(.*?\)/g, '').replace(/[^\w .+-]/g, '').trim() : '';
-        text(p ? SCREEN_TEXT.format.gamepadPrompt(id) : SCREEN_TEXT.ui.config.noGamepad, 128, 33, p ? '#8078a8' : '#ff8080', 'center', null);
+        text(p ? SCREEN_TEXT.format.gamepadPrompt(id) : SCREEN_TEXT.ui.config.noGamepad, mid, 33, p ? '#8078a8' : '#ff8080', 'center', null);
     }
     const y0 = 44, rh = 11;
     for (let i = 1; i < rows.length; i++) {
         const r = rows[i], y = y0 + (i - 1) * rh, sel = c.row === i;
         if (sel) {
             ctx.fillStyle = '#2a2058';
-            ctx.fillRect(8, y - 2, 240, 11);
+            ctx.fillRect(UI_OX + 8, y - 2, 240, 11);
         }
         if (!r.a) {
-            text(r.reset ? SCREEN_TEXT.ui.config.reset : SCREEN_TEXT.ui.config.back, 16, y, sel ? '#ffffff' : '#b0a8d8');
+            text(r.reset ? SCREEN_TEXT.ui.config.reset : SCREEN_TEXT.ui.config.back, UI_OX + 16, y, sel ? '#ffffff' : '#b0a8d8');
             continue;
         }
         if (!c.L && btn(r.a.id)) {
             ctx.fillStyle = '#50ff98';
-            ctx.fillRect(10, y + 2, 3, 3);
+            ctx.fillRect(UI_OX + 10, y + 2, 3, 3);
         }
-        text(r.a.name, 16, y, sel ? '#ffffff' : '#b0a8d8');
+        text(r.a.name, UI_OX + 16, y, sel ? '#ffffff' : '#b0a8d8');
         for (let s = 0; s < SLOTS; s++) {
-            const x = 72 + s * 60, t = Input.binds[dev][r.a.id][s], cur = sel && c.col === s, lis = cur && c.L;
+            const x = UI_OX + 72 + s * 60, t = Input.binds[dev][r.a.id][s], cur = sel && c.col === s, lis = cur && c.L;
             if (cur) {
                 ctx.fillStyle = lis ? (blink ? '#ffe070' : '#a08020') : '#8a7cd0';
                 ctx.fillRect(x - 3, y - 2, 58, 1);
@@ -1336,19 +1358,19 @@ function drawConfig() {
     }
     const fy = 199;
     if (c.L) {
-        text(SCREEN_TEXT.format.bindFor(c.tab ? SCREEN_TEXT.ui.config.listenButton : SCREEN_TEXT.ui.config.listenKey, rows[c.row].a.name), 128, fy, '#ffe070', 'center');
-        text(c.tab ? SCREEN_TEXT.ui.config.cancelClearTimeout(Math.ceil((361 - c.L.t) / 60)) : SCREEN_TEXT.ui.config.cancelClear, 128, fy + 10, '#9890c0', 'center');
+        text(SCREEN_TEXT.format.bindFor(c.tab ? SCREEN_TEXT.ui.config.listenButton : SCREEN_TEXT.ui.config.listenKey, rows[c.row].a.name), mid, fy, '#ffe070', 'center');
+        text(c.tab ? SCREEN_TEXT.ui.config.cancelClearTimeout(Math.ceil((361 - c.L.t) / 60)) : SCREEN_TEXT.ui.config.cancelClear, mid, fy + 10, '#9890c0', 'center');
     }
     else if (c.msgT > 0)
-        text(c.msg, 128, fy + 5, '#50ff98', 'center');
+        text(c.msg, mid, fy + 5, '#50ff98', 'center');
     else if (c.tab) {
         const n = (a) => padName(Input.first('pad', a));
-        text(SCREEN_TEXT.ui.config.remapActions(n('jump'), n('shoot'), n('dash')), 128, fy, '#9890c0', 'center');
-        text(SCREEN_TEXT.format.actionSwitch(n('prev'), n('next')), 128, fy + 10, '#6a6090', 'center');
+        text(SCREEN_TEXT.ui.config.remapActions(n('jump'), n('shoot'), n('dash')), mid, fy, '#9890c0', 'center');
+        text(SCREEN_TEXT.format.actionSwitch(n('prev'), n('next')), mid, fy + 10, '#6a6090', 'center');
     }
     else {
-        text(SCREEN_TEXT.ui.config.bindKeys, 128, fy, '#9890c0', 'center');
-        text(SCREEN_TEXT.ui.config.arrowSelect(keyName(Input.first('keys', 'prev')), keyName(Input.first('keys', 'next'))), 128, fy + 10, '#6a6090', 'center');
+        text(SCREEN_TEXT.ui.config.bindKeys, mid, fy, '#9890c0', 'center');
+        text(SCREEN_TEXT.ui.config.arrowSelect(keyName(Input.first('keys', 'prev')), keyName(Input.first('keys', 'next'))), mid, fy + 10, '#6a6090', 'center');
     }
 }
 // ---------- main loop ----------
@@ -1384,7 +1406,7 @@ function frame(now) {
     ctx.imageSmoothingEnabled = false;
     STATES[G.state][1]();
     if (G.saveWarning > 0)
-        text(SCREEN_TEXT.format.saveWarning, 128, 4, '#ffb060', 'center');
+        text(SCREEN_TEXT.format.saveWarning, W / 2, 4, '#ffb060', 'center');
     present();
     requestAnimationFrame(frame);
 }

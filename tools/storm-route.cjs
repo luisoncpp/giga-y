@@ -94,8 +94,8 @@ function mainRoute(options = {}) {
   d.go(1940); d.chain(GALLERY, 'gallery trench');
   d.go(2165); d.hopTo(2184, 224, 'cabinet step'); d.hopTo(2240, 192, 'cabinet top');
   d.clearAir(2150, 2500, 'gallery drone');
-  if (d.combat) { d.go(2296); d.wait('G.player.onGround', 'into the gap before the turret', 40, ['right']); d.jumpClear(2300, 2330, 'gallery turret'); }
-  d.go(2340); d.wait('G.player.onGround&&G.player.y+26===240', 'off the cabinet and perch', 60, ['right']);
+  if (d.combat) { d.go(2296); d.wait('G.player.onGround', 'into the gap before the turret', 40, ['right']); d.jumpClear(2300, 2330, 'gallery turret'); d.hopTo(2340, 240, 'over the turret perch'); }
+  else { d.go(2340); d.wait('G.player.onGround&&G.player.y+26===240', 'off the cabinet and perch', 60, ['right']); }
   d.passArc('gal-arc-1', 2400); d.passArc('gal-arc-2', 2436);
   d.hopTo(2470, 224, 'stair 1'); d.hopTo(2510, 208, 'stair 2'); d.hopTo(2580, 176, 'roof');
   d.go(2600); assert.equal(s.game.run('Math.round((G.checkpoint.x-8)/16)'), 161, 'roof checkpoint');

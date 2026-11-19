@@ -88,10 +88,15 @@ const read = s => s.game.run('({phase:G.phase,player:G.player.state,x:cx(G.playe
   assert.equal(read(s).player,'dead','death follows world bottom rather than previous viewport');
   const draw=arenaFixture();
   draw.game.run(`window.blitCalls=[];window.rectCalls=[];ctx.drawImage=(...a)=>blitCalls.push(a.slice(1));ctx.fillRect=(...a)=>rectCalls.push(a);G.level.lava=[[5,26]];G.camx=0;G.camy=224;drawLevelTiles();`);
-  assert.deepEqual(Array.from(draw.game.run('blitCalls[0]')),[0,224,256,224,0,0,256,224]);
+  assert.deepEqual(Array.from(draw.game.run('blitCalls[0]')),[0,224,400,224,0,0,400,224]);
   assert.equal(draw.game.run('rectCalls.some(r=>r[0]===80&&r[1]===192&&r[2]===16&&r[3]===16)'),true,'lava matches lower collision rows');
   assert.equal(draw.game.run('blitCalls.some(r=>r.length===8&&r[4]===256&&r[5]===128&&r[6]===16&&r[7]===48)'),true,'translated shutter draws relative to camera (the shutter art is blitted, cropped from its bottom)');
-  pass('valid offscreen floor, world-bottom death and translated terrain/lava/shutter drawing');
+  // Boss encounters lock to 4:3 (256x224) pillarboxed inside the 400x224 buffer.
+  assert.deepEqual(JSON.parse(draw.game.run('JSON.stringify(activeView())')),{w:400,ox:0},'traversal uses full widescreen');
+  draw.game.run(`G.phase='boss';G.camx=256;G.camy=224;blitCalls.length=0;drawLevelTiles();`);
+  assert.deepEqual(JSON.parse(draw.game.run('JSON.stringify(activeView())')),{w:256,ox:72},'boss fight uses 4:3 pillarboxed view');
+  assert.deepEqual(Array.from(draw.game.run('blitCalls[0]')),[256,224,256,224,0,0,256,224],'boss room terrain blits at 256px width');
+  pass('valid offscreen floor, world-bottom death and translated terrain/lava/shutter drawing (widescreen traversal + 4:3 boss)');
 }
 
 {

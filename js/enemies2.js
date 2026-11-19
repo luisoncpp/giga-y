@@ -3,7 +3,7 @@
 // Sizes run from a 6 px Gnat to a 40 px Carrier. Art lives in enemy-sprites.ts (rosterSprites).
 // Actors created by other actors have no spawn marker, so they remove themselves once well outside the view.
 function farOffCamera(e, margin) {
-    return e.x + e.w < G.camx - margin || e.x > G.camx + W + margin || e.y + e.h < G.camy - margin || e.y > G.camy + H + margin;
+    return e.x + e.w < G.camx - margin || e.x > G.camx + activeViewW() + margin || e.y + e.h < G.camy - margin || e.y > G.camy + H + margin;
 }
 // Ground-following wave (Juggernaut stomp): runs along the floor, drops down steps of up to 16 px, dies at walls or ledges.
 function groundWaveUpdate(s) {

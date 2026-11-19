@@ -50,12 +50,12 @@ function tickAchievementBanner(): void {
     SFX('upgrade');
   }
 }
-function drawAchievementBanner(): void {
+function drawAchievementBanner(mid = W >> 1): void {
   const b = G.achBanner;
   if (!b) return;
-  panel(40, 30, 176, 20);
-  text(SCREEN_TEXT.achievements.banner, 128, 35, '#ffe070', 'center');
-  text(b.name, 128, 43, '#ffffff', 'center');
+  panel(mid - 88, 30, 176, 20);
+  text(SCREEN_TEXT.achievements.banner, mid, 35, '#ffe070', 'center');
+  text(b.name, mid, 43, '#ffffff', 'center');
 }
 
 // ---------- Trophy Gallery ----------

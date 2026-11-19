@@ -1994,7 +1994,7 @@ function loadLevel(id: string): Level {
     else if (c === 'C') L.checkpoints.push({ x: x * 16 + 8, y: (y + 1) * 16, on: false });
     else if (c !== '.') L.spawns.push({ k: c, x: x * 16 + 8, y: (y + 1) * 16, ent: null, seen: false, gone: false });
   }
-  L.bossRoomX = L.door ? L.door.col * 16 : LW * 16 - W;
+  L.bossRoomX = L.door ? L.door.col * 16 : LW * 16 - BOSS_W;
   L.bossRoomY = L.door ? (L.door.bot + 1) * 16 - 176 : (def.bossRoomY === undefined ? 0 : def.bossRoomY);
   if (!Number.isInteger(L.bossRoomY) || L.bossRoomY < 0 || L.bossRoomY + H > LH * 16) throw new Error('Invalid boss arena view: ' + id);
   installWorldMetadata(L, rows);
@@ -2534,7 +2534,7 @@ const aqueductInteriors: AqueductRoom[] = [
   [[98, 3, 2, 3], Infinity, 'tiles'], [[106, 3, 2, 3], Infinity, 'tiles'], [[108, 3, 2, 2], Infinity, 'tiles'], [[118, 3, 2, 3], Infinity, 'tiles'],
   [[124, 3, 2, 3], Infinity, 'tiles'], [[132, 3, 2, 3], Infinity, 'tiles'],
   [[150, 17, 18, 8], 304, 'tiles'], [[174, 17, 18, 8], 304, 'tiles'], [[240, 9, 3, 2], Infinity, 'dark'], [[253, 15, 11, 2], Infinity, 'dark'],
-  [[264, 11, 6, 14], 272, 'tiles'], [[270, 18, 18, 7], 0, 'culvert'], [[288, 18, 16, 7], Infinity, 'tiles'],
+  [[264, 11, 6, 14], 272, 'tiles'], [[270, 18, 18, 8], 0, 'culvert'], [[288, 18, 16, 7], Infinity, 'tiles'],
 ];
 // Clue dressing (design page, Secrets): staple rungs down the west face of both shafts in rows 12-13 with an amber lamp at
 // the lip; Gate 5's housing lamp is drawn with the gate (world-art.ts) and the sump-mouth bubbles with the water.
@@ -2543,7 +2543,7 @@ const aqueductShaftClues = [48 * 16, 264 * 16];
 // lamps, gate sills, the overhead pipe, the gantry beam and the valve fittings are painted in front. Modules live in stage-art.ts.
 function paintAqueductDetails(g: CanvasRenderingContext2D, L: Level) {
   const hidden = (col: number, row: number) => aqueductHiddenCells.some(([x, y, w, h]) => col >= x && col < x + w && row >= y && row < y + h);
-  const open = (col: number, row: number) => { const v = tileAt2(L, col, row); return (v === T_EMPTY || v === T_CRACK) && !hidden(col, row); };
+  const open = (col: number, row: number) => { const v = tileAt2(L, col, row); return (v === T_EMPTY || v === T_CRACK || v === T_SPIKE || v === T_SPIKED) && !hidden(col, row); };
   const solid = (col: number, row: number) => !open(col, row) && (isSolidT(tileAt2(L, col, row)) || hidden(col, row));
   const rooms: AqueductRoom[] = L.door ? [...aqueductInteriors, [[L.door.col + 1, L.bossRoomY / 16, L.w - L.door.col - 1, H / 16], 288, 'arena']] : aqueductInteriors;
   const inRoom = (col: number, row: number) => rooms.some(([[x, y, w, h]]) => col >= x && col < x + w && row >= y && row < y + h);
@@ -2816,15 +2816,16 @@ function drawBackground() {
   if(th.nearC) drawLayer(th.nearFrames?.[(G.level.playAge>>3)%th.nearFrames.length]||th.nearC,0.65);
 }
 function drawLevelTiles() {
-  const L = G.level, cx = G.camx, cy = G.camy;
-  const sx0 = clamp(cx, 0, Math.max(0, L.canvas.width - W));
+  const L = G.level, cx = G.camx, cy = G.camy, vw = activeViewW();
+  const pad = L.id === 'hub' && typeof hubRoomView === 'function' ? (hubRoomView()?.pad ?? 0) : 0;
+  const sx0 = clamp(cx - pad, 0, Math.max(0, L.canvas.width - vw));
   const sy0 = clamp(cy, 0, Math.max(0, L.canvas.height - H));
-  const sw = Math.min(W, L.canvas.width - sx0), sh = Math.min(H, L.canvas.height - sy0);
+  const sw = Math.min(vw, L.canvas.width - sx0), sh = Math.min(H, L.canvas.height - sy0);
   if (sw > 0 && sh > 0) ctx.drawImage(L.canvas, sx0, sy0, sw, sh, sx0 - cx, sy0 - cy, sw, sh);
   // animated lava: slow bright veins, dark crust drifting, wavy glowing surface with bubbles
   for (const [x, y] of L.lava) {
     const sx = x * 16 - cx, sy = y * 16 - cy;
-    if (sx < -16 || sx > W || sy < -16 || sy > H) continue;
+    if (sx < -16 || sx > vw || sy < -16 || sy > H) continue;
     const top = tileAt(x, y - 1) !== T_LAVA;
     ctx.fillStyle = '#b82a0c'; ctx.fillRect(sx, sy, 16, 16);
     for (let i = 0; i < 16; i++) {

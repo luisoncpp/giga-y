@@ -1,6 +1,7 @@
 'use strict';
-// ---------- Display: fixed logical resolution, integer-scaled blit ----------
-const W = 256, H = 224, TS = 16;
+// ---------- Display: widescreen logical resolution (4:3 reserved for boss encounters), integer-scaled blit ----------
+const W = 400, H = 224, TS = 16;
+const BOSS_W = 256, UI_OX = (W - BOSS_W) >> 1;
 const screenCv = document.getElementById('screen');
 document.title = SCREEN_TEXT.browserTitle;
 const sctx = screenCv.getContext('2d');
@@ -29,6 +30,40 @@ function present() {
     sctx.fillRect(0, 0, screenCv.width, screenCv.height);
     sctx.drawImage(buf, 0, 0, W, H, VIEW.ox, VIEW.oy, W * VIEW.s, H * VIEW.s);
 }
+// Active gameplay viewport: full widescreen everywhere except boss encounters (4:3 pillarboxed, narrowing smoothly during door pan).
+function activeView() {
+    const inStage = G.state === 'play' || (G.state === 'pause' && G.pauseRet === 'play');
+    if (!inStage)
+        return { w: W, ox: 0 };
+    if (G.phase === 'bossintro' || G.phase === 'boss' || G.phase === 'victory')
+        return { w: BOSS_W, ox: UI_OX };
+    if (G.phase === 'door' && G.doorStage >= 1 && G.level) {
+        const start = G.doorCamX0 ?? (G.level.bossRoomX - (W - 16));
+        const span = G.level.bossRoomX - start;
+        const u = span > 0 ? clamp((G.camx - start) / span, 0, 1) : 1;
+        const ox = Math.round(u * UI_OX);
+        return { w: W - ox * 2, ox };
+    }
+    return { w: W, ox: 0 };
+}
+function activeViewW() { return activeView().w; }
+function withPlayView(fn) {
+    const v = activeView();
+    if (v.ox > 0) {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, W, H);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(v.ox, 0, v.w, H);
+        ctx.clip();
+        ctx.translate(v.ox, 0);
+        fn(v.w);
+        ctx.restore();
+    }
+    else {
+        fn(v.w);
+    }
+}
 // ---------- Global game state ----------
 const G = {
     state: 'title', t: 0, camx: 0, camy: 0,
@@ -39,7 +74,7 @@ const G = {
 };
 // Screen and hub fields start here, typed by GameState rather than by the literal above.
 Object.assign(G, {
-    pauseRet: 'play', pauseFocus: 'w0', pauseT: 99, stageRematch: false,
+    pauseRet: 'play', pauseFocus: 'w0', pauseT: 99, stageRematch: false, doorCamX0: 0,
     hub: null, rematch: null, gauntlet: null, achQueue: [], achBanner: null, hold: null,
 });
 const SAVE_KEY = 'novavanguard_save';

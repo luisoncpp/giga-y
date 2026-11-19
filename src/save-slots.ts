@@ -67,37 +67,39 @@ function saveMilestone(p: Progress): string {
 }
 
 function drawSaveSlot(slot: SaveSlot): void {
-  const y = 40 + (slot - 1) * 49, selected = G.saves.slot === slot;
+  const y = 40 + (slot - 1) * 49, selected = G.saves.slot === slot, mid = W >> 1;
   const record = readSaveSlot(slot);
-  panel(12, y, 232, 44);
-  if (selected) pauseBrackets(12, y, 232, 44);
+  panel(UI_OX + 12, y, 232, 44);
+  if (selected) pauseBrackets(UI_OX + 12, y, 232, 44);
   const col = selected ? '#ffffff' : '#9890c0';
-  text((selected ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.format.slot(slot), 20, y + 6, col);
+  text((selected ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.format.slot(slot), UI_OX + 20, y + 6, col);
   if (record.status !== 'ready') {
     const label = record.status === 'empty' ? SCREEN_TEXT.saves.empty : record.status === 'invalid' ? SCREEN_TEXT.saves.unreadable : SCREEN_TEXT.saves.storageUnavailable;
-    text(label, 128, y + 24, record.status === 'empty' ? '#8078a8' : '#ffb060', 'center');
+    text(label, mid, y + 24, record.status === 'empty' ? '#8078a8' : '#ffb060', 'center');
     return;
   }
   const p = record.progress, count = (prefix: string) => p.collectibles.filter(id => id.startsWith(prefix)).length;
-  text(saveMilestone(p), 236, y + 6, '#80f0d0', 'right');
-  text(SCREEN_TEXT.format.saveMasters(MASTER_KEYS.filter(k => p[k]).length, p.rematches.length), 24, y + 20, col);
-  text(SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), 24, y + 31, '#9890c0');
+  text(saveMilestone(p), UI_OX + 236, y + 6, '#80f0d0', 'right');
+  text(SCREEN_TEXT.format.saveMasters(MASTER_KEYS.filter(k => p[k]).length, p.rematches.length), UI_OX + 24, y + 20, col);
+  text(SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), UI_OX + 24, y + 31, '#9890c0');
 }
 
 function drawSaveReplace(): void {
-  panel(20, 69, 216, 90);
-  text(SCREEN_TEXT.format.replaceSlot(G.saves.slot), 128, 80, '#ffe070', 'center');
-  text(SCREEN_TEXT.saves.replacementWarning, 128, 98, '#c8c0e8', 'center');
-  text((G.saves.replace ? '' : SCREEN_TEXT.symbols.cursor) + SCREEN_TEXT.saves.cancel, 86, 132, G.saves.replace ? '#8078a8' : '#ffffff', 'center');
-  text((G.saves.replace ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.saves.replace, 174, 132, G.saves.replace ? '#ffffff' : '#8078a8', 'center');
+  const mid = W >> 1;
+  panel(UI_OX + 20, 69, 216, 90);
+  text(SCREEN_TEXT.format.replaceSlot(G.saves.slot), mid, 80, '#ffe070', 'center');
+  text(SCREEN_TEXT.saves.replacementWarning, mid, 98, '#c8c0e8', 'center');
+  text((G.saves.replace ? '' : SCREEN_TEXT.symbols.cursor) + SCREEN_TEXT.saves.cancel, UI_OX + 86, 132, G.saves.replace ? '#8078a8' : '#ffffff', 'center');
+  text((G.saves.replace ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.saves.replace, UI_OX + 174, 132, G.saves.replace ? '#ffffff' : '#8078a8', 'center');
 }
 
 function drawSaveMenu(): void {
+  const mid = W >> 1;
   starfield(0.3);
-  text(G.saves.mode === 'new' ? SCREEN_TEXT.saves.newTitle : SCREEN_TEXT.saves.continueTitle, 128, 18, '#80f0d0', 'center');
+  text(G.saves.mode === 'new' ? SCREEN_TEXT.saves.newTitle : SCREEN_TEXT.saves.continueTitle, mid, 18, '#80f0d0', 'center');
   for (const slot of SAVE_SLOTS) drawSaveSlot(slot);
   if (G.saves.confirm) drawSaveReplace();
-  if (G.saves.message) text(G.saves.message, 128, 189, '#ffb060', 'center');
+  if (G.saves.message) text(G.saves.message, mid, 189, '#ffb060', 'center');
   const help = usingPad() ? SCREEN_TEXT.saves.helpPad(bindLabel('jump'), bindLabel('dash')) : SCREEN_TEXT.saves.helpKeyboard;
-  text(help, 128, 207, '#9890c0', 'center');
+  text(help, mid, 207, '#9890c0', 'center');
 }

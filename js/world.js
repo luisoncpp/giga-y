@@ -1528,7 +1528,7 @@ function updateWorldHazards(P = G.player) {
     }
 }
 function worldOnScreen(r) {
-    return r[0] + r[2] > G.camx - 16 && r[0] < G.camx + W + 16 && r[1] + r[3] > G.camy - 16 && r[1] < G.camy + H + 16;
+    return r[0] + r[2] > G.camx - 16 && r[0] < G.camx + activeViewW() + 16 && r[1] + r[3] > G.camy - 16 && r[1] < G.camy + H + 16;
 }
 // One-shot cues on state changes, then machine effects on other actors. Runs
 // after ordinary entities update and before the player.

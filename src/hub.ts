@@ -97,10 +97,16 @@ function updateHub(): void {
   if (P.state === 'normal' && btnp('up')) hubInteract();
 }
 // The camera stays inside the room Giga is standing in. Wings keep one view per floor (y0 of the room); in the atrium it follows
-// her feet, so crossing from the atrium into a wing never jumps. `snap` jumps at once (entries, placements); otherwise it eases.
+// her feet, so crossing from the atrium into a wing never jumps. Rooms narrower than W (Trans Server) pin camx to room.x0 and
+// centre themselves visually via hubRoomView(). `snap` jumps at once (entries, placements); otherwise it eases.
+function hubRoomView(): { ox: number; pad: number } | null {
+  if (!G.level || G.level.id !== 'hub' || !G.player) return null;
+  const room = hubRoomAt(cx(G.player), G.player.y + G.player.h), rw = room.x1 - room.x0;
+  return rw < W ? { ox: (W - rw) >> 1, pad: 16 } : null;
+}
 function hubCamera(snap = false): void {
   const P = G.player, x = cx(P), feet = P.y + P.h, room = hubRoomAt(x, feet);
-  G.camx = Math.round(clamp(x - W / 2, room.x0, room.x1 - W));
+  G.camx = room.x1 - room.x0 <= W ? room.x0 : Math.round(clamp(x - W / 2, room.x0, room.x1 - W));
   let ty = room.y0;
   if (room.id === 'concourse') ty = x >= 512 && x < 896 ? clamp(feet - 176, 0, 224) : (feet <= 288 ? 0 : 224);
   G.camy = Math.round(snap ? ty : approach(G.camy, ty, 4));
@@ -240,7 +246,8 @@ function drawHub(): void {
 }
 // The ▲ marker bobs over Giga when she can use something here (hub points and armor capsules in reach).
 function drawInteractMarker(): void {
-  const P = G.player, x = Math.round(cx(P) - G.camx), y = Math.round(P.y - G.camy - 10 - ((G.t >> 3) & 1) * 2);
+  const P = G.player, hr = hubRoomView();
+  const x = Math.round(cx(P) - G.camx) + (hr ? hr.ox : 0), y = Math.round(P.y - G.camy - 10 - ((G.t >> 3) & 1) * 2);
   ctx.fillStyle = '#ffe070';
   ctx.fillRect(x, y, 1, 1); ctx.fillRect(x - 1, y + 1, 3, 1); ctx.fillRect(x - 2, y + 2, 5, 1);
 }
@@ -249,24 +256,25 @@ const HUB_DIALOG_ROW_PX = 224;
 const wrapDialogLine = (line: string): string[] => wrapTextPx(line, HUB_DIALOG_ROW_PX);
 function drawHubDialog(d: HubDialog): void {
   const [who, line] = d.lines[d.i];
-  panel(8, 152, 240, 56);
-  panel(12, 142, textWidth(who) + 8, 12);
-  text(who, 16, 145, '#ffe070');
-  wrapDialogLine(line).forEach((row, i) => text(row, 16, 170 + i * 10, '#ffffff'));
+  panel(UI_OX + 8, 152, 240, 56);
+  panel(UI_OX + 12, 142, textWidth(who) + 8, 12);
+  text(who, UI_OX + 16, 145, '#ffe070');
+  wrapDialogLine(line).forEach((row, i) => text(row, UI_OX + 16, 170 + i * 10, '#ffffff'));
   ctx.fillStyle = '#ffe070';
-  ctx.fillRect(236, 196, 5, 1); ctx.fillRect(237, 197, 3, 1); ctx.fillRect(238, 198, 1, 1);
+  ctx.fillRect(UI_OX + 236, 196, 5, 1); ctx.fillRect(UI_OX + 237, 197, 3, 1); ctx.fillRect(UI_OX + 238, 198, 1, 1);
 }
 // The prompt's panel is at least the old 176 px wide and grows to fit a longer prompt, centred on the screen.
 function drawHubChoice(c: HubChoice): void {
-  const w = Math.max(176, textWidth(c.prompt) + 16);
+  const w = Math.max(176, textWidth(c.prompt) + 16), mid = W >> 1;
   panel((W - w) >> 1, 100, w, 52);
-  text(c.prompt, 128, 108, '#ffffff', 'center');
-  text((c.sel === 0 ? SCREEN_TEXT.symbols.cursor : SCREEN_TEXT.symbols.blankChoice) + SCREEN_TEXT.hub.dialog.yes, 96, 126, c.sel === 0 ? '#ffe070' : '#9890c0');
-  text((c.sel === 1 ? SCREEN_TEXT.symbols.cursor : SCREEN_TEXT.symbols.blankChoice) + SCREEN_TEXT.hub.dialog.no, 96, 138, c.sel === 1 ? '#ffe070' : '#9890c0');
+  text(c.prompt, mid, 108, '#ffffff', 'center');
+  text((c.sel === 0 ? SCREEN_TEXT.symbols.cursor : SCREEN_TEXT.symbols.blankChoice) + SCREEN_TEXT.hub.dialog.yes, mid - 32, 126, c.sel === 0 ? '#ffe070' : '#9890c0');
+  text((c.sel === 1 ? SCREEN_TEXT.symbols.cursor : SCREEN_TEXT.symbols.blankChoice) + SCREEN_TEXT.hub.dialog.no, mid - 32, 138, c.sel === 1 ? '#ffe070' : '#9890c0');
 }
 function drawHubCard(card: { lines: string[]; t: number }): void {
-  panel(40, 84, 176, 12 + card.lines.length * 12);
-  card.lines.forEach((l, i) => text(l, 128, 92 + i * 12, '#ffe070', 'center'));
+  const mid = W >> 1;
+  panel(mid - 88, 84, 176, 12 + card.lines.length * 12);
+  card.lines.forEach((l, i) => text(l, mid, 92 + i * 12, '#ffe070', 'center'));
 }
 function drawHubFade(f: HubFade): void {
   ctx.fillStyle = 'rgba(0,0,0,' + (f.phase === 'hold' ? 1 : f.t / 16) + ')';

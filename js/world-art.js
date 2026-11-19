@@ -2590,6 +2590,7 @@ function drawWorldWater() {
         const [rx, ry, rw, rh] = g.rect;
         const c0 = Math.max(rx >> 4, camx >> 4), c1 = Math.min(((rx + rw) >> 4) - 1, (camx + W - 1) >> 4);
         const r0 = Math.max(ry >> 4, camy >> 4), r1 = Math.min(((ry + rh) >> 4) - 1, (camy + H - 1) >> 4);
+        const rBot = (ry + rh) >> 4, showBot = rBot >= (camy >> 4) && rBot <= ((camy + H - 1) >> 4);
         const tierOf = (r) => { const d = r * 16 - ry; return d < 32 ? 0 : d < 80 ? 1 : 2; };
         for (let r = r0; r <= r1; r++) {
             const k = tierOf(r), seam = r > ry >> 4 && tierOf(r - 1) !== k;
@@ -2612,6 +2613,14 @@ function drawWorldWater() {
                         ctx.fillRect(x + i, y + j, 1, 1);
                     }
             }
+        }
+        if (showBot) {
+            const k = tierOf(rBot);
+            ctx.globalAlpha = T.alpha[k];
+            ctx.fillStyle = T.tint[k];
+            for (let c = c0; c <= c1; c++)
+                if (tileAt2(L, c, rBot) === T_SPIKE)
+                    ctx.fillRect(c * 16 - camx, rBot * 16 - camy, 16, 16);
         }
         ctx.globalAlpha = 1;
         for (let c = c0; c <= c1; c++) {
@@ -2639,6 +2648,10 @@ function drawWorldWater() {
                 else if (v === T_SPIKED)
                     ctx.drawImage(L.th.tiles.spikeD, c * 16 - camx, r * 16 - camy);
             }
+        if (showBot)
+            for (let c = c0; c <= c1; c++)
+                if (tileAt2(L, c, rBot) === T_SPIKE)
+                    ctx.drawImage(L.th.tiles.spike, c * 16 - camx, rBot * 16 - camy);
     }
 }
 // Splash droplets thrown up when Giga crosses a surface (debris kind 'splash'): four droplet shapes, lit top-left.
