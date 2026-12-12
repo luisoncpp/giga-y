@@ -156,7 +156,7 @@ function mainRoute(options = {}) {
   d.go(3232); d.wait('G.player.ride&&G.player.ride.meta.id=="dock-deck"', 'airship boarding', 30);
   d.wait('G.player.ride&&worldGimmickState(G.player.ride.meta,G.level.playAge)==="dwell1"', 'airship arrival', 200);
   d.go(3430); d.landFeet(288, 'east of the airship deck');
-  d.cross({ id: 'dock-headwind', wait: 3430, edge: 3472 + OVERHANG, start: 125, feet: 288, label: 'T3' });
+  d.cross({ id: 'dock-headwind', wait: 3430, edge: 3472 + OVERHANG, start: 125, feet: 288, label: 'T3' }); d.go(3600);
   d.clear(3600, 3900, 'rest deck roller');
   d.go(3925); checkpoint(244);
 
