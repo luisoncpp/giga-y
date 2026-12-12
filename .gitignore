@@ -53,3 +53,6 @@ node_modules/
 /assets/select-portraits-v2
 /assets/tortoise-rework-v1
 /assets/trophies
+
+# Local-only reference articles: not part of the published repo
+/articles
