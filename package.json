@@ -7,9 +7,12 @@
     "build": "tsc && node tools/stamp-versions.cjs",
     "itch:zip": "node tools/make-itch-zip.cjs --build",
     "watch": "tsc -w",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build && node tools/collect-desktop-build.cjs"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "2.12.4",
     "typescript": "^5.9.0"
   }
 }
