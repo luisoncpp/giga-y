@@ -157,11 +157,11 @@ inVM(() => {
   const { a } = T, R = T.stage();
   a(R.l === 4880 && R.r === 5104 && R.floor === 176 && R.top === 32, 'arena bounds are the old page numbers: ' + JSON.stringify(R));
   a(BOSS_TYPES.rhino === Rhino && BOSS_DISPLAY.rhino.ctor === Rhino, 'registry holds the Rhino constructor');
-  a(BOSS_DISPLAY.rhino.name === 'SEISMIC RHINO' && BOSS_DISPLAY.rhino.theme === 'earth' && BOSS_DISPLAY.rhino.portraitY === 44 && BOSS_DISPLAY.rhino.introY === 76, 'display metadata and portrait offsets unchanged');
+  a(BOSS_DISPLAY.rhino.theme === 'earth' && BOSS_DISPLAY.rhino.portraitY === 44 && BOSS_DISPLAY.rhino.introY === 76, 'display theme and portrait offsets unchanged');
   a(bossSprite('rhino').w === 40 && bossSprite('rhino').h === 40, 'registered portrait sprite still works');
   const b = new BOSS_TYPES.rhino(R.r - 56);
   a(b.w === 32 && b.h === 34 && b.maxhp === 28 && b.dmg === 4 && b.hp === 0 && b.state === 'enter' && b.intangible, 'constructed 28 HP, 32x34 body, contact 4, intangible');
-  a(b.bossKey === 'rhino' && b.weaknesses.join() === '6,1' && b.name === 'SEISMIC RHINO', 'Tidal Burst and Blaze Arc weaknesses');
+  a(b.bossKey === 'rhino' && b.weaknesses.join() === '6,1', 'Tidal Burst and Blaze Arc weaknesses');
   G.boss = b; G.ents = [b];
   const shot = { weapon: 0, kind: 'pellet', x: b.x, y: b.y, w: 8, h: 6 };
   let n = 0;
@@ -423,7 +423,7 @@ for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
   assert.equal(g.run('G.lives'), 3, 'no deaths on the whole run');
   advance(s, [], 329, { assertAlive: false }); assert.equal(g.run("G.state"), 'play');
   advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.state==='weaponget'&&G.wg===5&&G.progress.rhino===true&&hasWeapon(5)&&WPN[5].name==='QUAKE DRIVER'"), true, 'clear flag, weapon reward and Quake Driver');
+  assert.equal(g.run("G.state==='weaponget'&&G.wg===5&&G.progress.rhino===true&&hasWeapon(5)"), true, 'clear flag, weapon reward and Quake Driver');
   const saved = JSON.parse(g.store.get(g.run('SAVE_KEY')));
   assert.equal(saved.rhino, true, 'rhino clear is written to the save');
   const reload = createGame({ storage: Object.fromEntries(g.store) });

@@ -265,12 +265,10 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
   for (const x of [1280, 1338]) for (const [label, script] of [['walking', [[['right'], 240]]], ['a walking jump', walkJump('right')], ['a dash jump', dashJump('right')], ['kicks', [[kickPolicy(1), 300]]]]) {
     assert.equal(attempt(x, 400, noT, script).dead, true, `trench T without cards: ${label} from ${x} dies`);
   }
-  // Q2: without the cards every crossing dies, under every wheel phase; with the cards, a take-off at phase 60 (the wheel pulls from 45) does not cross, phase 2 does.
+  // Q2: since the redesign (64 px hood, bed one tile below the floor) a jump can clear the bed without the cards, by design;
+  // the bed itself stays lethal: walking off the lip without the cards dies under every wheel phase.
   const noQ2 = withoutCards('jackpot-cards-q2');
-  for (const ph of [0, 60, 130]) for (const [label, script] of [['a walking jump', walkJump('right', 24, 120)], ['a dash jump', dashJump('right')], ['kicks', [[kickPolicy(1), 300]]]]) {
-    assert.equal(attempt(2551, 400, noQ2 + atPhase(wheelId('q2'), ph), script).dead, true, `Q2 without cards: ${label} at wheel phase ${ph} dies`);
-  }
-  assert.equal(attempt(2500, 400, noQ2, dashJump('right')).dead, true, 'Q2 without cards: a dash jump with a run-up dies');
+  for (const ph of [0, 60, 130]) assert.equal(attempt(2551, 400, noQ2 + atPhase(wheelId('q2'), ph), [[['right'], 120]]).dead, true, `Q2 without cards: walking off the lip at wheel phase ${ph} dies`);
   // With the cards: a take-off at the lip (cx 2553) at wheel phase 0-36 crosses (the page's window; measured 0-40), from phase 44 the wheel drags her into the bed.
   for (const ph of [0, 12, 24, 36]) {
     const a = attempt(r.Q2.lip, 400, atPhase(wheelId('q2'), ph), [[r.q2Policy(), 160]]);
@@ -287,7 +285,7 @@ const hopOut = (dir, rim, standX) => { const h = hopper(dir); let out = false; r
   }
   const bulbsLate = attempt(3356, 400, atPhase('jackpot-bulbs-a', 100), [[edgeRunner({ hold: 24 }), 200]]);
   assert.equal(bulbsLate.dead, true, 'marquee void: a hop at the end of pair A\'s window (A off, B and C not yet in reach) dies');
-  console.log('PASS Jackpot negatives (cards and bulbs): trench T, Q2 and the marquee void kill every approach without their cards and bulbs; a Q2 take-off at wheel phase 44 or later does not cross while ones at phase 0-36 do');
+  console.log('PASS Jackpot negatives (cards and bulbs): trench T and the marquee void kill every approach without their cards and bulbs, the Q2 bed kills a walk-off; a Q2 take-off at wheel phase 44 or later does not cross while ones at phase 0-36 do');
 
   // Cage: no wheel, no lift; a tap jump or a jump in the off window does nothing.
   for (const x of [2050, 2064, 2078]) {

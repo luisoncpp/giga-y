@@ -259,7 +259,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [8, 'Gravity Anchor']]) {
   assert.equal(g.run('G.lives'), 3, 'no deaths on the whole run');
   advance(s, [], 329, { assertAlive: false }); assert.equal(g.run('G.state'), 'play');
   advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.state==='weaponget'&&G.wg===7&&G.progress.hornet===true&&hasWeapon(7)&&WPN[7].name==='HIVE NEEDLE'"), true, 'clear flag, weapon reward and Hive Needle');
+  assert.equal(g.run("G.state==='weaponget'&&G.wg===7&&G.progress.hornet===true&&hasWeapon(7)"), true, 'clear flag, weapon reward and Hive Needle');
   const saved = JSON.parse(g.store.get(g.run('SAVE_KEY')));
   assert.equal(saved.hornet, true, 'hornet clear is written to the save');
   const reload = createGame({ storage: Object.fromEntries(g.store) });

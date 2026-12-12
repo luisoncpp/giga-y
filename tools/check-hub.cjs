@@ -295,7 +295,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   walkTo(game, 1520); // the first floor pedestal (Goliath)
   runPresses(game, ['up']);
   assert.equal(game.run('G.hub.trophyInspect'), 0, 'the pedestal opens its hologram chamber');
-  assert.equal(game.run('trophyList()[0].earned(G.progress) ? trophyList()[0].name : "???"'), game.run('G.progress.intro ? "GOLIATH MK-II" : "???"'));
+  assert.equal(game.run('trophyList()[0].earned(G.progress)'), game.run('!!G.progress.intro'), 'the first trophy is earned exactly when the intro is cleared');
   runPresses(game, ['ok']); // OK closes the chamber at once
   assert.equal(game.run('G.hub.trophyInspect'), null);
   assert.equal(game.run('G.hub.dialog'), null, 'closing the chamber releases movement');
@@ -367,8 +367,8 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   walkTo(game, 1096); runPresses(game, ['up']); finishFade(game); // into the Simulator Bay
   walkTo(game, 1880); // the Nurse, at her post by the pads
   runPresses(game, ['up']);
-  assert.equal(game.run('G.hub.dialog.lines[0][0]'), 'LADY', 'the Nurse speaks as LADY');
-  assert.equal(game.run('G.hub.dialog.lines[0][1]'), 'PLEASE LET ME HELP YOU. COME INSIDE.');
+  assert.equal(game.run('G.hub.dialog.lines[0][0]'), game.run('SCREEN_TEXT.hub.dialog.nurse'), 'the Nurse speaks as LADY');
+  assert.equal(game.run('G.hub.dialog.lines[0][1]'), game.run('SCREEN_TEXT.hub.dialog.help'));
   assert.equal(game.run('wrapDialogLine(G.hub.dialog.lines[0][1]).length'), 1, 'the Healer line fits one row');
   assert.equal(game.run('wrapDialogLine("I CAN RESTORE YOUR STRENGTH. COME INSIDE. PLEASE ALSO COME BACK SOON FOR MORE HELP.").every(r => textWidth(r) <= HUB_DIALOG_ROW_PX)'), true, 'a long line wraps inside the box');
   runPresses(game, ['ok']);
@@ -382,10 +382,10 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.player.hp === G.player.maxhp && G.energy.every(e => e === 28)'), true, 'full HP and energy');
   assert.deepEqual(JSON.parse(game.run('JSON.stringify(G.progress.tanks)')), { health1: 0, health2: 0, ammo: 0 }, 'tanks are not refilled');
   assert.equal(game.run('G.gauntlet.heals'), 1, 'the heal counts toward the gauntlet run');
-  assert.equal(game.run('G.hub.card && G.hub.card.lines[0]'), 'HEALTH RESTORED', 'a notice reports the restored health after the blackout');
+  assert.equal(game.run('G.hub.card && G.hub.card.lines[0]'), game.run('SCREEN_TEXT.hub.dialog.healthRestored'), 'a notice reports the restored health after the blackout');
   walkTo(game, 1880);
   runPresses(game, ['up']);
-  assert.equal(game.run('G.hub.dialog.lines[0][1]'), 'YOUR HEALTH IS FULL.', 'a full Giga is turned away');
+  assert.equal(game.run('G.hub.dialog.lines[0][1]'), game.run('SCREEN_TEXT.hub.dialog.fullHealth'), 'a full Giga is turned away');
   pass('the Nurse in the Simulator Bay restores HP and energy through her door without refilling tanks');
 }
 
@@ -461,7 +461,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.progress.rematches.includes("mantis")'), true, 'the EX win is recorded');
   assert.equal(game.run('G.player.hp'), 12, 'an EX win restores nothing');
   assert.equal(game.run('G.lives'), 2);
-  assert.equal(game.run('G.hub.card.lines[0]'), 'X CLEAR');
+  assert.equal(game.run('G.hub.card.lines[0]'), game.run('SCREEN_TEXT.hub.dialog.exClear'));
   const after = JSON.parse(game.run('JSON.stringify(G.progress)')), before = JSON.parse(clears);
   assert.deepEqual({ ...after, rematches: 0, achievements: 0 }, { ...before, rematches: 0, achievements: 0 }, 'no other field changes');
   pass('EX win records only the rematch, returns to the Simulator door and restores nothing');
@@ -485,13 +485,13 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run("useTank('health1').amount"), 8, 'the first subtank restores HP between rematches');
   assert.equal(game.run('G.player.hp'), 18);
   assert.equal(game.run('G.progress.tanks.health1'), 0, 'the first subtank is spent normally');
-  assert.equal(game.run('gauntletBoardLines()[2]'), 'HEALS 0', 'subtank use in the base leaves the displayed heal count unchanged');
+  assert.equal(game.run('gauntletBoardLines()[2]'), game.run('SCREEN_TEXT.hub.board.heals(0)'), 'subtank use in the base leaves the displayed heal count unchanged');
   game.run("startRematch('ice');G.player.hp=10;");
   assert.equal(game.run("useTank('health2').amount"), 8, 'the second subtank restores HP during a rematch');
   assert.equal(game.run('G.player.hp'), 18);
   assert.equal(game.run('G.progress.tanks.health2'), 0, 'the second subtank is spent normally');
   game.run("finishRematch();");
-  assert.equal(game.run('gauntletBoardLines()[2]'), 'HEALS 0', 'subtank use in a rematch leaves the displayed heal count unchanged');
+  assert.equal(game.run('gauntletBoardLines()[2]'), game.run('SCREEN_TEXT.hub.board.heals(0)'), 'subtank use in a rematch leaves the displayed heal count unchanged');
   game.run("for(const id of ['elec','wind','earth','water','nature','gravity']){startRematch(id);finishRematch();}");
   assert.deepEqual(JSON.parse(game.run('JSON.stringify(G.progress.achievements.filter(id=>id.startsWith("gauntlet")))')).length, 4, 'a no-heal run earns all four tiers');
   assert.equal(game.run('G.gauntlet'), null, 'completing the run resets it');
@@ -528,7 +528,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   const game = createGame();
   game.run("G.progress=defaultProgress();G.progress.collectibles=['heart-fire','heart-ice','heart-elec','heart-wind','heart-earth','heart-water','heart-nature'];G.stageId='gravity';G.player=new Player(64,176);G.player.state='normal';collectPermanent('heart-gravity');");
   assert.equal(game.run("G.progress.achievements.includes('all-hearts')"), true);
-  assert.equal(game.run("G.achQueue[0]"), 'HEARTHWARMING');
+  assert.equal(game.run("G.achQueue[0]"), game.run('SCREEN_TEXT.achievements.allHearts'));
   pass('the eighth Heart earns HEARTHWARMING once and queues its banner');
 }
 
@@ -562,7 +562,7 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   toConcourse(game);
   walkTo(game, 64); // the Surface Lift pad
   runPresses(game, ['up']);
-  assert.equal(game.run('G.hub.choice.prompt'), 'GO BACK TO THE CITY?', 'the lift asks before leaving');
+  assert.equal(game.run('G.hub.choice.prompt'), game.run('SCREEN_TEXT.hub.dialog.returnToHighway'), 'the lift asks before leaving');
   runPresses(game, ['ok']); // the default answer is NO
   assert.equal(game.run('G.hub.choice'), null);
   assert.equal(game.run('G.state'), 'hub');
@@ -590,8 +590,8 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
   assert.equal(game.run('G.player.state'), 'normal', 'and no beam-out starts');
   walkTo(game, 1976); // the ice pad: not cleared
   runPresses(game, ['up']);
-  assert.equal(game.run('G.hub.dialog.lines[0][1]'), 'UNAVAILABLE.');
-  assert.equal(game.run('G.hub.dialog.lines[1][1]'), 'FIRST, BEAT ' + game.run('LEVEL_DATA.ice.name') + '.');
+  assert.equal(game.run('G.hub.dialog.lines[0][1]'), game.run('SCREEN_TEXT.hub.dialog.unavailable'));
+  assert.equal(game.run('G.hub.dialog.lines[1][1]'), game.run('SCREEN_TEXT.hub.dialog.clearFirst(LEVEL_DATA.ice.name)'));
   pass('a Simulator pad offers an EX rematch when cleared, and refuses an uncleared master');
 }
 {
@@ -632,13 +632,13 @@ pass('hub dust expires during dialog, confirmation, door fades and pad launches'
 }
 {
   const game = startAt('trans');
-  assert.deepEqual(JSON.parse(game.run('JSON.stringify(gauntletBoardLines())')), ['GAUNTLET', '--', 'X WINS 0/8']);
+  assert.deepEqual(JSON.parse(game.run('JSON.stringify(gauntletBoardLines())')), JSON.parse(game.run('JSON.stringify([SCREEN_TEXT.hub.board.title, SCREEN_TEXT.hub.board.none, SCREEN_TEXT.hub.board.exWins(0)])')), 'an idle board shows no run and the X win count');
   game.run("G.gauntlet={beaten:['mantis','tortoise','serpent'],heals:1}");
-  assert.deepEqual(JSON.parse(game.run('JSON.stringify(gauntletBoardLines())')), ['GAUNTLET', '3/8', 'HEALS 1']);
+  assert.deepEqual(JSON.parse(game.run('JSON.stringify(gauntletBoardLines())')), JSON.parse(game.run('JSON.stringify([SCREEN_TEXT.hub.board.title, SCREEN_TEXT.format.stageCount(3), SCREEN_TEXT.hub.board.heals(1)])')), 'a live run shows its wins and heals');
   toConcourse(game);
   walkTo(game, 1096); runPresses(game, ['up']); finishFade(game);
   walkTo(game, 2128); runPresses(game, ['up']); // the gauntlet board
-  assert.equal(game.run('G.hub.dialog.lines[0][1]'), 'DEFEAT ALL IN A SINGLE LIFE.');
+  assert.equal(game.run('G.hub.dialog.lines[0][1]'), game.run('SCREEN_TEXT.hub.dialog.boardGoal'));
   pass('the gauntlet board lists the run, or the EX wins when no run is active');
 }
 {

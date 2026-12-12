@@ -19,7 +19,7 @@
 
 ## Verification
 
-- Check behavior/outcomes; avoid tests duplicating constants, CSS, source text, or other tests.
+- Check behavior/outcomes; avoid tests duplicating constants, CSS, source text, or other tests. Never hard-code player-facing wording (labels, boss/weapon names, dialog, messages) in a check: compare against the `SCREEN_TEXT` entry the game uses, or assert state instead.
 - No test runner or lint command is configured. Follow [WORKFLOW.md](WORKFLOW.md); do not imply unavailable tools passed.
 - Match validation to scope. Documentation-only changes need link and factual review, not new gameplay tests.
 

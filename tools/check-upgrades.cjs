@@ -25,12 +25,12 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.deepEqual(json(game, '[G.healQueue,G.progress.tanks.health1,G.progress.tanks.health2]'), [3, 7, 0]);
   const before = game.writes;
   game.run("G.progress.collectibles.push('heart-fire','heart-ice'); G.player.maxhp=getMaxHP(G.progress); G.player.hp=18; G.healQueue=2; G.progress.tanks.health1=20");
-  assert.deepEqual(json(game, "useTank('health1')"), { amount: 12, message: 'HEAL +12' });
+  assert.deepEqual(json(game, "useTank('health1')"), { amount: 12, message: game.run('SCREEN_TEXT.format.heal(12)') });
   assert.deepEqual(json(game, '[G.player.hp,G.healQueue,G.progress.tanks.health1]'), [30, 2, 8]);
   assert.equal(game.writes, before + 1);
   game.run('G.player.hp=32');
-  assert.deepEqual(json(game, "useTank('health1')"), { amount: 0, message: 'HEALTH FULL' });
-  assert.deepEqual(json(game, "useTank('unknown')"), { amount: 0, message: 'NOT FOUND' });
+  assert.deepEqual(json(game, "useTank('health1')"), { amount: 0, message: game.run('SCREEN_TEXT.inventoryMessages.healthFull') });
+  assert.deepEqual(json(game, "useTank('unknown')"), { amount: 0, message: game.run('SCREEN_TEXT.inventoryMessages.notFound') });
   pass('health pickup queue/tank ordering, heart-scaled capacity, partial transfer, and failure reasons');
 }
 
@@ -58,12 +58,12 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.deepEqual(json(game, '[G.energy[1],G.progress.tanks.ammo]'), [28, 5]);
   const before = game.writes;
   game.run('G.player.weapon=1; G.energy[1]=25');
-  assert.deepEqual(json(game, "useTank('ammo')"), { amount: 3, message: 'AMMO +3' });
+  assert.deepEqual(json(game, "useTank('ammo')"), { amount: 3, message: game.run('SCREEN_TEXT.format.ammo(3)') });
   assert.deepEqual(json(game, '[G.energy[1],G.progress.tanks.ammo]'), [28, 2]);
   assert.equal(game.writes, before + 1);
   game.run('G.player.weapon=0');
-  assert.deepEqual(json(game, "useTank('ammo')"), { amount: 0, message: 'SELECT SPECIAL' });
-  assert.deepEqual(json(game, "useTank('nope')"), { amount: 0, message: 'NOT FOUND' });
+  assert.deepEqual(json(game, "useTank('ammo')"), { amount: 0, message: game.run('SCREEN_TEXT.inventoryMessages.selectSpecial') });
+  assert.deepEqual(json(game, "useTank('nope')"), { amount: 0, message: game.run('SCREEN_TEXT.inventoryMessages.notFound') });
   pass('ammo pickup targets one pool, spills only to tank, and tank use is bounded by selected deficit');
 }
 
@@ -184,7 +184,7 @@ const json = (game, expression) => JSON.parse(game.run(`JSON.stringify(${express
   assert.equal(game.run("G.ents.some(e=>e.permanent&&e.id==='armor-arms')"), false);
   assert.equal(game.run("G.upgradeBanner && G.upgradeBanner.id"), 'armor-arms');
   game.run("inCur={}; inPrev={}; drawPlay()");
-  assert.equal(game.run("Object.values(ARMOR_TEXT).every(t=>textWidth(t.effect)+16<=208)"), true, 'armor effect lines fit beside the HUD gauges');
+  assert.equal(game.run("Object.values(ARMOR_TEXT).every(t=>textWidth(t.effect)+16<=activeViewW()-2*(HUD_GAUGE_X.weapon+12))"), true, 'armor panels, which widen to their effect line, stay clear of the HUD gauges in the play view');
   assert.equal(game.run("ARMOR_CAPSULE_QUOTE.every(l=>42+textWidth(l)+4<=204)"), true, 'Dr. Simi quote lines fit beside the hologram');
   pass('armor capsules wait for UP inside their reach, with a prompt and no touch pickup');
 }

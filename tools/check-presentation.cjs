@@ -13,7 +13,7 @@ createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)},press=key=>{inCu
   press('ui_left');a(G.selCur===3,'left from slot 0 wraps to slot 3');G.selCur=4;press('ui_left');a(G.selCur===7,'left from slot 4 wraps to slot 7');
   goSelect();G.st=20;G.selCur=4;press('ui_back');a(G.state==='hub'&&G.stageId==='hub','ui_back on the menu returns to the base');
   startHub('trans',{refill:true});goSelect();G.st=20;G.selCur=0;press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='fire'&&!G.stageRematch,'confirm on slot 0 launches Foundry');
-  startHub('trans',{refill:true});G.progress.intro=false;goSelect();G.st=20;G.selCur=0;press('ui_ok');a(G.selectMessage==='CLEAR INTRO FIRST'&&G.state==='select','locked missions say so');G.progress.intro=true;
+  startHub('trans',{refill:true});G.progress.intro=false;goSelect();G.st=20;G.selCur=0;press('ui_ok');a(G.selectMessage===SCREEN_TEXT.select.clearIntro&&G.state==='select','locked missions say so');G.progress.intro=true;
   G.progress.intro=true;for(const id of availableMasterStages())G.progress[LEVEL_DATA[id].campaign.clearField]=true;
   G.progress.gateOnline=true;openFortressMenu();G.st=20;G.fortressSel=0;press('ui_up');a(G.fortressSel===2,'fortress wraps');press('ui_ok');a(G.state==='stageintro'&&G.nextStage==='final','compat finale remains playable');
   openFortressMenu();press('ui_back');a(G.state==='hub'&&G.stageId==='hub','submenu back returns to the Zenith Gate in the base');
@@ -60,16 +60,20 @@ createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};
 })()`);
 console.log('PASS presentation: wrapped menus, locks, compatibility finale, registry/launch guards, nine weapons, equipment, pause/config freeze');
 const game=createGame();
-for (const key of game.run('Object.keys(SONGS)')) {
+const songKeys = game.run('Object.keys(SONGS)');
+for (const key of songKeys) {
   assert.equal(game.run(`SONGS.${key}.bass.split('|').every(bar=>bar.length===16)`), true, key);
   assert.equal(game.run(`SONGS.${key}.drums.length===0||SONGS.${key}.drums.split('|').every(bar=>bar.length===16)`), true, key);
   assert.equal(game.run(`!SONGS.${key}.arpPat||SONGS.${key}.arpPat.split('|').every(bar=>bar.length===16)`), true, key);
   assert.equal(game.run(`[SONGS.${key}.lead,SONGS.${key}.counter].filter(Boolean).every(v=>v.split('|').every(bar=>bar.trim().split(/\\s+/).reduce((n,t)=>n+(t.includes(':')?+t.split(':')[1]:2),0)===16))`), true, key);
   assert.equal(game.run(`(()=>{const s=compileSong(SONGS.${key});return ['lead','counter','bass','arp'].every(k=>s[k].filter(Boolean).every(n=>Number.isFinite(n.m)&&n.d>0));})()`), true, key);
 }
-console.log('PASS presentation: all20 song notation, full bars and finite compiled notes');
+assert.equal(game.run(`compileSong(SONGS.stageintro).loop`), false, 'stageintro is a one-shot fanfare');
+console.log(`PASS presentation: all ${songKeys.length} song notation, full bars and finite compiled notes`);
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};for(const key of Object.keys(EXPANSION_THEMES)){a(!THEMES[key].built,'lazy theme');const t=buildTheme(key);a(t===buildTheme(key)&&t.skyC.width===W&&t.farC.width===512&&t.midC.width===512,'theme cache/layers');}a(THEMES.fortress.terrain.ice(1,1,1,1)!==THEMES.fortress.terrain.wall(1,1),'fortress ice art');
-  window.AudioContext=function(){const param=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});const node=()=>{const n={gain:param(),frequency:param(),threshold:param(),ratio:param(),delayTime:param(),Q:param(),connect(){return n},disconnect(){},setPeriodicWave(){},start(){},stop(){}};return n;};return {state:'running',currentTime:0,sampleRate:10,destination:node(),createGain:node,createDynamicsCompressor:node,createDelay:node,createBiquadFilter:node,createPeriodicWave:()=>({}),createBuffer:(c,n)=>({getChannelData:()=>new Float32Array(n)})};};Music.pending=null;AudioSys.ac=null;AudioSys.muted=true;AudioSys.init();a(AudioSys.master.gain.value===0,'pre-init mute');AudioSys.toggleMute();a(AudioSys.master.gain.value===.55,'unmute initialized graph');
+  window.AudioContext=function(){const param=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});const node=()=>{const n={gain:param(),frequency:param(),threshold:param(),ratio:param(),delayTime:param(),Q:param(),connect(){return n},disconnect(){},setPeriodicWave(){},start(){},stop(){}};return n;};return {state:'running',currentTime:0,sampleRate:10,destination:node(),createGain:node,createDynamicsCompressor:node,createDelay:node,createBiquadFilter:node,createOscillator:node,createBufferSource:node,createPeriodicWave:()=>({}),createBuffer:(c,n)=>({getChannelData:()=>new Float32Array(n)})};};Music.pending=null;AudioSys.ac=null;AudioSys.muted=true;AudioSys.init();a(AudioSys.master.gain.value===0,'pre-init mute');AudioSys.toggleMute();a(AudioSys.master.gain.value===.55,'unmute initialized graph');
+  goStageIntro('fire');a(Music.name==='stageintro'&&Music.song&&!Music.song.loop,'stage intro plays one-shot stageintro track');
+  startStage('fire');a(Music.name==='fire','stage start replaces stageintro with stage track');
 })()`);
 console.log('PASS presentation: lazy themes, fortress ice, pre-init mute and unmute');
 createGame().run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};

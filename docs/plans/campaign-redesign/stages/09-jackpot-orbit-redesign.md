@@ -339,7 +339,7 @@ Global tile rectangles `[col, row, w, h, char]`, applied in order over a solid 3
 | 35 | [154,14,4,6,'.'] | Gallery drop (cols 154–157), 96 px |
 | 36 | [154,20,22,5,'.'] | Counting Room east (cols 154–175, rows 20–24) |
 | 37 | [158,20,9,1,'#'] | Counting-machine hood over Q2 (cols 158–166, row 20): 64 px headroom |
-| 38 | [160,25,5,1,'^'] | Q2 spike bed, flush with the floor (cols 160–164) |
+| 38 | [160,25,5,1,'.'], [160,26,5,1,'^'] | Q2 spike bed, one tile below the floor (row 26, y416; cols 160–164) |
 | 39 | [52,7,2,18,'.'] | Coin chute (cols 52–53, rows 7–24; floor row 25, y400), 288 px deep |
 | 40 | [44,16,8,3,'.'] | Chute alcove (cols 44–51, rows 16–18; floor row 19, y304), opening on the chute's west wall |
 | 41 | [176,0,64,25,'.'] | Exterior Marquee, open to space (cols 176–239, rows 0–24; hull floor row 25, y400) |
@@ -561,7 +561,7 @@ Every main-route challenge was rechecked for kicks off one-tile faces (pocket li
 | --- | --- | --- | --- |
 | Trench T (cards over spikes, 160 px) | Dash jump; kicks off the lips | 160 px exceeds a dash jump; searched without cards: 0 of 12,000 | With the cards off, every approach dies or turns back |
 | Cage | Kick climb into the hatch; jumps | The nearest wall is 10 tiles away; a floor jump stops 2.5 px short. First draft: the previous agent's ceiling wheel with `grav` 0.2 never lifted Giga (135 hub, radius and hold combinations); the cage wall stood 2 tiles from the hatch. Now `grav` 0.6 and the wall at col 140. Searched without the wheel: 0 of 6,000 | Without the wheel, no lift; a tap jump under the hatch does nothing |
-| Q2 (card bridge, wheel) | Dash jump over; dash plus a kick off the pocket's lip | First draft (4-wide pocket with a 16 px air row over spikes, 80 px headroom): 266 of 3,000 crossed without the card, every one with a dash jump. With a 48 px hood: about 100 of 3,000. 5 wide: 25–28 of 3,000, by a dash off the lip, a fall into the pocket and a dash kick off its one-tile lip. Now a flush spike bed (no lip face), 5 wide, under the hood: 0 of 9,000 with the normal cycle and 0 of 9,000 with the wheel always on | Without the cards every crossing dies |
+| Q2 (card bridge, wheel) | Dash jump over; dash plus a kick off the pocket's lip | First draft (4-wide pocket with a 16 px air row over spikes, 80 px headroom): 266 of 3,000 crossed without the card, every one with a dash jump. With a 48 px hood: about 100 of 3,000. 5 wide: 25–28 of 3,000, by a dash off the lip, a fall into the pocket and a dash kick off its one-tile lip. Now a flush spike bed (no lip face), 5 wide, under the hood: 0 of 9,000 with the normal cycle and 0 of 9,000 with the wheel always on. Owner change (64 px hood, bed one tile below the floor): a dash jump now clears the bed without the cards; accepted | The bed kills a walk-off from the lip without the cards; jumps over it are allowed |
 | Marquee bulbs over the void | Dash jump; kick climb up the far wall below the hull | First draft (12-wide void): 2 of 20,000 crossed by a dash jump into the void, a slide down the far wall (rows 25–27) and a kick climb. Widened to 14: 0 of 16,000 from the hull and 0 of 4,000 from the walkway (including dash bounces off B1 and B2) | With the bulbs off, every approach dies |
 | B1 to the walkway | Kicks off the post or the walkway's end | The walkway end needs feet above y340; the post's kicks bonk under the walkway. Searched without B1: 0 of 4,000 | Without B1 the walkway is unreachable |
 | Pockets P1–P3, Q1, X1 (timed) | Cross while active | Not a skip (they are jumps), but a walking jump over a 3-wide pocket died from every take-off while active, and so did a dash jump | Standing at the lip while active drags Giga in |
@@ -603,7 +603,7 @@ Unchanged from the [previous page's encounter](09-orbital-array.md#graviton-beet
 ## Art and audio notes
 
 - The `gravity` theme exists only as an expansion palette with shape-drawn layers (`src/themes.ts`). It needs the full [art direction](../../../architecture/art-direction.md) pass with the stage-art skill, following the casino theme: deep navy space, magenta and cyan neon, gold trim, felt green, crimson carpet. Neon stays in its own ramps and must not blur the boundary between terrain and backdrop. Outdoor backdrop (dock and marquee): stars, Earth below, strip towers and marquee signs with chasing bulbs. Interiors as listed under [terrain rectangles](#terrain-rectangles).
-- Spike beds: roulette pockets with chrome spikes (tips separated, see the spike-taper lesson); the Q2 bed flush with the counting-machine floor.
+- Spike beds: roulette pockets with chrome spikes (tips separated, see the spike-taper lesson); the Q2 bed one tile below the counting-machine floor.
 - Wheel skin: a roulette wheel set into the floor (or ceiling) at the hub, with a ring of rim lights tracing the circle of pull while warning and active; the ball rattles round the rim during the warning, the wheel spins and chips stream toward the hub while active. Ceiling wheels hang upside down above their hatch.
 - Low-gravity skin: drifting chips and cards, floating landing dust, portholes with Earth.
 - Card skin: a giant holographic playing card that turns face up for the fade-in and flickers before it vanishes. Bulb skin: a marquee bulb pair whose filament glows in the tell; the three pairs light in sequence like a chase.

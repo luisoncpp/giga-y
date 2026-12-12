@@ -202,11 +202,11 @@ inVM(() => {
   const { a } = T, R = T.stage();
   a(R.l === 4880 && R.r === 5104 && R.floor === 400 && R.top === 256, 'translated arena bounds: ' + JSON.stringify(R));
   a(BOSS_TYPES.manta === Manta && BOSS_DISPLAY.manta.ctor === Manta, 'registry holds the Manta constructor');
-  a(BOSS_DISPLAY.manta.name === 'TIDAL MANTA' && BOSS_DISPLAY.manta.theme === 'water' && BOSS_DISPLAY.manta.portraitY === 44 && BOSS_DISPLAY.manta.introY === 76, 'display metadata and portrait offsets unchanged');
+  a(BOSS_DISPLAY.manta.theme === 'water' && BOSS_DISPLAY.manta.portraitY === 44 && BOSS_DISPLAY.manta.introY === 76, 'display theme and portrait offsets unchanged');
   a(bossSprite('manta').w === 40 && bossSprite('manta').h === 40, 'registered portrait sprite still works');
   const b = new BOSS_TYPES.manta(R.r - 56);
   a(b.w === 28 && b.h === 22 && b.maxhp === 28 && b.dmg === 4 && b.hp === 0 && b.state === 'enter' && b.intangible, 'constructed 28 HP, 28x22 body, contact 4, intangible');
-  a(b.bossKey === 'manta' && b.weaknesses.join() === '4,2' && b.name === 'TIDAL MANTA', 'Gale Cutter and Cryo Shield weaknesses');
+  a(b.bossKey === 'manta' && b.weaknesses.join() === '4,2', 'Gale Cutter and Cryo Shield weaknesses');
   G.boss = b; G.ents = [b];
   const shot = { weapon: 0, kind: 'pellet', x: b.x, y: b.y, w: 8, h: 6 };
   let n = 0;
@@ -425,7 +425,7 @@ for (const [weapon, label] of [[4, 'Gale Cutter'], [2, 'Cryo Shield']]) {
   assert.equal(g.run('G.lives'), 3, 'no deaths on the whole run');
   advance(s, [], 329, { assertAlive: false }); assert.equal(g.run('G.state'), 'play');
   advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.state==='weaponget'&&G.wg===6&&G.progress.manta===true&&hasWeapon(6)&&WPN[6].name==='TIDAL BURST'"), true, 'clear flag, weapon reward and Tidal Burst');
+  assert.equal(g.run("G.state==='weaponget'&&G.wg===6&&G.progress.manta===true&&hasWeapon(6)"), true, 'clear flag, weapon reward and Tidal Burst');
   const saved = JSON.parse(g.store.get(g.run('SAVE_KEY')));
   assert.equal(saved.manta, true, 'manta clear is written to the save');
   const reload = createGame({ storage: Object.fromEntries(g.store) });

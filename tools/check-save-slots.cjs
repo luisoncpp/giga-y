@@ -63,13 +63,13 @@ const reload = g => createGame({ storage: Object.fromEntries(g.store) });
 
 {
   const g = createGame({ storage: { novavanguard_save: '{bad', novavanguard_save_2: JSON.stringify({ version: 2, intro: true, serpent: true }), novavanguard_save_3: JSON.stringify({ version: 99 }) } });
-  assert.equal(g.run("titleOpts().includes('CONTINUE')"), true, 'any valid slot exposes Continue');
+  assert.equal(g.run("titleOpts().includes(SCREEN_TEXT.ui.title.continue)"), true, 'any valid slot exposes Continue');
   const old = g.store.get('novavanguard_save_2');
   open(g, 'continue');
   assert.equal(g.run('G.saves.slot'), 2);
   assert.equal(g.store.get('novavanguard_save_2'), old, 'preview never migrates');
   tap(g, 'ArrowUp'); tap(g, 'Enter');
-  assert.equal(g.run("G.state==='saves' && G.saves.message==='SLOT UNAVAILABLE' && G.saveSlot===1"), true);
+  assert.equal(g.run("G.state==='saves' && G.saves.message===SCREEN_TEXT.saves.slotUnavailable && G.saveSlot===1"), true);
   tap(g, 'ArrowUp'); tap(g, 'Enter');
   assert.equal(g.run("G.state==='saves' && G.saveSlot===1"), true, 'future version is not loadable');
   tap(g, 'ArrowUp'); tap(g, 'Enter');
@@ -114,7 +114,7 @@ const reload = g => createGame({ storage: Object.fromEntries(g.store) });
   tap(g, 'Enter');
   assert.equal(g.run("G.state==='stageintro' && G.nextStage==='intro'"), true);
   g.run('goTitle()'); open(g, 'continue'); tap(g, 'ArrowDown'); tap(g, 'Enter');
-  assert.equal(g.run("G.state==='saves' && G.saves.message==='SLOT UNAVAILABLE'"), true);
+  assert.equal(g.run("G.state==='saves' && G.saves.message===SCREEN_TEXT.saves.slotUnavailable"), true);
   const writes = g.writes;
   g.run('drawSaveMenu();G.saves.confirm=true;drawSaveMenu()');
   assert.equal(g.writes, writes, 'drawing never saves');

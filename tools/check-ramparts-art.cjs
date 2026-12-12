@@ -17,7 +17,9 @@ for (const id of ['final', 'fortress1', 'final', 'fortress1']) {
     const snapshot = game.run(`JSON.stringify((L=>({tiles:Array.from(L.t),w:L.w,h:L.h,start:L.start,
       spawns:L.spawns.map(({k,x,y})=>({k,x,y})),checkpoints:L.checkpoints,door:L.door,
       bossRoomX:L.bossRoomX,bossRoomY:L.bossRoomY,definition:LEVEL_DATA.fortress1,fakeWalls:L.fakeWalls}))(G.level))`);
-    assert.deepEqual(JSON.parse(snapshot), baseline, 'approved collision and gameplay metadata baseline');
+    // The stage's display name is player-facing text, not collision or gameplay metadata.
+    const unnamed = o => ({ ...o, definition: { ...o.definition, name: undefined } });
+    assert.deepEqual(unnamed(JSON.parse(snapshot)), unnamed(baseline), 'approved collision and gameplay metadata baseline');
   } else assert.equal(game.run('artCalls'), previousCalls, 'Zenith never samples Ramparts terrain');
   game.run(`for(let i=0;i<180;i++)tick();if(G.player.state!=='normal'||G.player.hp<=0)throw Error('unsafe playable boot');drawPlay();`);
 }

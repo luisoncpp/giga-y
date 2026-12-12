@@ -38,11 +38,11 @@ game.run(PRELUDE);
 inVM(() => {
   const { a } = T, R = T.stage();
   a(BOSS_TYPES.raptor === Raptor && BOSS_DISPLAY.raptor.ctor === Raptor, 'registry holds the Raptor constructor');
-  a(BOSS_DISPLAY.raptor.name === 'GALE RAPTOR' && BOSS_DISPLAY.raptor.theme === 'wind' && BOSS_DISPLAY.raptor.portraitY === 44 && BOSS_DISPLAY.raptor.introY === 76, 'display metadata and portrait offsets unchanged');
+  a(BOSS_DISPLAY.raptor.theme === 'wind' && BOSS_DISPLAY.raptor.portraitY === 44 && BOSS_DISPLAY.raptor.introY === 76, 'display theme and portrait offsets unchanged');
   a(bossSprite('raptor').w === 40 && bossSprite('raptor').h === 40, 'registered portrait sprite still works');
   const b = new BOSS_TYPES.raptor(R.r - 56);
   a(b.w === 30 && b.h === 28 && b.maxhp === 28 && b.dmg === 4 && b.hp === 0 && b.state === 'enter' && b.intangible, 'constructed 28 HP, 30x28 body, contact 4, intangible');
-  a(b.bossKey === 'raptor' && b.weaknesses.join() === '3,8' && b.name === 'GALE RAPTOR', 'Spark Seeker and Gravity Anchor weaknesses');
+  a(b.bossKey === 'raptor' && b.weaknesses.join() === '3,8', 'Spark Seeker and Gravity Anchor weaknesses');
   G.boss = b; G.ents = [b];
   const shot = { weapon: 0, kind: 'pellet', x: b.x, y: b.y, w: 8, h: 6 };
   let n = 0;
@@ -355,7 +355,7 @@ for (const seed of [1, 2, 2026]) {
   assert.equal(g.run("G.progress.raptor"), false, 'not cleared before the victory sequence ends');
   advance(s, [], 329, { assertAlive: false }); assert.equal(g.run("G.state"), 'play');
   advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.state==='weaponget'&&G.wg===4&&G.progress.raptor===true&&hasWeapon(4)&&WPN[4].name==='GALE CUTTER'"), true, 'clear flag, weapon reward and Gale Cutter');
+  assert.equal(g.run("G.state==='weaponget'&&G.wg===4&&G.progress.raptor===true&&hasWeapon(4)"), true, 'clear flag, weapon reward and Gale Cutter');
   const saved = JSON.parse(g.store.get(g.run('SAVE_KEY')));
   assert.equal(saved.raptor, true, 'raptor clear is written to the save');
   const reload = createGame({ storage: Object.fromEntries(g.store) });
