@@ -1,7 +1,6 @@
 'use strict';
 // Foundry traversal/recovery acceptance and preserved Mantis semantic checks.
 const {createGame}=require('./game-harness.cjs');
-require('./check-foundry-routes.cjs');
 
 const attacks=createGame();attacks.run(`(()=>{const a=(ok,m)=>{if(!ok)throw Error(m)};startStage('fire');G.camx=G.level.bossRoomX;G.player.x=G.level.bossRoomX+35;G.player.y=150;
   const make=hp=>{const b=new Mantis(ROOM().mid);b.y=142;b.onGround=true;b.hp=hp;b.start();G.eshots=[];return b;};

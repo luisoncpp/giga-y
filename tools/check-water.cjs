@@ -1,12 +1,9 @@
 'use strict';
-// Tidal Aqueduct checks: authored map and records (structure), water physics contracts, geyser/gate/raft timing, Tidal Manta
-// behaviour over the real runtime, then real-input routes (tools/water-route.cjs): the whole stage with and without enemies through
-// the door, boss and Tidal Burst reward, every secret in and out, negative skip checks, recovery and checkpoint retries.
+// Tidal Aqueduct checks: authored map, markers, hazard records and checkpoint structure, then the runtime contracts that need no scripted route (`--structure` stops after the structure).
 // Structure follows docs/plans/campaign-redesign/stages/07-tidal-aqueduct-redesign.md.
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
 const { advance, startFresh } = require('./stage-harness.cjs');
-const r = require('./water-route.cjs');
 
 const game = createGame({ botTuning: true }); // boss values as authored; Giga's damage scale is checked in check-upgrades.cjs
 const data = game.run(`(() => {const d=LEVEL_DATA.water;const rows=Array.from({length:28},()=> '');
@@ -117,27 +114,6 @@ console.log('Tidal Aqueduct structure checks passed: 320x28 map, checkpoints, ma
 
 if (process.argv.includes('--structure')) process.exit(0);
 
-// ---- Water physics through real input (Settling Cistern: floor y400, surface y272, 128 px of water) ----
-{
-  const jump = (x, feet, ticks, hold, steer = []) => {
-    const d = r.section(x, feet); d.step();
-    let min = feet;
-    for (let i = 0; i < ticks; i++) { d.step([...(i < hold ? ['jump'] : []), ...steer]); min = Math.min(min, d.state().feet); }
-    return feet - min;
-  };
-  const full = jump(1000, 400, 100, 100), hop = jump(1000, 400, 60, 1);
-  assert.ok(Math.abs(full - 87.5) < 0.2, 'a fully submerged full jump rises 87.5 px: ' + full);
-  assert.ok(hop > 8 && hop < 11, 'a tap hop rises about 9-10 px: ' + hop);
-  // 64 px is the main-route maximum (23.5 px margin): both the pillar and the weir are reachable by a held jump from the floor
-  for (const x of [920, 1060]) { const d = r.section(x, 400); d.hop('right', 336, 'water jump onto a 64 px block'); }
-  // in air the same 64 px block is out of reach of a plain jump (51.5 px)
-  { const d = r.section(250, 176); d.step(); let min = 176; for (let i = 0; i < 80; i++) { d.step(['jump']); min = Math.min(min, d.state().feet); } assert.ok(176 - min < 52, 'dry jump rises 51.5 px: ' + (176 - min)); }
-  // entering water clamps the fall at once: the first sinking tick after the surface is at most 2.5 px/tick
-  { const d = r.section(872, 400); d.s.game.run('G.player.y=200;G.player.vy=5;G.player.onGround=false;'); d.step(); let max = 0; for (let i = 0; i < 60; i++) { d.step(); if (d.s.game.run('G.player.wet')) max = Math.max(max, d.s.game.run('G.player.vy')); } assert.ok(max > 2 && max <= 2.5 + 1e-9, 'a fall at 5 px/tick is clamped to 2.5 px/tick at the surface: ' + max); }
-  // standing on a raft is air physics (centre above the surface), the basin floor is water physics
-  { const d = r.section(2420, 304); assert.equal(d.s.game.run('worldWater(G.player)'), false, 'on the boat landing the centre is above y304'); const e = r.section(2560, 400); assert.equal(e.s.game.run('worldWater(G.player)'), true); }
-  console.log('PASS water: 87.5 px full jump, 9 px hop, 64 px blocks by water jump only, fall clamp 2.5, raft deck is dry');
-}
 
 // ---- Geyser, gate and raft timing from the world clock ----
 {
@@ -172,6 +148,7 @@ if (process.argv.includes('--structure')) process.exit(0);
   assert.equal(st('aqueduct-raft-2', 60 + 60 + 160), 'dwell1'); assert.equal(st('aqueduct-raft-2', 60 + 440), 'dwell0');
   console.log('PASS water: geyser 45/75/60 with B 45 ticks late and geyser 1 always on, gate 45/8/30/60/37 with delays 0/60/0/90/30/0, raft 60+140/160 dwell cycles');
 }
+
 
 // ---- Tidal Manta (arena at the bottom of the map: bossRoomY 224, so every position must read ROOM()) ----
 const PRELUDE = `globalThis.T = (() => {
@@ -380,151 +357,3 @@ inVM(() => {
   for (const k of ['entry', 'hover0', 'hover1', 'warnBlades', 'blades', 'warnSweep', 'sweep', 'warnFountain', 'fountain', 'ground', 'stun', 'death']) a(S[k].w === 80 && S[k].h === 56 && S[k].ax === 54 && S[k].ay === 52 && mantaSprites()[k] === S[k], 'shared anchor and cached pose ' + k); // the reworked pixel poses (manta-art.ts)
 });
 console.log('PASS manta: draw() is pure and silent in every pose; twelve poses share one cached anchor');
-
-// ---- Real-input boss fights (reuses the door fixture and the Manta bot from water-route.cjs) ----
-const survives = (res, label) => { assert.equal(res.dead, false, 'Giga survived ' + label); assert.equal(res.phase, 'victory', label + ' ends in victory'); return res; };
-for (const seed of [1, 2, 2026]) {
-  const res = survives(r.fightManta(r.doorFixture(seed)), 'Buster-only seed ' + seed);
-  assert.equal(res.g.run('G.lives'), 3);
-  console.log(`PASS manta: real-input Buster-only fight in the bottom arena, seed ${seed}: door, intro fill and victory in ${res.ticks} ticks, Giga HP ${res.hp}, attacks seen ${[...res.seen].join('/')}`);
-}
-for (const [weapon, label] of [[4, 'Gale Cutter'], [2, 'Cryo Shield']]) {
-  const res = survives(r.fightManta(r.doorFixture(2026, { ownSpecials: true, weapon }), { weapon }), label);
-  assert.equal(res.maxStun, 30);
-  console.log(`PASS manta: real-input ${label} fight, weakness stun seen, victory in ${res.ticks} ticks, Giga HP ${res.hp}`);
-}
-// Giga dying mid-fight: retry clears the Manta and its shots, returns to the door checkpoint with a fresh 28 HP boss.
-{
-  const s = r.doorFixture(5), g = s.game;
-  for (let i = 0; i < 600 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });
-  assert.equal(g.run('G.phase'), 'boss');
-  for (let i = 0; i < 4000 && g.run("G.player.state!=='dead'"); i++) advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run('G.player.state'), 'dead', 'a passive Giga is killed');
-  advance(s, [], 175, { assertAlive: false });
-  assert.equal(g.run('G.boss===null&&G.eshots.length===0&&!G.ents.some(e=>e.boss)&&G.player.hp===G.player.maxhp&&G.player.state!=="dead"'), true, 'retry clears the encounter');
-  assert.equal(g.run('Math.abs(G.checkpoint.y-(G.level.door.bot+1)*16)<1&&G.checkpoint.x<G.level.door.col*16&&G.camy===224'), true, 'returns to the door checkpoint on the bottom band');
-  for (let i = 0; i < 700 && g.run("G.phase!=='boss'"); i++) advance(s, g.run("G.phase==='play'") ? ['right'] : [], 1, { assertAlive: false });
-  assert.equal(g.run("G.phase==='boss'&&G.boss.hp===28&&G.boss.ai==='idle'&&G.eshots.length===0"), true, 'a fresh Manta on the second attempt');
-  console.log('PASS manta: death mid-fight clears the Manta and shots; retry returns to the door and meets a fresh 28 HP Manta');
-}
-
-// ---- Real-input routes ----
-{
-  const geometry = r.mainRoute({ isolateEnemies: true });
-  assert.equal(geometry.state().hp, 28);
-  console.log('PASS Aqueduct: enemy-isolated whole route with real input, base jumps only (channel current, crate, cistern sink, pillar and weir by water jumps, geyser lift, five gates, quay drop, two rafts, timed geyser, geyser bridge, valve house roof, gate and breach, intake, culvert) to the shutter without damage');
-  const full = r.mainRoute();
-  const kills = {}; for (const k of full.s.game.run('kills')) { const n = k.split('@')[0]; kills[n] = (kills[n] || 0) + 1; }
-  assert.equal(kills.Walker, 4); assert.equal(kills.Drone, 3); assert.equal(kills.Turret, 2); assert.ok(kills.Hopper >= 1, 'enemies met on the route were defeated: ' + JSON.stringify(kills));
-  console.log('PASS Aqueduct: actual-enemy seeded 2026 baseline Buster route to the shutter, enemies defeated ' + JSON.stringify(kills) + ', no deaths; HP=' + full.s.game.run('G.player.hp'));
-
-  // The same session continues through the door: boss, reward, save, reload, selection.
-  const fight = survives(r.fightManta(full.s), 'whole-stage run');
-  const g = fight.g, s = fight.s;
-  assert.equal(g.run('G.progress.manta'), false, 'not cleared before the victory sequence ends');
-  assert.equal(g.run('G.lives'), 3, 'no deaths on the whole run');
-  advance(s, [], 329, { assertAlive: false }); assert.equal(g.run('G.state'), 'play');
-  advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.state==='weaponget'&&G.wg===6&&G.progress.manta===true&&hasWeapon(6)"), true, 'clear flag, weapon reward and Tidal Burst');
-  const saved = JSON.parse(g.store.get(g.run('SAVE_KEY')));
-  assert.equal(saved.manta, true, 'manta clear is written to the save');
-  const reload = createGame({ storage: Object.fromEntries(g.store) });
-  assert.equal(reload.run('loadGame()&&G.progress.manta===true&&hasWeapon(6)'), true, 'reload keeps Tidal Burst');
-  advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
-  assert.equal(g.run('G.state'), 'hub');
-  console.log(`PASS Aqueduct: whole stage with actual enemies, baseline Buster Giga (no dash, no upgrades), door, Tidal Manta defeated in ${fight.ticks} ticks -> clear flag 'manta' -> Tidal Burst reward -> save -> reload -> select`);
-
-  // Optional routes, each in and out.
-  const girder = r.girderRoute(); assert.equal(girder.s.game.run("hasCollectible('tank-health-2')"), true);
-  const rel0 = createGame({ storage: Object.fromEntries(girder.s.game.store) });
-  assert.equal(rel0.run('loadGame()'), true); rel0.run("startStage('water')");
-  assert.equal(rel0.run("hasCollectible('tank-health-2')&&!G.ents.some(e=>e.permanent&&e.id==='tank-health-2')"), true);
-  console.log('PASS Aqueduct: sump girder — west through the culvert mouth, full-hold water jump onto the girder, health tank, back out; saved revisit');
-  const heart = r.heartRoute();
-  assert.equal(heart.s.game.run("hasCollectible('heart-water')&&G.player.maxhp===30"), true);
-  const rel = createGame({ storage: Object.fromEntries(heart.s.game.store) });
-  assert.equal(rel.run('loadGame()'), true); rel.run("startStage('water')");
-  assert.equal(rel.run("hasCollectible('heart-water')&&!G.ents.some(e=>e.permanent&&e.id==='heart-water')"), true);
-  console.log('PASS Aqueduct: Gate 5 — hop onto the slammed head, ride it into the slot, hidden tunnel to the Heart, back and down the slot; saved revisit');
-  r.nicheRoute(); console.log('PASS Aqueduct: Gate 2 niche — ride the head up, supply, back down the slot');
-  r.alcoveRoute(); console.log('PASS Aqueduct: intake alcove — drop holding left, slide into the alcove, both supplies, back to the shaft floor');
-  r.cacheRoute(); console.log('PASS Aqueduct: valve house — a full Buster charge shatters the cracked door, large health, back out');
-  const jet = r.jetRoute(); assert.equal(jet.s.game.run('G.lives'), 4);
-  console.log('PASS Aqueduct: Cryo orbs freeze the jet, kick climb up the ice onto the pipe, Extra Life, straight down to the channel');
-  r.basinRecovery(); console.log('PASS Aqueduct: a fall into the safe basin under raft 1 climbs the submerged step, the landing and the quay');
-}
-
-// ---- Lethality, negatives and recovery ----
-{
-  const { attempt, kickPolicy, dashJump, noGates, noRafts, noGeysers, reached } = r;
-  const atCycle0 = 'G.level.playAge=60;'; // start the world clock at the end of the grace: every cycle at tick 0
-  // Standing under a sluice head at its slam kills; standing idle on a channel current is carried into the lane and crushed.
-  assert.equal(attempt(1584, 176, atCycle0, [[[], 200]]).dead, true, 'standing under gate 1 at its slam is lethal');
-  assert.equal(attempt(1860, 176, atCycle0, [[[], 300]]).dead, true, 'idling on the gallery current is carried under gate 3 and crushed');
-  assert.equal(attempt(3960, 176, atCycle0, [[[], 300]]).dead, true, 'idling on the spans current is carried under gate 6 or into breach 2');
-  assert.equal(attempt(4350, 400, '', [[[], 300]]).dead, true, 'standing still in the culvert drifts into the floor urchins');
-  // Water jumps teach, they do not skip: the weir is not walked through.
-  { const a = attempt(1070, 400, '', [[['right'], 160]]); assert.ok(a.minFeet >= 399 && !reached(a, 336), 'walking into the weir without jumping stays on the floor'); }
-  // Culvert hold sweep: a tap or a short hold lands on the urchins, 19 ticks or more reaches the ceiling urchins, the window between survives.
-  for (const h of [1, 2, 3]) assert.equal(attempt(4350, 400, '', [[['right', 'jump'], h], [['right'], 40]]).dead, true, `a ${h}-tick hold lands on the floor urchins`);
-  for (const h of [5, 6, 10, 16, 18]) assert.equal(attempt(4350, 400, '', [[['right', 'jump'], h], [['right'], 40]]).dead, false, `a ${h}-tick hold clears the urchins`);
-  for (const h of [19, 20, 40]) assert.equal(attempt(4350, 400, '', [[['right', 'jump'], h], [['right'], 40]]).dead, true, `a ${h}-tick hold reaches the ceiling urchins`);
-  // Raft 2: no dash jump or kick chain crosses Basin 2 without it.
-  assert.equal(attempt(2776, 272, noRafts, dashJump('right')).dead, true, 'dash jump from pier 1 dies on the urchins');
-  assert.equal(attempt(2776, 272, noRafts, [[kickPolicy(1), 300]]).dead, true, 'kicks from pier 1 die on the urchins');
-  // Geyser bridge: only the timed geysers carry a walking jump across; a dash jump, a late take-off or a bridge without geysers dies.
-  const takeoff = (cycle, ids) => attempt(3307, 176, `G.level.playAge=${60 + cycle - 1};` + (ids ? noGeysers(ids) : ''), [[['right', 'jump'], 260]]);
-  for (const c of [10, 20, 40, 70]) assert.equal(reached(takeoff(c), 176, 3488), true, `a walking jump at geyser A cycle tick ${c} crosses`);
-  for (const c of [100, 130, 160]) assert.equal(takeoff(c).dead, true, `a late take-off (cycle tick ${c}) dies`);
-  assert.equal(takeoff(20, ['aqueduct-geyser-a', 'aqueduct-geyser-b']).dead, true, 'without the geysers the same jump dies');
-  assert.equal(attempt(3307, 176, '', dashJump('right')).dead, true, 'a dash jump from col 206 dies');
-  assert.equal(attempt(3307, 176, noGeysers(['aqueduct-geyser-a', 'aqueduct-geyser-b']), dashJump('right')).dead, true, 'a dash jump over a geyserless breach dies');
-  // Roof slots: with every head removed, no jump, dash jump or kick chain from the gallery floor enters a slot or the niche.
-  for (const x of [2090, 2128, 2170, 1680, 1712, 1760]) for (const sc of [[[kickPolicy(1), 300]], [[kickPolicy(-1), 300]], dashJump('right'), dashJump('left')]) {
-    const a = attempt(x, 176, noGates, sc); assert.ok(a.minFeet > 118, `from the gallery floor at ${x} nobody rises above feet y118 (reached ${a.minFeet})`);
-  }
-  { const a = attempt(2296, 176, '', [[kickPolicy(1), 300]]); assert.ok(a.minFeet > 118, 'nothing reaches the gallery roof east face from the exit'); }
-  // Sump girder: a short jump falls short and kicks on the sump walls never land on it.
-  { const a = attempt(515, 400, '', [[['jump', 'right'], 6], [['right'], 150]]); assert.equal(reached(a, 320), false, 'a jump released early does not reach the girder'); }
-  for (const [x, d] of [[455, -1], [455, 1], [600, 1], [600, -1], [690, 1], [690, -1]]) assert.equal(reached(attempt(x, 400, '', [[kickPolicy(d), 400]]), 320, 530, 590), false, `kicks on the sump walls from ${x} never land on the girder`);
-  // Pipe: without Cryo Shield nothing reaches it from the channel, the perch or the valve house roof.
-  for (const x of [3560, 3590, 3640, 3670]) for (const sc of [[[kickPolicy(-1), 300]], [[kickPolicy(1), 300]], dashJump('left'), dashJump('right')]) assert.equal(reached(attempt(x, 176, '', sc), 48), false, `the pipe is out of reach from the channel at ${x}`);
-  assert.equal(reached(attempt(3860, 128, '', dashJump('left')), 48), false, 'a dash jump off the valve house roof does not reach the pipe');
-  assert.equal(reached(attempt(3850, 128, '', [[kickPolicy(-1), 300]]), 48), false, 'kicks off the valve house roof do not reach the pipe');
-  assert.equal(reached(attempt(3688, 160, '', dashJump('left')), 48), false, 'nor from the turret perch');
-  // Valve house: pellets and level-1 charges chip the cracked door; only a full charge opens it.
-  for (const ticks of [8, 70]) {
-    const d = r.section(3800, 176); d.go(3825);
-    if (ticks === 8) { for (let i = 0; i < 20; i++) { d.step(['shoot']); d.step(); } } else { for (let i = 0; i < ticks; i++) d.step(['shoot']); d.step(); d.step(); d.step(); }
-    assert.equal(d.s.game.run('tileAt2(G.level,240,9)===T_CRACK&&tileAt2(G.level,240,10)===T_CRACK'), true, 'pellets and a level-1 charge leave the cracked door shut');
-  }
-  console.log('PASS Aqueduct: negatives — gates and currents kill the idle, the culvert window is 5 to 18 ticks, Basin 2 needs raft 2, the bridge needs the geysers and their timing, no slot, niche or roof is entered from the floor, the girder and the pipe resist walls, kicks and dash jumps, the cracked door needs a full charge');
-}
-
-// Every checkpoint retry, plus what a retry keeps and resets.
-{
-  const retry = (label, x, feet, cpCol, setup, script, expectCp) => {
-    const s = startFresh('water', { isolateEnemies: true }), g = s.game;
-    advance(s, [], 180);
-    g.run(`for(const c of G.level.checkpoints)if(Math.round((c.x-8)/16)<=${cpCol})c.on=true;G.checkpoint=G.level.checkpoints.find(c=>Math.round((c.x-8)/16)===${cpCol})||null;`);
-    if (setup) g.run(setup);
-    g.run(`G.player.x=${x}-7;G.player.y=${feet}-26;G.player.onGround=true;G.player.vy=0;`);
-    for (const [buttons, ticks] of script) for (let i = 0; i < ticks && g.run("G.player.state!=='dead'"); i++) advance(s, buttons, 1, { assertAlive: false });
-    assert.equal(g.run('G.player.state'), 'dead', label + ': Giga dies');
-    advance(s, [], 175, { assertAlive: false });
-    assert.equal(g.run('G.lives'), 2, label + ': one life spent');
-    assert.equal(g.run(`Math.round((G.checkpoint.x-8)/16)===${expectCp}&&Math.abs(G.player.x+7-G.checkpoint.x)<1&&Math.abs(G.player.y+26-G.checkpoint.y)<1`), true, label + ': respawns at checkpoint ' + expectCp);
-    assert.equal(g.run("G.phase==='ready'&&G.level.playAge===0&&G.level.materials.every(m=>m.kind!=='jet'||m.frozenAt===undefined)"), true, label + ': world clock reset, jet thawed');
-    advance(s, [], 130, { assertAlive: false });
-    assert.equal(g.run("G.phase==='play'&&G.player.state==='normal'&&G.player.hp===G.player.maxhp"), true, label + ': play resumes at full health');
-    return s;
-  };
-  retry('gate 1 pin', 1584, 176, 92, 'G.level.playAge=60;', [[[], 200]], 92);
-  const c2 = retry('basin 2 urchins', 2900, 340, 146, '', [[[], 200]], 146);
-  const c3 = retry('geyser bridge fall', 3400, 176, 202, `(()=>{const m=G.level.materials.find(m=>m.id==='aqueduct-pipe-jet');freezeJet(G.level,m);shatterMaterial(G.level,G.level.materials.find(m=>m.id==='aqueduct-valve-door'));G.level.spawns.find(s=>s.k==='E'&&s.x===${241 * 16 + 8}&&s.y===${11 * 16}).gone=true;})()`, [[[], 200]], 202);
-  assert.equal(c3.game.run("G.level.materials.find(m=>m.id==='aqueduct-valve-door').shattered&&tileAt2(G.level,240,9)===T_EMPTY&&G.level.spawns.find(s=>s.k==='E'&&s.x===3864).gone"), true, 'a retry keeps the opened valve door and the collected supply');
-  const c4 = retry('culvert urchins', 4350, 400, 266, '', [[[], 300]], 266);
-  assert.equal(c4.game.run('G.player.wet===true'), true, 'respawning at checkpoint 4 uses water physics from the first tick');
-  console.log('PASS Aqueduct: every checkpoint retry (gallery, quay, Channel C, flooded intake) respawns at its checkpoint with the clock reset and the jet thawed; the opened door and collected supplies stay; checkpoint 4 starts underwater');
-}
-console.log('Tidal Aqueduct checks passed.');

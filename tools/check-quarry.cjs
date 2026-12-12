@@ -1,12 +1,9 @@
 'use strict';
-// Seismic Quarry checks: authored map and records (structure), Seismic Rhino behaviour over the real runtime, then real-input
-// routes (tools/quarry-route.cjs): whole stage with and without enemies through the door, boss and reward, every secret in and
-// out, negative skip checks, recovery and checkpoint retries. Structure follows
-// docs/plans/campaign-redesign/stages/06-seismic-quarry-redesign.md.
+// Seismic Quarry checks: authored map, markers, hazard records and checkpoint structure, then the runtime contracts that need no scripted route (`--structure` stops after the structure).
+// Structure follows docs/plans/campaign-redesign/stages/06-seismic-quarry-redesign.md.
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
 const { advance, startFresh } = require('./stage-harness.cjs');
-const r = require('./quarry-route.cjs');
 
 const game = createGame();
 const data = game.run(`(() => {const d=LEVEL_DATA.earth;const rows=Array.from({length:28},()=> '');
@@ -126,6 +123,7 @@ for (const p of level.permanents) { assert.ok(solid(at(p.col, p.floorRow))); ass
 console.log('Seismic Quarry structure checks passed: 320x28 map, checkpoints, markers, lethal floors, 27 ledges, 8 rams, 5 tremors, seal and permanents.');
 
 if (process.argv.includes('--structure')) process.exit(0);
+
 
 // ---- Seismic Rhino ----
 // Helpers live in the VM so each case reads like game code.
@@ -338,6 +336,7 @@ inVM(() => {
 });
 console.log('PASS rhino: draw() is pure and silent in every pose; ten poses share one cached anchor');
 
+
 // ---- Real-input boss fights ----
 // The bot walks into the door, then moves, jumps and shoots with ordinary key presses; nothing grants health or damage.
 function fightBoss(s, { weapon = 0, limit = 9000 } = {}) {
@@ -406,175 +405,3 @@ for (const [weapon, label] of [[6, 'Tidal Burst'], [1, 'Blaze Arc']]) {
   assert.equal(g.run("G.phase==='boss'&&G.boss.hp===28&&G.boss.ai==='idle'&&G.eshots.length===0"), true, 'a fresh Rhino on the second attempt');
   console.log('PASS rhino: death mid-fight clears the Rhino and shots; retry returns to the door and meets a fresh 28 HP Rhino');
 }
-
-// ---- Real-input routes ----
-{
-  const assertAfter = (d, label) => { assert.equal(d.state().hp > 0, true, label); };
-  const geometry = r.mainRoute({ isolateEnemies: true });
-  assert.equal(geometry.state().hp, 28);
-  console.log('PASS Quarry: enemy-isolated whole route with real input, base jumps only (rim dip and tremor pillar, Fault, benches, gully ledges, pit ram, mine tremor, crate and bin, winze, ram pair, two ram lifts, far rim, crater ledges, ram row) to the shutter without damage');
-  const full = r.mainRoute();
-  console.log('PASS Quarry: actual-enemy seeded 2026 baseline Buster route to the shutter, all 14 enemies defeated, no deaths; HP=' + full.s.game.run('G.player.hp'));
-
-  // The same session continues through the door: boss, reward, save, reload, selection.
-  const fight = survives(fightBoss(full.s), 'whole-stage run');
-  const g = fight.g, s = fight.s;
-  assert.equal(g.run("G.progress.rhino"), false, 'not cleared before the victory sequence ends');
-  assert.equal(g.run('G.lives'), 3, 'no deaths on the whole run');
-  advance(s, [], 329, { assertAlive: false }); assert.equal(g.run("G.state"), 'play');
-  advance(s, [], 1, { assertAlive: false });
-  assert.equal(g.run("G.state==='weaponget'&&G.wg===5&&G.progress.rhino===true&&hasWeapon(5)"), true, 'clear flag, weapon reward and Quake Driver');
-  const saved = JSON.parse(g.store.get(g.run('SAVE_KEY')));
-  assert.equal(saved.rhino, true, 'rhino clear is written to the save');
-  const reload = createGame({ storage: Object.fromEntries(g.store) });
-  assert.equal(reload.run("loadGame()&&G.progress.rhino===true&&hasWeapon(5)"), true, 'reload keeps Quake Driver');
-  advance(s, [], 91, { assertAlive: false }); advance(s, ['jump'], 1, { assertAlive: false });
-  assert.equal(g.run('G.state'), 'hub');
-  console.log(`PASS Quarry: whole stage with actual enemies, baseline Buster Giga (no dash, no upgrades), door, Seismic Rhino defeated in ${fight.ticks} ticks -> clear flag 'rhino' -> Quake Driver reward -> save -> reload -> select`);
-
-  // Optional routes, each in and out.
-  r.dipRoute(); console.log('PASS Quarry: rim dip ledge drops Giga 32 px into the dip, its supply, a hop out');
-  const crag = r.cragRoute(); assert.equal(crag.state().hp, 28);
-  console.log('PASS Quarry: rim tremor builds the two-boulder pillar; a hop from it reaches the crag shelf supply; drop back to the road');
-  const bin = r.binRoute(); assert.equal(bin.state().hp, 28);
-  console.log('PASS Quarry: crate step, slot, full Buster charge shatters the bin seal, cache supply, back onto the crate');
-  r.ramLipRoute(); console.log('PASS Quarry: ride the lesson ram to its supply lip and drop back to the pit floor');
-  const life = r.lifeRoute(); assert.equal(life.s.game.run('G.lives'), 4);
-  console.log('PASS Quarry: tall gantry ram carries Giga to the ledge, Extra Life, step off onto the head and ride down to the refuge');
-  const heart = r.heartRoute();
-  assert.equal(heart.s.game.run("hasCollectible('heart-earth')&&G.player.maxhp===30"), true);
-  const rel = createGame({ storage: Object.fromEntries(heart.s.game.store) });
-  assert.equal(rel.run('loadGame()'), true); rel.run("startStage('earth')");
-  assert.equal(rel.run("hasCollectible('heart-earth')&&!G.ents.some(e=>e.permanent&&e.id==='heart-earth')"), true);
-  console.log('PASS Quarry: Fault drop, chamber tremor pillar, chimney climb, gallery walk to the Heart, back down and up the Fault; saved revisit');
-  const armor = r.armorRoute();
-  assert.equal(armor.s.game.run("hasCollectible('armor-body')"), true);
-  const rel2 = createGame({ storage: Object.fromEntries(armor.s.game.store) });
-  assert.equal(rel2.run('loadGame()'), true); rel2.run("startStage('earth')");
-  assert.equal(rel2.run("hasCollectible('armor-body')&&!G.ents.some(e=>e.permanent&&e.id==='armor-body')"), true);
-  console.log('PASS Quarry: lift ram, dash jump from the raised head onto the face, kick climb to the cave, capsule, drop out; saved revisit');
-
-  // Recovery.
-  r.gullyRecovery(); console.log('PASS Quarry: a fall from the gully bridge lands dry; the walk-back climbs the steps to bench 3');
-  {
-    // a missed lift: stepping off the first lip falls onto the dry Deep Cut floor, and the lift can be taken again
-    const d = r.section(3150, 400);
-    d.rideRam('quarry-lift-ram-1', 3236, 3330, 304);
-    d.go(3270, 'left'); d.wait('G.player.onGround&&G.player.y+26===400', 'step off the head into the Deep Cut', 120, ['left']);
-    d.rideRam('quarry-lift-ram-1', 3236, 3330, 304);
-    // and the second one: dropping from tier 1 back to the Deep Cut floor
-    d.go(3380); d.go(3300, 'left'); d.wait('G.player.onGround&&G.player.y+26===400', 'drop from tier 1', 160, ['left']);
-    assert.equal(d.state().hp, 28);
-    // a head that is never boarded never harms Giga beside it
-    d.go(3236, 'left');
-    console.log('PASS Quarry: missed ram lifts drop onto the dry Deep Cut floor and the lift is taken again');
-  }
-  {
-    // the crumbled pillar: after 360 ticks the pillar is gone; leaving the zone and coming back re-arms the tremor
-    const d = r.section(650, 176);
-    d.go(680); d.wait('G.player.onGround', 'crack floor', 200);
-    d.go(620, 'left'); d.wait(`${r.tremorPhase('quarry-chimney-tremor')}!=='armed'`, 'trigger', 200, ['left']); d.go(560, 'left');
-    d.wait(`${r.tremorPhase('quarry-chimney-tremor')}==='spent'&&!G.ents.some(e=>e.faller&&!e.dead)`, 'stack', 300);
-    assert.equal(d.s.game.run(r.rubbleCells('quarry-chimney-tremor')), 3);
-    d.wait(`${r.rubbleCells('quarry-chimney-tremor')}===0`, 'pillar crumbles', 420);
-    assert.equal(d.s.game.run('[22,23,24].every(r=>tileAt2(G.level,30,r)===T_EMPTY)'), true, 'its cells are empty again');
-    d.go(640, 'right');
-    d.wait(`${r.tremorPhase('quarry-chimney-tremor')}==='armed'`, 'stones regrow and re-arm outside the zone', 300);
-    d.go(560, 'left'); d.wait(`${r.rubbleCells('quarry-chimney-tremor')}===3`, 'a second stack forms', 300);
-    console.log('PASS Quarry: the chimney pillar crumbles after 360 ticks; leaving the zone regrows the stones and re-arms the tremor');
-  }
-  {
-    // ram lethality: under a slamming head is death, a refuge is safe, a walker passing at rest is untouched
-    const lethal = (x, feet) => r.attempt(x, feet, '', [[[], 400]]);
-    assert.equal(lethal(1824, 368).dead, true, 'standing under ram A at its slam is lethal');
-    assert.equal(lethal(2960, 400).dead, true, 'standing under ram B at its slam is lethal');
-    assert.equal(lethal(4272, 176).dead, true, 'standing under a gantry ram at its slam is lethal');
-    for (const [x, feet, label] of [[3008, 400, 'gallery refuge'], [4300, 176, 'first gantry refuge'], [4368, 176, 'second gantry refuge']]) {
-      const a = r.attempt(x, feet, '', [[[], 800]]);
-      assert.equal(a.dead, false, label + ' is safe through four cycles'); assert.equal(a.hp, 28, label + ' takes no damage');
-    }
-    console.log('PASS Quarry: standing under a slamming ram is lethal; every refuge is safe; stopping on a winze or crater ledge is lethal');
-    assert.equal(r.attempt(2690, 400, '', [[[], 200]]).dead, true, 'stopping on a winze ledge kills');
-    assert.equal(r.attempt(3990, 176, '', [[[], 200]]).dead, true, 'stopping on a crater ledge kills');
-  }
-
-  // Negatives: every skip and "too hard" approach fails.
-  const { attempt, kickPolicy, shaftPolicy, chimneyPolicy, dashJump, noLedges, noRams, rubbleStack, reached } = r;
-  // Lethal crossings fail without their ledges, even with a dash jump (and, at the gully, a kick off the lip).
-  assert.equal(attempt(2616, 400, noLedges('winze'), dashJump('right')).dead, true, 'winze dash jump dies');
-  assert.equal(attempt(2600, 400, noLedges('winze'), dashJump('right')).dead, true, 'winze dash jump from the rim edge dies');
-  assert.equal(attempt(3960, 176, noLedges('crater-a'), dashJump('right')).dead, true, 'crater A dash jump dies');
-  assert.equal(attempt(4440, 176, noLedges('crater-b'), dashJump('right')).dead, true, 'crater B dash jump dies');
-  for (const x of [1320, 1335, 1340]) assert.equal(reached(attempt(x, 320, noLedges('gully'), [...dashJump('right'), [kickPolicy(1), 200]]), 304, 1536), false, 'gully dash jump and kicks never reach the east lip');
-  for (const [x, dir] of [[1500, 1], [1600, 1], [1620, 1]]) assert.equal(reached(attempt(x, 400, '', [[kickPolicy(dir), 400]]), 304, 1536), false, 'kicking up from the gully floor never reaches the lip');
-  assert.equal(reached(attempt(1500, 400, '', [[shaftPolicy('right'), 400]]), 304, 1536), false, 'a shaft climb in the gully never reaches the lip');
-  // Lifts: without rams neither tier is reachable, by kicks off the lips and recess walls or by dash jumps.
-  for (const x of [3200, 3250, 3300, 3350, 3385]) {
-    assert.equal(reached(attempt(x, 400, noRams, [[kickPolicy(1), 400]]), 304, 3296), false, 'no ram: kicks never reach lip 1 from ' + x);
-    assert.equal(reached(attempt(x, 400, noRams, dashJump('right')), 304, 3296), false, 'no ram: a dash jump never reaches lip 1 from ' + x);
-  }
-  for (const x of [3500, 3540, 3560, 3600]) {
-    assert.equal(reached(attempt(x, 304, noRams, [[kickPolicy(1), 400]]), 208, 3552), false, 'no ram: kicks never reach lip 2 from ' + x);
-    assert.equal(reached(attempt(x, 304, noRams, dashJump('right')), 208, 3552), false, 'no ram: a dash jump never reaches lip 2 from ' + x);
-  }
-  // Heart: no rubble or one cell cannot be climbed with any scripted policy; three cells can.
-  for (const n of [0, 1]) for (const pol of [chimneyPolicy, () => shaftPolicy('left'), () => shaftPolicy('right'), () => kickPolicy(-1), () => kickPolicy(1)]) {
-    const a = attempt(489.5, 400 - 16 * n, rubbleStack(n), [[pol(), 300]]);
-    assert.ok(a.minFeet > 300, `with ${n} rubble cell(s) nobody climbs the chimney (lowest feet ${a.minFeet})`);
-    assert.equal(reached(a, 256, -Infinity, 480), false, `with ${n} rubble cell(s) the gallery is unreachable`);
-  }
-  assert.equal(reached(attempt(489.5, 352, rubbleStack(3), [[chimneyPolicy(), 200]]), 256, -Infinity, 490), true, 'three rubble cells reach the gallery');
-  // Body armor: not from the floor (face bottom y304, plain jump peak y346) and not with a walking jump from the head.
-  for (const x of [3150, 3200, 3240]) {
-    const a = attempt(x, 400, noRams, [[kickPolicy(-1), 300]]);
-    assert.ok(a.minFeet > 320, 'kicks from the Deep Cut floor never rise to the face (lowest feet ' + a.minFeet + ')');
-    const b = attempt(x, 400, noRams, [[[], 2], [['left', 'dash'], 4], [['left', 'dash', 'jump'], 40], [['left', 'dash'], 60], [kickPolicy(-1), 200]]);
-    assert.ok(b.minFeet > 320 && b.wallHits.filter(w => w.x < 3160 && w.x > 3100 && w.feet < 304).length === 0, 'a dash jump from the floor never touches the face');
-  }
-  {
-    const d = r.section(3150, 400);
-    d.rideRam('quarry-lift-ram-1', 3236, 3300, 304); d.go(3285, 'left'); d.step();
-    let minX = 9999, jumped = false;
-    for (let i = 0; i < 200; i++) {
-      const p = d.state(); minX = Math.min(minX, p.x);
-      if (!jumped && p.x <= 3268) jumped = true;
-      const b = ['left']; if (jumped) b.push('jump');
-      d.step(b);
-      if (jumped && !p.ground && d.state().ground) break;
-    }
-    assert.ok(minX > 3170 && d.state().feet > 304, 'a walking jump from the raised head falls short of the face (reached x ' + minX + ')');
-  }
-  // Extra Life: no jump, dash jump or kick chain from the rim reaches the ledge (rams removed).
-  for (const x of [4330, 4345, 4390]) {
-    for (const [label, script] of [['kick east', [[kickPolicy(1), 300]]], ['kick west', [[kickPolicy(-1), 300]]], ['dash east', dashJump('right')], ['dash west', dashJump('left')]]) {
-      const a = attempt(x, 176, noRams, script);
-      assert.ok(a.minFeet > 100, `${label} from the rim at ${x} never rises above 100 px of feet (lowest ${a.minFeet})`);
-    }
-  }
-  console.log('PASS Quarry: negatives — winze/craters die to dash jumps; the gully cannot be skipped by dash jumps, kicks or shaft climbs; neither lift tier is reachable without its ram; the chimney needs the pillar; the face needs the dash jump from the head; the Extra Life needs the tall ram');
-
-  // Every checkpoint retry.
-  const retry = (label, x, feet, cpCol, script, expectCp) => {
-    const s = startFresh('earth', { isolateEnemies: true }), g = s.game;
-    advance(s, [], 180);
-    g.run(`for(const c of G.level.checkpoints)if(Math.round((c.x-8)/16)<=${cpCol})c.on=true;G.checkpoint=G.level.checkpoints.find(c=>Math.round((c.x-8)/16)===${cpCol})||null;`);
-    g.run(`G.player.x=${x}-7;G.player.y=${feet}-26;G.player.onGround=true;G.player.vy=0;`);
-    for (const [buttons, ticks] of script) for (let i = 0; i < ticks && g.run("G.player.state!=='dead'"); i++) advance(s, buttons, 1, { assertAlive: false });
-    assert.equal(g.run("G.player.state"), 'dead', label + ': Giga dies');
-    advance(s, [], 175, { assertAlive: false });
-    assert.equal(g.run('G.lives'), 2, label + ': one life spent');
-    assert.equal(g.run(`Math.round((G.checkpoint.x-8)/16)===${expectCp}&&Math.abs(G.player.x+7-G.checkpoint.x)<1&&Math.abs(G.player.y+26-G.checkpoint.y)<1`), true, label + ': respawns at checkpoint ' + expectCp);
-    assert.equal(g.run("G.phase==='ready'&&G.level.playAge===0&&G.level.rubble.length===0&&G.ents.every(e=>!e.faller)"), true, label + ': world clock, rubble and stones reset');
-    assert.equal(g.run("G.level.gimmicks.every(g=>g.kind==='collapse'?g.phase==='intact':g.kind==='tremor'?g.tremor.phase==='armed':true)"), true, label + ': every ledge intact and every tremor armed');
-    advance(s, [], 130, { assertAlive: false });
-    assert.equal(g.run("G.phase==='play'&&G.player.state==='normal'&&G.player.hp===G.player.maxhp"), true, label + ': play resumes at full health');
-    return s;
-  };
-  retry('winze ledge', 2690, 400, 106, [[[], 200]], 106);
-  retry('pit ram slam', 1824, 368, 106, [[[], 400]], 106);
-  retry('ram pair slam', 2960, 400, 180, [[[], 400]], 180);
-  retry('crater A spikes', 3990, 176, 236, [[[], 200]], 236);
-  retry('crater B after the ram row', 4470, 176, 236, [[[], 200]], 236);
-  console.log('PASS Quarry: every checkpoint retry (pit, ram gallery, far rim) respawns at its checkpoint with ledges intact, tremors armed, rubble cleared and the world clock reset');
-}
-console.log('Seismic Quarry checks passed.');

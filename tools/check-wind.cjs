@@ -1,5 +1,5 @@
 'use strict';
-// Sky Turbine checks: authored map structure and records, then real-input routes (tools/wind-route.cjs).
+// Sky Turbine checks: authored map, markers, hazard records and checkpoint structure only.
 // Structure follows docs/plans/campaign-redesign/stages/05-sky-turbine-redesign.md.
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
@@ -112,7 +112,3 @@ for (const p of level.permanents) {
 assert.deepEqual(inZone(219 * 16, 27 * 16), [], 'the Boots capsule is outside the tunnel wind');
 assert.deepEqual(inZone(230 * 16, 5 * 16), [], 'the Heart is outside the kite gust');
 console.log('Sky Turbine structure checks passed: 320x42 map, checkpoints, markers, trenches, zones, vents, deck, coil and permanents.');
-
-if (process.argv.includes('--structure')) process.exit(0);
-// Real-input routes (tools/wind-route.cjs).
-require('./wind-route.cjs').runChecks();

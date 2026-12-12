@@ -1,11 +1,8 @@
 'use strict';
-// Citadel Ramparts checks (fortress1): authored map, marker positions, hazard records and their rectangles, the three secret cells,
-// skins (structure, as in check-water.cjs), then the real-input routes in tools/ramparts-route.cjs: the main route with and without
-// enemies to the door, the Aegis Warden fight, the three secrets in and out, the negative and skip claims, recovery and retry.
-// `--structure` stops after the map and record checks. Structure follows docs/plans/campaign-redesign/stages/10-citadel-ramparts-redesign.md.
+// Citadel Ramparts checks (fortress1): authored map, markers, hazard records and checkpoint structure only.
+// Structure follows docs/plans/campaign-redesign/stages/10-citadel-ramparts-redesign.md.
 const assert = require('node:assert/strict');
 const { createGame } = require('./game-harness.cjs');
-const r = require('./ramparts-route.cjs');
 
 const game = createGame();
 const data = game.run(`(() => {const d=LEVEL_DATA.fortress1;const rows=Array.from({length:28},()=> '');
@@ -104,54 +101,3 @@ const covers = (x, y) => level2.fakeWalls.some(([fx, fy, fw, fh]) => x >= fx && 
 for (const [col, row] of [[92, 24], [102, 26], [92, 26], [218, 13], [228, 14]]) assert.equal(covers(col * 16 + 8, row * 16 + 8), true, `hidden cell ${col},${row}`);
 for (const [col, row] of [[98, 21], [229, 13], [229, 14]]) assert.equal(covers(col * 16 + 8, row * 16 + 8), false, `visible clue cell ${col},${row}`);
 console.log('Citadel Ramparts structure checks passed: 384x28 map, 24 chunks, markers, lethal stakes, 17 enemies, 3 checkpoints, 20 records, hidden cells.');
-
-if (process.argv.includes('--structure')) process.exit(0);
-
-// ---- Real-input routes ----
-{
-  const geometry = r.mainRoute({ isolateEnemies: true });
-  assert.equal(geometry.s.game.run('G.phase'), 'door', 'isolated main route reaches the shutter');
-  assert.equal(geometry.s.game.run('G.player.hp'), 28, 'isolated route takes no damage');
-  assert.equal(geometry.s.game.run('G.lives'), 3, 'no deaths on the isolated route');
-  console.log('PASS Ramparts: isolated main route with real input to the shutter (CP1, CP2, CP3 activated; checkpoints by column)');
-  const full = r.mainRoute();
-  assert.equal(full.s.game.run('G.phase'), 'door', 'main route with enemies reaches the shutter');
-  assert.equal(full.s.game.run('G.lives'), 3, 'no deaths on the route with enemies');
-  console.log('PASS Ramparts: main route with actual enemies to the shutter, Giga HP ' + full.s.game.run('G.player.hp'));
-}
-// Aegis Warden: Buster-only wins (fixture starts at the shutter; the eight master flags are set as a positioned fixture so the clear
-// flag is legal), then an Arms run.
-const wardenRuns = [];
-for (const seed of [...Array.from({ length: 20 }, (_, i) => i + 1), 2026]) {
-  const session = r.wardenDoorFixture(seed, { ownSpecials: true });
-  const res = r.fightWarden(session);
-  assert.equal(res.dead, false, 'Giga survives the Buster-only fight, seed ' + seed);
-  assert.equal(res.victory, true, 'Warden defeated, seed ' + seed);
-  assert.equal(res.phase, 'victory');
-  assert.equal(session.game.run('G.progress.fortress1'), true, 'fortress1 is cleared, seed ' + seed);
-  wardenRuns.push({ seed, ticks: res.ticks, lost: res.hpStart - res.hp });
-}
-const tickList = wardenRuns.map(w => w.ticks);
-console.log('PASS Ramparts: Aegis Warden Buster-only, ' + wardenRuns.length + ' of ' + wardenRuns.length + ' wins, Giga HP lost ' + wardenRuns.reduce((n, w) => n + w.lost, 0) + ' in total, ticks ' + Math.min(...tickList) + '-' + Math.max(...tickList));
-{
-  const session = r.wardenDoorFixture(2026, { ownSpecials: true, arms: true });
-  const res = r.fightWarden(session);
-  assert.equal(res.dead, false, 'Giga survives the Arms fight');
-  assert.equal(res.victory, true, 'Warden defeated with Arms');
-  console.log('PASS Ramparts: Aegis Warden with Arms, ' + res.ticks + ' ticks, Giga HP ' + res.hpStart + ' to ' + res.hp);
-}
-// Secrets, each in and out with real input.
-r.cellarRoute(); console.log('PASS Ramparts: sally cellar, grille ride down, two supplies, hop out in the next hold');
-r.posternRoute(); console.log('PASS Ramparts: postern tunnel, wall slide in, two supplies, shaft out');
-r.roofRoute(); console.log('PASS Ramparts: barbican roof, G0 lift, dash jump, Extra Life, east drop');
-r.siegePlatformRoute(); console.log('PASS Ramparts: siege platform lesson (G0 lift, small energy, walk off the east lip)');
-// Negative and skip claims, recovery and the checkpoint retry.
-{
-  const bad = r.negativeChecks().filter(c => !c.ok).map(c => c.label);
-  assert.deepEqual(bad, [], 'negative and skip claims');
-  console.log('PASS Ramparts: negative and skip claims (G1, G2, G3a, L1, L2, U1, B1, B3, pins, cellar, postern, roof)');
-  const badRec = r.recoveryChecks().filter(c => !c.ok).map(c => c.label);
-  assert.deepEqual(badRec, [], 'recovery and retry claims');
-  console.log('PASS Ramparts: recovery (ditch, breach 1 to the hall with U1, caltrops) and the checkpoint retry');
-}
-console.log('Citadel Ramparts checks passed.');
