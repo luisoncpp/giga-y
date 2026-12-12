@@ -41,3 +41,15 @@ node_modules/
 /assets/sky-turbine-v1/atlas.png
 /assets/sky-turbine-v1/atlas-4x.png
 /assets/sky-turbine-v1/girder.png
+
+# Reference-only asset folders: not loaded by the game or the desktop build
+/assets/itch-cover
+/assets/mantis-rework-v1
+/assets/nova-rework-v1
+/assets/nova-rework-v2
+/assets/nova-rework-v3
+/assets/rhino-rework-v1
+/assets/select-portraits-v1
+/assets/select-portraits-v2
+/assets/tortoise-rework-v1
+/assets/trophies
