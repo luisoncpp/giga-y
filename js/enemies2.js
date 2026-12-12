@@ -32,7 +32,7 @@ function explosiveUpdate(s) {
         return;
     s.dead = true;
     spawnFx('boom', cx(s), s.y + s.h - 6);
-    SFX('explode');
+    SFX('explode', s);
     G.eshots.push(new EShot('blast', cx(s), s.y + s.h - 8, 0, 0, { w: 22, h: 16, dmg: 3, life: 10, big: true, pierce: true, upd: () => { }, drw: () => { } }));
 }
 function rosterShotDraw(name, frames) {
@@ -102,7 +102,7 @@ class Gnat extends Enemy {
                 [this.vx, this.vy] = aimAt(cx(this), cy(this), 2.6);
                 this.mode = 'dart';
                 this.timer = 28;
-                SFX('hive');
+                SFX('hive', this);
             }
         }
         else if (--this.timer <= 0) {
@@ -291,7 +291,7 @@ class Shellguard extends Enemy {
         for (const a of [-0.38, 0, 0.38]) {
             G.eshots.push(new EShot('bullet', mx, my, Math.cos(a) * 2 * this.face, -Math.sin(a) * 2 - 0.1, { solid: G.level.h > 14 }));
         }
-        SFX('eshot');
+        SFX('eshot', this);
     }
     draw() {
         const f = this.mode === 0 ? 0 : this.mode === 2 ? 2 : 1;
@@ -356,7 +356,7 @@ class Lancer extends Enemy {
             this.timer = 16;
             this.vx = this.face * 3.2;
             this.thrust();
-            SFX('slash');
+            SFX('slash', this);
         }
         else if (this.mode === 'lunge') {
             this.mode = 'recover';
@@ -412,7 +412,7 @@ class Bomber extends Enemy {
     drop() {
         G.eshots.push(new EShot('bomb', cx(this), this.y + this.h + 2, this.vx * 0.6, 0.6, { w: 8, h: 8, grav: 0.14, upd: explosiveUpdate, drw: rosterShotDraw('bomb', 2) }));
         this.cool = 70;
-        SFX('missile');
+        SFX('missile', this);
     }
     draw() {
         const S = rosterSprites(G.level.theme).bomber;
@@ -468,7 +468,7 @@ class Juggernaut extends Enemy {
             this.vy = -4.4;
             this.vx = this.face * 0.7;
             this.onGround = false;
-            SFX('jump');
+            SFX('jump', this);
         }
         else if (this.mode === 'aim') {
             this.mode = 'fire';
@@ -484,7 +484,7 @@ class Juggernaut extends Enemy {
         this.mode = 'land';
         this.timer = 22;
         this.vx = 0;
-        SFX('stomp');
+        SFX('stomp', this);
         if (!farOffCamera(this, 0))
             G.shake = 10;
         for (const d of [-1, 1]) {
@@ -495,7 +495,7 @@ class Juggernaut extends Enemy {
         const mx = cx(this) + this.face * 6, my = this.y + 2, dx = cx(G.player) - mx;
         const vx = clamp(dx / 64, -2.4, 2.4) || this.face * 0.5;
         G.eshots.push(new EShot('shell', mx, my, vx, -3.9, { w: 8, h: 8, grav: 0.12, upd: explosiveUpdate, drw: rosterShotDraw('shellShot', 2) }));
-        SFX('missile');
+        SFX('missile', this);
     }
     kill() { super.kill(); bigEnemyDeath(this); }
     draw() {
@@ -549,7 +549,7 @@ class HiveCarrier extends Enemy {
         const g = new Gnat(cx(this), this.y + this.h + 8, this);
         this.brood.push(g);
         G.ents.push(g);
-        SFX('hive');
+        SFX('hive', this);
     }
     kill() { super.kill(); bigEnemyDeath(this); }
     draw() {

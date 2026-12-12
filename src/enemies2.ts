@@ -19,7 +19,7 @@ function groundWaveUpdate(s: EShot) {
 function explosiveUpdate(s: EShot) {
   s.vy = Math.min(s.vy + s.grav, 5); s.x += s.vx; s.y += s.vy;
   if (!solidAt(cx(s), s.y + s.h) && !solidAt(cx(s), cy(s))) return;
-  s.dead = true; spawnFx('boom', cx(s), s.y + s.h - 6); SFX('explode');
+  s.dead = true; spawnFx('boom', cx(s), s.y + s.h - 6); SFX('explode', s);
   G.eshots.push(new EShot('blast', cx(s), s.y + s.h - 8, 0, 0, { w: 22, h: 16, dmg: 3, life: 10, big: true, pierce: true, upd: () => {}, drw: () => {} }));
 }
 function rosterShotDraw(name: string, frames: number) {
@@ -59,7 +59,7 @@ class Gnat extends Enemy {
     else if (this.mode === 'hover') this.hover(P);
     else if (this.mode === 'tell') {
       this.vx = this.vy = 0;
-      if (--this.timer <= 0) { [this.vx, this.vy] = aimAt(cx(this), cy(this), 2.6); this.mode = 'dart'; this.timer = 28; SFX('hive'); }
+      if (--this.timer <= 0) { [this.vx, this.vy] = aimAt(cx(this), cy(this), 2.6); this.mode = 'dart'; this.timer = 28; SFX('hive', this); }
     } else if (--this.timer <= 0) { this.mode = 'hover'; this.timer = 50 + rndi(0, 30); this.side = -this.side; }
     this.x += this.vx; this.y += this.vy;
     if (this.vx) this.face = this.vx < 0 ? -1 : 1;
@@ -170,7 +170,7 @@ class Shellguard extends Enemy {
     for (const a of [-0.38, 0, 0.38]) {
       G.eshots.push(new EShot('bullet', mx, my, Math.cos(a) * 2 * this.face, -Math.sin(a) * 2 - 0.1, { solid: G.level.h > 14 }));
     }
-    SFX('eshot');
+    SFX('eshot', this);
   }
   draw() {
     const f = this.mode === 0 ? 0 : this.mode === 2 ? 2 : 1;
@@ -212,7 +212,7 @@ class Lancer extends Enemy {
     if (ahead && this.distP() > 30 && !this.atEdge()) this.vx = this.face * 0.45;
   }
   advance() {
-    if (this.mode === 'windup') { this.mode = 'lunge'; this.timer = 16; this.vx = this.face * 3.2; this.thrust(); SFX('slash'); }
+    if (this.mode === 'windup') { this.mode = 'lunge'; this.timer = 16; this.vx = this.face * 3.2; this.thrust(); SFX('slash', this); }
     else if (this.mode === 'lunge') { this.mode = 'recover'; this.timer = 34; this.vx = 0; }
     else { this.mode = 'walk'; this.cool = 70; }
   }
@@ -250,7 +250,7 @@ class Bomber extends Enemy {
   }
   drop() {
     G.eshots.push(new EShot('bomb', cx(this), this.y + this.h + 2, this.vx * 0.6, 0.6, { w: 8, h: 8, grav: 0.14, upd: explosiveUpdate, drw: rosterShotDraw('bomb', 2) }));
-    this.cool = 70; SFX('missile');
+    this.cool = 70; SFX('missile', this);
   }
   draw() {
     const S = rosterSprites(G.level.theme).bomber;
@@ -281,12 +281,12 @@ class Juggernaut extends Enemy {
     this.next ^= 1;
   }
   advance() {
-    if (this.mode === 'crouch') { this.mode = 'air'; this.vy = -4.4; this.vx = this.face * 0.7; this.onGround = false; SFX('jump'); }
+    if (this.mode === 'crouch') { this.mode = 'air'; this.vy = -4.4; this.vx = this.face * 0.7; this.onGround = false; SFX('jump', this); }
     else if (this.mode === 'aim') { this.mode = 'fire'; this.timer = 18; this.lob(); }
     else { this.mode = 'walk'; this.timer = 110 + rndi(0, 40); }
   }
   land() {
-    this.mode = 'land'; this.timer = 22; this.vx = 0; SFX('stomp');
+    this.mode = 'land'; this.timer = 22; this.vx = 0; SFX('stomp', this);
     if (!farOffCamera(this, 0)) G.shake = 10;
     for (const d of [-1, 1]) {
       G.eshots.push(new EShot('wave', cx(this) + d * 14, this.y + this.h - 5, d * 2.3, 0,
@@ -297,7 +297,7 @@ class Juggernaut extends Enemy {
     const mx = cx(this) + this.face * 6, my = this.y + 2, dx = cx(G.player) - mx;
     const vx = clamp(dx / 64, -2.4, 2.4) || this.face * 0.5;
     G.eshots.push(new EShot('shell', mx, my, vx, -3.9, { w: 8, h: 8, grav: 0.12, upd: explosiveUpdate, drw: rosterShotDraw('shellShot', 2) }));
-    SFX('missile');
+    SFX('missile', this);
   }
   override kill() { super.kill(); bigEnemyDeath(this); }
   draw() {
@@ -332,7 +332,7 @@ class HiveCarrier extends Enemy {
   }
   release() {
     const g = new Gnat(cx(this), this.y + this.h + 8, this);
-    this.brood.push(g); G.ents.push(g); SFX('hive');
+    this.brood.push(g); G.ents.push(g); SFX('hive', this);
   }
   override kill() { super.kill(); bigEnemyDeath(this); }
   draw() {

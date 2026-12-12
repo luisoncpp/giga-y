@@ -200,6 +200,11 @@ const SCREEN_TEXT = {
         allMasters: 'WIN AN X REMATCH',
         gauntlet: 'WIN ALL X REMATCHES IN A SINGLE LIFE', gauntletNoHeals: 'ALL X WINS WITHOUT HEALING',
         gauntletAtMostOne: 'ALL X WINS, 1 HEAL AT MOST', gauntletAtMostTwo: 'ALL X WINS, 2 HEALS AT MOST',
-        goliath: 'CLEAR CITY MAYHEM', ramparts: 'CLEAR FORTRESS ENTRANCE', works: 'CLEAR FORTRESS CORE', zenith: 'CLEAR BAD GUY\'S LAIR'
+        goliath: 'CLEAR CITY MAYHEM', ramparts: 'CLEAR FORTRESS ENTRANCE', works: 'CLEAR FORTRESS CORE', zenith: 'CLEAR BAD GUY\'S LAIR',
+        chamber: {
+            archiveUnit: (n) => 'ACHIEVEMENT ' + String(n).padStart(2, '0'), online: 'UNLOCKED', locked: 'PENDING', noData: 'LOCKED',
+            subtitles: { mantis: '' },
+            exSubtitle: 'REMATCH', archiveSubtitle: 'DIORAMA', close: '',
+        }, // Appears in the inspection chamber header, status, locked hologram, subtitles, and footer.
     }, // Appears as titles and unlock requirements in Trophy Gallery.
 };

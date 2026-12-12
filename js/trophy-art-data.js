@@ -6,7 +6,6 @@ const TROPHY_KEYS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 const TROPHY_ART_DATA = {
     mantis: {
         id: "mantis",
-        subtitle: "ROBOT MASTER 01 // PYRO KINETICS",
         colors: [
             "#0a0c18",
             "#232840",

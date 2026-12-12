@@ -180,10 +180,10 @@ function drawTrophyHoloShowcase(t: TrophyDef, i: number, got: boolean, P: Progre
   ctx.fillRect(px + 4, py + 4, pw - 8, 12);
   ctx.fillStyle = '#0284c7';
   ctx.fillRect(px + 4, py + 15, pw - 8, 1);
-  text('ARCHIVE // UNIT ' + (i + 1).toString().padStart(2, '0'), px + 8, py + 7, '#38bdf8');
+  text(SCREEN_TEXT.trophies.chamber.archiveUnit(i + 1), px + 8, py + 7, '#38bdf8');
   
   // Status Indicator
-  const stText = got ? 'ONLINE' : 'LOCKED';
+  const stText = got ? SCREEN_TEXT.trophies.chamber.online : SCREEN_TEXT.trophies.chamber.locked;
   const stColor = got ? '#4ade80' : '#f87171';
   text(stText, px + pw - 12, py + 7, stColor, 'right');
   
@@ -233,8 +233,8 @@ function drawTrophyHoloShowcase(t: TrophyDef, i: number, got: boolean, P: Progre
     ctx.strokeStyle = '#ef4444';
     ctx.strokeRect(emX - 14, emY - 44, 28, 38);
     ctx.restore();
-    text('???', emX, emY - 28, '#f87171', 'center');
-    text('NO DATA', emX, emY - 14, '#94a3b8', 'center');
+    text(SCREEN_TEXT.hub.dialog.trophyUnknown, emX, emY - 28, '#f87171', 'center');
+    text(SCREEN_TEXT.trophies.chamber.noData, emX, emY - 14, '#94a3b8', 'center');
   }
   
   // Right column: name, subtitle and requirement, each wrapped to the ~100 px beside the viewport and stacked downward
@@ -243,7 +243,7 @@ function drawTrophyHoloShowcase(t: TrophyDef, i: number, got: boolean, P: Progre
   const nameText = got ? t.name : SCREEN_TEXT.hub.dialog.trophyUnknown;
   wrapTextPx(nameText, colPx).forEach(line => { text(line, rx, y, got ? '#f8fafc' : '#94a3b8'); y += 9; });
 
-  const sub = !got ? SCREEN_TEXT.hub.dialog.trophyUnknown : TROPHY_ART_DATA[t.id]?.subtitle || (t.id.startsWith('ex-') ? 'EX REMATCH SIMULATOR' : 'VANGUARD ARCHIVE');
+  const sub = !got ? SCREEN_TEXT.hub.dialog.trophyUnknown : SCREEN_TEXT.trophies.chamber.subtitles[t.id] || (t.id.startsWith('ex-') ? SCREEN_TEXT.trophies.chamber.exSubtitle : SCREEN_TEXT.trophies.chamber.archiveSubtitle);
   wrapTextPx(sub, colPx).forEach(line => { text(line, rx, y, '#38bdf8'); y += 9; });
   y += 3;
 
@@ -257,5 +257,5 @@ function drawTrophyHoloShowcase(t: TrophyDef, i: number, got: boolean, P: Progre
   // Bottom footer: Dismiss action
   ctx.fillStyle = '#0f172a';
   ctx.fillRect(px + 4, py + ph - 16, pw - 8, 12);
-  text('PRESS [OK] OR [BACK] TO CLOSE', px + (pw >> 1), py + ph - 13, '#94a3b8', 'center');
+  text(SCREEN_TEXT.trophies.chamber.close, px + (pw >> 1), py + ph - 13, '#94a3b8', 'center');
 }

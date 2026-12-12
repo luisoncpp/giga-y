@@ -49,7 +49,7 @@ function tone(type: string, f0: number, f1: number, dur: number, vol: number, de
   const o = mkOsc(type), g = ac.createGain();
   o.frequency.setValueAtTime(f0, t);
   if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
-  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(bus ? vol : vol * sfxScale, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   o.connect(g).connect(bus || AudioSys.sfxBus!);
   o.start(t); o.stop(t + dur + 0.05);
@@ -63,7 +63,7 @@ function noise(dur: number, vol: number, ftype: BiquadFilterType = 'lowpass', f0
   f.frequency.setValueAtTime(f0, t);
   if (f1) f.frequency.exponentialRampToValueAtTime(Math.max(f1, 20), t + dur);
   const g = ac.createGain();
-  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(bus ? vol : vol * sfxScale, t);
   g.gain.exponentialRampToValueAtTime(0.001, t + dur);
   s.connect(f).connect(g).connect(bus || AudioSys.sfxBus!);
   s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.05);
@@ -167,7 +167,30 @@ const SFX_DEFS: Record<string, () => void> = {
   weapon() { tone('p0.5', 600, 1200, 0.08, 0.22); },
   start() { [392, 523, 659, 784].forEach((f, i) => tone('p0.25', f, f, 0.12, 0.24, i * 0.06)); },
 };
-function SFX(n: string) { if (AudioSys.ac && SFX_DEFS[n]) SFX_DEFS[n](); }
+// Positional cues: a world source (a machine, a hazard, an enemy attack) passes its box or pixel rect and fades with its distance
+// from Giga: full volume within SFX_NEAR px of her centre, falling linearly in decibels to SFX_FLOOR at SFX_FAR px and beyond, so the
+// sources around her stand out over a screen of machines. Same-cue positional requests within one frame merge into one voice at the
+// loudest of their volumes. Cues without a source (Giga, UI, player-caused impacts) play at full volume immediately.
+const SFX_NEAR = 56, SFX_FAR = 240, SFX_FLOOR = 0.12;
+let sfxScale = 1; // applied by tone()/noise() to effect voices while a positional cue is synthesized
+const sfxPending = new Map<string, number>();
+function sfxDistanceGain(at: Box | Rect4): number {
+  const P = G.player; if (!P) return 1;
+  const [x, y, w, h] = Array.isArray(at) ? at : [at.x, at.y, at.w, at.h];
+  const px = cx(P), py = cy(P);
+  const d = Math.hypot(Math.max(x - px, 0, px - (x + w)), Math.max(y - py, 0, py - (y + h)));
+  return Math.pow(SFX_FLOOR, clamp((d - SFX_NEAR) / (SFX_FAR - SFX_NEAR), 0, 1));
+}
+function flushPositionalSFX() {
+  for (const [n, gain] of sfxPending) { sfxScale = gain; try { SFX_DEFS[n](); } finally { sfxScale = 1; } }
+  sfxPending.clear();
+}
+function SFX(n: string, at?: Box | Rect4) {
+  if (!AudioSys.ac || !SFX_DEFS[n]) return;
+  if (!at) { SFX_DEFS[n](); return; }
+  if (!sfxPending.size) queueMicrotask(flushPositionalSFX);
+  sfxPending.set(n, Math.max(sfxPending.get(n) || 0, sfxDistanceGain(at)));
+}
 
 // charge hum (continuous)
 const Charge: ChargeT = {

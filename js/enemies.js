@@ -221,7 +221,7 @@ class Walker extends Enemy {
             if (this.shooting === 12) {
                 const [vx, vy] = aimAt(cx(this) + this.face * 10, this.y + 11, 2.4);
                 G.eshots.push(new EShot('bullet', cx(this) + this.face * 10, this.y + 11, vx, clamp(vy, -1, 1), { solid: G.level.h > 14 }));
-                SFX('eshot');
+                SFX('eshot', this);
             }
         }
         else {
@@ -283,7 +283,7 @@ class Turret extends Enemy {
             const mx = cx(this) + (this.frame === 2 ? 0 : this.face * 8), my = this.y + (this.frame === 0 ? 3 : this.frame === 1 ? -2 : -6);
             const [vx, vy] = aimAt(mx, my, 1.9);
             G.eshots.push(new EShot('ball', mx, my, vx, vy, { w: 8, h: 8, solid: G.level.h > 14 }));
-            SFX('eshot');
+            SFX('eshot', this);
         }
     }
     draw() { drawW(this.S.turret[this.frame], cx(this), this.y + this.h + 1, this.face < 0, this.fl()); }
@@ -383,7 +383,7 @@ class Icicle extends Enemy {
         this.enemy = false;
     }
     // The stage theme picks the skin (loose concrete on the city stage, ice elsewhere); behavior never changes.
-    skinSound() { SFX(G.level.theme === 'city' ? 'crumble' : 'ice'); }
+    skinSound() { SFX(G.level.theme === 'city' ? 'crumble' : 'ice', this); }
     draw() {
         const art = G.level.theme === 'city' ? worldDebrisSprite() : SPR.icicle;
         if (this.state === 3) {

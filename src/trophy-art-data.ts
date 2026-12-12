@@ -7,7 +7,6 @@ const TROPHY_KEYS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvw
 
 interface TrophyArtRecord {
   id: string;
-  subtitle?: string;
   colors: string[];
   rows: string[];
   worldRows: string[];
@@ -16,7 +15,6 @@ interface TrophyArtRecord {
 const TROPHY_ART_DATA: Record<string, TrophyArtRecord> = {
   mantis: {
     id: "mantis",
-    subtitle: "ROBOT MASTER 01 // PYRO KINETICS",
     colors: [
       "#0a0c18",
       "#232840",

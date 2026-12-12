@@ -406,7 +406,7 @@ function meltJet(L: Level, m: LevelMaterial): void {
   m.frozenAt = undefined;
   const [c, r, w, h] = m.rect;
   spawnWorldChips(L, c * 16 + w * 8, r * 16 + h * 8, 'drip', 2 + h * 2, w * 16);
-  if (worldOnScreen([c * 16, r * 16, w * 16, h * 16])) SFX('melt');
+  if (worldOnScreen([c * 16, r * 16, w * 16, h * 16])) SFX('melt', [c * 16, r * 16, w * 16, h * 16]);
 }
 // Frozen age in world-clock ticks (0 while running); the last JET_ICE_FLASH ticks flash.
 function jetIceAge(L: Level, m: LevelMaterial): number { return m.frozenAt === undefined ? 0 : Math.max(0, L.playAge - m.frozenAt); }
@@ -450,7 +450,7 @@ function removeBrambleCell(L: Level, m: LevelMaterial, x: number, y: number, cue
   if (L.t[y * L.w + x] === T_CRACK) L.t[y * L.w + x] = T_EMPTY;
   if (m.gone.every(Boolean)) m.shattered = true;
   spawnWorldDebris(L, x * 16, y * 16, 16, 16, 'crack', 2, /*burst=*/true);
-  if (worldOnScreen([x * 16, y * 16, 16, 16])) SFX(cue);
+  if (worldOnScreen([x * 16, y * 16, 16, 16])) SFX(cue, [x * 16, y * 16, 16, 16]);
   return true;
 }
 // Removes every bramble cell overlapping a pixel rectangle (a snapper's bite). Returns how many went.
@@ -722,7 +722,7 @@ function stepPulseCells(L: Level, P: Player, g: LevelGimmick): void {
     cell.active = active;
     if (worldOnScreen([x * 16, y * 16, 16, 16])) {
       const cue = pulseCue(g, active);
-      if (!rang.has(cue) || (g.skin !== 'card' && g.skin !== 'bulb')) SFX(cue);
+      if (!rang.has(cue) || (g.skin !== 'card' && g.skin !== 'bulb')) SFX(cue, [x * 16, y * 16, 16, 16]);
       rang.add(cue);
     }
   }
@@ -742,7 +742,7 @@ function dropSlab(L: Level, g: LevelGimmick): void {
   setSlabCells(L, g, T_EMPTY);
   g.phase = 'fallen'; g.phaseT = 0;
   spawnWorldDebris(L, r[0], r[1], r[2], r[3], icy ? 'ice' : ledge ? 'rock' : 'road', 2);
-  SFX(icy ? 'icecrack' : ledge ? 'ledgefall' : 'crumble');
+  SFX(icy ? 'icecrack' : ledge ? 'ledgefall' : 'crumble', r);
 }
 function restoreSlab(L: Level, g: LevelGimmick, tell: boolean): void {
   setSlabCells(L, g, T_SLAB);
@@ -846,7 +846,7 @@ function removeRubble(L: Level, cell: RubbleCell, burst: boolean, quiet = false)
   spawnWorldDebris(L, cell.col * 16, cell.row * 16, 16, 16, 'rock', 3, /*burst=*/true);
   if (!worldOnScreen([cell.col * 16, cell.row * 16, 16, 16])) return;
   spawnFx('dust', cell.col * 16 + 8, cell.row * 16 + 10);
-  SFX(burst ? 'crack' : 'rubble');
+  SFX(burst ? 'crack' : 'rubble', burst ? undefined : [cell.col * 16, cell.row * 16, 16, 16]); // a shot's burst is Giga's own feedback
   if (burst) G.shake = Math.max(G.shake, 3);
 }
 function stepRubble(L: Level): void {
@@ -882,7 +882,7 @@ class TremorStone {
     this.dead = true;
     spawnWorldDebris(G.level, this.x, this.y, this.w, this.h, 'rock', 2, /*burst=*/true);
     spawnFx('hit', cx(this), cy(this));
-    SFX('rockhit');
+    SFX('rockhit', this);
   }
   update() {
     if (this.dead) return;
@@ -899,7 +899,7 @@ class TremorStone {
     if (!landed) { if (this.y > L.h * 16 + 32) this.dead = true; return; }
     if (this.stone === 'boulder' && settleBoulder(L, Math.round(this.x / 16), Math.floor((this.y + 8) / 16), this.gid)) {
       this.dead = true;
-      spawnFx('dust', cx(this), this.y + this.h - 2); SFX('settle'); G.shake = Math.max(G.shake, 2);
+      spawnFx('dust', cx(this), this.y + this.h - 2); SFX('settle', this); G.shake = Math.max(G.shake, 2);
       return;
     }
     this.shatter();
@@ -1074,12 +1074,13 @@ function worldOnScreen(r: Rect4): boolean {
 const WHEEL_SPIN_GAP = 30;
 function worldWheelBounds(g: LevelGimmick): Rect4 { return [g.hub![0] - g.r!, g.hub![1] - g.r!, g.r! * 2, g.r! * 2]; }
 function stepWheelCues(L: Level, g: LevelGimmick, was: string | undefined): void {
-  if (g.state === 'disabled' || !worldOnScreen(worldWheelBounds(g))) return;
+  const at = worldWheelBounds(g);
+  if (g.state === 'disabled' || !worldOnScreen(at)) return;
   if (was !== undefined && was !== g.state) {
-    if (g.state === 'warning') SFX('wheelrattle'); else if (g.state === 'active') SFX('wheelspin'); else if (g.state === 'off') SFX('wheelslow');
+    if (g.state === 'warning') SFX('wheelrattle', at); else if (g.state === 'active') SFX('wheelspin', at); else if (g.state === 'off') SFX('wheelslow', at);
   } else if (g.state === 'active') {
     const e = L.playAge - worldGraceAge(g), since = g.always ? e + (g.hub![0] >> 4) : e % WHEEL_CYCLE - WHEEL_WARNING; // ticks into the pull
-    if (since > 0 && since % WHEEL_SPIN_GAP === 0) SFX('wheelspin');
+    if (since > 0 && since % WHEEL_SPIN_GAP === 0) SFX('wheelspin', at);
   }
 }
 // Low-gravity landing: the dust Giga kicks up drifts instead of settling (the dust sprite already rises). updateWorldActors runs before
@@ -1098,31 +1099,32 @@ function updateWorldActors(): void {
   for (const g of L.gimmicks || []) {
     const was = g.lastState; g.lastState = g.state;
     // A raft's travel legs creak (platforms carry no rect; their path bounds decide whether Giga can hear it).
-    if (g.kind === 'platform' && g.skin === 'raft' && was !== undefined && was !== g.state && (g.state === 'travel01' || g.state === 'travel10') && worldOnScreen(worldPlatformBounds(g))) SFX('creak');
+    if (g.kind === 'platform' && g.skin === 'raft' && was !== undefined && was !== g.state && (g.state === 'travel01' || g.state === 'travel10') && worldOnScreen(worldPlatformBounds(g))) SFX('creak', worldPlatformBounds(g));
     if (worldIsWell(g)) { stepWheelCues(L, g, was); continue; } // a well has a hub, not a rect
     if (was === undefined || was === g.state || !g.rect || !worldOnScreen(g.rect)) continue;
-    if (g.kind === 'crusher' && (g.skin === 'sluice' || g.skin === 'portcullis' || g.skin === 'trapdoor') && g.state === 'warning') SFX('chain');
+    const at = g.rect; // machine cues fade with distance from Giga
+    if (g.kind === 'crusher' && (g.skin === 'sluice' || g.skin === 'portcullis' || g.skin === 'trapdoor') && g.state === 'warning') SFX('chain', at);
     if (g.kind === 'strike' && g.mode === 'trigger') {
-      if (g.state === 'tell') SFX('snaprattle');
-      else if (g.state === 'active') { SFX('snap'); G.shake = Math.max(G.shake, 2); }
+      if (g.state === 'tell') SFX('snaprattle', at);
+      else if (g.state === 'active') { SFX('snap', at); G.shake = Math.max(G.shake, 2); }
     } else {
-      if (g.kind === 'strike' && g.state === 'warning') SFX('arcwarn');
-      if (g.kind === 'strike' && g.state === 'active') { SFX('arcstrike'); G.shake = Math.max(G.shake, 2); }
+      if (g.kind === 'strike' && g.state === 'warning') SFX('arcwarn', at);
+      if (g.kind === 'strike' && g.state === 'active') { SFX('arcstrike', at); G.shake = Math.max(G.shake, 2); }
     }
     if (g.kind === 'crusher' && g.state === 'hold') {
       const r = g.rect, floor = r[1] + r[3];
-      SFX('slam'); G.shake = Math.max(G.shake, 5);
+      SFX('slam', at); G.shake = Math.max(G.shake, 5);
       for (const x of [r[0] - 3, r[0] + r[2] + 3]) spawnFx('dust', x, floor - 3);
       spawnFx('hit', r[0] + 4, floor - 2); spawnFx('hit', r[0] + r[2] - 4, floor - 2);
     }
     if (g.kind === 'force' && (g.skin === 'wind' || g.skin === 'blower')) {
-      if (g.state === 'warning') SFX('gustwarn');
-      else if (g.state === 'active' && was !== 'unpowered' && !g.always) SFX('gust'); // powering a fan has its own sound
+      if (g.state === 'warning') SFX('gustwarn', at);
+      else if (g.state === 'active' && was !== 'unpowered' && !g.always) SFX('gust', at); // powering a fan has its own sound
     } else if (g.kind === 'force' && g.skin === 'geyser') {
-      if (g.state === 'warning') SFX('geyserhiss'); else if (g.state === 'active') SFX('steam');
+      if (g.state === 'warning') SFX('geyserhiss', at); else if (g.state === 'active') SFX('steam', at);
     } else if (g.kind === 'force' && g.skin === 'spore') {
-      if (g.state === 'warning' || g.state === 'active') SFX('sporepuff');
-    } else if (g.kind === 'force' && g.skin !== 'current' && g.state === 'active') SFX('steam');
+      if (g.state === 'warning' || g.state === 'active') SFX('sporepuff', at);
+    } else if (g.kind === 'force' && g.skin !== 'current' && g.state === 'active') SFX('steam', at);
   }
   const heads = G.ents.filter(e => e.crusher && !e.dead && (e.meta!.state === 'slam' || e.meta!.state === 'hold'));
   for (const e of G.ents) {
@@ -1155,7 +1157,7 @@ function launchEnemyFromVent(L: Level, e: Entity): void {
   const pad = ventUnder(L, e as Box);
   if (!pad) return;
   e.vy = VENT_PLAIN; e.onGround = false; pad.launchAt = G.t;
-  if (worldOnScreen(pad.rect!)) SFX(ventCue(pad));
+  if (worldOnScreen(pad.rect!)) SFX(ventCue(pad), e as Box);
 }
 // Called by Player.update after landing resolution. Horizontal speed is untouched; a dash into the pad becomes a dash
 // jump like an ordinary jump from a dash. `ventLaunch` suppresses the jump-release cut until the rise ends.

@@ -87,7 +87,7 @@ function openFortressMenu() {
   G.state = 'select'; G.st = 0; G.rewardDemo = null; G.selectMenu = 'fortress'; G.selectMessage = '';
   G.fortressSel = clamp(G.fortressSel || 0, 0, 2); Music.play('select'); SFX('select');
 }
-function goStageIntro(id: string, rematch = false) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; G.stageRematch = rematch; Music.stop(); SFX('start'); }
+function goStageIntro(id: string, rematch = false) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; G.stageRematch = rematch; Music.play('stageintro'); }
 function startStage(id: string) {
   G.stageId = id; G.level = loadLevel(id); G.checkpoint = null;
   G.upgradeBanner = null; G.hold = null; G.gauntlet = null; G.hub = null; G.rematch = null;

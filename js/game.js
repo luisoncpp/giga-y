@@ -119,7 +119,7 @@ function openFortressMenu() {
     Music.play('select');
     SFX('select');
 }
-function goStageIntro(id, rematch = false) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; G.stageRematch = rematch; Music.stop(); SFX('start'); }
+function goStageIntro(id, rematch = false) { G.state = 'stageintro'; G.st = 0; G.nextStage = id; G.stageRematch = rematch; Music.play('stageintro'); }
 function startStage(id) {
     G.stageId = id;
     G.level = loadLevel(id);

@@ -66,6 +66,14 @@ Object.assign(SONGS, {
       'a4:3 c5:3 d5 r:2 c5 a4:4|g4:3 e5:3 d5 r:2 e4 g4:4|f4:3 a4:3 d5 r:2 c5 a4:4|g4:3 c5:3 e5 r:2 d5 e5:4|' +
       'd4:8 a4:8|e4:8 g4:8|e4:8 g4:8|f4:8 c5:8|d4:8 f4:8|e4:8 a#4:8|a4:8 e4:8|c#4:8 g4:8|' +
       'd4:8 f4:8|c4:8 g4:8|d4:8 a4:8|e4:8 g4:8|f4:8 a4:8|e4:8 g4:8|f4:8 a4:8|g4:8 c#5:8' },
+  // Stage intro (Robot Master / mission reveal): four-bar one-shot fanfare at 300 BPM (half-bar feel of 150 BPM,
+  // 3.20 s total) timed to the 190-tick reveal screen: Em -> C -> D -> E Picardy resolution with brass triangle harmony.
+  stageintro: { bpm: 300, chords: 'Em C D E', arp: 1, loop: false,
+    bass: 'r--r--r-o---f---|r---f---o---f---|r--r--r-o-o-f-f-|r---o-------....',
+    drums: 'k..k..k.S...k.s.|k.h.k.h.S.h.k.so|k..k..k.s.s.tlss|Sc..............',
+    arpPat: '0.1.2.3.2.1.2.3.|0.1.2.3.4.3.2.1.|0.1.2.3.4.5.4.5.|012345654321....',
+    lead: 'e5:3 g5:3 b5:2 e6:4 d6:2 b5:2|c6:4 g5:2 c6:2 e6:4 d6:2 c6:2|d6:3 a5:3 d6:2 f#6:4 e6:2 f#6:2|g#6:12 r:4',
+    counter: 'b4:3 e5:3 g5:2 b5:4 a5:2 g5:2|g5:4 e5:2 g5:2 c6:4 b5:2 g5:2|a5:3 f#5:3 a5:2 d6:4 a5:2 d6:2|e6:12 r:4' },
   fortress1: { bpm: 150, chords: 'Bm G A F# Bm G Em F#', bass: 'r.ror.f.r.ror.f.', drums: 'k.hks.h.k.hks.hs', arp: 1,
     lead: 'b4:4 f#5 b5 a5:4 f#5 d5|g5:4 d5 g5 b5:4 a5 g5|a5:4 e5 a5 c#6:4 b5 a5|a#5:4 f#5:4 c#5:4 f#5:4|b5 d6 f#6 d6 b5:4 a5:4|g5 b5 d6 b5 g5:4 f#5:4|e5 g5 b5 e6 b5:4 g5:4|a#5:4 c#6:4 f#6:4 f#5:4' },
   fortress2: { bpm: 156, chords: 'Bm Em G F# Bm Em A F#', bass: 'r.rr.f.or.rr.f.o', drums: 'x..hs.hkk.h.s.hh', arp: 0,
