@@ -52,6 +52,19 @@ Pause can spend Health 1/2 to transfer up to `maxhp - hp - healQueue` directly i
 
 Legacy Buster, Blaze, Cryo and Spark movement/lifetimes remain as described above; newly added families use their own terrain rules. All shots use the established camera margins (32px horizontal, 64px above, 32px below). Deflected moving shots fly for40 ticks without homing, world interactions or enemy hits and retain their cap slot until removed. Quake waves and Gravity fields terminate on deflection; Cryo is detached from orbit. Death, retry, stage start, door entry and victory clear the active shot set. Reward preview sounds and motion are advanced in `updateWeaponGet`; drawing has no audio side effect. The current five map-backed stages only provide the three legacy weapon unlock rewards; future weapon reward flags are available to upcoming world content.
 
+## One
+
+`createPlayer()` returns `One` ([src/one.ts](../../src/one.ts)) when `G.progress.character` is `'one'`. `One` extends `Player` and changes only what the hooks expose: `canCharge`, `airJump`, `onLand`, `attackMotion` (returns true to replace gravity for that tick), `sprites` and `attackPose`.
+
+- **Saber.** SHOOT swings: a three-step ground combo (`slash1`–`slash3`, an early press is buffered for 10 ticks), or an air, dash or wall swing. Ground swings root him; jumping or dashing cancels them. Holding SHOOT for 64 ticks and releasing swings the charged slash. Timing, hitbox, damage and boss damage are rows of `ONE_ATTACKS`.
+- **Techniques.** UP or DOWN with SHOOT performs the selected slot's technique. Unlock flag, slot index, energy pool and cost are those of Giga's weapon (`WPN`), so boss weaknesses and stage materials need no separate rules. Without energy, or when the move is spent, it plays `ting` and swings the plain saber.
+- **Air rules.** One air jump per airtime, shared with an airborne Flame Rise. Volt Thrust, Gale Spin and Tide Rush share one use per airtime. Landing and wall kicks restore both.
+- **Hits.** A swing is one `PShot` of kind `saber` (`SaberHit`) that follows One. It hits each target once per cast, waits out a boss's hit cooldown, cuts ordinary enemy shots, and never dies on a block or shield. `heavy` swings count as a full Buster charge (`isHeavyShot`). A boss takes `bossDmg`, or the usual 4 from a weakness.
+- **World reactions.** Flame Rise breaks brittle ceilings, burns bramble and melts ice; Ice Dive's landing shards freeze water jets; Volt Thrust's spark powers coils; Gale Spin cuts bramble; Quake Break and heavy swings break cracked blocks, and Quake Break also breaks reinforced and ice blocks.
+- **No armor.** Loading strips armor IDs from One's record and `collectPermanent` refuses them. Capsules stay visible and explain themselves. The armor trophy and achievement therefore belong to Giga's campaign only.
+
+[`tools/check-one.cjs`](../../tools/check-one.cjs) checks these rules, resolves every elemental material in every stage with One's techniques, and beats every boss with a melee bot. The bot has its health refilled, so it proves reach and damage, not difficulty.
+
 ## Contracts and limits
 
 Player code reads shared controls through `btn`, `btnp`, `G.progress`, `G.energy`, and the global collision, audio, sprite, and effect helpers. It updates `G.pshots` directly. The game loop updates platforms, other entities, Giga, player shots, enemy shots, and effects in that order, then resolves player contact and enemy-shot hits; a shot can therefore damage an enemy before same-tick player contact is checked. Classic-script load order is part of this interface; the source is not module-isolated. Tick durations assume the fixed 60 Hz simulation and are not wall-clock guarantees.

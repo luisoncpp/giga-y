@@ -212,9 +212,9 @@ function energyCapsule(w, h, core, frame) {
     return mkSpr(sprite, (w + 2) >> 1, h + 2);
 }
 // Extra life: Giga's head with a periodic glint above the helmet.
-function oneUpFrames() {
+function oneUpFrames(rows = HERO_ART.headS, pal = heroPal(HERO_PALS[0])) {
     return [0, 0, 0, 0, 0, 1, 2, 0].map(size => {
-        const c = selout(paint(15, 13, p => p.map(HERO_ART.headS, 0, 4, heroPal(HERO_PALS[0])), null));
+        const c = selout(paint(15, 13, p => p.map(rows, 0, 13 - rows.length, pal), null));
         return mkSpr(size ? pickupGlint(c, 11, 2, size) : c, 5, 13);
     });
 }

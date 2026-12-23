@@ -188,7 +188,7 @@ class Lancer extends Enemy {
   override hurt(s: PShot): boolean | 'deflect' {
     const front = (cx(s) - cx(this)) * this.face > 0, helmet = cy(s) < this.y + 9;
     if (!this.guarding() || !front || helmet) return super.hurt(s);
-    if (s.kind !== 'charge2' && s.kind !== 'charge3') return 'deflect';
+    if (!isHeavyShot(s)) return 'deflect';
     this.mode = 'recover'; this.timer = 48; this.vx = 0; this.flash = 4; this.x -= this.face * 4;
     spawnFx('hit', cx(s), cy(s)); SFX('crack');
     return true;

@@ -3,7 +3,7 @@
 // PShot, EShot, Fx, ...) are referenced by name.
 
 type GameStateName =
-  'title' | 'saves' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config' | 'hub';
+  'title' | 'saves' | 'charselect' | 'select' | 'stageintro' | 'play' | 'pause' | 'weaponget' | 'ending' | 'gameover' | 'story' | 'config' | 'hub';
 type StagePhase = 'ready' | 'play' | 'boss' | 'victory' | 'door' | 'bossintro';
 
 type Rect4 = [number, number, number, number];
@@ -26,10 +26,13 @@ type AchievementId = 'all-hearts' | 'full-armor' | 'all-masters' | 'gauntlet' | 
 type SaveSlot = 1 | 2 | 3;
 type SaveSlotRecord = { status: 'empty' | 'invalid' | 'unavailable'; progress: null } |
   { status: 'ready'; progress: Progress; migrated: boolean };
+/** Playable character of a campaign, chosen at NEW GAME and saved with the slot. */
+type CharacterId = 'giga' | 'one';
 interface SaveMenuState { mode: 'new' | 'continue'; slot: SaveSlot; confirm: boolean; replace: boolean; message: string; }
-/** Per-slot save data, version 3: gateOnline, rematches and achievements were added to v2. */
+/** Per-slot save data, version 3: gateOnline, rematches and achievements were added to v2. A record without `character` is Giga's. */
 type Progress = {
   version: 3; legacyFinal: boolean; collectibles: CollectibleId[]; tanks: ProgressTanks;
+  character: CharacterId;
   gateOnline: boolean; rematches: MasterKey[]; achievements: AchievementId[];
 } & Record<ProgressField, boolean>;
 
@@ -212,6 +215,7 @@ interface GameState {
   lives: number; shake: number;
   progress: Progress; saveWarning: number; saveSlot: SaveSlot; saves: SaveMenuState;
 
+  charSel: CharacterId;             // highlighted card on the character select screen
   st: number;                       // frames in current state
   phase: StagePhase; pt: number; vt: number; doorStage: number; doorCamX0: number;
   stageId: string; nextStage: string; checkpoint: Checkpoint | null;

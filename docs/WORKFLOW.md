@@ -37,6 +37,8 @@ Open `http://localhost:8765/`. This matches the existing `game` launch configura
 
 `npm run typecheck` is the static check; there is no configured lint, package test runner, or CI command. The standalone Node checks above run directly. Use the available checks above and record their verification limits.
 
+For One, run `node tools/check-one.cjs` (about 40 s; or one section at a time: `save`, `moves`, `world`, `bosses [stage]`). `tools/one-visuals.html`, served by the `art-capture` configuration, draws every pose and attack frame with its hitbox and writes the sheets to `.captures/`.
+
 For save changes, `node tools/check-save-slots.cjs` covers independent campaigns, legacy Slot 1, slot navigation, replacement/cancellation, selected-slot autosaves, reload, corrupt/future records and storage denial. In `tools/browser-smoke.html`, *Check save slots* exercises the real canvas, DOM keyboard listeners and gamepad polling with a simulated controller in the isolated iframe; *Show save slots* and *Show replace confirmation* expose visual fixtures. These checks do not establish physical controller behavior.
 
 ## Stage, art, and music content

@@ -14,6 +14,8 @@ In `normal`, movement and weapon controls respond to current and newly pressed a
 
 Each player projectile updates before its enemy overlap checks in `updatePlayerShots`. It asks the target's `hurt` method whether the target accepts a hit, deflects the shot, or ignores it. A projectile tracks previously hit targets to avoid repeat damage from overlap. Enemy shots update before player-hit checks; a small non-piercing enemy shot is consumed on overlap, while big or piercing shots remain. Invulnerability prevents repeated health loss during that window. Direct tile hazards bypass the normal damage amount and kill outright when the hazard test runs with zero invulnerability.
 
+One follows the same sequence with his own attacks: a SHOOT press swings the saber (or, with UP or DOWN held, the selected technique) if he is free, otherwise it waits up to 10 ticks for the running swing's cancel point. Damage, a scripted state or death ends the swing. See [One](../architecture/player-combat.md#one).
+
 ## Scripted movement and arena transitions
 
 Touching a closed boss door while grounded and normal freezes Giga, stops charge, clears player shots, and starts the door animation. Throughout the `door` phase Giga ignores enemy damage and tile hazards. Once open, `auto` carries the player through the opening while the camera moves into the boss room. Enemy projectiles are removed if they touch the shutter at any point, even while it is fully open. Giga is frozen again when the door closes; stage enemies are cleared and the boss is created. The boss intro raises boss health before activating its fight state and restoring Giga to `normal`.

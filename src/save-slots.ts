@@ -11,19 +11,29 @@ function openSaveMenu(mode: SaveMenuState['mode']): void {
 
 function enterSaveSlot(): void {
   const menu = G.saves;
-  if (menu.mode === 'continue' && !loadGame(menu.slot)) {
+  if (menu.mode === 'new') { openCharacterSelect(); return; }
+  if (!loadGame(menu.slot)) {
     menu.message = SCREEN_TEXT.saves.slotUnavailable; SFX('ting'); return;
   }
-  G.saveSlot = menu.slot;
+  prepareCampaign(menu.slot);
+  SFX('select');
+  if (G.progress.intro) startHub('trans', { refill: true });
+  else goStageIntro('intro');
+}
+
+// Session state shared by a loaded and a new campaign.
+function prepareCampaign(slot: SaveSlot): void {
+  G.saveSlot = slot;
   G.lives = 2; G.selCur = 0; G.fortressSel = 0;
   G.achQueue = []; G.achBanner = null; G.hold = null;
   G.gauntlet = null; G.rematch = null; G.hub = null;
+}
+
+function startNewGame(character: CharacterId): void {
+  prepareCampaign(G.saves.slot);
   SFX('select');
-  if (menu.mode === 'new') {
-    G.progress = defaultProgress(); saveGame();
-    G.state = 'story'; G.st = 0;
-  } else if (G.progress.intro) startHub('trans', { refill: true });
-  else goStageIntro('intro');
+  G.progress = defaultProgress(character); saveGame();
+  G.state = 'story'; G.st = 0;
 }
 
 function updateSaveMenu(): void {
@@ -72,7 +82,7 @@ function drawSaveSlot(slot: SaveSlot): void {
   panel(UI_OX + 12, y, 232, 44);
   if (selected) pauseBrackets(UI_OX + 12, y, 232, 44);
   const col = selected ? '#ffffff' : '#9890c0';
-  text((selected ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.format.slot(slot), UI_OX + 20, y + 6, col);
+  text((selected ? SCREEN_TEXT.symbols.cursor : '') + SCREEN_TEXT.format.slot(slot) + (record.status === 'ready' ? '  ' + SCREEN_TEXT.characters[record.progress.character].name : ''), UI_OX + 20, y + 6, col);
   if (record.status !== 'ready') {
     const label = record.status === 'empty' ? SCREEN_TEXT.saves.empty : record.status === 'invalid' ? SCREEN_TEXT.saves.unreadable : SCREEN_TEXT.saves.storageUnavailable;
     text(label, mid, y + 24, record.status === 'empty' ? '#8078a8' : '#ffb060', 'center');
@@ -81,7 +91,7 @@ function drawSaveSlot(slot: SaveSlot): void {
   const p = record.progress, count = (prefix: string) => p.collectibles.filter(id => id.startsWith(prefix)).length;
   text(saveMilestone(p), UI_OX + 236, y + 6, '#80f0d0', 'right');
   text(SCREEN_TEXT.format.saveMasters(MASTER_KEYS.filter(k => p[k]).length, p.rematches.length), UI_OX + 24, y + 20, col);
-  text(SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), UI_OX + 24, y + 31, '#9890c0');
+  text(p.character === 'one' ? SCREEN_TEXT.format.heartCount(count('heart-')) : SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), UI_OX + 24, y + 31, '#9890c0');
 }
 
 function drawSaveReplace(): void {

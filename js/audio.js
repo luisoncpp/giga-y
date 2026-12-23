@@ -210,6 +210,10 @@ const SFX_DEFS = {
     } },
     creak() { tone('sawtooth', 150, 118, 0.22, 0.24); tone('p0.125', 410, 330, 0.18, 0.2, 0.04); noise(0.12, 0.24, 'bandpass', 900, 500, 0.02, 2.2); },
     jetfreeze() { noise(0.2, 0.2, 'highpass', 3600, 7200, 0, 2); [3136, 2637, 2093].forEach((f, i) => tone('triangle', f, f * 0.8, 0.14, 0.12, i * 0.04)); noise(0.3, 0.1, 'bandpass', 2400, 900, 0.1, 1.6); },
+    // One: saber swing, heavy swing (combo finisher and charged slash) and the second jump.
+    saber() { noise(0.11, 0.34, 'bandpass', 2200, 6200, 0, 1.8); tone('p0.25', 980, 420, 0.09, 0.2); tone('sawtooth', 240, 520, 0.08, 0.12); },
+    saberheavy() { noise(0.2, 0.42, 'bandpass', 1400, 5600, 0, 1.4); tone('sawtooth', 720, 160, 0.2, 0.22); tone('triangle', 210, 70, 0.18, 0.3, 0.02); },
+    airjump() { tone('p0.25', 480, 1320, 0.12, 0.28); noise(0.08, 0.2, 'highpass', 2600, 5200); },
     slash() { noise(0.15, 0.3, 'highpass', 1500, 6000, 0, 2); },
     warpin() { tone('p0.25', 1800, 250, 0.25, 0.2); },
     warpout() { tone('p0.25', 250, 2000, 0.35, 0.24); },

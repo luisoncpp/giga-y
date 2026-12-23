@@ -69,7 +69,7 @@ const G = {
     state: 'title', t: 0, camx: 0, camy: 0,
     level: null, player: null, boss: null,
     ents: [], pshots: [], eshots: [], fx: [],
-    lives: 3, shake: 0,
+    lives: 3, shake: 0, charSel: 'giga',
     progress: null, saveWarning: 0, saveSlot: 1,
 };
 // Screen and hub fields start here, typed by GameState rather than by the literal above.
@@ -93,8 +93,8 @@ const COLLECTIBLE_IDS = [
 ];
 const HEALTH_TANK_IDS = ['tank-health-1', 'tank-health-2'];
 const AMMO_TANK_ID = 'tank-ammo';
-function defaultProgress() {
-    const p = { version: 3 };
+function defaultProgress(character = 'giga') {
+    const p = { version: 3, character };
     for (const k of PROGRESS_FIELDS)
         p[k] = false;
     p.legacyFinal = false;
@@ -152,6 +152,9 @@ function normalizeProgress(raw) {
 // Version 3 fields: the Zenith Gate flag, EX clears and achievements. Versions 1 and 2 derive the gate from fortress1 and
 // start with no rematches or achievements; campaign achievements the record already meets are granted silently.
 function finishProgressV3(p, raw) {
+    p.character = raw.character === 'one' ? 'one' : 'giga';
+    if (p.character === 'one')
+        p.collectibles = p.collectibles.filter(id => !id.startsWith('armor-')); // One wears no armor parts
     const allMasters = MASTER_KEYS.every(k => p[k]);
     p.gateOnline = allMasters && (raw.gateOnline === true || p.fortress1);
     const rematchRaw = Array.isArray(raw.rematches) ? raw.rematches : [];

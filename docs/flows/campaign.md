@@ -5,7 +5,7 @@ This page follows screen transitions in [`src/game.ts`](../../src/game.ts). Camp
 ## Boot, title, and new game
 
 1. Boot normalizes Slot 1 (`novavanguard_save`) with `loadGame()` and calls `goTitle()`. The title offers CONTINUE when any of the three slots parses and normalizes successfully. The title first waits for an input event to initialize audio.
-2. NEW GAME opens the three-slot picker, initially on the first empty slot. Selecting an occupied/unreadable slot asks REPLACE with CANCEL selected; Back dismisses this prompt or returns from the picker to title without writing. Committing a slot sets `G.saveSlot`, resets progress and lives (2), writes a clean version-three record to that slot, then opens the story. Other slots and input bindings are retained. A failed write preserves the selected slot and in-memory progress and shows `SAVE UNAVAILABLE` for 180 ticks; later successful writes clear the warning.
+2. NEW GAME opens the three-slot picker, initially on the first empty slot. Selecting an occupied/unreadable slot asks REPLACE with CANCEL selected; Back dismisses this prompt or returns from the picker to title without writing. Choosing a slot opens the character screen, where Back returns to the picker and nothing has been written yet. Confirming a character sets `G.saveSlot`, resets progress and lives (2), writes a clean version-three record to that slot, then opens the story. Other slots and input bindings are retained. A failed write preserves the selected slot and in-memory progress and shows `SAVE UNAVAILABLE` for 180 ticks; later successful writes clear the warning.
 3. Story lines reveal on a tick timer. `ui_ok` or the 12-second timeout starts the `intro` stage through `goStageIntro('intro')`.
 4. CONTINUE opens the same picker, preferring the active valid slot or the first valid slot. Confirm reloads that slot and sets lives to 2. Empty, unreadable or unavailable slots show feedback and leave the picker open. A valid slot enters the Vanguard Base (Trans Server pad, with the beam-in) when `progress.intro` is true; otherwise it runs the intro stage. Continue restores progression, collectible IDs, and tank contents only, not the previously played stage or a live run. The active slot appears below the pause panel.
 
@@ -41,7 +41,7 @@ When lives fall below zero, game over offers CONTINUE or RETURN TO BASE (the lat
 The base is a `'hub'` screen (see [campaign architecture](../architecture/campaign.md#vanguard-base)). Entering it is always `startHub(spawn, {refill, hp, welcome, pad})`; the table lists each return into it.
 
 ```text
-NEW GAME -> slot picker -> (confirm replacement if occupied) -> story -> intro -> (clear) -> HUB (Trans pad, first-visit welcome)
+NEW GAME -> slot picker -> (confirm replacement if occupied) -> character -> story -> intro -> (clear) -> HUB (Trans pad, first-visit welcome)
 CONTINUE -> slot picker -> intro if uncleared, otherwise HUB (Trans pad, beam-in)
 HUB/Trans operator -> teleport overlay -> master -> reveal -> normal stage -> clear -> weapon reward -> HUB (Trans pad)
 HUB/Surface Lift -> YES -> intro replay -> clear -> HUB (Trans pad)

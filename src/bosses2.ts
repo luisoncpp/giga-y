@@ -521,10 +521,10 @@ class Zenith extends Boss {
 }
 
 class AfterImage {
-  declare s: Sprite; declare x: number; declare y: number; declare flip: boolean; declare t: number; declare dead: boolean;
-  constructor(s: Sprite, x: number, y: number, flip: boolean) { this.s = s; this.x = x; this.y = y; this.flip = flip; this.t = 0; this.dead = false; }
+  declare s: Sprite; declare x: number; declare y: number; declare flip: boolean; declare t: number; declare dead: boolean; declare color: string;
+  constructor(s: Sprite, x: number, y: number, flip: boolean, color = '#c060ff') { this.color = color; this.s = s; this.x = x; this.y = y; this.flip = flip; this.t = 0; this.dead = false; }
   update() { if (++this.t > 10) this.dead = true; }
-  draw() { if (this.t & 1) return; ctx.globalAlpha = 0.5 - this.t * 0.04; drawW(this.s, this.x, this.y, this.flip, '#c060ff'); ctx.globalAlpha = 1; }
+  draw() { if (this.t & 1) return; ctx.globalAlpha = 0.5 - this.t * 0.04; drawW(this.s, this.x, this.y, this.flip, this.color); ctx.globalAlpha = 1; }
 }
 function orbitOrb(s: EShot) {
   const o = s.o as OrbitOrbOpts, b = o.boss;

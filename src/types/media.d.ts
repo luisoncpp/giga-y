@@ -84,3 +84,7 @@ interface SpriteCatalog {
   // Assigned by bosses.ts; per-boss bags are filled lazily by bosses.ts / bosses2.ts.
   boss: BossSpriteCatalog;
 }
+
+// ---- one-art.ts ----
+/** Saber swing geometry: centre from One's feet, radii, and the travelled arc in degrees (0 forward, 90 up). */
+interface OneArc { x: number; y: number; rx: number; ry: number; from: number; to: number; thick: number; }

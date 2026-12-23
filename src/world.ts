@@ -351,13 +351,14 @@ function materialBreaks(m: LevelMaterial, shot: PShot): boolean {
   if (m.kind === 'ice') return shot.weapon === 1 || shot.weapon === 5;
   if (m.kind === 'reinforced') return shot.kind === 'charge3' && !!shot.arms || shot.weapon === 5;
   if (m.kind === 'brittle' || m.kind === 'bramble') return false;
-  return (shot.weapon === 0 && (shot.kind === 'charge2' || shot.kind === 'charge3')) || shot.weapon === 5;
+  return (shot.weapon === 0 && isHeavyShot(shot)) || shot.weapon === 5;
 }
 function impactMaterial(L: Level, m: LevelMaterial, shot: PShot, from: ShotRect, to: ShotRect, t: number, cell?: [number, number]): WeaponImpactResult {
     if (m.kind === 'bramble') return impactBramble(L, m, cell!, shot, from, to, t);
     if (m.kind === 'jet') return impactJet(L, m, shot, from, to, t);
     if (m.kind === 'coil') {
       if (shot.weapon !== 3) return 'deflect';
+      if (m.powered && shot.saber) return 'none'; // a lingering blade powers a coil once
       m.powered = true;
       const target = L.gimmicks.find(g => g.id === m.powers);
       if (target) powerWorldGimmick(target);
@@ -479,10 +480,11 @@ function stepBrambleBurn(L: Level): void {
   for (const b of due) { const m = brambleAt(L, b.col, b.row); if (m) burnBrambleCell(L, m, b.col, b.row); }
 }
 function impactBramble(L: Level, m: LevelMaterial, cell: [number, number], shot: PShot, from: ShotRect, to: ShotRect, t: number): WeaponImpactResult {
-  if (shot.weapon === 1 && (shot.kind === 'fireball' || shot.kind === 'flame')) { burnBrambleCell(L, m, cell[0], cell[1]); return 'stop'; }
-  if (shot.weapon === 4 && shot.kind === 'gale') {
-    if (galeCutLeg.get(shot) === shot.flight) return 'none'; // this leg has cut already: the next cell stops the outbound blade, the return leg flies on
-    galeCutLeg.set(shot, shot.flight);
+  if (shot.weapon === 1 && (shot.kind === 'fireball' || shot.kind === 'flame' || shot.saber)) { burnBrambleCell(L, m, cell[0], cell[1]); return 'stop'; }
+  if (shot.weapon === 4 && (shot.kind === 'gale' || shot.saber)) {
+    const leg = shot.saber ? 'spin' + (shot.t >> 3) : shot.flight; // One's spin cuts a cell every eight ticks
+    if (galeCutLeg.get(shot) === leg) return 'none'; // this leg has cut already: the next cell stops the outbound blade, the return leg flies on
+    galeCutLeg.set(shot, leg);
     removeBrambleCell(L, m, cell[0], cell[1], 'bramblecut');
     return 'pass';
   }

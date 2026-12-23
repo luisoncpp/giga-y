@@ -497,7 +497,7 @@ class Item {
     draw() {
         if (this.drop && this.t > 330 && (G.t & 2))
             return;
-        const S = SPR, frames = { hpS: S.hpS, hpB: S.hpB, wpS: S.wpS, wpB: S.wpB, L: S.oneUp }[this.kind];
+        const S = SPR, frames = { hpS: S.hpS, hpB: S.hpB, wpS: S.wpS, wpB: S.wpB, L: isOne() ? oneIconSprites().up : S.oneUp }[this.kind];
         drawW(pickupFrame(frames, this.t), cx(this), this.y + this.h + 1);
     }
     collect(P) {

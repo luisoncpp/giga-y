@@ -62,7 +62,7 @@ function starfield(speed = 1, col = '#8078c0') {
     ctx.fillStyle = s.s > 1 ? '#ffffff' : col; ctx.fillRect(Math.round(x), Math.round(s.y), s.s > 1 ? 2 : 1, 1);
   }
 }
-function weaponIcon(i: number) { return SPR.wicon[i] || SPR.wicon[0]; }
+function weaponIcon(i: number) { return i === 0 && isOne() ? oneIconSprites().saber : SPR.wicon[i] || SPR.wicon[0]; }
 
 // ---------- title logo ----------
 let LOGO1: HTMLCanvasElement;
@@ -117,7 +117,7 @@ function spawnPlayer(fresh: boolean) {
   G.phase = 'ready'; G.pt = 0; G.doorStage = 0; G.doorCamX0 = 0;
   G.camx = clamp(Math.round(sp.x - W / 2), 0, camMaxX());
   G.camy = clamp(Math.round(sp.y - 176), 0, camMaxY());
-  G.player = new Player(sp.x, sp.y);
+  G.player = createPlayer(sp.x, sp.y);
   G.player.beamY = G.camy - 40;
   Charge.stop();
   Music.play(L.def.music);
@@ -229,7 +229,7 @@ function updatePlay() {
     if (!G.hold) for (const s of G.eshots) if (!s.dead && overlap(hb, s)) { P.damage(rematchGigaDamage(s.dmg), cx(s)); if (!s.big && !s.pierce) s.dead = true; }
   }
   const armor = btnp('up') ? armorInReach(P) : null; // UP equips the armor capsule Giga is standing in
-  if (armor) collectPermanent(armor.id);
+  if (armor && !collectPermanent(armor.id)) SFX('ting');
   G.ents = G.ents.filter(e => !e.dead);
   G.eshots = G.eshots.filter(s => !s.dead);
   G.fx = G.fx.filter(f => !f.dead);
@@ -355,7 +355,12 @@ function drawArmorPrompt(id: CollectibleId, vw = W) {
   const w = Math.max(204, textWidth(info.effect) + 16), x = (vw - w) >> 1;
   panel(x, 4, w, 40);
   drawSimiHologram(x + 4, 8);
-  ARMOR_CAPSULE_QUOTE.forEach((line, i) => text(line, x + 42, 11 + i * 10, '#d4ecff'));
+  (isOne() ? SCREEN_TEXT.armor.wrongModel.quote : ARMOR_CAPSULE_QUOTE).forEach((line, i) => text(line, x + 42, 11 + i * 10, '#d4ecff'));
+  if (isOne()) {
+    panel(x, 50, w, 26);
+    text(info.name, vw / 2, 56, '#ffe070', 'center'); text(SCREEN_TEXT.armor.wrongModel.effect, vw / 2, 66, '#ffffff', 'center');
+    return;
+  }
   panel(x, 50, w, 46);
   text(info.name, vw / 2, 56, '#ffe070', 'center');
   text(info.effect, vw / 2, 66, '#ffffff', 'center');
@@ -406,7 +411,7 @@ function openPause(ret: 'play' | 'hub') {
 function pauseItems(): PauseItem[] {
   const items: PauseItem[] = [];
   WPN.forEach((_, i) => { if (hasWeapon(i)) items.push({ key: 'w' + i, weapon: i, x: UI_OX + 12, y: 25 + items.length * 13, w: 102, h: 13 }); });
-  for (const a of PAUSE_ARMOR) items.push({ key: a.id, id: a.id, label: a.label, x: a.x, y: a.y, w: 30, h: 30 });
+  if (!isOne()) for (const a of PAUSE_ARMOR) items.push({ key: a.id, id: a.id, label: a.label, x: a.x, y: a.y, w: 30, h: 30 });
   items.push({ key: 'hearts', hearts: true, x: UI_OX + 122, y: 106, w: 120, h: 18 });
   PAUSE_TANKS.forEach((tank, i) => items.push({ key: tank, tank, x: UI_OX + 122 + i * 41, y: 130, w: 38, h: 22 }));
   const sys: PauseItem[] = [{ key: 'cfg', cfg: true, label: SCREEN_TEXT.ui.pause.config, x: 0, y: 0, w: 0, h: 0 }];
@@ -460,10 +465,11 @@ function updatePause() {
   }
   SFX('ting');
 }
+const techniqueHint = () => SCREEN_TEXT.format.techniqueUse(bindLabel('up'), bindLabel('down'), bindLabel('shoot'));
 // Title and detail line shown in the info strip for the focused item.
 function pauseInfo(it: PauseItem): [string, string] {
   const P = G.player;
-  if (it.weapon !== undefined) return [WPN[it.weapon].name, it.weapon ? SCREEN_TEXT.format.energy(G.energy[it.weapon]) : SCREEN_TEXT.ui.pause.unlimited];
+  if (it.weapon !== undefined) return [weaponName(it.weapon), it.weapon ? SCREEN_TEXT.format.energy(G.energy[it.weapon]) + (isOne() ? '   ' + techniqueHint() : '') : SCREEN_TEXT.ui.pause.unlimited];
   if (it.id) {
     const a = PAUSE_ARMOR.find(r => r.id === it.id)!;
     return hasCollectible(it.id) ? [SCREEN_TEXT.format.armorTitle(a.label), a.help] : [SCREEN_TEXT.armor.pause.unknown, SCREEN_TEXT.ui.pause.notFound];
@@ -500,41 +506,17 @@ function pixelDisc(cx: number, cy: number, r: number, col: string) {
   ctx.fillStyle = col;
   for (let y = -r; y <= r; y++) { const hw = Math.round(Math.sqrt(r * r - y * y)); ctx.fillRect(cx - hw, cy + y, hw * 2 + 1, 1); }
 }
-function drawPause() {
-  withPlayView(() => { drawWorld(); drawHUD(); });
-  ctx.fillStyle = 'rgba(6,4,20,0.6)'; ctx.fillRect(0, 0, W, H);
-  const open = Math.min(1, (G.pauseT + 1) / 6), ph = Math.max(4, Math.round(184 * open));
-  panel(UI_OX + 8, 8 + ((184 - ph) >> 1), 240, ph);
-  if (open < 1) return;
-  const P = G.player, items = pauseItems(), focus = items.find(it => it.key === G.pauseFocus) || items[0];
-  const head = '#7f78c0', done = '#80f0d0';
-  // dividers
-  ctx.fillStyle = '#0c0820'; ctx.fillRect(UI_OX + 116, 12, 1, 144); ctx.fillRect(UI_OX + 12, 158, 232, 1);
-  ctx.fillStyle = '#3a3078'; ctx.fillRect(UI_OX + 117, 12, 1, 144); ctx.fillRect(UI_OX + 12, 159, 232, 1);
-
-  // weapons
-  text(SCREEN_TEXT.ui.pause.weapons, UI_OX + 14, 14, head);
-  for (const it of items) {
-    if (it.weapon === undefined) continue;
-    const w = it.weapon, sel = it === focus, pal = HERO_PALS[WPN[w].palette];
-    if (sel) { ctx.fillStyle = '#2e2668'; ctx.fillRect(it.x, it.y, it.w, it.h); ctx.fillStyle = '#ffd040'; ctx.fillRect(it.x, it.y, 1, it.h); }
-    drawSprCentred(weaponIcon(w), it.x + 8, it.y + 6);
-    text(WPN[w].name, it.x + 17, it.y + 1, sel ? '#ffffff' : w === P.weapon ? pal[1] : '#8981b0');
-    // energy: a recessed track, each unit two lit columns and a seam like the HUD gauges
-    const e = w ? G.energy[w] : 28, bx = it.x + 17, by = it.y + 10;
-    ctx.fillStyle = '#0a0820'; ctx.fillRect(bx - 1, by - 1, 85, 4);
-    for (let k = 0; k < e; k++) {
-      ctx.fillStyle = w ? pal[1] : '#3c8a80'; ctx.fillRect(bx + k * 3, by, 2, 1);
-      ctx.fillStyle = w ? pal[0] : '#24605a'; ctx.fillRect(bx + k * 3, by + 1, 2, 1);
-    }
-  }
-
-  // armor: Giga in her current armor and weapon colours, flanked by the four part sockets
-  const armorOwned = ARMOR_IDS.filter(id => hasCollectible(id)).length;
-  text(SCREEN_TEXT.ui.pause.armor, UI_OX + 122, 14, head); text(SCREEN_TEXT.format.armorOwned(armorOwned), UI_OX + 242, 14, armorOwned === 4 ? done : head, 'right');
+function drawPauseBackdrop() {
   pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 30, '#201a4c'); pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 24, '#262058');
   pixelDisc(PAUSE_GIGA.x, PAUSE_GIGA.y - 34, 17, '#2c2664');
   ctx.fillStyle = '#0c0820'; ctx.fillRect(PAUSE_GIGA.x - 18, PAUSE_GIGA.y, 37, 2); ctx.fillRect(PAUSE_GIGA.x - 13, PAUSE_GIGA.y + 2, 27, 1);
+}
+// Pause portrait of Giga in her current armor and weapon colours, flanked by the four part sockets.
+function drawPauseArmor(P: Player) {
+  const head = '#7f78c0', done = '#80f0d0';
+  const armorOwned = ARMOR_IDS.filter(id => hasCollectible(id)).length;
+  text(SCREEN_TEXT.ui.pause.armor, UI_OX + 122, 14, head); text(SCREEN_TEXT.format.armorOwned(armorOwned), UI_OX + 242, 14, armorOwned === 4 ? done : head, 'right');
+  drawPauseBackdrop();
   for (const a of PAUSE_ARMOR) { // owned parts get a leader line from the socket toward Giga
     if (!hasCollectible(a.id)) continue;
     const left = a.x < PAUSE_GIGA.x, x0 = left ? a.x + 30 : PAUSE_GIGA.x + 12, x1 = left ? PAUSE_GIGA.x - 12 : a.x;
@@ -549,6 +531,46 @@ function drawPause() {
     drawScaled(equipmentSprite(UPGRADE_DATA[a.id].kind, own), a.x + 15, a.y + 27, 2);
     if (own) pauseSparkle(a.x + 24, a.y + 6, i * 24);
   });
+}
+// One has no armor: the same space shows him performing the focused slot's attack.
+function drawPauseOne(weapon: number) {
+  text(SCREEN_TEXT.characters.one.name, UI_OX + 122, 14, '#7f78c0');
+  drawPauseBackdrop();
+  ctx.save(); ctx.beginPath(); ctx.rect(UI_OX + 119, 22, 125, 74); ctx.clip();
+  drawOneDemo(weapon, G.pauseT, PAUSE_GIGA.x - (weapon ? 14 : 12), PAUSE_GIGA.y, 1);
+  ctx.restore();
+}
+function drawPause() {
+  withPlayView(() => { drawWorld(); drawHUD(); });
+  ctx.fillStyle = 'rgba(6,4,20,0.6)'; ctx.fillRect(0, 0, W, H);
+  const open = Math.min(1, (G.pauseT + 1) / 6), ph = Math.max(4, Math.round(184 * open));
+  panel(UI_OX + 8, 8 + ((184 - ph) >> 1), 240, ph);
+  if (open < 1) return;
+  const P = G.player, items = pauseItems(), focus = items.find(it => it.key === G.pauseFocus) || items[0];
+  const head = '#7f78c0', done = '#80f0d0';
+  // dividers
+  ctx.fillStyle = '#0c0820'; ctx.fillRect(UI_OX + 116, 12, 1, 144); ctx.fillRect(UI_OX + 12, 158, 232, 1);
+  ctx.fillStyle = '#3a3078'; ctx.fillRect(UI_OX + 117, 12, 1, 144); ctx.fillRect(UI_OX + 12, 159, 232, 1);
+
+  // weapons
+  text(isOne() ? SCREEN_TEXT.ui.pause.techniques : SCREEN_TEXT.ui.pause.weapons, UI_OX + 14, 14, head);
+  for (const it of items) {
+    if (it.weapon === undefined) continue;
+    const w = it.weapon, sel = it === focus, pal = HERO_PALS[WPN[w].palette];
+    if (sel) { ctx.fillStyle = '#2e2668'; ctx.fillRect(it.x, it.y, it.w, it.h); ctx.fillStyle = '#ffd040'; ctx.fillRect(it.x, it.y, 1, it.h); }
+    drawSprCentred(weaponIcon(w), it.x + 8, it.y + 6);
+    text(weaponName(w), it.x + 17, it.y + 1, sel ? '#ffffff' : w === P.weapon ? pal[1] : '#8981b0');
+    // energy: a recessed track, each unit two lit columns and a seam like the HUD gauges
+    const e = w ? G.energy[w] : 28, bx = it.x + 17, by = it.y + 10;
+    ctx.fillStyle = '#0a0820'; ctx.fillRect(bx - 1, by - 1, 85, 4);
+    for (let k = 0; k < e; k++) {
+      ctx.fillStyle = w ? pal[1] : '#3c8a80'; ctx.fillRect(bx + k * 3, by, 2, 1);
+      ctx.fillStyle = w ? pal[0] : '#24605a'; ctx.fillRect(bx + k * 3, by + 1, 2, 1);
+    }
+  }
+
+  if (isOne()) drawPauseOne(focus.weapon ?? P.weapon);
+  else drawPauseArmor(P);
 
   // heart cores
   const hearts = heartCount();
@@ -707,7 +729,7 @@ function drawStageIntro() {
     const parts = shown.split(' ');
     parts.forEach((p: string, i: number) => text(p, UI_OX + 150, bandY + 30 + i * 12, '#ffffff'));
   } else {
-    drawScaled(SPR.hero[0].idle, UI_OX + 70, bandY + 84, 2);
+    drawScaled(characterSprites(0).idle, UI_OX + 70, bandY + 84, 2);
     if (G.st > 40) text(SCREEN_TEXT.ui.reveal.start, UI_OX + 150, bandY + 36, '#ffffff');
   }
   if (G.st > 90) text(def.name, mid, bandY + 110, '#ffe070', 'center');
@@ -717,7 +739,8 @@ function drawStageIntro() {
 function updateWeaponGet() {
   G.st++;
   const def = WPN[G.wg];
-  if (def && G.st > 90 && (G.st - 91) % 40 === 0) {
+  if (isOne()) { if (G.st > 90 && (G.st - 91) % (Math.min(ONE_ATTACKS[ONE_TECHNIQUES[G.wg]!].len, 34) + 30) === 0) SFX(def.sound); } // drawOneDemo's loop
+  else if (def && G.st > 90 && (G.st - 91) % 40 === 0) {
     G.rewardDemo = new PShot(def.demo as PShotKind, UI_OX + 116, 108, 1, { id: -1, weapon: def.index, hitSet: new Set() });
     G.rewardDemo.demoAge = 0;
     G.rewardDemo.until = G.st + 38;
@@ -741,16 +764,18 @@ function updateWeaponDemo(shot: PShot) {
 }
 function drawWeaponGet() {
   starfield(1.5, '#5a50a0');
-  const w = G.wg, def = WPN[w], S = SPR.hero[G.st < 90 ? 0 : def.palette], mid = W >> 1;
-  text(SCREEN_TEXT.ui.weapon.acquired, mid, 30, '#ffe070', 'center');
-  drawScaled(S[G.st > 90 && (G.st % 40) < 16 ? 'idleS' : 'idle'], UI_OX + 80, 150, 3);
+  const w = G.wg, def = WPN[w], S = characterSprites(G.st < 90 ? 0 : def.palette), mid = W >> 1;
+  text(isOne() ? SCREEN_TEXT.ui.weapon.technique : SCREEN_TEXT.ui.weapon.acquired, mid, 30, '#ffe070', 'center');
+  if (isOne() && G.st > 90) drawOneDemo(w, G.st - 91, UI_OX + 88, 150, 2);
+  else drawScaled(S[G.st > 90 && (G.st % 40) < 16 ? 'idleS' : 'idle'], UI_OX + (isOne() ? 88 : 80), 150, isOne() ? 2 : 3);
   if (G.rewardDemo) drawProjectile(G.rewardDemo, cx(G.rewardDemo), cy(G.rewardDemo));
   if (G.st > 40) {
-    text(WPN[w].name, UI_OX + 176, 58, '#ffffff', 'center');
+    text(weaponName(w), UI_OX + 176, 58, '#ffffff', 'center');
     drawScaled(weaponIcon(w), UI_OX + 232, 58, 2);
   }
   if (G.st > 90) {
     text(SCREEN_TEXT.format.switchWeapon(bindLabel('prev'), bindLabel('next')), mid, 178, '#9890c0', 'center');
+    if (isOne()) text(techniqueHint(), mid, 166, '#80f0d0', 'center');
     if ((G.st >> 4) & 1) text(SCREEN_TEXT.ui.story.prompt, mid, 196, '#ffffff', 'center');
   }
   drawAchievementBanner();
@@ -787,7 +812,7 @@ function drawEnding() {
   ctx.drawImage(th.midC, -120, 0); ctx.drawImage(th.midC, 512 - 120, 0);
   ctx.fillStyle = '#0c0818'; ctx.fillRect(0, 180, W, 44);
   ctx.fillStyle = '#1c1430'; ctx.fillRect(UI_OX + 20, 176, 90, 4);
-  drawScaled(SPR.hero[0][(G.st % 240) < 8 ? 'blink' : 'idle'], UI_OX + 60, 176, 1);
+  drawScaled(characterSprites(0)[(G.st % 240) < 8 ? 'blink' : 'idle'], UI_OX + 60, 176, 1);
   ctx.fillStyle = 'rgba(4,2,12,0.55)'; ctx.fillRect(0, 0, W, 100);
   const y0 = 100 - G.st * 0.25;
   ENDING.forEach((l, i) => {
@@ -888,7 +913,7 @@ function drawConfig() {
 
 // ---------- main loop ----------
 const STATES: Record<GameStateName, StateHandlers> = {
-  title: [updateTitle, drawTitle], saves: [updateSaveMenu, drawSaveMenu], story: [updateStory, drawStory], select: [updateSelect, drawSelect],
+  title: [updateTitle, drawTitle], saves: [updateSaveMenu, drawSaveMenu], charselect: [updateCharacterSelect, drawCharacterSelect], story: [updateStory, drawStory], select: [updateSelect, drawSelect],
   stageintro: [updateStageIntro, drawStageIntro], play: [updatePlay, drawPlay], pause: [updatePause, drawPause],
   weaponget: [updateWeaponGet, drawWeaponGet], gameover: [updateGameOver, drawGameOver], ending: [updateEnding, drawEnding],
   config: [updateConfig, drawConfig], hub: [updateHub, drawHub],

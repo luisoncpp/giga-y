@@ -28,7 +28,9 @@ Giga Y is static HTML with ordered classic JavaScript, Canvas 2D, Web Audio, bro
 | `base-art-data.js`, `base-backdrop.js`, `base-art.js`, `base-rooms.js`, `base-props.js` | Vanguard Base's approved Hunter Command ramps, embedded native details, terrain and hangar parallax, interior back walls and live fittings; loads after `hub-map.js`, before any hub entry |
 | `themes.js` | Five lazy expansion themes and fortress ice terrain |
 | `wind-interiors.js` | Sky Turbine rear walls, machinery and concealed Mooring Well clue |
+| `one-art.js` | One's pixel maps, pose layouts, blade effects, icons and the looping attack demo used by menus |
 | `player.js` | Player movement/state/weapons/projectiles |
+| `one.js` | One: attack table, saber hitbox (`SaberHit`), techniques and movement hooks |
 | `enemies.js` | Enemies, enemy shots, legacy platforms/items/effects/spawns |
 | `enemies2.js` | Expanded enemy roster (Gnat, Crawler, Shellguard, Lancer, Bomber, Juggernaut, Hive Carrier) |
 | `world.js` | Loaded-map metadata, gates/controls, traversal clocks, forces/hazards and deterministic platforms |
@@ -49,6 +51,7 @@ Giga Y is static HTML with ordered classic JavaScript, Canvas 2D, Web Audio, bro
 | `menu-portrait-data.js`, `menu-portraits.js` | Dedicated 56×42 selection mugshot row maps and synchronous normal/cleared canvas cache; before `teleport-menu.js` |
 | `teleport-menu.js` | Trans Server teleport menu overlay (`MENU_STAGES`, portraits, input) and the shared Simulator Bay `drawBossBust()`; loaded after `hub.js` and menu art |
 | `hud.js` | Play HUD: bevelled steel gauges for health, weapon energy, boss health and lives, with icon sockets (`drawHUD`); read-only ([graphics](graphics.md#hud-gauges)) |
+| `char-select.js` | Character choice for a new game; commits the slot through `startNewGame()` |
 | `save-slots.js` | Three-slot New Game/Continue picker, progress summaries and replacement confirmation; uses storage helpers in `core.js` |
 | `game.js` | Screen/phase transitions, actor orchestration, UI, boot/frame loop |
 

@@ -22,7 +22,7 @@ function startHub(spawn: HubSpawn, entry: HubEntry = {}): void {
   G.hub = HB;
   G.ents = hubEntities(HB);
   const at = HUB_SPAWNS[spawn], pad = entry.pad ? HUB_PADS.find(p => p.stage === entry.pad) : undefined;
-  const P = new Player(pad ? pad.x : at.x, at.floorY);
+  const P = createPlayer(pad ? pad.x : at.x, at.floorY);
   G.player = P;
   if (entry.refill) { G.energy = Array(WPN.length).fill(28); P.hp = P.maxhp; }
   else P.hp = clamp(entry.hp ?? P.maxhp, 1, P.maxhp);

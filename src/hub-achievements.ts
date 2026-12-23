@@ -82,7 +82,7 @@ function trophyList(): TrophyDef[] {
     { id: 'fortress-2', name: BOSS_DISPLAY.architect.name, how: SCREEN_TEXT.trophies.works, earned: p => p.fortress2 },
     { id: 'fortress-3', name: BOSS_DISPLAY.zenith.name, how: SCREEN_TEXT.trophies.zenith, earned: p => p.final || p.legacyFinal },
     { id: 'hearts', name: SCREEN_TEXT.trophies.hearts.name, how: SCREEN_TEXT.trophies.hearts.how, earned: p => heartCount(p) === 8, count: p => SCREEN_TEXT.format.progressCount(heartCount(p), 8) },
-    { id: 'armor', name: SCREEN_TEXT.trophies.armor.name, how: SCREEN_TEXT.trophies.armor.how, earned: p => armorCount(p) === 4, count: p => SCREEN_TEXT.format.progressCount(armorCount(p), 4) },
+    { id: 'armor', name: SCREEN_TEXT.trophies.armor.name, how: isOne() ? SCREEN_TEXT.trophies.armor.howOne : SCREEN_TEXT.trophies.armor.how, earned: p => armorCount(p) === 4, count: p => SCREEN_TEXT.format.progressCount(armorCount(p), 4) },
     { id: 'tanks', name: SCREEN_TEXT.trophies.tanks.name, how: SCREEN_TEXT.trophies.tanks.how, earned: p => tankCount(p) === 3, count: p => SCREEN_TEXT.format.progressCount(tankCount(p), 3) },
     ...MASTER_KEYS.map(exTrophy),
     { id: 'plaque', name: SCREEN_TEXT.trophies.plaque.name, how: SCREEN_TEXT.trophies.plaque.how, earned: p => MASTER_KEYS.every(k => p[k]), count: p => SCREEN_TEXT.format.progressCount(MASTER_KEYS.filter(k => p[k]).length, 8) },

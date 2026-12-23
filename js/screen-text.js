@@ -20,6 +20,15 @@ const SCREEN_TEXT = {
         'GIGA BUSTER', 'FIRE', 'ICE SHIELDS', 'ELECTRO', 'WIND',
         'EARTH', 'WATER', 'STING', 'ATTRACTOR',
     ], // Appears in pause, weapon-acquired, and weapon-selection screens.
+    techniques: [
+        'SWORD', 'UPPER FIRE', 'DOWNWARD COLD', 'ELEC-THING', 'TURNSTILE',
+        'EARTH-THING', 'WATER-THING', 'PIERCE', 'GAMBLING HIT',
+    ], // One's names for the same slots, shown where Giga's weapon names appear.
+    characters: {
+        title: 'SELECT CHARACTER',
+        giga: { name: 'GIGA', lines: ['ARM CANNON', 'CHARGE SHOTS FROM A DISTANCE', 'FINDS ARMOR UPGRADES'] },
+        one: { name: 'ONE', lines: ['SWORD', 'MELEE AND DOUBLE JUMP', 'NO ARMOR PIECES'] },
+    }, // Character choice for a new game; the names also appear in save-slot summaries.
     collectibles: {
         'heart-fire': 'HEART FOUNDRY', 'heart-ice': 'HEART GLACIER', 'heart-elec': 'HEART PLANT', 'heart-wind': 'HEART MILLS',
         'heart-earth': 'HEART PITS', 'heart-water': 'HEART CANAL', 'heart-nature': 'HEART GREEN LAB', 'heart-gravity': 'HEART JACKPOT',
@@ -68,6 +77,7 @@ const SCREEN_TEXT = {
         switchWeapon: (prev, next) => prev + '/' + next + ' TO SWITCH', // Appears on the weapon-acquired screen.
         titleControl1: (move, jump, shoot) => move + ' MOVE  ' + jump + ' JUMP  ' + shoot + ' SHOOT', // Appears under the title menu.
         titleControl2: (dash, prev, next, pause) => dash + ' DASH  ' + prev + '/' + next + ' WEAPON  ' + pause + ' PAUSE', // Appears under the title menu.
+        techniqueUse: (up, down, shoot) => up + '/' + down + ' + ' + shoot, // Appears for One in pause and on the reward screen.
         saveWarning: 'SAVE UNAVAILABLE', // Appears at the top of gameplay when saving fails.
         selectionClear: ' / CLEAR', // Appears under the selected portrait in the Trans Server menu.
         exName: (name) => name + ' X', // Appears in EX trophies.
@@ -107,10 +117,10 @@ const SCREEN_TEXT = {
         titleHelp: { arrows: 'ARROWS', dpad: 'D-PAD' }, // Title-screen control summary.
         fortress: { title: 'FORTRESS LEVELS', clear: 'CLEAR', locked: 'LOCKED', ready: 'READY', unavailable: 'UNAVAILABLE', back: 'BACK: HEADQUARTERS' }, // Fortress mission menu.
         reveal: { start: 'LEVEL BEGIN' }, // Stage reveal.
-        weapon: { acquired: 'NEW WEAPON' }, // Weapon reward screen.
+        weapon: { acquired: 'NEW WEAPON', technique: 'NEW TECHNIQUE' }, // Weapon reward screen.
         gameOver: { title: 'GAME OVER', retry: 'CONTINUE', titleOption: 'TITLE', returnBase: 'RETURN TO BASE' }, // Game-over menu.
         pause: {
-            weapons: 'WEAPONS', armor: 'ARMOR', hearts: 'HEARTS', back: 'BACK: RESUME', config: 'CONFIG',
+            weapons: 'WEAPONS', techniques: 'TECHNIQUES', armor: 'ARMOR', hearts: 'HEARTS', back: 'BACK: RESUME', config: 'CONFIG',
             returnTitle: 'GO BACK TO TITLE', exit: 'EXIT STAGE', noFiring: 'CANNOT USE IT HERE',
             unlimited: 'UNLIMITED AMMO', unknownArmor: '??? ARMOR', unknownTank: '??? TANK', notFound: 'NOT FOUND YET',
             tankAmmo: 'AMMO TANK', tankHealth: 'HEALTH TANK', confirmAmmo: 'REFIL EQUIPED WEAPON?',
@@ -155,6 +165,7 @@ const SCREEN_TEXT = {
             unknown: '??? ARMOR',
         }, // Pause armor names and help.
         capsuleQuote: ['I CREATED YOU TO BE THE', 'SAME BUT CHEAPER, AND THAT', 'INCLUDES ARMOR PARTS'],
+        wrongModel: { quote: ['YOU ARE ALREADY ON   ', 'EASY MODE. YOU DON\'T ', 'NEED THIS.'], effect: 'NOTHING' }, // Capsule message in One's campaign.
     }, // Armor pickup prompt and armor pause entries.
     tanks: {
         health: { name: 'HEALTH TANK', effect: 'SAVES HEALTH LEFTOVERS' },
@@ -193,7 +204,7 @@ const SCREEN_TEXT = {
     }, // Appears in announcement banners, gauntlet tiers, and trophy plaques.
     trophies: {
         hearts: { name: 'HEARTHWHELMED', how: 'FIND ALL THE HEALTH UPGRADES' },
-        armor: { name: 'GEAR UP', how: 'FIND ALL THE ARMOR PARTS' },
+        armor: { name: 'GEAR UP', how: 'FIND ALL THE ARMOR PARTS', howOne: 'ONLY GIGA WEARS ARMOR' },
         tanks: { name: 'TANK-YOU', how: 'FIND ALL THE SUBTANKS' },
         plaque: { name: "YOU ARE WINNER", how: 'DEFEAT ALL THE ROBOT MASTERS' },
         champion: { name: 'RE-CHAMPION', how: 'WIN ALL EIGHT X REMATCHES' },

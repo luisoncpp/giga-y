@@ -42,7 +42,7 @@ interface WeaponDef {
 
 type PShotKind =
   'pellet' | 'charge1' | 'charge2' | 'charge3' | 'fireball' | 'flame' | 'ice' | 'spark' | 'gale' | 'quakePod' | 'quakeWave' |
-  'tidal' | 'hive' | 'gravityOrb' | 'gravityField';
+  'tidal' | 'hive' | 'gravityOrb' | 'gravityField' | 'saber';
 interface PShotDef { w: number; h: number; spd: number; dmg: number; pierce?: boolean; weapon: number; }
 
 interface ShotCast { id: number; weapon: number; hitSet: Set<Entity>; }
@@ -73,3 +73,15 @@ type WorldContact =
   { t: number; type: 'solid'; record: LevelGimmick } | { t: number; type: 'material'; record: LevelMaterial; cell?: [number, number] } |
   { t: number; type: 'rubble'; record: RubbleCell };
 interface UpgradeDataEntry { stage: string; kind: string; col: number; floorRow: number; gateId?: string; clueRect: Rect4; }
+
+// ---- one.ts ----
+type OneAttackId =
+  'slash1' | 'slash2' | 'slash3' | 'air' | 'dash' | 'wall' | 'charged' |
+  'flame' | 'ice' | 'volt' | 'gale' | 'quake' | 'tide' | 'sting' | 'well';
+/** One saber attack. `hits` are active tick windows [on, off); `cancel` is the first tick a new attack may replace it; `boss` is its non-weakness boss damage. */
+interface OneAttackDef {
+  weapon: number; len: number; cancel: number; hits: [number, number][]; box: [number, number, number, number];
+  dmg: number; boss: number; heavy?: boolean; sound: string;
+}
+/** A running attack. `cast` is replaced when a later window may hit the same target again; `hop` marks a technique started on the ground. */
+interface OneAttack { id: OneAttackId; t: number; face: number; cast: ShotCast; hop: boolean; }

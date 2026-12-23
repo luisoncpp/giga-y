@@ -16,7 +16,7 @@ window.checkSaveSlotsBrowser = function () {
     G.progress = defaultProgress(); G.saveSlot = 1; G.audioReady = true;
     goTitle(); wait(); tap('Enter');
     assert(G.state === 'saves' && G.saves.slot === 1, 'title opens picker'); draw();
-    wait(); tap('Enter');
+    wait(); tap('Enter'); draw(); wait(); tap('Enter');
     assert(G.state === 'story' && G.saveSlot === 1, 'empty slot starts story');
     tap('Enter'); assert(G.state === 'stageintro', 'story starts intro');
     G.progress.intro = true; G.progress.mantis = true; saveGame();
@@ -27,7 +27,7 @@ window.checkSaveSlotsBrowser = function () {
     assert(G.saves.confirm && !G.saves.replace, 'replacement defaults to Cancel');
     tap('Enter'); tap('Escape');
     assert(G.state === 'title' && validationStore.get(saveSlotKey(1)) === first, 'Cancel preserves save');
-    wait(); tap('Enter'); wait(); tap('Enter');
+    wait(); tap('Enter'); wait(); tap('Enter'); wait(); tap('Enter');
     assert(G.saveSlot === 2 && !G.progress.intro, 'second campaign is independent');
     G.stageId = 'ice'; finishStage();
     assert(JSON.parse(validationStore.get(saveSlotKey(2))).tortoise, 'clear saves Slot 2');

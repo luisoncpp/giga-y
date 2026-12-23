@@ -126,6 +126,7 @@ function collectPermanent(id: CollectibleId) {
   if (!P) return false;
   const actor = (G.ents as PermanentPickup[]).find(e => e.permanent && e.id === id);
   if (!UPGRADE_DATA[id] || UPGRADE_DATA[id].stage !== G.stageId || hasCollectible(id) || P.state === 'dead') return false;
+  if (isOne() && ARMOR_IDS.includes(id)) return false; // One wears no armor; the capsule only explains itself
   G.progress.collectibles = [...G.progress.collectibles, id].sort();
   if (id.startsWith('heart-')) {
     const oldMax = P.maxhp;

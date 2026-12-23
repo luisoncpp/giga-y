@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Giga Y One inspection</title>
+<style>body{background:#151421;color:#eee;font:14px system-ui;margin:16px}button{padding:7px;margin:3px}canvas{display:block;image-rendering:pixelated;margin:8px 0}iframe{display:block;width:768px;height:448px;border:1px solid #777}pre{white-space:pre-wrap}</style>
+<h1>One: poses and saber effects</h1>
+<p>Real generated pixels from an isolated game (in-memory save, no animation loop). Served by <code>tools/capture-server.py</code>, each sheet is also written to <code>.captures/one-*.png</code>.</p>
+<pre id="result">Loading...</pre>
+<div id="sheets"></div>
+<iframe id="game" title="Isolated game"></iframe>
+<script>
+const frame = document.querySelector('#game'), result = document.querySelector('#result'), sheets = document.querySelector('#sheets');
+const run = code => frame.contentWindow.eval(code);
+async function sheet(name, w, h, scale, paint) {
+  const c = document.createElement('canvas'); c.width = w * scale; c.height = h * scale;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.scale(scale, scale);
+  g.fillStyle = '#3c4460'; g.fillRect(0, 0, w, h); g.font = '6px monospace';
+  paint(g); sheets.append(c);
+  await fetch('/__capture?name=' + name, { method: 'POST', body: c.toDataURL() }).catch(() => {});
+}
+const spr = (g, s, x, y, flip) => g.drawImage(flip ? s.f : s.c, x - (flip ? s.w - s.ax : s.ax), y - s.ay);
+const label = (g, s, x, y) => { g.fillStyle = '#dbe4f0'; g.fillText(s, x, y); };
+async function draw() {
+  const S = run('oneSprites()'), G = run('heroSprites(0)');
+  const poses = ['idle', 'blink', 'run0', 'run1', 'run2', 'run3', 'jump', 'fall', 'dash', 'wall', 'land', 'hurt'];
+  const attacks = ['windup', 'swing', 'cross', 'chop', 'airSwing', 'dashSwing', 'wallSwing', 'rise', 'dive', 'spin', 'beam', 'tp1'];
+  await sheet('one-poses', 390, 170, 4, g => {
+    [poses, attacks].forEach((list, r) => list.forEach((k, i) => { const x = 34 + (i % 6) * 64, y = 40 + (r * 2 + (i / 6 | 0)) * 42; spr(g, S[k], x, y); label(g, k, x - 14, y + 5); }));
+  });
+  await sheet('one-size', 150, 50, 8, g => { spr(g, G.idle, 24, 44); spr(g, S.idle, 62, 44); spr(g, S.run0, 100, 44); spr(g, S.swing, 132, 44, true); });
+  const ids = run('Object.keys(ONE_ATTACKS)'), T = { ice: [2, 6, 12, 16, 20], quake: [2, 6, 8, 12, 16], volt: [2, 4, 8, 12, 15], gale: [2, 4, 6, 14, 20], tide: [2, 6, 10, 14, 20], sting: [4, 7, 12, 15, 20], well: [2, 6, 10, 14, 20] };
+  for (let part = 0; part < 3; part++) await sheet('one-attacks-' + part, 560, 96 * 5, 2, g => ids.slice(part * 5, part * 5 + 5).forEach((id, r) => (T[id] || [2, 4, 6, 9, 13]).forEach((t, i) => {
+    const x = 50 + i * 110, y = 78 + r * 96, d = run(`ONE_ATTACKS.${id}`), on = d.hits.some(([a, b]) => t >= a && t < b);
+    spr(g, S[run(`onePose('${id}',${t})`)], x, y);
+    if (on) { g.strokeStyle = '#ffffff50'; g.lineWidth = 0.5; g.strokeRect(x + d.box[0], y - 26 + d.box[1], d.box[2] - d.box[0], d.box[3] - d.box[1]); }
+    run(`ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);drawOneBlade('${id}',${t},100,90,false);`); g.drawImage(run('ctx.canvas'), 36, 16, 128, 112, x - 64, y - 74, 128, 112);
+    label(g, id + ' ' + t, x - 20, y + 9);
+  })));
+}
+(async () => {
+  const html = await (await fetch('../index.html')).text();
+  const boot = `<base href="../"><script>window.requestAnimationFrame=()=>0;const store=new Map();Object.defineProperty(window,'localStorage',{value:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,String(v)),removeItem:k=>store.delete(k)}});<\/script>`;
+  frame.srcdoc = html.replace(/src="(js\/[^"]+)"/g, (_, src) => `src="${src}${src.includes('?') ? '&' : '?'}one=${Date.now()}"`).replace('<head>', '<head>' + boot);
+  frame.onload = async () => { try { await draw(); result.textContent = 'Ready.'; } catch (e) { result.textContent = 'FAIL ' + e.stack; } };
+})();
+</script>

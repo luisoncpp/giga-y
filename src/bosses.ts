@@ -39,7 +39,7 @@ abstract class Boss {
     if (this.state !== 'fight' || this.inv > 0) return 'deflect';
     if (this.guard && this.guard(s)) return 'deflect';
     const weak = s.weapon > 0 && this.weaknesses.includes(s.weapon);
-    let d = s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : (s.kind === 'charge2' && s.arms || s.kind === 'charge3') ? 4 : 3) : (weak ? 4 : 1);
+    let d = s.saber && !weak ? s.bossDmg! : s.weapon === 0 ? (s.kind === 'pellet' ? 1 : s.kind === 'charge1' ? 2 : (s.kind === 'charge2' && s.arms || s.kind === 'charge3') ? 4 : 3) : (weak ? 4 : 1);
     if (this.dmgMod) d = this.dmgMod(s, d);
     d = exBossDurability(d); // EX rematches: the boss takes less damage (hub-rematch.ts); applied after weakness damage
     this.hp -= d; this.flash = 6; this.inv = weak ? 30 : 12;

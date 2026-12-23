@@ -308,7 +308,7 @@ class Lancer extends Enemy {
         const front = (cx(s) - cx(this)) * this.face > 0, helmet = cy(s) < this.y + 9;
         if (!this.guarding() || !front || helmet)
             return super.hurt(s);
-        if (s.kind !== 'charge2' && s.kind !== 'charge3')
+        if (!isHeavyShot(s))
             return 'deflect';
         this.mode = 'recover';
         this.timer = 48;

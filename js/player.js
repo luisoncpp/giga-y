@@ -27,6 +27,12 @@ const WPN = [
     { index: 7, name: SCREEN_TEXT.weapons[7], boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
     { index: 8, name: SCREEN_TEXT.weapons[8], boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
 ];
+// The campaign's character. One (one.ts) shares the registry's slots, unlocks and energy, but fires techniques instead of shots.
+const isOne = () => G.progress.character === 'one';
+const weaponName = (i) => isOne() ? SCREEN_TEXT.techniques[i] : WPN[i].name;
+const createPlayer = (x, y) => isOne() ? new One(x, y) : new Player(x, y);
+/** Attacks as strong as a full charge: they shatter cracked blocks and boulders and break a Lancer's guard. */
+const isHeavyShot = (s) => s.kind === 'charge2' || s.kind === 'charge3' || !!s.heavy;
 const hasWeapon = (i) => i === 0 || !!WPN[i] && !!G.progress[(WPN[i].clearField || WPN[i].boss)];
 G.energy = Array(WPN.length).fill(28);
 let nextShotCastId = 1;
@@ -94,6 +100,12 @@ class Player {
     get ch2() { return hasCollectible('armor-arms') ? 64 : CH2; }
     get ch3() { return hasCollectible('armor-arms') ? CH3 : Infinity; }
     get pal() { return this.weapon; }
+    // Hooks for One: Giga has no air jump, never moves by attacking and charges only the Buster.
+    airJump() { }
+    onLand() { }
+    /** Runs once movement input is resolved; may override vx/vy. Returns true to suspend gravity for this tick. */
+    attackMotion(_ctl) { return false; }
+    canCharge() { return this.weapon === 0; }
     update() {
         this.stT++;
         if (this.state === 'warp') {
@@ -227,7 +239,10 @@ class Player {
                 this.face = -this.wallDir;
                 SFX('walljump');
                 spawnFx('hit', this.wallDir > 0 ? this.x + this.w + 2 : this.x - 2, this.y + this.h - 6);
+                this.onLand();
             }
+            else
+                this.airJump();
         }
         if (this.ventLaunch && this.vy >= 0)
             this.ventLaunch = false;
@@ -260,7 +275,8 @@ class Player {
         this.wet = wet;
         const maxFall = zone ? zone.maxFall : MAXFALL;
         // gravity
-        if (!airDashing)
+        const held = this.attackMotion(ctl);
+        if (!airDashing && !held)
             this.vy += zone ? GRAV * zone.gravity : GRAV;
         if (this.sliding) {
             this.vy = Math.min(this.vy, WALLSLIDE);
@@ -316,6 +332,7 @@ class Player {
             this.airDashUsed = false;
             this.airDashT = 0;
             SFX('land');
+            this.onLand();
         }
         if (this.onGround && typeof launchPlayerFromVent === 'function')
             launchPlayerFromVent(this);
@@ -362,7 +379,7 @@ class Player {
         }
         if (ctl && btnp('shoot')) {
             this.fire(0);
-            if (this.weapon === 0) {
+            if (this.canCharge()) {
                 this.charging = true;
                 this.charge = 0;
             }
@@ -518,25 +535,11 @@ class Player {
         if (this.hp < this.maxhp)
             G.healQueue = (G.healQueue || 0) + n;
     }
-    draw() {
-        const S = heroSprites(this.pal);
-        const bx = cx(this), by = this.y + this.h;
-        if (this.state === 'warp' || (this.state === 'warpout' && this.stT > 16)) {
-            drawW(S.beam, bx, this.beamY);
-            return;
-        }
-        if (this.state === 'warpland') {
-            drawW(this.stT < 5 ? S.tp0 : this.stT < 10 ? S.tp1 : S.idle, bx, by, this.face < 0);
-            return;
-        }
-        if (this.state === 'warpout') {
-            drawW(this.stT < 6 ? S.idle : this.stT < 11 ? S.tp1 : S.tp0, bx, by, this.face < 0);
-            return;
-        }
-        if (this.state === 'dead')
-            return;
-        if ((this.inv > 0 || G.phase === 'door') && this.state !== 'hurt' && (G.t & 2))
-            return;
+    sprites() { return heroSprites(this.pal); }
+    /** Pose name that replaces the movement pose while One attacks. */
+    attackPose() { return null; }
+    /** Pose and mirroring for the current movement state. */
+    currentPose() {
         let pose, flip = this.face < 0;
         if (this.state === 'hurt')
             pose = 'hurt';
@@ -558,6 +561,28 @@ class Player {
         }
         else
             pose = this.vy < 0 ? 'jump' : 'fall';
+        return { pose: this.attackPose() || pose, flip };
+    }
+    draw() {
+        const S = this.sprites();
+        const bx = cx(this), by = this.y + this.h;
+        if (this.state === 'warp' || (this.state === 'warpout' && this.stT > 16)) {
+            drawW(S.beam, bx, this.beamY);
+            return;
+        }
+        if (this.state === 'warpland') {
+            drawW(this.stT < 5 ? S.tp0 : this.stT < 10 ? S.tp1 : S.idle, bx, by, this.face < 0);
+            return;
+        }
+        if (this.state === 'warpout') {
+            drawW(this.stT < 6 ? S.idle : this.stT < 11 ? S.tp1 : S.tp0, bx, by, this.face < 0);
+            return;
+        }
+        if (this.state === 'dead')
+            return;
+        if ((this.inv > 0 || G.phase === 'door') && this.state !== 'hurt' && (G.t & 2))
+            return;
+        let { pose, flip } = this.currentPose();
         if (this.shootT > 0 && S[pose + 'S'])
             pose += 'S';
         let flash = null;
@@ -598,6 +623,7 @@ const PSHOT_DEF = {
     hive: { w: 12, h: 4, spd: 7, dmg: 2, weapon: 7 },
     gravityOrb: { w: 12, h: 12, spd: 3, dmg: 0, weapon: 8 },
     gravityField: { w: 80, h: 80, spd: 0, dmg: 3, weapon: 8 },
+    saber: { w: 8, h: 8, spd: 0, dmg: 3, pierce: true, weapon: 0 }, // One's blade; SaberHit (one.ts) sets its box and power
 };
 class PShot {
     constructor(kind, x, y, dir, cast) {
@@ -1015,6 +1041,10 @@ function processShotTargets(s, box) {
     for (const e of G.ents) {
         if (!e.enemy || e.dead || e.intangible || (s.kind === 'spark' && e.noHome) || s.hitSet.has(e) || !shotTouchesTarget(box, e))
             continue;
+        if (s.saber) {
+            s.strike(e);
+            continue;
+        }
         const result = e.hurt(s);
         if (result === 'deflect') {
             s.deflect();

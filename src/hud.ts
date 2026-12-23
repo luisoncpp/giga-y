@@ -95,7 +95,7 @@ function drawHUD(): void {
   const P = G.player;
   const hpH = gaugeHeight(P.maxhp);
   drawGauge(HUD_GAUGE_X.hp, HUD_TOP, P.hp, P.maxhp, HUD_HEALTH);
-  drawSocket(HUD_GAUGE_X.hp - 2, HUD_TOP + hpH + 2, SPR.lifeIcon);
+  drawSocket(HUD_GAUGE_X.hp - 2, HUD_TOP + hpH + 2, isOne() ? oneIconSprites().life : SPR.lifeIcon);
   drawLives();
   if (P.weapon > 0) {
     drawGauge(HUD_GAUGE_X.weapon, HUD_TOP, G.energy[P.weapon], 28, weaponGaugePal(P.weapon));

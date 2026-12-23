@@ -4,6 +4,8 @@
 | --- | --- |
 | Giga Y | Product; `megamano-gpt` is the repository directory. |
 | Giga / Player | Player android; `Player` in `src/player.ts`. |
+| One | Second playable character: `One extends Player` in `src/one.ts`, chosen per save (`progress.character`). |
+| Technique | One's use of a weapon slot (UP or DOWN + SHOOT): Flame Rise (1), Ice Dive (2), Volt Thrust (3), Gale Spin (4), Quake Break (5), Tide Rush (6), Sting Flurry (7), Gravity Well (8). |
 | `G` | Shared mutable state declared in `src/core.ts`. |
 | State | Screen mode in `G.state`, dispatched through `STATES`. |
 | Phase | Gameplay sequence in `G.phase`: ready, play, door, bossintro, boss, victory. |
