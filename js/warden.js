@@ -196,22 +196,20 @@ class Warden extends Boss {
     }
     // Strike-zone push-out: on every tick Giga overlaps a grille she is shoved 4 px/tick away from its centre, invulnerable or not.
     pushOutGiga() {
-        const P = G.player;
-        if (P.state !== 'normal' && P.state !== 'hurt')
-            return;
-        const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
-        for (const s of this.grilles)
-            if (overlap(hb, s)) {
+        for (const P of players()) {
+            if (P.state !== 'normal' && P.state !== 'hurt')
+                continue;
+            const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
+            const s = this.grilles.find(g => overlap(hb, g));
+            if (s)
                 moveX(P, (sign(cx(P) - cx(s)) || 1) * 4);
-                return;
-            }
+        }
     }
     // The gust is Raptor's push: 1.0 px/tick grounded, 1.4 airborne, resolved against terrain; an air dash ignores it.
     pushGiga() {
-        const P = G.player;
-        if (P.state !== 'normal' || P.airDashT > 0)
-            return;
-        moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
+        for (const P of players())
+            if (P.state === 'normal' && P.airDashT <= 0)
+                moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
     }
     clearOwned() {
         for (const s of this.shots)

@@ -245,8 +245,7 @@ class Icicle extends Enemy {
     if (this.state === 0 && Math.abs(cx(G.player) - cx(this)) < 28 && G.player.y > this.y) { this.state = 1; this.t = 0; }
     if (this.state === 1 && this.t > 18) this.state = 2;
     if (this.state === 2) {
-      const P = G.player, head = { x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 };
-      if (hasCollectible('armor-helmet') && overlap(head, this)) { spawnFx('hit', cx(this), cy(this)); this.skinSound(); this.vanish(); return; }
+      if (players().some(P => P.wears('armor-helmet') && overlap({ x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 }, this))) { spawnFx('hit', cx(this), cy(this)); this.skinSound(); this.vanish(); return; }
       this.vy = Math.min(this.vy + 0.3, 6);
       if (moveY(this, this.vy)) { spawnFx('hit', cx(this), this.y + this.h); this.skinSound(); this.vanish(); }
     }

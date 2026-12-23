@@ -16,7 +16,7 @@ For stage layout work, also read `docs/plans/campaign-redesign/level-design-guid
 
 ## Project boundaries
 
-- The product is **Giga Y**, a single-player browser action platformer. The repository directory name is not the product name.
+- The product is **Giga Y**, a browser action platformer for one player, or two in local co-op (`docs/architecture/coop.md`). The repository directory name is not the product name.
 - Source is strict TypeScript in `src/*.ts`. `npm run build` (`tsc` + `tools/stamp-versions.cjs`) emits `js/*.js`, which is committed and loaded by `index.html` as classic scripts in dependency order. Never edit `js/` by hand. There is no framework, backend, bundler, configured linter, or automated test runner.
 - Source files are non-module scripts sharing global lexical bindings and mutable `G` state. Never add `import`/`export`. Preserve script order and existing contracts. Shared ambient types live in `src/types/*.d.ts`; declare class fields with `declare`.
 - Art, stage maps, music, and effects are authored/generated in JavaScript. Stage content is maintained in `src/levels.ts`.

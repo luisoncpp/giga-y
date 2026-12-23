@@ -9,7 +9,7 @@ const HUB_NURSE_HOME = 1880, HUB_NURSE_DOOR = 1832, HUB_NURSE_WALK = 40, HUB_NUR
 // The room whose x span holds `x` and whose vertical span holds Giga's feet (so the two Trophy and Trans floors can share x).
 const hubRoomAt = (x: number, feet: number): HubRoom => HUB_ROOMS.find(r => x >= r.x0 && x < r.x1 && feet > r.y0 && feet <= r.y1) || HUB_ROOMS[0];
 const masterClearCount = (): number => MASTER_KEYS.filter(k => G.progress[k]).length;
-const isGigaFull = (): boolean => G.player.hp >= G.player.maxhp && G.energy.every(e => e >= 28);
+const isGigaFull = (): boolean => players().every(P => P.hp >= P.maxhp) && G.energy.every(e => e >= 28) && (!G.partner || G.partnerEnergy.every(e => e >= 28));
 
 // Enters the base at a named spawn. `refill` is a return from a stage: full HP and weapon energy, and on the Trans pad
 // the beam-in. Otherwise Giga keeps `hp` (grid returns and rematch ends).
@@ -22,13 +22,14 @@ function startHub(spawn: HubSpawn, entry: HubEntry = {}): void {
   G.hub = HB;
   G.ents = hubEntities(HB);
   const at = HUB_SPAWNS[spawn], pad = entry.pad ? HUB_PADS.find(p => p.stage === entry.pad) : undefined;
-  const P = createPlayer(pad ? pad.x : at.x, at.floorY);
+  const P = createPlayer(pad ? pad.x : at.x, at.floorY), partnerHp = G.partner && !entry.refill ? G.partner.hp : undefined;
   G.player = P;
-  if (entry.refill) { G.energy = Array(WPN.length).fill(28); P.hp = P.maxhp; }
+  if (entry.refill) { refillEnergy(); P.hp = P.maxhp; }
   else P.hp = clamp(entry.hp ?? P.maxhp, 1, P.maxhp);
   P.state = pad || (spawn === 'trans' && entry.refill) ? 'warp' : 'normal';
   hubCamera(true);
   P.beamY = G.camy - 40;
+  placePartner(partnerHp);
   Charge.stop();
   if (entry.welcome) HB.dialog = { lines: HUB_WELCOME.slice(), i: 0, then: null };
   if (allMastersCleared() && !G.progress.gateOnline) {
@@ -82,20 +83,22 @@ function updateHub(): void {
   for (const a of HB.actors) a.update();
   if (HB.nurse === 'walk' && --HB.nurseT <= 0) HB.nurse = 'inside';
   HB.nurseDoor = clamp(HB.nurseDoor + (HB.nurse === 'walk' ? 2 : -2), 0, 16);
-  if (HB.launch) { P.update(); if (--HB.launch.t <= 0) HB.launch.then(); return; } // a pad's beam-out, then the stage intro
+  if (HB.launch) { updateHubPlayers(); if (--HB.launch.t <= 0) HB.launch.then(); return; } // a pad's beam-out, then the stage intro
   if (HB.fade) { stepHubFade(); return; }
   if (HB.dialog) {
     if (HB.trophyInspect != null) { if (btnp('ui_ok') || btnp('ui_back')) closeTrophyInspect(); }
     else if (btnp('ui_ok')) advanceDialog();
-    if (P.state !== 'normal') P.update(); // a beam-in still lands behind the box
+    for (const p of players()) if (p.state !== 'normal') p.update(); // a beam-in still lands behind the box
     return;
   }
   if (HB.choice) { updateHubChoice(); return; }
-  if (btnp('pause')) { openPause('hub'); return; }
-  P.update();
+  if (pausePressed('hub')) return;
+  updateHubPlayers();
   hubCamera();
-  if (P.state === 'normal' && btnp('up')) hubInteract();
+  stepRegroup(P);
+  if (P.state === 'normal' && btnp('up')) hubInteract(); // only player 1 uses doors, pads and people
 }
+function updateHubPlayers(): void { for (const p of players()) asPlayer(p, () => p.update()); }
 // The camera stays inside the room Giga is standing in. Wings keep one view per floor (y0 of the room); in the atrium it follows
 // her feet, so crossing from the atrium into a wing never jumps. Rooms narrower than W (Trans Server) pin camx to room.x0 and
 // centre themselves visually via hubRoomView(). `snap` jumps at once (entries, placements); otherwise it eases.
@@ -146,6 +149,7 @@ function useHubDoor(id: string): void {
 function placeGiga(x: number, floorY: number): void {
   const P = G.player;
   P.x = x - 7; P.y = floorY - P.h; P.vx = 0; P.vy = 0; P.onGround = true; P.state = 'normal';
+  if (G.partner) Object.assign(G.partner, besideSpot(P, P.x, P.y), { vx: 0, vy: 0, onGround: true, state: 'normal', warpTo: null, warpAt: null, offT: 0 }); // player 2 comes through too
   hubCamera(true);
 }
 function talkResident(id: string): void {
@@ -190,7 +194,8 @@ function healAtNurse(): void {
   SFX('dooropen');
   fadeHub(() => {
     const restored = !isGigaFull();
-    G.player.hp = G.player.maxhp; G.healQueue = 0; G.energy = Array(WPN.length).fill(28);
+    for (const P of players()) P.hp = P.maxhp;
+    G.healQueue = G.partnerHeal = 0; refillEnergy();
     HB.nurse = 'idle';
     SFX('heal');
     if (restored && G.gauntlet) G.gauntlet.heals++;
@@ -233,6 +238,7 @@ function fadeIn(f: HubFade): void { f.phase = 'in'; f.t = 16; f.reveal?.(); }
 function drawHub(): void {
   drawWorld();
   drawHUD();
+  drawPartnerHUD();
   const HB = G.hub!;
   if (HB.trophyInspect !== undefined && HB.trophyInspect !== null) {
     const t = trophyList()[HB.trophyInspect];

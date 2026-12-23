@@ -179,10 +179,12 @@ const SFX_NEAR = 56, SFX_FAR = 240, SFX_FLOOR = 0.12;
 let sfxScale = 1; // applied by tone()/noise() to effect voices while a positional cue is synthesized
 const sfxPending = new Map<string, number>();
 function sfxDistanceGain(at: Box | Rect4): number {
-  const P = G.player; if (!P) return 1;
+  if (!G.player) return 1;
   const [x, y, w, h] = Array.isArray(at) ? at : [at.x, at.y, at.w, at.h];
-  const px = cx(P), py = cy(P);
-  const d = Math.hypot(Math.max(x - px, 0, px - (x + w)), Math.max(y - py, 0, py - (y + h)));
+  const d = Math.min(...standing().map(P => { // in co-op the nearest player hears it
+    const px = cx(P), py = cy(P);
+    return Math.hypot(Math.max(x - px, 0, px - (x + w)), Math.max(y - py, 0, py - (y + h)));
+  }));
   return Math.pow(SFX_FLOOR, clamp((d - SFX_NEAR) / (SFX_FAR - SFX_NEAR), 0, 1));
 }
 function flushPositionalSFX() {

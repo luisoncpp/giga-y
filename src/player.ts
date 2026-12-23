@@ -27,8 +27,8 @@ const WPN: WeaponDef[] = [
   { index: 7, name: SCREEN_TEXT.weapons[7], boss: 'hornet', cost: 1, cap: 3, fire: 'hive', icon: 7, palette: 7, sound: 'hive', demo: 'hive' },
   { index: 8, name: SCREEN_TEXT.weapons[8], boss: 'beetle', cost: 4, cap: 1, fire: 'gravity', icon: 8, palette: 8, sound: 'gravity', demo: 'gravityOrb' },
 ];
-// The campaign's character. One (one.ts) shares the registry's slots, unlocks and energy, but fires techniques instead of shots.
-const isOne = (): boolean => G.progress.character === 'one';
+// The character of whoever is seated: the campaign's own for player 1, the other one for player 2 (coop.ts). One (one.ts) shares the registry's slots, unlocks and energy, but fires techniques instead of shots.
+const isOne = (): boolean => (G.progress.character === 'one') !== (coopSeat === 1);
 const weaponName = (i: number): string => isOne() ? SCREEN_TEXT.techniques[i] : WPN[i].name;
 const createPlayer = (x: number, y: number): Player => isOne() ? new One(x, y) : new Player(x, y);
 /** Attacks as strong as a full charge: they shatter cracked blocks and boulders and break a Lancer's guard. */
@@ -38,8 +38,10 @@ G.energy = Array(WPN.length).fill(28);
 let nextShotCastId = 1;
 function createShotCast(weapon: number, hitSet?: Set<Entity>): ShotCast { return { id: nextShotCastId++, weapon, hitSet: hitSet || new Set() }; }
 function newWeaponShot(kind: PShotKind, x: number, y: number, dir: number, cast?: ShotCast): PShot { return new PShot(kind, x, y, dir, cast); }
+// Shot limits, Cryo orbits and shot lifetimes belong to each player.
+const ownShot = (s: PShot): boolean => !G.partner || s.owner === G.player;
 function activeWeaponCasts(weapon: number): number {
-  const shots = G.pshots.filter(s => !s.dead && s.weapon === weapon);
+  const shots = G.pshots.filter(s => !s.dead && s.weapon === weapon && ownShot(s));
   if (weapon === 0) return shots.filter(s => s.kind === 'pellet').length;
   if (weapon === 1) return shots.filter(s => s.kind === 'fireball').length;
   if (weapon === 2) return shots.some(s => s.kind === 'ice' && s.orbit) ? 1 : 0;
@@ -69,6 +71,8 @@ class Player {
   declare ventLaunch: boolean;
   /** Centre point inside a water zone on the last tick (undefined before the first one, so a spawn in water makes no splash). */
   declare wet: boolean | undefined;
+  /** Co-op beam-in (coop.ts): the player to land beside, the landing spot once known, ticks out of view and the last floor stood on. */
+  declare warpTo: Player | null; declare warpAt: { x: number; y: number } | null; declare offT: number; declare standAt: { x: number; y: number } | null;
   constructor(x: number, y: number) {
     this.w = 14; this.h = 26;
     this.x = x - 7; this.y = y - 26;
@@ -83,10 +87,13 @@ class Player {
     this.inv = 0; this.hurtT = 0; this.landT = 0; this.runA = 0;
     this.weapon = 0; this.ride = null; this.platformRiddenThisTick = false; this.deadT = 0; this.fxT = 0;
     this.ventLaunch = false;
+    this.warpTo = null; this.warpAt = null; this.offT = 0; this.standAt = null;
   }
-  get ch1(): number { return hasCollectible('armor-arms') ? 24 : CH1; }
-  get ch2(): number { return hasCollectible('armor-arms') ? 64 : CH2; }
-  get ch3(): number { return hasCollectible('armor-arms') ? CH3 : Infinity; }
+  /** Is this armor part owned and worn? One overrides it: armor parts are only Giga's. */
+  wears(id: CollectibleId): boolean { return hasCollectible(id); }
+  get ch1(): number { return this.wears('armor-arms') ? 24 : CH1; }
+  get ch2(): number { return this.wears('armor-arms') ? 64 : CH2; }
+  get ch3(): number { return this.wears('armor-arms') ? CH3 : Infinity; }
   get pal() { return this.weapon; }
   // Hooks for One: Giga has no air jump, never moves by attacking and charges only the Buster.
   airJump(): void {}
@@ -97,11 +104,17 @@ class Player {
   update() {
     this.stT++;
     if (this.state === 'warp') {
+      if (this.warpTo && !aimBeam(this)) return;
       this.beamY += 8;
       if (this.beamY >= this.y + this.h) { this.beamY = this.y + this.h; this.state = 'warpland'; this.stT = 0; SFX('warpin'); }
       return;
     }
-    if (this.state === 'warpland') { if (this.stT > 14) { this.state = 'normal'; } return; }
+    if (this.state === 'warpland') {
+      if (this.stT <= 14) return;
+      this.state = 'normal';
+      if (this.warpTo) { this.warpTo = this.warpAt = null; this.inv = BEAM_IN_INV; if (G.phase === 'door') this.state = 'frozen'; }
+      return;
+    }
     if (this.state === 'warpout') {
       if (this.stT > 16) this.beamY -= 8;
       return;
@@ -191,7 +204,7 @@ class Player {
     if (this.ventLaunch && this.vy >= 0) this.ventLaunch = false;
     if (ctl && !btn('jump') && this.vy < -1.2 && this.kick === 0 && !this.ventLaunch) this.vy = -1.2;
 
-    if (ctl && !beganGrounded && hasCollectible('armor-boots') && !this.airDashUsed && btnp('dash')) {
+    if (ctl && !beganGrounded && this.wears('armor-boots') && !this.airDashUsed && btnp('dash')) {
       this.airDashUsed = true; this.airDashT = 16; this.airDashDir = dir || this.face;
       this.kick = 0; this.dashJump = false; this.vy = 0; this.face = this.airDashDir; airDashing = true;
       SFX('dash'); spawnFx('dust', cx(this) - this.airDashDir * 8, this.y + this.h - 3);
@@ -224,7 +237,7 @@ class Player {
     }
     if (ctl && typeof applyWorldForces === 'function') applyWorldForces(this);
     if (airDashing) this.vy = 0;
-    if (this.vy < 0 && hasCollectible('armor-helmet')) ramBrittleCeilings(this);
+    if (this.vy < 0 && this.wears('armor-helmet')) ramBrittleCeilings(this);
     const hit = moveY(this, this.vy);
     this.onGround = false;
     if (hit) {
@@ -287,10 +300,13 @@ class Player {
       }
     }
   }
-  stopCharge() { this.charging = false; this.chargePending = false; this.charge = 0; Charge.stop(); }
+  stopCharge() {
+    this.charging = false; this.chargePending = false; this.charge = 0;
+    if (!players().some(p => p !== this && p.charging && p.charge >= 16)) Charge.stop(); // one hum serves both players
+  }
   setWeapon(w: number) {
     this.weapon = w; this.stopCharge();
-    for (const s of G.pshots) if (s.kind === 'ice' && s.orbit) s.dead = true;
+    for (const s of G.pshots) if (s.kind === 'ice' && s.orbit && ownShot(s)) s.dead = true;
   }
   gunPos() {
     const f = this.sliding ? -this.wallDir : this.face;
@@ -306,14 +322,14 @@ class Player {
     if (def.fire === 'buster') {
       if (level === 0 && activeWeaponCasts(0) >= def.cap) { SFX('ting'); return; }
       const shot = newWeaponShot((['pellet', 'charge1', 'charge2', 'charge3'] as PShotKind[])[level], g.x, g.y, g.f, createShotCast(0));
-      shot.chargeLevel = level; shot.arms = hasCollectible('armor-arms');
+      shot.chargeLevel = level; shot.arms = this.wears('armor-arms');
       if (level === 3) shot.dmg = 6;
       G.pshots.push(shot);
       SFX(['shoot', 'shot1', 'shot2', 'breaker'][level]);
       if (level > 0) spawnFx('hit', g.x, g.y);
     } else {
       if (def.fire === 'cryo') {
-        const orbs = G.pshots.filter(s => s.kind === 'ice' && s.orbit);
+        const orbs = G.pshots.filter(s => s.kind === 'ice' && s.orbit && ownShot(s));
         if (orbs.length) {
           orbs.forEach((s, i) => { s.orbit = false; s.vx = g.f * 5; s.vy = (i - 1.5) * 0.6; });
           SFX(def.sound); this.shootT = 16; return;
@@ -336,7 +352,7 @@ class Player {
   }
   damage(n: number, srcX: number) {
     if (G.phase === 'door' || this.inv > 0 || this.state === 'dead' || this.state.startsWith('warp') || this.state === 'auto') return;
-    const body = hasCollectible('armor-body');
+    const body = this.wears('armor-body');
     this.hp -= gigaHitDamage(n, body);
     SFX('hurt'); G.shake = 4;
     if (this.hp <= 0) { this.hp = 0; this.die(); return; }
@@ -350,10 +366,10 @@ class Player {
   die() {
     if (this.state === 'dead') return;
     this.state = 'dead'; this.deadT = 0; this.hp = 0;
-    G.healQueue = 0;
+    if (this === G.partner) G.partnerHeal = 0; else G.healQueue = 0;
     this.stopCharge();
-    for (const shot of G.pshots) shot.dead = true;
-    SFX('die'); Music.stop();
+    for (const shot of G.pshots) if (!G.partner || shot.owner === this) shot.dead = true;
+    SFX('die'); if (!players().some(p => p !== this && p.state !== 'dead')) Music.stop();
     for (let i = 0; i < 16; i++) {
       const a = (i % 8) / 8 * Math.PI * 2, sp = i < 8 ? 1.2 : 2.4;
       G.fx.push(new DeathOrb(cx(this), cy(this), Math.cos(a) * sp, Math.sin(a) * sp, this.pal));
@@ -437,10 +453,13 @@ class PShot {
   declare flight: 'out' | 'return'; declare outT: number; declare field?: boolean;
   declare sweepBox?: Box | null; declare chargeLevel?: number; declare arms?: boolean;
   declare bounced?: boolean;
+  /** Who fired it. The shot updates with that player seated (updatePlayerShots). */
+  declare owner: Player;
   /** One's blade: persists through targets. `heavy` counts as a full charge; `bossDmg` is what a boss takes from it. */
   declare saber?: boolean; declare heavy?: boolean; declare bossDmg?: number;
   constructor(kind: PShotKind, x: number, y: number, dir: number, cast?: ShotCast) {
     const d = PSHOT_DEF[kind];
+    this.owner = G.player;
     this.kind = kind; this.w = d.w; this.h = d.h; this.dmg = d.dmg; this.pierce = !!d.pierce;
     this.x = x - d.w / 2; this.y = y - d.h / 2; this.dir = dir;
     this.vx = d.spd * dir; this.vy = 0; this.t = 0; this.dead = false; this.deflected = false;
@@ -674,10 +693,10 @@ function processShotTargets(s: PShot, box: Box) {
   }
 }
 function updatePlayerShots() {
-  for (const s of G.pshots) {
+  for (const s of G.pshots) asPlayer(s.owner, () => {
     s.update();
     processShotTargets(s, s.sweepBox || s);
     s.sweepBox = null;
-  }
+  });
   G.pshots = G.pshots.filter(s => !s.dead);
 }

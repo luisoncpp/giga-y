@@ -31,6 +31,7 @@ Giga Y is static HTML with ordered classic JavaScript, Canvas 2D, Web Audio, bro
 | `one-art.js` | One's pixel maps, pose layouts, blade effects, icons and the looping attack demo used by menus |
 | `player.js` | Player movement/state/weapons/projectiles |
 | `one.js` | One: attack table, saber hitbox (`SaberHit`), techniques and movement hooks |
+| `coop.js` | Local co-op: player 2's seat, joining, beam-ins, enemy targets, camera lead, revival and the shared boss door ([co-op](coop.md)) |
 | `enemies.js` | Enemies, enemy shots, legacy platforms/items/effects/spawns |
 | `enemies2.js` | Expanded enemy roster (Gnat, Crawler, Shellguard, Lancer, Bomber, Juggernaut, Hive Carrier) |
 | `world.js` | Loaded-map metadata, gates/controls, traversal clocks, forces/hazards and deterministic platforms |

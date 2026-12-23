@@ -97,6 +97,7 @@ function useTank(kind: TankKind): TankUseResult {
   if (!G.player) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.notFound };
   if (!tankOwned(kind)) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.notFound };
   const tanks = G.progress.tanks;
+  if (G.player.state === 'dead') return { amount: 0, message: SCREEN_TEXT.inventoryMessages.down }; // co-op: only a checkpoint brings a player back
   if (kind === 'health1' || kind === 'health2') {
     const deficit = Math.max(0, G.player.maxhp - G.player.hp - (G.healQueue || 0));
     if (!deficit) return { amount: 0, message: SCREEN_TEXT.inventoryMessages.healthFull };
@@ -126,12 +127,12 @@ function collectPermanent(id: CollectibleId) {
   if (!P) return false;
   const actor = (G.ents as PermanentPickup[]).find(e => e.permanent && e.id === id);
   if (!UPGRADE_DATA[id] || UPGRADE_DATA[id].stage !== G.stageId || hasCollectible(id) || P.state === 'dead') return false;
-  if (isOne() && ARMOR_IDS.includes(id)) return false; // One wears no armor; the capsule only explains itself
+  if (isOne() && ARMOR_IDS.includes(id)) return false; // One wears no armor, in either seat; the capsule only explains itself
   G.progress.collectibles = [...G.progress.collectibles, id].sort();
-  if (id.startsWith('heart-')) {
-    const oldMax = P.maxhp;
-    P.maxhp = maxPlayerHp();
-    P.hp = Math.min(P.maxhp, P.hp + (P.maxhp - oldMax));
+  if (id.startsWith('heart-')) for (const p of players()) { // a heart is shared; whoever is down stays down
+    const oldMax = p.maxhp;
+    p.maxhp = maxPlayerHp();
+    if (p.state !== 'dead') p.hp = Math.min(p.maxhp, p.hp + (p.maxhp - oldMax));
   }
   for (const entity of G.ents as PermanentPickup[]) if (entity.permanent && entity.id === id) entity.dead = true;
   if (actor) actor.dead = true;

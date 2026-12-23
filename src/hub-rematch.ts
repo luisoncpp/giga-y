@@ -11,7 +11,7 @@ function exBossDurability(d: number): number { return G.rematch ? Math.max(1, Ma
 // Launches an EX rematch from the Simulator: the master's arena entered at its shutter, carrying the hub HP and the weapon energy.
 function startRematch(id: string): void {
   const def = LEVEL_DATA[id], key = def.campaign.clearField as MasterKey;
-  const hp = G.player ? G.player.hp : maxPlayerHp();
+  const hp = G.player ? G.player.hp : maxPlayerHp(), partnerHp = G.partner ? G.partner.hp : maxPlayerHp();
   G.stageId = id; G.level = loadLevel(id); G.upgradeBanner = null; G.hold = null;
   G.rematch = { stage: id, boss: def.boss, key };
   const door = G.level.door!;
@@ -20,6 +20,7 @@ function startRematch(id: string): void {
   G.state = 'play';
   spawnPlayer(false);
   G.player.hp = clamp(hp, 1, G.player.maxhp);
+  if (G.partner) G.partner.hp = clamp(partnerHp, 1, G.partner.maxhp);
 }
 // EX win: the clear is recorded, the gauntlet advances, and Giga returns to the Simulator door with the HP she left with.
 function finishRematch(): void {
@@ -65,8 +66,8 @@ function useSimPad(stage: string): void {
 }
 // The beam-out: Giga rises from the pad, then the master's stage intro starts the rematch.
 function launchRematchBeam(stage: string): void {
-  const P = G.player;
-  P.state = 'warpout'; P.stT = 0; P.beamY = P.y + P.h; SFX('warpout');
+  for (const P of players()) { P.state = 'warpout'; P.stT = 0; P.beamY = P.y + P.h; }
+  SFX('warpout');
   G.hub!.launch = { t: 48, then: () => goStageIntro(stage, true) };
 }
 // The gauntlet monitor's three lines: the current run, or the EX wins when no run is active.

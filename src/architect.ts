@@ -120,10 +120,13 @@ class Architect extends Boss {
   }
   // Strike-zone push: while the beam is live, Giga overlapping its band is shoved 4 px/tick toward the side she is nearer to.
   pushOutGiga() {
-    const P = G.player, b = this.hazard;
-    if (!b || b.dead || (P.state !== 'normal' && P.state !== 'hurt')) return;
-    const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
-    if (overlap(hb, b)) moveY(P, (sign(cy(P) - cy(b)) || -1) * 4);
+    const b = this.hazard;
+    if (!b || b.dead) return;
+    for (const P of players()) {
+      if (P.state !== 'normal' && P.state !== 'hurt') continue;
+      const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
+      if (overlap(hb, b)) moveY(P, (sign(cy(P) - cy(b)) || -1) * 4);
+    }
   }
 
   // Blink volley: the outline shows at the far-side destination during the warning; the teleport starts 18 intangible ticks
@@ -152,9 +155,7 @@ class Architect extends Boss {
   }
   // Flux field: while Giga is in normal state she is pulled toward the Architect's x through collision. An air dash ignores it.
   pullGiga() {
-    const P = G.player;
-    if (P.state !== 'normal' || P.airDashT > 0) return;
-    moveWorldForce(P, clamp(cx(this) - cx(P), -ARCH_PULL, ARCH_PULL));
+    for (const P of players()) if (P.state === 'normal' && P.airDashT <= 0) moveWorldForce(P, clamp(cx(this) - cx(P), -ARCH_PULL, ARCH_PULL));
   }
 
   // Floor wipe: a 45-tick warning (the slabs fade in), then the strip burns for 48 ticks while the slabs carry Giga, then the slabs blink

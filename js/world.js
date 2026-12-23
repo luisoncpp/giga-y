@@ -548,7 +548,7 @@ function impactJet(L, m, shot, from, to, t) {
 }
 function jetBlocked(m) {
     const box = worldRect(m.rect, 16);
-    return (!!G.player && overlap(G.player, box)) || G.ents.some(e => e.enemy && !e.dead && overlap(e, box));
+    return (!!G.player && players().some(P => overlap(P, box))) || G.ents.some(e => e.enemy && !e.dead && overlap(e, box));
 }
 // Freezes the whole column at once; refused while Giga or an enemy is in it, so the ice can never close over an actor.
 function freezeJet(L, m) {
@@ -687,7 +687,7 @@ function impactBramble(L, m, cell, shot, from, to, t) {
 // ticks already spent in the current state; the tick that enters a state counts as its first. Damage is applied in updateWorldHazards.
 const snapperHit = new WeakMap(); // enemies already bitten in this bite
 function snapperBite(g) { return worldRect(g.rect); }
-function stepSnapper(L, P, g) {
+function stepSnapper(L, PS, g) {
     if (g.disabled)
         return;
     if (!worldOnScreen(g.rect) && !worldOnScreen(g.trigger)) {
@@ -699,7 +699,7 @@ function stepSnapper(L, P, g) {
     if (g.state === 'armed' || g.state === 'grace') {
         g.state = 'armed';
         g.snapT = 0;
-        if (overlap(P, worldRect(g.trigger))) {
+        if (PS.some(P => overlap(P, worldRect(g.trigger)))) {
             g.state = 'tell';
             g.snapT = 0;
         }
@@ -867,7 +867,7 @@ function worldSplash(P, entering) {
 }
 function advanceWorldClock(P = G.player) {
     const L = G.level;
-    if (!L || G.state !== 'play' || G.phase !== 'play' || !worldPlayerAlive(P) || !['normal', 'hurt'].includes(P.state))
+    if (!L || G.state !== 'play' || G.phase !== 'play' || !mechanismPlayers(P).some(p => worldPlayerAlive(p) && inControl(p)))
         return false;
     L.playAge = (L.playAge || 0) + 1;
     stepWorldMechanics(L, P);
@@ -936,20 +936,22 @@ function resetWorldGimmick(L, g) {
         snapperHit.delete(g);
     }
 }
+// In co-op either player triggers a mechanism: each step reads `PS`, everyone in control (coop.ts), or just `P` alone.
 function stepWorldMechanics(L, P) {
+    const PS = mechanismPlayers(P);
     stepRubble(L);
     stepJets(L);
     for (const g of L.gimmicks || []) {
         if (g.kind === 'tremor')
-            stepTremor(L, P, g);
+            stepTremor(L, PS, g);
         if (g.kind === 'pulse')
-            stepPulseCells(L, P, g);
+            stepPulseCells(L, PS, g);
         if (g.kind === 'collapse')
-            stepCollapse(L, P, g);
+            stepCollapse(L, PS, g);
         if (g.kind === 'platform' && g.mode === 'ride')
-            stepRidePlatform(L, P, g);
+            stepRidePlatform(L, PS, g);
         if (g.kind === 'strike' && g.mode === 'trigger')
-            stepSnapper(L, P, g);
+            stepSnapper(L, PS, g);
     }
     stepBrambleBurn(L);
 }
@@ -987,7 +989,7 @@ function pulseTicksToOff(cell, period, phase) {
 function pulseCue(g, on) {
     return !on ? 'pulseoff' : g.skin === 'card' ? 'cardflip' : g.skin === 'bulb' ? 'bulbbuzz' : 'pulse';
 }
-function stepPulseCells(L, P, g) {
+function stepPulseCells(L, PS, g) {
     const elapsed = L.playAge - worldGraceAge(g), period = g.period;
     const rang = new Set(); // the cells of one card or bulb record ring once per tick, not once each
     for (const cell of g.cells || []) {
@@ -996,18 +998,20 @@ function stepPulseCells(L, P, g) {
         if (active === !!cell.active)
             continue;
         const [x, y] = cell.rect, box = { x: x * 16, y: y * 16, w: 16, h: 16 };
-        if (active && overlap(P, box)) {
-            if (P.y + P.h <= box.y + 8) {
-                P.y = box.y - P.h;
-                P.vy = 0;
-                P.onGround = true;
-            }
-            else {
-                P.x = cx(P) < box.x + 8 ? box.x - P.w : box.x + 16;
-                P.dashT = 0;
-                P.airDashT = 0;
-            }
-        }
+        if (active)
+            for (const P of PS)
+                if (overlap(P, box)) {
+                    if (P.y + P.h <= box.y + 8) {
+                        P.y = box.y - P.h;
+                        P.vy = 0;
+                        P.onGround = true;
+                    }
+                    else {
+                        P.x = cx(P) < box.x + 8 ? box.x - P.w : box.x + 16;
+                        P.dashT = 0;
+                        P.airDashT = 0;
+                    }
+                }
         L.t[y * L.w + x] = active ? T_PULSE : T_EMPTY;
         cell.active = active;
         if (worldOnScreen([x * 16, y * 16, 16, 16])) {
@@ -1042,13 +1046,13 @@ function restoreSlab(L, g, tell) {
     g.phaseT = 0;
     g.reformT = tell ? COLLAPSE_REFORM_TELL : 0;
 }
-function stepCollapse(L, P, g) {
+function stepCollapse(L, PS, g) {
     const r = g.rect, phase = g.phase || 'intact';
     if (g.reformT)
         g.reformT--;
-    const touching = overlap(P, worldRect(r));
+    const touching = PS.some(P => overlap(P, worldRect(r)));
     if (phase === 'intact') {
-        if (slabSupports(L, P, g)) {
+        if (PS.some(P => slabSupports(L, P, g))) {
             g.phase = 'shake';
             g.phaseT = 0;
         }
@@ -1087,10 +1091,10 @@ function worldPlatformBounds(g) {
     const x = Math.min(g.centerX0, g.centerX1) - 16, y = Math.min(g.topY0, g.topY1);
     return [x, y, Math.abs(g.centerX1 - g.centerX0) + 32, Math.abs(g.topY1 - g.topY0) + 8];
 }
-function stepRidePlatform(L, P, g) {
+function stepRidePlatform(L, PS, g) {
     if (g.disabled || g.unpowered)
         return;
-    const ridden = worldRideRidden(P, g), step = g.rideStep || 0;
+    const ridden = PS.some(P => worldRideRidden(P, g)), step = g.rideStep || 0;
     const travel = platformTravel(g);
     if (g.rideDir) {
         g.rideStep = step + g.rideDir;
@@ -1141,8 +1145,8 @@ function resetTremor(L, g) {
     g.tremor = { phase: 'armed', t: 0, released: (g.drops || []).map(() => false), regrowT: 0 };
 }
 function tremorStonesInFlight(g) { return G.ents.some(e => e.faller && !e.dead && e.gid === g.id); }
-function stepTremor(L, P, g) {
-    const st = g.tremor, drops = g.drops, tell = g.tell || TREMOR_TELL, inside = overlap(P, worldRect(g.rect));
+function stepTremor(L, PS, g) {
+    const st = g.tremor, drops = g.drops, tell = g.tell || TREMOR_TELL, inside = PS.some(P => overlap(P, worldRect(g.rect)));
     const onScreen = worldOnScreen(g.rect);
     if (st.phase === 'armed') {
         if (!inside)
@@ -1215,7 +1219,7 @@ function settleBoulder(L, col, row, id) {
     if (tileAt2(L, col, row) !== T_EMPTY)
         return false;
     const cell = { x: col * 16, y: row * 16, w: 16, h: 16 };
-    if (G.player && overlap(G.player, cell))
+    if (G.player && players().some(P => overlap(P, cell)))
         return false;
     if (G.ents.some(e => e.enemy && !e.dead && !e.faller && overlap(e, cell)))
         return false;
@@ -1253,15 +1257,16 @@ class TremorStone {
         this.t++;
         if (this.flash > 0)
             this.flash--;
-        const L = G.level, P = G.player, traversing = P.state === 'normal' || P.state === 'hurt';
-        if (traversing && hasCollectible('armor-helmet') && overlap({ x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 }, this)) {
+        const L = G.level, PS = players().filter(inControl);
+        if (PS.some(P => P.wears('armor-helmet') && overlap({ x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 }, this))) {
             this.shatter();
             return;
         }
         this.vy = Math.min(this.vy + STONE_GRAV, STONE_FALL_CAP);
         const landed = moveY(this, this.vy);
-        if (traversing && overlap({ x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 }, this)) {
-            P.damage(STONE_DMG, cx(this));
+        const struck = PS.find(P => overlap({ x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 }, this));
+        if (struck) {
+            struck.damage(STONE_DMG, cx(this));
             this.shatter();
             return;
         }
@@ -1561,14 +1566,17 @@ function stepWheelCues(L, g, was) {
 // Low-gravity landing: the dust Giga kicks up drifts instead of settling (the dust sprite already rises). updateWorldActors runs before
 // Player.update, so the tick after a landing sees `landT` at its starting value of 5. Cosmetic only.
 function stepLowgravDust(L) {
-    const P = G.player;
-    if (!P || G.state !== 'play' || G.phase !== 'play' || P.state !== 'normal' || P.landT !== 5 || !P.onGround)
+    if (!G.player || G.state !== 'play' || G.phase !== 'play')
         return;
-    const zone = worldPhysicsZone(L, P.x + 7, P.y + 13);
-    if (!zone || zone.skin !== 'lowgrav')
-        return;
-    for (const [dx, dy] of [[-6, 0], [0, -3], [6, 0]])
-        spawnFx('dust', cx(P) + dx, P.y + P.h + dy - 2);
+    for (const P of players()) {
+        if (P.state !== 'normal' || P.landT !== 5 || !P.onGround)
+            continue;
+        const zone = worldPhysicsZone(L, P.x + 7, P.y + 13);
+        if (!zone || zone.skin !== 'lowgrav')
+            continue;
+        for (const [dx, dy] of [[-6, 0], [0, -3], [6, 0]])
+            spawnFx('dust', cx(P) + dx, P.y + P.h + dy - 2);
+    }
 }
 function updateWorldActors() {
     const L = G.level;

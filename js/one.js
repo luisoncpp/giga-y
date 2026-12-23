@@ -31,7 +31,6 @@ const ONE_TECHNIQUES = [null, 'flame', 'ice', 'volt', 'gale', 'quake', 'tide', '
 const ONE_GROUND = ['slash1', 'slash2', 'slash3'];
 // The blade: one PShot that follows One for the whole swing, so weaknesses, materials and hit rules use the ordinary shot path.
 class SaberHit extends PShot {
-    owner;
     attack;
     rang;
     constructor(owner, attack) {
@@ -123,6 +122,7 @@ class One extends Player {
     get ch2() { return ONE_CHARGE; }
     get ch3() { return Infinity; }
     canCharge() { return true; }
+    wears() { return false; } // no armor, whatever the save holds
     sprites() { return oneSprites(); }
     get pal() { return 1; } // red death orbs; the armor never changes colour with the slot
     update() {

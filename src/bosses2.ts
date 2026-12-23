@@ -972,9 +972,7 @@ class Raptor extends Boss {
   }
   // Same push as a wind force zone: 1.0 px/tick on the ground, 1.4 in the air, resolved against terrain; an air dash ignores it.
   pushGiga() {
-    const P = G.player;
-    if (P.state !== 'normal' || P.airDashT > 0) return;
-    moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
+    for (const P of players()) if (P.state === 'normal' && P.airDashT <= 0) moveWorldForce(P, this.dir * (P.onGround ? FORCE_GROUND : FORCE_AIR));
   }
   fight() {
     const R = ROOM();

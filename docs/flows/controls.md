@@ -7,7 +7,7 @@ This flow describes the per-tick input path in [`src/core.ts`](../../src/core.ts
 1. The browser listeners track keyboard down/hit state. On each fixed simulation tick, `inputUpdate()` polls connected gamepads and combines their tokens with keyboard state.
 2. It derives action-held state and press/release edges against the preceding tick. `tick()` then applies a newly pressed Mute action before calling the active screen update. A bound Fullscreen key toggles the browser API immediately in the keydown listener.
 3. Menus use bound directional/confirm/back actions with fixed keyboard and standard-gamepad fallbacks. A fallback is disabled if its key/button is assigned to an action. Mouse down contributes only to the title's general interaction flag; it is not menu navigation.
-4. Window blur clears tracked keyboard-down state. Gamepads are polled; their tokens are combined across connected devices, and the representative `Input.pad` reference is dropped when its device disconnects.
+4. Window blur clears tracked keyboard-down state. Gamepads are polled; `claimPads()` first decides which player owns each device ([co-op](../architecture/coop.md#gamepads)), tokens are combined per player, and the representative `Input.pad` reference is dropped when its device disconnects.
 
 ## Configure bindings
 

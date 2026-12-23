@@ -229,12 +229,13 @@ const SFX_NEAR = 56, SFX_FAR = 240, SFX_FLOOR = 0.12;
 let sfxScale = 1; // applied by tone()/noise() to effect voices while a positional cue is synthesized
 const sfxPending = new Map();
 function sfxDistanceGain(at) {
-    const P = G.player;
-    if (!P)
+    if (!G.player)
         return 1;
     const [x, y, w, h] = Array.isArray(at) ? at : [at.x, at.y, at.w, at.h];
-    const px = cx(P), py = cy(P);
-    const d = Math.hypot(Math.max(x - px, 0, px - (x + w)), Math.max(y - py, 0, py - (y + h)));
+    const d = Math.min(...standing().map(P => {
+        const px = cx(P), py = cy(P);
+        return Math.hypot(Math.max(x - px, 0, px - (x + w)), Math.max(y - py, 0, py - (y + h)));
+    }));
     return Math.pow(SFX_FLOOR, clamp((d - SFX_NEAR) / (SFX_FAR - SFX_NEAR), 0, 1));
 }
 function flushPositionalSFX() {

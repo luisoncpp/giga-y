@@ -20,6 +20,8 @@ The map format, character alphabet, collision semantics, platform support, and c
 
 ## Death and retry
 
+In [co-op](../architecture/coop.md) a life is lost only when both players are down; a new checkpoint or the boss door brings a downed player back, and either player can open the door.
+
 At death timer 170, the stage loop removes one life. With lives remaining, `spawnPlayer(false)` performs the transient reset described above, resets the world clock, reconstructs metadata platforms at anchor zero, and warps Giga in at the current session checkpoint. Opened gates and disabled gimmicks stay changed in that loaded level. A death after passing the boss door therefore returns Giga to the pre-door checkpoint and closes the shutter again. At `G.lives < 0`, the game-over menu appears instead; continuing resets lives to 2 and routes back through stage intro, which creates a fresh level and clears checkpoint progress. See [campaign flow](campaign.md) for menu choices and [player flow](player-combat.md) for death state details.
 
 ## Sky Turbine mechanics in the tick

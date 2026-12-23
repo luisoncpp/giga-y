@@ -3,11 +3,11 @@
 /** One focusable pause-screen item with its screen rect: a weapon row, armor socket, heart strip, tank or system button. */
 interface PauseItem {
   key: string; x: number; y: number; w: number; h: number;
-  weapon?: number; id?: CollectibleId; hearts?: boolean; tank?: TankKind; cfg?: boolean; exit?: boolean; title?: boolean; label?: string;
+  weapon?: number; id?: CollectibleId; hearts?: boolean; tank?: TankKind; cfg?: boolean; exit?: boolean; title?: boolean; leave?: boolean; label?: string;
 }
 
 /** One row of the config screen (tab header, an action binding row, reset, back). */
-interface ConfigRow { tabs?: boolean; a?: ActionDef; reset?: boolean; back?: boolean; }
+interface ConfigRow { tabs?: boolean; a?: ActionDef; coop?: boolean; reset?: boolean; back?: boolean; }
 
 /** A stage-select portrait slot: a master stage, or the centre cell that returns to the base. */
 

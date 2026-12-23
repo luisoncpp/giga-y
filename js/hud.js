@@ -101,6 +101,21 @@ function drawLives() {
     ctx.drawImage(hudHousing(w, 11), x, HUD_LIVES_Y);
     text(SCREEN_TEXT.format.lives(Math.max(0, G.lives)), x + w / 2, HUD_LIVES_Y + 2, '#ffe070', 'center', null);
 }
+// Player 2's gauges, on the right edge of the screen: over the play field, or in the pillar beside a 4:3 boss arena.
+function drawPartnerHUD() {
+    if (!G.partner)
+        return;
+    asPlayer(G.partner, () => {
+        const P = G.player, x = W - 16, iconY = HUD_TOP + gaugeHeight(P.maxhp) + 2;
+        drawGauge(x, HUD_TOP, P.hp, P.maxhp, HUD_HEALTH);
+        drawSocket(x - 2, iconY, isOne() ? oneIconSprites().life : SPR.lifeIcon);
+        text(SCREEN_TEXT.format.player2, x + 6, iconY + 19, '#80f0d0', 'center');
+        if (P.weapon <= 0)
+            return;
+        drawGauge(x - 16, HUD_TOP, G.energy[P.weapon], 28, weaponGaugePal(P.weapon));
+        drawSocket(x - 18, HUD_TOP + gaugeHeight(28) + 2, weaponIcon(P.weapon));
+    });
+}
 function drawHUD() {
     const P = G.player;
     const hpH = gaugeHeight(P.maxhp);

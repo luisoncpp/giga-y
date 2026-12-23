@@ -80,6 +80,9 @@ interface InputSys {
   binds: Binds; rev: Record<string, string>;
   keyDown: Record<string, boolean>; keyHit: Record<string, boolean>;
   listen: InputListen | null; pad: Gamepad | null; padSeen: boolean;
+  /** Local co-op: the CONFIG option (player 1 on keyboard, player 2 on gamepad), and the pad index each player owns. */
+  keyboardP1: boolean; p1Pad: number | null; p2Pad: number | null; pad2: Gamepad | null;
+  setKeyboardP1(on: boolean): void;
   load(): void; save(): void; reindex(): void;
   set(dev: InputDevice, action: string, slot: number, token: string | null): string | null;
   reset(dev: InputDevice): void;
@@ -221,6 +224,9 @@ interface GameState {
   stageId: string; nextStage: string; checkpoint: Checkpoint | null;
   bossDefeated: boolean; healQueue: number; flash: number;
   energy: number[];                 // per-weapon ammo, indexed like WPN
+  /** Local co-op (coop.ts): player 2, or null while nobody has joined, with their own weapon energy and queued healing. */
+  partner: Player | null; partnerEnergy: number[]; partnerHeal: number;
+  pauseSeat: 0 | 1;                 // who opened the pause screen: 0 player 1, 1 player 2
   upgradeBanner: UpgradeBanner | null;
   hold: PermanentHold | null;       // acquisition beat for a subtank; the world is frozen while set
   wg: number;                      // weapon shown on the weapon-get screen

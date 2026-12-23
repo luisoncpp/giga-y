@@ -97,7 +97,7 @@ function buildLogo() {
     lg.drawImage(y, giga.width - 4, 0);
 }
 // ---------- flow ----------
-function goTitle() { G.state = 'title'; G.st = 0; G.titleSel = 0; G.gauntlet = null; G.hub = null; if (AudioSys.ac)
+function goTitle() { dropPartner(); G.state = 'title'; G.st = 0; G.titleSel = 0; G.gauntlet = null; G.hub = null; if (AudioSys.ac)
     Music.play('title'); }
 // The Trans Server teleport menu, opened by the operator. The base stays loaded behind it.
 function goSelect() {
@@ -129,10 +129,11 @@ function startStage(id) {
     G.gauntlet = null;
     G.hub = null;
     G.rematch = null;
-    G.energy = Array(WPN.length).fill(28);
+    refillEnergy();
     G.state = 'play';
     spawnPlayer(true);
 }
+function refillEnergy() { G.energy = Array(WPN.length).fill(28); G.partnerEnergy = Array(WPN.length).fill(28); }
 // Leaves a stage for the base: a full refill, except a rematch exit, which keeps the HP Giga has.
 function exitStage() {
     Charge.stop();
@@ -172,6 +173,7 @@ function spawnPlayer(fresh) {
     G.camy = clamp(Math.round(sp.y - 176), 0, camMaxY());
     G.player = createPlayer(sp.x, sp.y);
     G.player.beamY = G.camy - 40;
+    placePartner();
     Charge.stop();
     Music.play(L.def.music);
 }
@@ -268,53 +270,23 @@ function updateHold() {
     for (const f of G.fx)
         f.update();
     G.fx = G.fx.filter(f => !f.dead);
-    const skipped = hold.t > 30 && (btnp('jump') || btnp('shoot'));
+    const skipped = hold.t > 30 && (anyBtnp('jump') || anyBtnp('shoot'));
     if (skipped || hold.t >= PERMANENT_HOLD_TICKS)
         G.hold = null;
 }
-function updatePlay() {
-    const P = G.player, L = G.level;
-    G.pt++;
-    if (G.flash > 0)
-        G.flash--;
-    if (G.shake > 0)
-        G.shake--;
-    if (btnp('pause') && (G.phase === 'play' || G.phase === 'boss') && P.state !== 'dead') {
-        openPause('play');
-        P.stopCharge();
-        return;
-    }
-    if (G.phase === 'ready') {
-        if (G.pt > 80) {
-            G.phase = 'play';
-        }
-        return;
-    }
-    if (G.hold) {
-        updateHold();
-        return;
-    }
-    advanceWorldClock(P);
-    doorUpdate();
-    if (G.phase === 'play' && !G.rematch)
-        updateSpawns(); // EX rematches hold no ordinary spawns or supply markers
-    for (const e of G.ents)
-        if (e.platform && !e.dead)
-            e.update();
-    for (const e of G.ents)
-        if (!e.platform && !e.dead)
-            e.update();
-    updateWorldActors();
-    P.update();
-    updateWorldHazards(P);
-    if (G.phase === 'play' && G.upgradeBanner && --G.upgradeBanner.t <= 0)
-        G.upgradeBanner = null;
-    updatePlayerShots();
-    for (const s of G.eshots)
-        s.update();
-    for (const f of G.fx)
-        f.update();
-    // collisions
+// Either player may pause. Player 2 gets the same screen for their own weapons, without the choices that belong to player 1.
+function pausePressed(ret) {
+    const seat = btnp('pause') ? 0 : G.partner && asPlayer(G.partner, () => btnp('pause')) ? 1 : null;
+    if (seat === null)
+        return false;
+    const all = players();
+    asPlayer(all[seat], () => openPause(ret));
+    for (const p of all)
+        p.stopCharge();
+    return true;
+}
+// One player against everything that touches: pickups, enemies, enemy shots, and the armor capsule they stand in.
+function collidePlayer(P) {
     if (P.state === 'normal' || P.state === 'hurt' || P.state === 'frozen') {
         const hb = { x: P.x + 2, y: P.y + 3, w: P.w - 4, h: P.h - 3 };
         for (const e of G.ents) {
@@ -342,65 +314,112 @@ function updatePlay() {
     const armor = btnp('up') ? armorInReach(P) : null; // UP equips the armor capsule Giga is standing in
     if (armor && !collectPermanent(armor.id))
         SFX('ting');
+}
+function healPlayer(P) {
+    if (P.state === 'dead' || !(G.healQueue > 0) || G.t % 3 !== 0)
+        return;
+    if (P.hp < P.maxhp) {
+        P.hp++;
+        SFX('hp');
+        G.healQueue--;
+    }
+    else
+        G.healQueue = 0;
+}
+function reachCheckpoints(P) {
+    const L = G.level;
+    for (const cp of L.checkpoints) {
+        const traversing = G.phase === 'play' && (P.state === 'normal' || P.state === 'hurt');
+        const nearCheckpoint = L.h === 14 || (traversing && P.onGround && Math.abs(P.y + P.h - cp.y) <= 16);
+        if (!cp.on && nearCheckpoint && cx(P) >= cp.x) {
+            cp.on = true;
+            G.checkpoint = cp;
+            SFX('pickup');
+            reviveFallen(P);
+        }
+    }
+}
+// Standing on the floor in front of the closed arena door, touching it.
+function atBossDoor(P) {
+    const d = G.level.door;
+    if (!d || d.state !== 'closed' || P.state !== 'normal' || !P.onGround)
+        return false;
+    const doorFloor = (d.bot + 1) * 16;
+    return P.x + P.w >= d.col * 16 - 1 && P.x < (d.col + 1) * 16 && P.y + P.h >= d.top * 16 && P.y < doorFloor && Math.abs(P.y + P.h - doorFloor) <= 2;
+}
+function updatePlay() {
+    const P = G.player, L = G.level;
+    G.pt++;
+    if (G.flash > 0)
+        G.flash--;
+    if (G.shake > 0)
+        G.shake--;
+    if ((G.phase === 'play' || G.phase === 'boss') && players().some(p => p.state !== 'dead') && pausePressed('play'))
+        return;
+    if (G.phase === 'ready') {
+        if (G.pt > 80) {
+            G.phase = 'play';
+        }
+        return;
+    }
+    if (G.hold) {
+        updateHold();
+        return;
+    }
+    advanceWorldClock(P);
+    doorUpdate();
+    if (G.phase === 'play' && !G.rematch)
+        updateSpawns(); // EX rematches hold no ordinary spawns or supply markers
+    for (const e of G.ents)
+        if (e.platform && !e.dead)
+            e.update();
+    for (const e of G.ents)
+        if (!e.platform && !e.dead)
+            updateAgainstTarget(e);
+    updateWorldActors();
+    for (const p of players())
+        asPlayer(p, () => { p.update(); updateWorldHazards(p); });
+    if (G.phase === 'play' && G.upgradeBanner && --G.upgradeBanner.t <= 0)
+        G.upgradeBanner = null;
+    updatePlayerShots();
+    for (const s of G.eshots)
+        updateAgainstTarget(s);
+    for (const f of G.fx)
+        f.update();
+    for (const p of players())
+        if (!G.hold)
+            asPlayer(p, () => collidePlayer(p));
     G.ents = G.ents.filter(e => !e.dead);
     G.eshots = G.eshots.filter(s => !s.dead);
     G.fx = G.fx.filter(f => !f.dead);
-    // healing
-    if (P.state !== 'dead' && G.healQueue > 0 && G.t % 3 === 0) {
-        if (P.hp < P.maxhp) {
-            P.hp++;
-            SFX('hp');
-            G.healQueue--;
-        }
-        else
-            G.healQueue = 0;
-    }
+    for (const p of players())
+        asPlayer(p, () => healPlayer(p));
     // checkpoints (EX rematches keep their shutter checkpoint and light no markers)
     if (!G.rematch)
-        for (const cp of L.checkpoints) {
-            const traversing = G.phase === 'play' && (P.state === 'normal' || P.state === 'hurt');
-            const nearCheckpoint = L.h === 14 || (traversing && P.onGround && Math.abs(P.y + P.h - cp.y) <= 16);
-            if (!cp.on && nearCheckpoint && cx(P) >= cp.x) {
-                cp.on = true;
-                G.checkpoint = cp;
-                SFX('pickup');
-            }
-        }
+        for (const p of standing())
+            reachCheckpoints(p);
     // phases
     const d = L.door;
     if (G.phase === 'play') {
-        G.camx = Math.round(clamp(cx(P) - W / 2, 0, camMaxX()));
-        if (P.state === 'normal' || P.state === 'hurt')
-            G.camy = Math.round(clamp(P.y + P.h - 176, 0, camMaxY()));
-        const doorFloor = d && (d.bot + 1) * 16;
-        const atDoorRun = d && P.y + P.h >= d.top * 16 && P.y < (d.bot + 1) * 16;
-        const atDoorFloor = d && Math.abs(P.y + P.h - doorFloor) <= 2;
-        if (d && d.state === 'closed' && P.state === 'normal' && P.x + P.w >= d.col * 16 - 1 && P.x < (d.col + 1) * 16 && P.onGround && atDoorRun && atDoorFloor) {
-            G.phase = 'door';
-            d.state = 'opening';
-            SFX('dooropen');
-            P.state = 'frozen';
-            P.stopCharge();
-            P.vx = 0;
-            G.doorCamX0 = G.camx;
-            G.checkpoint = { x: d.col * 16 - 40, y: doorFloor };
-            for (const s of G.pshots)
-                s.dead = true;
-        }
+        followLead();
+        const opener = players().find(atBossDoor);
+        if (opener)
+            openBossDoor(opener);
     }
     else if (G.phase === 'door') {
-        if (G.doorStage === 0 && d.state === 'open') {
+        if (G.doorStage === 0 && G.partner)
+            followDoorOpener();
+        if (G.doorStage === 0 && d.state === 'open' && !(G.partner && players().some(beaming))) {
             G.doorStage = 1;
-            P.state = 'auto';
+            for (const p of standing())
+                p.state = 'auto';
             G.doorCamX0 = G.camx;
         }
         if (G.doorStage >= 1) {
             G.camx = Math.round(approach(G.camx, L.bossRoomX, 4));
             G.camy = Math.round(approach(G.camy, L.bossRoomY, 2.5));
         }
-        if (G.doorStage === 1 && P.x > d.col * 16 + 22) {
-            P.state = 'frozen';
-            P.vx = 0;
+        if (G.doorStage === 1 && stepDoorWalk()) {
             d.state = 'closing';
             setDoorTiles(T_DOOR);
             SFX('door');
@@ -429,7 +448,8 @@ function updatePlay() {
             if (B.hp >= B.maxhp) {
                 B.hp = B.maxhp;
                 B.start();
-                P.state = 'normal';
+                for (const p of standing())
+                    p.state = 'normal';
                 G.phase = 'boss';
             }
         }
@@ -438,7 +458,8 @@ function updatePlay() {
         if (G.bossDefeated) {
             G.phase = 'victory';
             G.vt = 0;
-            P.stopCharge();
+            for (const p of players())
+                p.stopCharge();
             for (const s of G.pshots)
                 s.dead = true;
         }
@@ -447,15 +468,18 @@ function updatePlay() {
         G.vt++;
         if (G.vt === 60) {
             Music.play('clear');
-            if (P.state === 'normal' || P.state === 'hurt') {
-                P.state = 'frozen';
-                P.inv = 0;
-            }
+            for (const p of players())
+                if (inControl(p)) {
+                    p.state = 'frozen';
+                    p.inv = 0;
+                }
         }
         if (G.vt === 260) {
-            P.state = 'warpout';
-            P.stT = 0;
-            P.beamY = P.y + P.h;
+            for (const p of standing()) {
+                p.state = 'warpout';
+                p.stT = 0;
+                p.beamY = p.y + p.h;
+            }
             SFX('warpout');
         }
         if (G.vt === 330) {
@@ -465,8 +489,9 @@ function updatePlay() {
                 finishStage();
         }
     }
-    // death
-    if (P.state === 'dead' && P.deadT === 170) {
+    // death: a life is lost only when nobody is left standing
+    const all = players();
+    if (all.every(p => p.state === 'dead') && Math.min(...all.map(p => p.deadT)) >= 170) {
         if (G.rematch) {
             endRematchDeath();
             return;
@@ -515,6 +540,8 @@ function drawWorld() {
             e.draw();
     if (G.boss && !G.boss.dead)
         G.boss.draw();
+    if (G.partner)
+        G.partner.draw();
     P.draw();
     for (const s of G.pshots)
         s.draw();
@@ -585,9 +612,10 @@ function drawPlay() {
             text(name, mid, 186, '#ffe070', 'center');
             text(label, mid, 196, '#ffffff', 'center');
         }
-        const armor = armorInReach(G.player);
-        if (armor)
-            drawArmorPrompt(armor.id, vw);
+        // One prompt at a time, and in co-op the player who can wear the part comes first.
+        const at = players().filter(p => armorInReach(p)).sort((a, b) => Number(b.wears === Player.prototype.wears) - Number(a.wears === Player.prototype.wears))[0];
+        if (at)
+            asPlayer(at, () => drawArmorPrompt(armorInReach(at).id, vw));
         if (G.phase === 'ready' && (G.pt >> 3) & 1)
             text(SCREEN_TEXT.ui.play.ready, mid, H / 2 - 12, '#ffffff', 'center');
         if (G.phase === 'ready' && G.pt < 50)
@@ -602,6 +630,7 @@ function drawPlay() {
             ctx.fillRect(0, 0, vw, H);
         }
     });
+    drawPartnerHUD();
 }
 // ---------- PAUSE ----------
 // One screen: weapons on the left; Giga wearing her armor, heart cores and tanks on the right; system buttons below.
@@ -618,6 +647,7 @@ const PAUSE_GIGA = { x: UI_OX + 181, y: 94 }; // feet of the 2x Giga portrait
 function openPause(ret) {
     G.state = 'pause';
     G.pauseRet = ret;
+    G.pauseSeat = coopSeat;
     G.pauseT = 0;
     G.pauseMessage = '';
     G.pauseMessageT = 0;
@@ -633,8 +663,10 @@ function pauseItems() {
             items.push({ key: a.id, id: a.id, label: a.label, x: a.x, y: a.y, w: 30, h: 30 });
     items.push({ key: 'hearts', hearts: true, x: UI_OX + 122, y: 106, w: 120, h: 18 });
     PAUSE_TANKS.forEach((tank, i) => items.push({ key: tank, tank, x: UI_OX + 122 + i * 41, y: 130, w: 38, h: 22 }));
-    const sys = [{ key: 'cfg', cfg: true, label: SCREEN_TEXT.ui.pause.config, x: 0, y: 0, w: 0, h: 0 }];
-    if (G.pauseRet === 'hub')
+    const sys = coopSeat ? [{ key: 'leave', leave: true, label: SCREEN_TEXT.ui.pause.leaveCoop, x: 0, y: 0, w: 0, h: 0 }]
+        : [{ key: 'cfg', cfg: true, label: SCREEN_TEXT.ui.pause.config, x: 0, y: 0, w: 0, h: 0 }];
+    if (coopSeat) { /* CONFIG, EXIT and TITLE are player 1's */ }
+    else if (G.pauseRet === 'hub')
         sys.push({ key: 'title', title: true, label: SCREEN_TEXT.ui.pause.returnTitle, x: 0, y: 0, w: 0, h: 0 });
     else if (G.progress.intro)
         sys.push({ key: 'exit', exit: true, label: SCREEN_TEXT.ui.pause.exit, x: 0, y: 0, w: 0, h: 0 });
@@ -672,7 +704,16 @@ function pauseStep(items, cur, dx, dy) {
     }
     return best;
 }
+// The screen belongs to whoever opened it; player 1 can always close player 2's.
 function updatePause() {
+    if (G.pauseSeat === 1 && btnp('pause')) {
+        G.state = G.pauseRet;
+        SFX('pause');
+        return;
+    }
+    asPlayer(players()[G.pauseSeat] || G.player, updatePauseMenu);
+}
+function updatePauseMenu() {
     G.pauseT = (G.pauseT || 0) + 1;
     const items = pauseItems();
     let cur = items.find(it => it.key === G.pauseFocus) || items[0];
@@ -708,6 +749,12 @@ function updatePause() {
         SFX('select');
         return;
     }
+    if (cur.leave) {
+        Input.p2Pad = null;
+        G.state = G.pauseRet;
+        SFX('pause');
+        return;
+    } // coopTick clears the seat on the next tick
     if (cur.cfg) {
         goConfig('pause');
         return;
@@ -749,6 +796,8 @@ function pauseInfo(it) {
     }
     if (it.cfg)
         return [SCREEN_TEXT.ui.pause.config, SCREEN_TEXT.ui.pause.controls];
+    if (it.leave)
+        return [SCREEN_TEXT.ui.pause.leaveCoop, SCREEN_TEXT.ui.pause.leaveCoopHelp];
     if (it.exit)
         return [SCREEN_TEXT.ui.pause.exit, SCREEN_TEXT.ui.pause.exitHelp];
     return [SCREEN_TEXT.ui.pause.returnTitle, SCREEN_TEXT.ui.pause.leaveBase];
@@ -837,8 +886,12 @@ function drawPauseOne(weapon) {
 }
 function drawPause() {
     withPlayView(() => { drawWorld(); drawHUD(); });
+    drawPartnerHUD();
     ctx.fillStyle = 'rgba(6,4,20,0.6)';
     ctx.fillRect(0, 0, W, H);
+    asPlayer(players()[G.pauseSeat] || G.player, drawPauseMenu);
+}
+function drawPauseMenu() {
     const open = Math.min(1, (G.pauseT + 1) / 6), ph = Math.max(4, Math.round(184 * open));
     panel(UI_OX + 8, 8 + ((184 - ph) >> 1), 240, ph);
     if (open < 1)
@@ -926,7 +979,7 @@ function drawPause() {
     }
     if (focus.weapon === undefined)
         pauseBrackets(focus.x, focus.y, focus.w, focus.h);
-    text(SCREEN_TEXT.format.saveSlot(G.saveSlot), W / 2, 215, '#b0a8d8', 'center');
+    text(coopSeat ? SCREEN_TEXT.ui.pause.player2 : SCREEN_TEXT.format.saveSlot(G.saveSlot), W / 2, 215, '#b0a8d8', 'center');
 }
 // ---------- TITLE / STORY ----------
 function updateTitle() {
@@ -1255,7 +1308,7 @@ function goConfig(ret) {
 const cfgDev = () => G.cfg.tab ? 'pad' : 'keys';
 function cfgRows() {
     const acts = ACTIONS.filter(a => !(G.cfg.tab && a.keysOnly));
-    return [{ tabs: true }, ...acts.map(a => ({ a })), { reset: true }, { back: true }];
+    return [{ tabs: true }, ...acts.map(a => ({ a })), { coop: true }, { reset: true }, { back: true }];
 }
 function updateConfig() {
     const c = G.cfg;
@@ -1323,6 +1376,11 @@ function updateConfig() {
             return;
         }
     }
+    if (r.coop && (btnp('ui_ok') || btnp('ui_left') || btnp('ui_right'))) {
+        Input.setKeyboardP1(!Input.keyboardP1);
+        SFX('select');
+        return;
+    }
     if (r.reset && btnp('ui_ok')) {
         Input.reset(cfgDev());
         c.msg = SCREEN_TEXT.ui.config.defaults(c.tab ? SCREEN_TEXT.ui.config.gamepad : SCREEN_TEXT.ui.config.keyboard);
@@ -1358,15 +1416,20 @@ function drawConfig() {
         text(SCREEN_TEXT.symbols.right, UI_OX + 213, 21, '#ffe070');
     }
     if (c.tab) {
-        const p = Input.pad, id = p ? p.id.replace(/\(.*?\)/g, '').replace(/[^\w .+-]/g, '').trim() : '';
+        const p = Input.pad || Input.pad2, id = p ? p.id.replace(/\(.*?\)/g, '').replace(/[^\w .+-]/g, '').trim() : '';
         text(p ? SCREEN_TEXT.format.gamepadPrompt(id) : SCREEN_TEXT.ui.config.noGamepad, mid, 33, p ? '#8078a8' : '#ff8080', 'center', null);
     }
-    const y0 = 44, rh = 11;
+    const y0 = 44, rh = 10;
     for (let i = 1; i < rows.length; i++) {
         const r = rows[i], y = y0 + (i - 1) * rh, sel = c.row === i;
         if (sel) {
             ctx.fillStyle = '#2a2058';
             ctx.fillRect(UI_OX + 8, y - 2, 240, 11);
+        }
+        if (r.coop) {
+            text(SCREEN_TEXT.ui.config.coop, UI_OX + 16, y, sel ? '#ffffff' : '#b0a8d8');
+            text(Input.keyboardP1 ? SCREEN_TEXT.ui.config.on : SCREEN_TEXT.ui.config.off, UI_OX + 192, y, Input.keyboardP1 ? '#50ff98' : sel ? '#ffe070' : '#8078a8');
+            continue;
         }
         if (!r.a) {
             text(r.reset ? SCREEN_TEXT.ui.config.reset : SCREEN_TEXT.ui.config.back, UI_OX + 16, y, sel ? '#ffffff' : '#b0a8d8');
@@ -1401,6 +1464,10 @@ function drawConfig() {
     }
     else if (c.msgT > 0)
         text(c.msg, mid, fy + 5, '#50ff98', 'center');
+    else if (rows[c.row].coop) {
+        text(Input.keyboardP1 ? SCREEN_TEXT.ui.config.coopOn : SCREEN_TEXT.ui.config.coopOff, mid, fy, '#80f0d0', 'center');
+        text(SCREEN_TEXT.ui.config.coopChange(c.tab ? padName(Input.first('pad', 'jump')) : keyName('Enter')), mid, fy + 10, '#6a6090', 'center');
+    }
     else if (c.tab) {
         const n = (a) => padName(Input.first('pad', a));
         text(SCREEN_TEXT.ui.config.remapActions(n('jump'), n('shoot'), n('dash')), mid, fy, '#9890c0', 'center');
@@ -1420,6 +1487,7 @@ const STATES = {
 };
 function tick() {
     inputUpdate();
+    coopTick();
     if (btnp('mute'))
         AudioSys.toggleMute();
     G.t++;

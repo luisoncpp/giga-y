@@ -75,6 +75,7 @@ const G = {
 Object.assign(G, {
   pauseRet: 'play', pauseFocus: 'w0', pauseT: 99, stageRematch: false, doorCamX0: 0,
   hub: null, rematch: null, gauntlet: null, achQueue: [], achBanner: null, hold: null,
+  partner: null, partnerEnergy: [], partnerHeal: 0, pauseSeat: 0,
 });
 
 const SAVE_KEY = 'novavanguard_save';
@@ -142,8 +143,7 @@ function normalizeProgress(raw: unknown): Progress | null {
 // Version 3 fields: the Zenith Gate flag, EX clears and achievements. Versions 1 and 2 derive the gate from fortress1 and
 // start with no rematches or achievements; campaign achievements the record already meets are granted silently.
 function finishProgressV3(p: Progress, raw: Record<string, unknown>): Progress {
-  p.character = raw.character === 'one' ? 'one' : 'giga';
-  if (p.character === 'one') p.collectibles = p.collectibles.filter(id => !id.startsWith('armor-')); // One wears no armor parts
+  p.character = raw.character === 'one' ? 'one' : 'giga'; // One's record may hold armor parts that a second player's Giga equipped; he never wears them
   const allMasters = MASTER_KEYS.every(k => p[k]);
   p.gateOnline = allMasters && (raw.gateOnline === true || p.fortress1);
   const rematchRaw = Array.isArray(raw.rematches) ? raw.rematches : [];
@@ -205,10 +205,13 @@ const DEFAULT_BINDS: Binds = {
 };
 const Input: InputSys = {
   binds: null as unknown as Binds, rev: {}, keyDown: {}, keyHit: {}, listen: null, pad: null, padSeen: false,
+  keyboardP1: false, p1Pad: null, p2Pad: null, pad2: null,
   load(): void {
     const b = JSON.parse(JSON.stringify(DEFAULT_BINDS));
+    this.keyboardP1 = false;
     try {
       const s = JSON.parse(localStorage.getItem('novavanguard_input')!);
+      this.keyboardP1 = !!s && s.keyboardP1 === true;
       for (const dev of ['keys', 'pad'] as const) if (s && s[dev]) for (const a in b[dev]) {
         const v = s[dev][a];
         if (Array.isArray(v)) b[dev][a] = Array.from({ length: SLOTS }, (_, i) => typeof v[i] === 'string' ? v[i] : null);
@@ -216,7 +219,14 @@ const Input: InputSys = {
     } catch (e) {}
     this.binds = b; this.reindex();
   },
-  save(): void { try { localStorage.setItem('novavanguard_input', JSON.stringify(this.binds)); } catch (e) {} },
+  save(): void { try { localStorage.setItem('novavanguard_input', JSON.stringify(this.keyboardP1 ? { ...this.binds, keyboardP1: true } : this.binds)); } catch (e) {} },
+  // CONFIG's co-op option. On: player 1 keeps the keyboard, so every gamepad is free for player 2. Off: player 1 owns the first
+  // gamepad used, so a player 2 who joined while player 1 had none gives theirs back.
+  setKeyboardP1(on: boolean): void {
+    if (!on && this.p1Pad === null) this.p2Pad = null;
+    if (on) this.p1Pad = null;
+    this.keyboardP1 = on; this.save();
+  },
   reindex(): void {
     this.rev = {};
     for (const dev of ['keys', 'pad'] as const) for (const a in this.binds[dev]) for (const t of this.binds[dev][a]) if (t) this.rev[dev + ':' + t] = a;
@@ -236,6 +246,10 @@ const Input: InputSys = {
 Input.load();
 
 let inCur: Record<string, boolean> = {}, inPrev: Record<string, boolean> = {};
+// Local co-op: player 2's action maps. `btn`/`btnp` always read inCur/inPrev; swapSeats() (coop.ts) exchanges the two pairs while
+// player 2's code runs, and `coopSeat` says whose turn it is (0 = player 1, 1 = player 2).
+let in2Cur: Record<string, boolean> = {}, in2Prev: Record<string, boolean> = {};
+let coopSeat: 0 | 1 = 0;
 let anyKeyHit = false;
 const FIXED_KEYS: Record<string, number> = { ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Enter: 1, NumpadEnter: 1, Space: 1, Escape: 1, Backspace: 1, Delete: 1, Tab: 1 };
 function toggleFullscreen(): void {
@@ -309,42 +323,92 @@ function padListen(pads: readonly (Gamepad | null)[]): void {
   }
 }
 
+// ---------- gamepad ownership (local co-op) ----------
+// On the title, save and character screens every pad drives player 1 and the last one used becomes theirs. From then on player 1
+// has that pad (or none, with the keyboard option on), and START on any other pad seats player 2.
+interface PadState { p: Gamepad; tok: Set<string>; any: boolean; button: boolean; start: boolean; }
+let padStartHeld: Record<number, boolean> = {};
+const padsAreFree = (): boolean => G.state === 'title' || G.state === 'saves' || G.state === 'charselect' || (G.state === 'config' && G.cfg.ret === 'title');
+function readPad(p: Gamepad): PadState {
+  const tok = new Set<string>(), any = padTokens(p, tok);
+  const start = Input.binds.pad.start.some(t => !!t && tok.has(t)) || (tok.has('s9') && !Input.rev['pad:b9']);
+  return { p, tok, any, button: [...tok].some(t => t[0] === 'b'), start };
+}
+// Updates the two claims and returns true on the tick player 2 takes a pad.
+function claimPads(live: PadState[]): boolean {
+  const gone = (index: number | null) => index !== null && !live.some(s => s.p.index === index);
+  if (gone(Input.p1Pad)) Input.p1Pad = null;
+  if (gone(Input.p2Pad)) Input.p2Pad = null;
+  const held = padStartHeld;
+  padStartHeld = {};
+  for (const s of live) padStartHeld[s.p.index] = s.start;
+  if (Input.listen) return false;
+  if (padsAreFree()) {
+    Input.p2Pad = null;
+    for (const s of live) if (s.button) Input.p1Pad = s.p.index;
+    return false;
+  }
+  if (Input.keyboardP1) Input.p1Pad = null;
+  else if (Input.p1Pad === null) for (const s of live) if (s.button && s.p.index !== Input.p2Pad) { Input.p1Pad = s.p.index; break; }
+  if (Input.p2Pad !== null || (!Input.keyboardP1 && Input.p1Pad === null)) return false;
+  const joining = live.find(s => s.start && !held[s.p.index] && s.p.index !== Input.p1Pad);
+  if (joining) Input.p2Pad = joining.p.index;
+  return !!joining;
+}
+function padDrivesP1(index: number): boolean {
+  if (index === Input.p2Pad) return false;
+  if (padsAreFree() || G.state === 'config') return true; // CONFIG stays reachable from a pad whatever the co-op option says
+  return !Input.keyboardP1 && (Input.p1Pad === null || Input.p1Pad === index);
+}
+
 function inputUpdate(): void {
   inPrev = inCur; inCur = {};
-  const kd = (c: string) => !!(Input.keyDown[c] || Input.keyHit[c]);
+  in2Prev = in2Cur; in2Cur = {};
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-  const tok = new Set<string>();
-  for (const p of pads) {
-    if (!p || !p.connected) continue;
+  const live = [...pads].filter((p): p is Gamepad => !!p && p.connected).map(readPad);
+  const joined = claimPads(live);
+  if (Input.pad && (!Input.pad.connected || Input.pad.index === Input.p2Pad)) Input.pad = null;
+  Input.pad2 = null;
+  const tok1 = new Set<string>(), tok2 = new Set<string>();
+  for (const s of live) {
     Input.padSeen = true;
-    if (padTokens(p, tok) || !Input.pad) Input.pad = p;
+    if (s.button) anyKeyHit = true;
+    if (s.p.index === Input.p2Pad) { Input.pad2 = s.p; for (const t of s.tok) tok2.add(t); continue; }
+    if (s.any || !Input.pad) Input.pad = s.p;
+    if (padDrivesP1(s.p.index)) for (const t of s.tok) tok1.add(t);
   }
-  if (Input.pad && !Input.pad.connected) Input.pad = null;
-  for (const t of tok) if (t[0] === 'b') { anyKeyHit = true; break; }
   if (Input.listen) {
     if (Input.listen.dev === 'pad') padListen(pads);
     for (const k in Input.keyHit) delete Input.keyHit[k];
     return;
   }
-  const padOn: Record<string, boolean> = {};
+  inCur = readActions(tok1, /*keys=*/true);
+  if (Input.p2Pad !== null) in2Cur = readActions(tok2, /*keys=*/false);
+  if (joined) in2Prev = { ...in2Cur }; // the press that joined does nothing else
+  for (const k in Input.keyHit) delete Input.keyHit[k];
+}
+// Turns held pad tokens (and the keyboard, for player 1) into the action map that btn() and btnp() read.
+function readActions(tok: Set<string>, keys: boolean): Record<string, boolean> {
+  const cur: Record<string, boolean> = {}, padOn: Record<string, boolean> = {};
+  const kd = (c: string) => keys && !!(Input.keyDown[c] || Input.keyHit[c]);
   for (const a of ACTIONS) {
-    for (const k of Input.binds.keys[a.id]) if (k && kd(k)) inCur[a.id] = true;
+    for (const k of Input.binds.keys[a.id]) if (k && kd(k)) cur[a.id] = true;
     const pb = Input.binds.pad[a.id];
-    if (pb) for (const t of pb) if (t && tok.has(t)) inCur[a.id] = padOn[a.id] = true;
+    if (pb) for (const t of pb) if (t && tok.has(t)) cur[a.id] = padOn[a.id] = true;
   }
   // menu navigation: bound actions plus fixed defaults (arrows/Enter/Esc, standard-pad d-pad/A/B/Start, left stick)
   // a fixed default only applies while that key/button is not bound to some action
   const fk = (c: string) => kd(c) && !Input.rev['keys:' + c];
   const fp = (t: string, b = t) => tok.has(t) && !Input.rev['pad:' + b];
-  inCur.ui_up = !!(inCur.up || fk('ArrowUp') || fp('s12', 'b12') || fp('a1-'));
-  inCur.ui_down = !!(inCur.down || fk('ArrowDown') || fp('s13', 'b13') || fp('a1+'));
-  inCur.ui_left = !!(inCur.left || fk('ArrowLeft') || fp('s14', 'b14') || fp('a0-'));
-  inCur.ui_right = !!(inCur.right || fk('ArrowRight') || fp('s15', 'b15') || fp('a0+'));
-  inCur.ui_ok = !!(inCur.jump || inCur.start || fk('Enter') || fk('NumpadEnter') || fk('Space') || fp('s0', 'b0') || fp('s9', 'b9'));
-  inCur.ui_back = !!(inCur.dash || fk('Escape') || fp('s1', 'b1'));
-  inCur.ui_clear = !!(padOn.shoot || fk('Delete') || fk('Backspace'));
-  inCur.pause = !!(inCur.start || fk('Escape'));
-  for (const k in Input.keyHit) delete Input.keyHit[k];
+  cur.ui_up = !!(cur.up || fk('ArrowUp') || fp('s12', 'b12') || fp('a1-'));
+  cur.ui_down = !!(cur.down || fk('ArrowDown') || fp('s13', 'b13') || fp('a1+'));
+  cur.ui_left = !!(cur.left || fk('ArrowLeft') || fp('s14', 'b14') || fp('a0-'));
+  cur.ui_right = !!(cur.right || fk('ArrowRight') || fp('s15', 'b15') || fp('a0+'));
+  cur.ui_ok = !!(cur.jump || cur.start || fk('Enter') || fk('NumpadEnter') || fk('Space') || fp('s0', 'b0') || fp('s9', 'b9'));
+  cur.ui_back = !!(cur.dash || fk('Escape') || fp('s1', 'b1'));
+  cur.ui_clear = !!(padOn.shoot || fk('Delete') || fk('Backspace'));
+  cur.pause = !!(cur.start || fk('Escape'));
+  return cur;
 }
 const btn = (a: string) => !!inCur[a];
 const btnp = (a: string) => !!inCur[a] && !inPrev[a];
@@ -372,7 +436,7 @@ function padStyle(p: Gamepad | null): 'xbox' | 'ps' | 'nin' | 'generic' {
 const PAD_NAMES: Record<string, string[]> = SCREEN_TEXT.pads;
 function padName(t: string | null): string {
   if (!t) return SCREEN_TEXT.format.missingBinding;
-  const st = padStyle(Input.pad), std = st !== 'generic';
+  const st = padStyle(coopSeat ? Input.pad2 : Input.pad || Input.pad2), std = st !== 'generic';
   let m;
   if ((m = /^b(\d+)$/.exec(t))) return std && PAD_NAMES[st][+m[1]] || SCREEN_TEXT.format.button(m[1]);
   if ((m = /^a(\d+)([+-])$/.exec(t))) {
@@ -383,7 +447,7 @@ function padName(t: string | null): string {
   return SCREEN_TEXT.format.padLabel(t);
 }
 // short label for an action's first binding on the device the player is using
-const usingPad = (): boolean => !!Input.pad;
+const usingPad = (): boolean => coopSeat === 1 || (!!Input.pad && (!Input.keyboardP1 || padsAreFree()));
 function bindLabel(action: string, pad = usingPad()): string {
   return pad ? padName(Input.first('pad', action)) : keyName(Input.first('keys', action));
 }

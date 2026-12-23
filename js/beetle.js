@@ -63,7 +63,7 @@ class Beetle extends Boss {
         this.patchX = 0;
         this.restOverride = 0;
         this.third = false;
-        this.slowX = null;
+        this.slowX = new Map();
         const R = ROOM();
         this.x = clamp(this.x, R.l, R.r - this.w);
     }
@@ -75,7 +75,7 @@ class Beetle extends Boss {
     // A weakness hit cancels the attack in progress and the patch (chips already thrown keep their bounded life), then resumes recovery.
     onWeak() { this.stun = 30; this.initialIdle = false; this.recover(); }
     onDie() { this.clearField(); this.attack = ''; this.vx = 0; }
-    clearField() { this.slowX = null; this.patchX = 0; }
+    clearField() { this.slowX.clear(); this.patchX = 0; }
     recover(rest = 0) { this.vx = 0; this.warningT = 0; this.attack = ''; this.restOverride = rest; this.third = false; this.clearField(); this.setAI('idle'); }
     restLength() { return this.initialIdle ? 50 : this.restOverride || (this.hp < 14 ? 24 : 36); }
     aimAngle() { return Math.atan2(cy(G.player) - cy(this), cx(G.player) - cx(this)); }
@@ -88,15 +88,17 @@ class Beetle extends Boss {
         this.markSlow(slowing);
     }
     markSlow(live) {
-        const P = G.player;
-        this.slowX = live && P.state === 'normal' && Math.abs(cx(P) - this.patchX) <= BEETLE_PATCH_R ? P.x : null;
+        this.slowX.clear();
+        if (live)
+            for (const P of players())
+                if (P.state === 'normal' && Math.abs(cx(P) - this.patchX) <= BEETLE_PATCH_R)
+                    this.slowX.set(P, P.x);
     }
     settleSlow() {
-        const P = G.player, x0 = this.slowX;
-        this.slowX = null;
-        if (x0 === null || P.state !== 'normal' || P.platformRiddenThisTick)
-            return;
-        moveX(P, (x0 - P.x) / 2);
+        for (const [P, x0] of this.slowX)
+            if (P.state === 'normal' && !P.platformRiddenThisTick)
+                moveX(P, (x0 - P.x) / 2);
+        this.slowX.clear();
     }
     chooseAttack() {
         const R = ROOM();

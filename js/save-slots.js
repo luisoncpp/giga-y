@@ -126,7 +126,7 @@ function drawSaveSlot(slot) {
     const p = record.progress, count = (prefix) => p.collectibles.filter(id => id.startsWith(prefix)).length;
     text(saveMilestone(p), UI_OX + 236, y + 6, '#80f0d0', 'right');
     text(SCREEN_TEXT.format.saveMasters(MASTER_KEYS.filter(k => p[k]).length, p.rematches.length), UI_OX + 24, y + 20, col);
-    text(p.character === 'one' ? SCREEN_TEXT.format.heartCount(count('heart-')) : SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), UI_OX + 24, y + 31, '#9890c0');
+    text(p.character === 'one' && !count('armor-') ? SCREEN_TEXT.format.heartCount(count('heart-')) : SCREEN_TEXT.format.saveCollectibles(count('heart-'), count('armor-')), UI_OX + 24, y + 31, '#9890c0');
 }
 function drawSaveReplace() {
     const mid = W >> 1;

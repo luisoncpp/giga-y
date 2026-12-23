@@ -61,7 +61,7 @@ Legacy Buster, Blaze, Cryo and Spark movement/lifetimes remain as described abov
 - **Air rules.** One air jump per airtime, shared with an airborne Flame Rise. Volt Thrust, Gale Spin and Tide Rush share one use per airtime. Landing and wall kicks restore both.
 - **Hits.** A swing is one `PShot` of kind `saber` (`SaberHit`) that follows One. It hits each target once per cast, waits out a boss's hit cooldown, cuts ordinary enemy shots, and never dies on a block or shield. `heavy` swings count as a full Buster charge (`isHeavyShot`). A boss takes `bossDmg`, or the usual 4 from a weakness.
 - **World reactions.** Flame Rise breaks brittle ceilings, burns bramble and melts ice; Ice Dive's landing shards freeze water jets; Volt Thrust's spark powers coils; Gale Spin cuts bramble; Quake Break and heavy swings break cracked blocks, and Quake Break also breaks reinforced and ice blocks.
-- **No armor.** Loading strips armor IDs from One's record and `collectPermanent` refuses them. Capsules stay visible and explain themselves. The armor trophy and achievement therefore belong to Giga's campaign only.
+- **No armor.** `One.wears()` is always false and `collectPermanent` refuses armor while One is seated. His record can still hold parts that Giga equipped as player 2 in [co-op](coop.md). Capsules stay visible and explain themselves. Alone he therefore cannot earn the armor trophy or achievement.
 
 [`tools/check-one.cjs`](../../tools/check-one.cjs) checks these rules, resolves every elemental material in every stage with One's techniques, and beats every boss with a melee bot. The bot has its health refilled, so it proves reach and damage, not difficulty.
 

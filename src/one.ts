@@ -32,7 +32,7 @@ const ONE_GROUND: readonly OneAttackId[] = ['slash1', 'slash2', 'slash3'];
 
 // The blade: one PShot that follows One for the whole swing, so weaknesses, materials and hit rules use the ordinary shot path.
 class SaberHit extends PShot {
-  owner: One; attack: OneAttack; rang: boolean;
+  declare owner: One; attack: OneAttack; rang: boolean;
   constructor(owner: One, attack: OneAttack) {
     const d = ONE_ATTACKS[attack.id];
     super('saber', cx(owner), cy(owner), attack.face, attack.cast);
@@ -90,6 +90,7 @@ class One extends Player {
   override get ch2() { return ONE_CHARGE; }
   override get ch3() { return Infinity; }
   override canCharge(): boolean { return true; }
+  override wears(): boolean { return false; } // no armor, whatever the save holds
   override sprites() { return oneSprites(); }
   override get pal() { return 1; } // red death orbs; the armor never changes colour with the slot
 

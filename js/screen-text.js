@@ -94,6 +94,7 @@ const SCREEN_TEXT = {
         healCount: (n) => 'HEALS ' + n, // Appears on the gauntlet board.
         count: (n, cap) => n + '/' + cap, // Appears on Trophy Gallery progress plaques.
         lives: (n) => 'X' + n, // Appears in the lives HUD icon.
+        player2: 'P2', // Appears under player 2's health gauge.
         armorTitle: (name) => name + ' ARMOR', // Appears in pause armor details.
         trophyHealsAtMost: (n) => 'EIGHT X WINS, AT MOST ' + n + ' HEAL' + (n === 1 ? '' : 'S'), // Appears on gauntlet medal pedestals.
         keyLabel: (n) => n.toUpperCase().slice(0, 9), // Appears for fallback keyboard labels.
@@ -126,6 +127,7 @@ const SCREEN_TEXT = {
             tankAmmo: 'AMMO TANK', tankHealth: 'HEALTH TANK', confirmAmmo: 'REFIL EQUIPED WEAPON?',
             confirmHealth: 'REFILL HEALTH?', controls: 'CONTROLS AND DISPLAY', exitHelp: 'EXIT LEVEL',
             leaveBase: 'LEAVE THE HEADQUARTERS', noTank: '---',
+            leaveCoop: 'LEAVE GAME', leaveCoopHelp: 'PLAYER 1 KEEPS PLAYING', player2: 'PLAYER 2',
             maxHp: (n) => 'MAX HP ' + n + '  (+2 PER UPGRADE)',
         }, // Pause screen labels and focused-item descriptions.
         config: {
@@ -138,6 +140,9 @@ const SCREEN_TEXT = {
             remapActions: (jump, shoot, dash) => jump + ' BIND   ' + shoot + ' CLEAR   ' + dash + ' BACK',
             bindKeys: 'ENTER BIND   DEL CLEAR   ESC BACK',
             arrowSelect: (prev, next) => 'ARROWS SELECT   ' + prev + '/' + next + ' SWITCH TAB',
+            coop: 'P1 KEYBOARD + P2 GAMEPAD', on: 'ON', off: 'OFF',
+            coopOn: 'PLAYER 2: PRESS START ON ANY GAMEPAD', coopOff: 'PLAYER 2: PRESS START ON A 2ND GAMEPAD',
+            coopChange: (ok) => ok + ' CHANGE',
         }, // Configuration screen.
         achievement: 'ACHIEVEMENT', // Achievement announcement banner.
     },
@@ -174,6 +179,7 @@ const SCREEN_TEXT = {
     }, // Tank acquisition card and pause labels.
     inventoryMessages: {
         notFound: 'NOT FOUND', healthFull: 'HEALTH FULL', empty: 'SUBTANK EMPTY', selectSpecial: 'SELECT WEAPON', ammoFull: 'AMMO FULL',
+        down: 'REACH A CHECKPOINT FIRST',
     }, // Appears as feedback after tank use.
     hub: {
         residents: { mechanic: 'GUY', soldier: 'GUY', engineer: 'GUY', child: 'KID', guard: 'GUY' }, // Speaker labels above base residents.

@@ -350,8 +350,7 @@ class Icicle extends Enemy {
         if (this.state === 1 && this.t > 18)
             this.state = 2;
         if (this.state === 2) {
-            const P = G.player, head = { x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 };
-            if (hasCollectible('armor-helmet') && overlap(head, this)) {
+            if (players().some(P => P.wears('armor-helmet') && overlap({ x: P.x + 2, y: P.y - 2, w: P.w - 4, h: 8 }, this))) {
                 spawnFx('hit', cx(this), cy(this));
                 this.skinSound();
                 this.vanish();

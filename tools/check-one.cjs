@@ -33,12 +33,12 @@ section('save', () => {
   wait(g); tap(g, 'Enter'); tap(g, 'ArrowRight'); tap(g, 'Enter'); wait(g); tap(g, 'ArrowRight'); tap(g, 'Enter');
   assert.equal(g.run("G.state==='story' && G.progress.character==='one' && !G.progress.intro"), true);
   assert.notEqual(g.store.get('novavanguard_save'), old);
-  // Armor never enters his record, by hand-edited save or by capsule.
+  // His record may hold armor that a co-op Giga equipped, but he never wears it and his own touch never collects it.
   const r = createGame({ storage: { novavanguard_save: JSON.stringify({ version: 3, intro: true, character: 'one', collectibles: ['armor-boots', 'heart-fire'] }) } });
   r.run(HELPERS);
-  assert.equal(r.run("loadGame(1) && G.progress.character==='one' && G.progress.collectibles.join()"), 'heart-fire');
+  assert.equal(r.run("loadGame(1) && G.progress.character==='one' && G.progress.collectibles.join()"), 'armor-boots,heart-fire');
   r.run(`startStage('fire');for(let i=0;i<180;i++)tick();
-    ok(G.player instanceof One,'the save spawns One');
+    ok(G.player instanceof One,'the save spawns One');ok(hasCollectible('armor-boots')&&!G.player.wears('armor-boots'),'owned armor does nothing for One');
     ok(collectPermanent('armor-arms')===false&&!hasCollectible('armor-arms'),'armor capsule refused');
     const c=G.ents.find(e=>e.id==='armor-arms');G.player.x=c.anchorX-7;G.player.y=c.anchorY-26;
     ok(armorInReach(G.player),'capsule still explains itself');drawArmorPrompt('armor-arms');

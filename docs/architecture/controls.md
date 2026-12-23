@@ -24,13 +24,17 @@ The gamepad indices match the standard mapping for familiar controller names; ge
 
 Each simulation tick calls `inputUpdate()`. It combines currently held keyboard codes and polled connected gamepad tokens, then derives newly pressed (`btnp`) and released (`btnr`) edges against the prior tick. Keyboard `keydown` separately records a one-tick hit so quick taps are not lost between polls; held keys are cleared on window blur. Pad input comes from `navigator.getGamepads()` when available.
 
-The code does not select a single controller for gameplay: tokens from all connected pads are combined. `Input.pad` is a representative device used for configuration labels/tab choice. A connected pad becomes representative on activity, or when no representative is set; it is cleared when disconnected. No controller identity is stored with a binding.
+On the title, save and character screens, tokens from all connected pads are combined; during a session each pad drives only the player who owns it ([two players](#two-players)). `Input.pad` is a representative device used for configuration labels/tab choice. A connected pad becomes representative on activity, or when no representative is set; it is cleared when disconnected. No controller identity is stored with a binding.
 
 ## Persistence and reassignment
 
 `Input.load()` starts from defaults and overlays `novavanguard_input` from localStorage. It accepts arrays for known actions and normalizes each to three entries, retaining strings and replacing other values with `null`. It catches storage and JSON errors. It does not validate token syntax or remove duplicate tokens in saved data. `Input.set()` makes a newly assigned token unique within that device by clearing it from every other action/slot, then reindexes and saves. `Input.reset(dev)` restores only the selected device defaults. Binding storage errors are silently ignored.
 
 The game derives menu navigation from bound actions plus fixed fallbacks. Arrows, Enter/Numpad Enter/Space, and Escape are fixed keyboard fallbacks; standard-mapped pad d-pad, A, B, Start, and left stick provide the pad equivalents. A fallback is suppressed when its underlying key/button token is bound to any action. `ui_clear` is Delete/Backspace when unbound, or the bound gamepad Shoot action. `pause` also accepts fixed Escape when Escape is not bound. These are menu actions, not additional saved bindings.
+
+## Two players
+
+Each gamepad belongs to one player during a session, and CONFIG's `keyboardP1` option leaves player 1 on the keyboard. `Input.save()` stores the option beside the bindings; Reset does not change it. The rules are in [local co-op](coop.md#gamepads).
 
 ## CONFIG screen
 
